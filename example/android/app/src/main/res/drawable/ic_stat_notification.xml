@@ -1,0 +1,17 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+    <!-- Adwaitter filled symbolic logo (matching example/assets/icons/libadwaitter-symbolic.svg) -->
+    <group
+        android:translateX="-28"
+        android:translateY="-32">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M48,53.5 L66,35.5 L82,35.5 L56,61.5 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M35,66.5 L61,66.5 L69,58.5 L85,58.5 L77,66.5 L85,74.5 L69,74.5 L61,66.5 L61,92.5 Z" />
+    </group>
+</vector>

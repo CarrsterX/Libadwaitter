@@ -14,6 +14,7 @@ class NotificationsPage extends StatefulWidget {
 
 class _NotificationsPageState extends State<NotificationsPage> {
   static const String _notificationId = 'libadwaitter-demo-test';
+  static String _cachedPermissionStatus = 'Not requested';
 
   final TextEditingController _titleController =
       TextEditingController(text: 'Adwaitter Demo');
@@ -23,7 +24,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   int _priorityIndex = 1; // Normal
   bool _includeActions = true;
-  String _permissionStatus = 'Not requested';
+  String _permissionStatus = _cachedPermissionStatus;
   final List<String> _eventLog = <String>[];
   StreamSubscription<AdwNotificationEvent>? _subscription;
 
@@ -76,10 +77,12 @@ class _NotificationsPageState extends State<NotificationsPage> {
   Future<void> _requestPermission(BuildContext context) async {
     final result = await AdwPortal.requestNotificationPermission();
     if (!mounted) return;
+    final nextStatus = result.isGranted
+        ? 'Granted'
+        : '${result.status.name}${result.errorMessage != null ? ' (${result.errorMessage})' : ''}';
+    _cachedPermissionStatus = nextStatus;
     setState(() {
-      _permissionStatus = result.isGranted
-          ? 'Granted'
-          : '${result.status.name}${result.errorMessage != null ? ' (${result.errorMessage})' : ''}';
+      _permissionStatus = nextStatus;
     });
     if (context.mounted) {
       AdwToastOverlay.maybeOf(context)?.addToast(
@@ -100,7 +103,6 @@ class _NotificationsPageState extends State<NotificationsPage> {
       id: _notificationId,
       title: title,
       body: body.isEmpty ? null : body,
-      iconName: 'preferences-system-notifications-symbolic',
       priority: _priorities[_priorityIndex],
       payload: 'demo-payload',
       actions: (!kIsWeb && _includeActions)
@@ -135,14 +137,13 @@ class _NotificationsPageState extends State<NotificationsPage> {
   Widget build(BuildContext context) {
     final theme = AdwTheme.of(context);
 
-    return AdwToastOverlay(
-      child: Builder(
-        builder: (toastContext) => AdwPreferencesPage(
+    return Builder(
+      builder: (toastContext) => AdwPreferencesPage(
           children: [
             const AdwStatusPage(
               icon: Icon(
                 AdwIcons.preferences_system_notifications_symbolic,
-                size: 64,
+                size: 128,
               ),
               title: Text('Notifications'),
               description: Text(
@@ -250,7 +251,6 @@ class _NotificationsPageState extends State<NotificationsPage> {
             ],
           ],
         ),
-      ),
     );
   }
 }

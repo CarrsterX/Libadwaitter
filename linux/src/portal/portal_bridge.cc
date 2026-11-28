@@ -427,13 +427,19 @@ static void portal_method_call_handler(FlMethodChannel *channel,
         const gchar *app_name = g_get_application_name();
         if (app_name == nullptr)
           app_name = libadwaitter::GetApplicationId();
+        g_autofree gchar *default_symbolic_icon =
+            g_strconcat(libadwaitter::GetApplicationId(), "-symbolic", nullptr);
+        const gchar *effective_icon =
+            (icon_name != nullptr && icon_name[0] != '\0')
+                ? icon_name
+                : default_symbolic_icon;
         g_autoptr(GError) call_err = nullptr;
         g_autoptr(GVariant) res = g_dbus_connection_call_sync(
             bus, "org.freedesktop.Notifications",
             "/org/freedesktop/Notifications", "org.freedesktop.Notifications",
             "Notify",
             g_variant_new("(susssasa{sv}i)", app_name, replaces_id,
-                          icon_name != nullptr ? icon_name : "", title,
+                          effective_icon, title,
                           body != nullptr ? body : "", &actions_builder,
                           &hints_builder, -1),
             G_VARIANT_TYPE("(u)"), G_DBUS_CALL_FLAGS_NONE, -1, nullptr,

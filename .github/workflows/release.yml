@@ -133,8 +133,12 @@ jobs:
           APPDIR="AppDir"
           rm -rf "$APPDIR"
           mkdir -p "$APPDIR/usr/bin"
+          mkdir -p "$APPDIR/usr/share/icons/hicolor/scalable/apps"
+          mkdir -p "$APPDIR/usr/share/icons/hicolor/symbolic/apps"
           cp -r example/build/linux/x64/release/bundle/. "$APPDIR/usr/bin/"
           cp example/web/icons/Icon-512.png "$APPDIR/com.carrster.adwaitter_demo.png"
+          cp example/assets/icons/libadwaitter.svg "$APPDIR/usr/share/icons/hicolor/scalable/apps/com.carrster.adwaitter_demo.svg"
+          cp example/assets/icons/libadwaitter-symbolic.svg "$APPDIR/usr/share/icons/hicolor/symbolic/apps/com.carrster.adwaitter_demo-symbolic.svg"
           ln -sf com.carrster.adwaitter_demo.png "$APPDIR/.DirIcon"
 
           cat > "$APPDIR/com.carrster.adwaitter_demo.desktop" <<'EOF'

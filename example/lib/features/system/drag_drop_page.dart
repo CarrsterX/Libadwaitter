@@ -128,12 +128,11 @@ class _DragDropPageState extends State<DragDropPage> {
   Widget build(BuildContext context) {
     final theme = AdwTheme.of(context);
 
-    return AdwToastOverlay(
-      child: Builder(
-        builder: (toastContext) => AdwPreferencesPage(
+    return Builder(
+      builder: (toastContext) => AdwPreferencesPage(
       children: [
         const AdwStatusPage(
-          icon: Icon(AdwIcons.folder_download_symbolic, size: 64),
+          icon: Icon(AdwIcons.folder_download_symbolic, size: 128),
           title: Text('Drag & Drop / Share'),
           description: Text(
             'Drop files or text from external apps, or share content via the native Android Share Sheet and Linux portals.',
@@ -309,7 +308,6 @@ class _DragDropPageState extends State<DragDropPage> {
         ),
       ],
     ),
-      ),
     );
   }
 }

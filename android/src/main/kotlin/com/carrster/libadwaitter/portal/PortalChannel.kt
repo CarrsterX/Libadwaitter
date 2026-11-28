@@ -448,10 +448,15 @@ internal class PortalChannel(
             Notification.Builder(ctx)
         }
 
-        val smallIcon = if (ctx.applicationInfo.icon != 0) {
-            ctx.applicationInfo.icon
-        } else {
-            android.R.drawable.ic_dialog_info
+        val customStatIcon = ctx.resources.getIdentifier(
+            "ic_stat_notification",
+            "drawable",
+            ctx.packageName,
+        )
+        val smallIcon = when {
+            customStatIcon != 0 -> customStatIcon
+            ctx.applicationInfo.icon != 0 -> ctx.applicationInfo.icon
+            else -> android.R.drawable.ic_dialog_info
         }
 
         builder

@@ -239,10 +239,15 @@ internal class MediaChannel(
             Notification.Builder(ctx)
         }
 
-        val smallIcon = if (ctx.applicationInfo.icon != 0) {
-            ctx.applicationInfo.icon
-        } else {
-            android.R.drawable.ic_media_play
+        val customStatIcon = ctx.resources.getIdentifier(
+            "ic_stat_notification",
+            "drawable",
+            ctx.packageName,
+        )
+        val smallIcon = when {
+            customStatIcon != 0 -> customStatIcon
+            ctx.applicationInfo.icon != 0 -> ctx.applicationInfo.icon
+            else -> android.R.drawable.ic_media_play
         }
         val isPlaying = mediaStatus == "playing"
         val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or

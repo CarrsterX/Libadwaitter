@@ -158,12 +158,11 @@ class _PolkitPageState extends State<PolkitPage> {
   Widget build(BuildContext context) {
     final theme = AdwTheme.of(context);
 
-    return AdwToastOverlay(
-      child: Builder(
-        builder: (toastContext) => AdwPreferencesPage(
+    return Builder(
+      builder: (toastContext) => AdwPreferencesPage(
           children: [
             const AdwStatusPage(
-              icon: Icon(AdwIcons.security_high_symbolic, size: 64),
+              icon: Icon(AdwIcons.security_high_symbolic, size: 128),
               title: Text('Polkit (Superuser)'),
               description: Text(
                 'Linux-only bridge to org.freedesktop.PolicyKit1 and pkexec for requesting administrator privileges and running elevated commands.',
@@ -413,7 +412,6 @@ class _PolkitPageState extends State<PolkitPage> {
             ],
           ],
         ),
-      ),
     );
   }
 }

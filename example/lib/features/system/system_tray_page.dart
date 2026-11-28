@@ -129,7 +129,7 @@ class _SystemTrayPageState extends State<SystemTrayPage> {
     return AdwPreferencesPage(
       children: [
         const AdwStatusPage(
-          icon: Icon(AdwIcons.applications_system_symbolic, size: 64),
+          icon: Icon(AdwIcons.applications_system_symbolic, size: 128),
           title: Text('System Tray'),
           description: Text(
             'Linux background mode and interactive StatusNotifierItem / AppIndicator tray icon via pure GDBus (zero external dependencies).',
