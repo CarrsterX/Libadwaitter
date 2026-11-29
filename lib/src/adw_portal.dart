@@ -533,6 +533,13 @@ class AdwPortal {
     return AdwPortalResult.granted(paths);
   }
 
+  /// Returns the original file name for a Web `blob:` URL returned by
+  /// [openFiles], or `null` on non-web platforms.
+  static String? webFileNameFor(String url) {
+    if (!kIsWeb) return null;
+    return web_portal.webFileNameForUrl(url);
+  }
+
   /// Opens the native system save file dialog (portal-backed in Flatpak/Snap).
   static Future<AdwPortalResult<String?>> saveFile({
     String? title,
@@ -542,6 +549,26 @@ class AdwPortal {
       if (title != null) 'title': title,
       if (currentName != null) 'currentName': currentName,
     });
+  }
+
+  /// Triggers a browser file download of [bytes] as [fileName] on Web.
+  static Future<AdwPortalResult<String?>> saveFileBytes({
+    required String fileName,
+    required List<int> bytes,
+    String mimeType = 'application/octet-stream',
+  }) async {
+    if (!kIsWeb) {
+      return const AdwPortalResult<String?>.unsupported(
+        'saveFileBytes is a Web download helper; use saveFile on desktop/mobile.',
+      );
+    }
+    return _parseWebResult<String?>(
+      await web_portal.webSaveFileBytes(
+        fileName: fileName,
+        bytes: bytes,
+        mimeType: mimeType,
+      ),
+    );
   }
 
   /// Requests permission to run in the background and optionally autostart on

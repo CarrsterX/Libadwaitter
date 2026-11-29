@@ -23,6 +23,7 @@ class _AvatarPageState extends State<AvatarPage> {
   double _size = 128;
   File? _customImageFile;
   String? _customImageWebUrl;
+  String? _customImageWebName;
 
   late final List<String> _contacts;
 
@@ -127,6 +128,7 @@ class _AvatarPageState extends State<AvatarPage> {
       setState(() {
         _customImageFile = null;
         _customImageWebUrl = path;
+        _customImageWebName = AdwPortal.webFileNameFor(path!) ?? 'avatar';
       });
       return;
     }
@@ -146,6 +148,28 @@ class _AvatarPageState extends State<AvatarPage> {
   }
 
   Future<void> _exportAvatarToFile() async {
+    if (kIsWeb) {
+      final boundary = _avatarKey.currentContext?.findRenderObject()
+          as RenderRepaintBoundary?;
+      if (boundary == null) return;
+      final image = await boundary.toImage(pixelRatio: 2.0);
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (byteData == null || !mounted) return;
+      final bytes = byteData.buffer.asUint8List();
+      final res = await AdwPortal.saveFileBytes(
+        fileName: 'avatar.png',
+        bytes: bytes,
+        mimeType: 'image/png',
+      );
+      if (!mounted) return;
+      if (res.isGranted) {
+        AdwToastOverlay.of(context).addToast(
+          const AdwToast(title: Text('Exported to avatar.png')),
+        );
+      }
+      return;
+    }
+
     String? targetPath;
     if (!kIsWeb && Platform.isAndroid) {
       targetPath = await _portalChannel.invokeMethod<String>(
@@ -271,15 +295,17 @@ class _AvatarPageState extends State<AvatarPage> {
                                   const SizedBox(width: 6),
                                   Flexible(
                                     child: Text(
-                                      _customImageFile != null
-                                          ? _customImageFile!.path
-                                              .split('/')
-                                              .last
-                                              .replaceFirst(
-                                                RegExp(r'^adw_portal_\d+_'),
-                                                '',
-                                              )
-                                          : '(None)',
+                                      _customImageWebName != null
+                                          ? _customImageWebName!
+                                          : (_customImageFile != null
+                                              ? _customImageFile!.path
+                                                  .split('/')
+                                                  .last
+                                                  .replaceFirst(
+                                                    RegExp(r'^adw_portal_\d+_'),
+                                                    '',
+                                                  )
+                                              : '(None)'),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -291,9 +317,14 @@ class _AvatarPageState extends State<AvatarPage> {
                           const SizedBox(width: 6),
                           AdwButton.flat(
                             padding: const EdgeInsets.all(6),
-                            onPressed: _customImageFile == null
+                            onPressed: (_customImageFile == null &&
+                                    _customImageWebUrl == null)
                                 ? null
-                                : () => setState(() => _customImageFile = null),
+                                : () => setState(() {
+                                      _customImageFile = null;
+                                      _customImageWebUrl = null;
+                                      _customImageWebName = null;
+                                    }),
                             child: const Icon(
                               AdwIcons.user_trash_symbolic,
                               size: 16,
@@ -314,7 +345,8 @@ class _AvatarPageState extends State<AvatarPage> {
                       title: const Text('Export to File'),
                       trailing: AdwButton.flat(
                         padding: const EdgeInsets.all(6),
-                        onPressed: _customImageFile == null
+                        onPressed: (_customImageFile == null &&
+                                _customImageWebUrl == null)
                             ? null
                             : _exportAvatarToFile,
                         child: const Icon(

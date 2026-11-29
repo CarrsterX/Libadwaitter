@@ -33,3 +33,12 @@ Future<Map<String, dynamic>> webOpenFiles({
   bool directory = false,
 }) async =>
     const {'status': 'unsupported'};
+
+String? webFileNameForUrl(String url) => null;
+
+Future<Map<String, dynamic>> webSaveFileBytes({
+  required String fileName,
+  required List<int> bytes,
+  String mimeType = 'application/octet-stream',
+}) async =>
+    const {'status': 'unsupported'};

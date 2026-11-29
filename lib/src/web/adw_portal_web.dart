@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
+import 'dart:typed_data';
 
 typedef WebNotificationCallback = void Function(
   String id,
@@ -9,6 +10,9 @@ typedef WebNotificationCallback = void Function(
 );
 
 final Map<String, JSObject> _activeNotifications = <String, JSObject>{};
+final Map<String, String> _webFileNamesByBlobUrl = <String, String>{};
+
+String? webFileNameForUrl(String url) => _webFileNamesByBlobUrl[url];
 
 @JS('window')
 external JSObject get _window;
@@ -220,11 +224,15 @@ Future<Map<String, dynamic>> webOpenFiles({
           final urlApi = _window['URL'] as JSObject?;
           final urls = <String>[];
           for (int i = 0; i < len; i++) {
-            final file = files.callMethod<JSAny?>('item'.toJS, i.toJS);
+            final file = files.callMethod<JSObject?>('item'.toJS, i.toJS);
             if (file != null && urlApi != null) {
               final blobUrl = urlApi
                   .callMethod<JSString>('createObjectURL'.toJS, file)
                   .toDart;
+              final name = (file['name'] as JSString?)?.toDart;
+              if (name != null && name.isNotEmpty) {
+                _webFileNamesByBlobUrl[blobUrl] = name;
+              }
               urls.add(blobUrl);
             }
           }
@@ -243,6 +251,47 @@ Future<Map<String, dynamic>> webOpenFiles({
 
     input.callMethod<JSAny?>('click'.toJS);
     return await completer.future;
+  } catch (e) {
+    return {'status': 'error', 'errorMessage': e.toString()};
+  }
+}
+
+
+Future<Map<String, dynamic>> webSaveFileBytes({
+  required String fileName,
+  required List<int> bytes,
+  String mimeType = 'application/octet-stream',
+}) async {
+  try {
+    final doc = _window['document'] as JSObject?;
+    final urlApi = _window['URL'] as JSObject?;
+    final blobCtor = _window['Blob'] as JSFunction?;
+    if (doc == null || urlApi == null || blobCtor == null) {
+      return const {
+        'status': 'unsupported',
+        'errorMessage': 'Browser download APIs are unavailable.',
+      };
+    }
+    final data = Uint8List.fromList(bytes).toJS;
+    final parts = <JSAny?>[data].toJS;
+    final opts = JSObject();
+    opts['type'] = mimeType.toJS;
+    final blob = blobCtor.callAsConstructor<JSObject>(parts, opts);
+    final blobUrl =
+        urlApi.callMethod<JSString>('createObjectURL'.toJS, blob).toDart;
+
+    final anchor = doc.callMethod<JSObject>('createElement'.toJS, 'a'.toJS);
+    anchor['href'] = blobUrl.toJS;
+    anchor['download'] = fileName.toJS;
+    anchor.callMethod<JSAny?>('click'.toJS);
+
+    Future<void>.delayed(const Duration(seconds: 1), () {
+      try {
+        urlApi.callMethod<JSAny?>('revokeObjectURL'.toJS, blobUrl.toJS);
+      } catch (_) {}
+    });
+
+    return {'status': 'granted', 'value': fileName};
   } catch (e) {
     return {'status': 'error', 'errorMessage': e.toString()};
   }
