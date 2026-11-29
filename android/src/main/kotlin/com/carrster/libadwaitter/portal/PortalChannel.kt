@@ -448,11 +448,24 @@ internal class PortalChannel(
             Notification.Builder(ctx)
         }
 
-        val customStatIcon = ctx.resources.getIdentifier(
-            "ic_stat_notification",
-            "drawable",
-            ctx.packageName,
-        )
+        val metaStatIcon = try {
+            val appInfo = ctx.packageManager.getApplicationInfo(
+                ctx.packageName,
+                PackageManager.GET_META_DATA,
+            )
+            appInfo.metaData?.getInt("com.carrster.libadwaitter.notification_icon", 0) ?: 0
+        } catch (_: Throwable) {
+            0
+        }
+        val customStatIcon = if (metaStatIcon != 0) {
+            metaStatIcon
+        } else {
+            ctx.resources.getIdentifier(
+                "ic_stat_notification",
+                "drawable",
+                ctx.packageName,
+            )
+        }
         val smallIcon = when {
             customStatIcon != 0 -> customStatIcon
             ctx.applicationInfo.icon != 0 -> ctx.applicationInfo.icon
