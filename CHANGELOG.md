@@ -1,3 +1,8 @@
+## 1.0.0-alpha.13
+
+* **Symbolic Notification Icons**: Added `com.carrster.libadwaitter.notification_icon` `<meta-data>` resolution on Android (`PortalChannel` / `MediaChannel`) and default `<app-id>-symbolic` icon fallback on Linux (`portal_bridge.cc`), plus bundled `hicolor` symbolic/scalable icons in the `.AppImage` package.
+* **Demo & Dependency Updates**: Removed local `AdwToastOverlay` wrappers in system demo pages, unified `AdwStatusPage` icons to `128px`, cached notification permission status, and bumped `adwaitter` to `^1.0.0-alpha.13`.
+
 ## 1.0.0-alpha.12
 
 * Updated `adwaitter` dependency to `^1.0.0-alpha.12` (landscape dialog fix, `AdwCarousel` `allowLongSwipes` fix, and `72px` mobile Web edge safe-zone).
