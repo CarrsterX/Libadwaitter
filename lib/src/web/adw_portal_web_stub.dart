@@ -27,3 +27,9 @@ Future<Map<String, dynamic>> webSendNotification({
 
 Future<Map<String, dynamic>> webWithdrawNotification(String id) async =>
     const {'status': 'unsupported'};
+
+Future<Map<String, dynamic>> webOpenFiles({
+  bool multiple = false,
+  bool directory = false,
+}) async =>
+    const {'status': 'unsupported'};

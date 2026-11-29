@@ -1,3 +1,4 @@
+import 'package:adwaitter_icons/adwaitter_icons.dart';
 import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
@@ -429,17 +430,31 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
                           showClose: true,
                         ),
                         title: const Text('Tab View Demo'),
-                        start: AdwButton.flat(
-                          width: 34,
-                          height: 34,
-                          padding: EdgeInsets.zero,
-                          onPressed: () =>
-                              widget.onOpenNewWindow(createInitialTab: true),
-                          child: CustomPaint(
-                            size: const Size(16, 16),
-                            painter: _WindowNewSymbolicPainter(color: fg),
-                          ),
-                        ),
+                        start: widget.windowHandle.windowController == null
+                            ? AdwButton.flat(
+                                width: 34,
+                                height: 34,
+                                padding: EdgeInsets.zero,
+                                onPressed: () =>
+                                    Navigator.of(context).maybePop(),
+                                child: Icon(
+                                  AdwIcons.go_previous_symbolic,
+                                  size: 16,
+                                  color: fg,
+                                ),
+                              )
+                            : AdwButton.flat(
+                                width: 34,
+                                height: 34,
+                                padding: EdgeInsets.zero,
+                                onPressed: () => widget.onOpenNewWindow(
+                                  createInitialTab: true,
+                                ),
+                                child: CustomPaint(
+                                  size: const Size(16, 16),
+                                  painter: _WindowNewSymbolicPainter(color: fg),
+                                ),
+                              ),
                         end: isNarrow
                             ? AdwTabButton(
                                 controller: widget.controller,

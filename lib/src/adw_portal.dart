@@ -501,6 +501,22 @@ class AdwPortal {
     bool multiple = false,
     bool directory = false,
   }) async {
+    if (kIsWeb) {
+      final raw = await web_portal.webOpenFiles(
+        multiple: multiple,
+        directory: directory,
+      );
+      final parsed = _parseWebResult<List<dynamic>>(raw);
+      if (!parsed.isGranted) {
+        return AdwPortalResult<List<String>>(
+          status: parsed.status,
+          errorMessage: parsed.errorMessage,
+        );
+      }
+      final paths =
+          parsed.value?.whereType<String>().toList(growable: false) ?? const [];
+      return AdwPortalResult.granted(paths);
+    }
     final result = await _invokePortal<List<dynamic>>('openFiles', {
       if (title != null) 'title': title,
       'multiple': multiple,

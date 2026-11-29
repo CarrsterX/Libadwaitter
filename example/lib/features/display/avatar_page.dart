@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:adwaitter_icons/adwaitter_icons.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -21,6 +22,7 @@ class _AvatarPageState extends State<AvatarPage> {
   bool _showInitials = true;
   double _size = 128;
   File? _customImageFile;
+  String? _customImageWebUrl;
 
   late final List<String> _contacts;
 
@@ -100,7 +102,7 @@ class _AvatarPageState extends State<AvatarPage> {
 
   Future<void> _pickAvatarFile() async {
     String? path;
-    if (Platform.isAndroid) {
+    if (!kIsWeb && Platform.isAndroid) {
       final raw = await _portalChannel.invokeMethod<List<dynamic>>(
         'openFiles',
         const {'title': 'Select an Avatar', 'multiple': false},
@@ -121,6 +123,14 @@ class _AvatarPageState extends State<AvatarPage> {
     }
     if (!mounted || path == null || path.isEmpty) return;
 
+    if (kIsWeb) {
+      setState(() {
+        _customImageFile = null;
+        _customImageWebUrl = path;
+      });
+      return;
+    }
+
     final lower = path.toLowerCase();
     const imageExts = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'];
     if (!imageExts.any(lower.endsWith)) {
@@ -130,13 +140,14 @@ class _AvatarPageState extends State<AvatarPage> {
       return;
     }
     setState(() {
+      _customImageWebUrl = null;
       _customImageFile = File(path!);
     });
   }
 
   Future<void> _exportAvatarToFile() async {
     String? targetPath;
-    if (Platform.isAndroid) {
+    if (!kIsWeb && Platform.isAndroid) {
       targetPath = await _portalChannel.invokeMethod<String>(
         'saveFile',
         const {'title': 'Save Avatar', 'currentName': 'avatar.png'},
@@ -199,8 +210,11 @@ class _AvatarPageState extends State<AvatarPage> {
               size: _size,
               text: _textController.text,
               showInitials: _showInitials,
-              customImage:
-                  _customImageFile != null ? FileImage(_customImageFile!) : null,
+              customImage: _customImageWebUrl != null
+                  ? NetworkImage(_customImageWebUrl!) as ImageProvider
+                  : (_customImageFile != null
+                      ? FileImage(_customImageFile!)
+                      : null),
             ),
           ),
           const SizedBox(height: 32),

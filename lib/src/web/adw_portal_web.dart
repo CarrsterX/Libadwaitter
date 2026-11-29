@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:js_interop';
 import 'dart:js_interop_unsafe';
 
@@ -174,4 +175,75 @@ Future<Map<String, dynamic>> webWithdrawNotification(String id) async {
     } catch (_) {}
   }
   return const {'status': 'granted'};
+}
+
+Future<Map<String, dynamic>> webOpenFiles({
+  bool multiple = false,
+  bool directory = false,
+}) async {
+  try {
+    final doc = _window['document'] as JSObject?;
+    if (doc == null) {
+      return const {
+        'status': 'unsupported',
+        'errorMessage': 'DOM document unavailable.',
+      };
+    }
+    final input = doc.callMethod<JSObject>('createElement'.toJS, 'input'.toJS);
+    input['type'] = 'file'.toJS;
+    if (multiple) {
+      input['multiple'] = true.toJS;
+    }
+    if (directory) {
+      input['webkitdirectory'] = true.toJS;
+    }
+
+    final completer = Completer<Map<String, dynamic>>();
+
+    void finish(Map<String, dynamic> result) {
+      if (!completer.isCompleted) {
+        completer.complete(result);
+      }
+    }
+
+    input.callMethod<JSAny?>(
+      'addEventListener'.toJS,
+      'change'.toJS,
+      ((JSAny? _) {
+        try {
+          final files = input['files'] as JSObject?;
+          final len = (files?['length'] as JSNumber?)?.toDartInt ?? 0;
+          if (files == null || len == 0) {
+            finish(const {'status': 'cancelled'});
+            return;
+          }
+          final urlApi = _window['URL'] as JSObject?;
+          final urls = <String>[];
+          for (int i = 0; i < len; i++) {
+            final file = files.callMethod<JSAny?>('item'.toJS, i.toJS);
+            if (file != null && urlApi != null) {
+              final blobUrl = urlApi
+                  .callMethod<JSString>('createObjectURL'.toJS, file)
+                  .toDart;
+              urls.add(blobUrl);
+            }
+          }
+          finish({'status': 'granted', 'value': urls});
+        } catch (e) {
+          finish({'status': 'error', 'errorMessage': e.toString()});
+        }
+      }).toJS,
+    );
+
+    input.callMethod<JSAny?>(
+      'addEventListener'.toJS,
+      'cancel'.toJS,
+      ((JSAny? _) => finish(const {'status': 'cancelled'})).toJS,
+    );
+
+    input.callMethod<JSAny?>('click'.toJS);
+    return completer.future;
+  } catch (e) {
+    return {'status': 'error', 'errorMessage': e.toString()};
+  }
 }
