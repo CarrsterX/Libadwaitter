@@ -1,3 +1,8 @@
+## 1.0.0-alpha.14
+
+* **Native GTK3 CSD & Fast-Path Draw (Linux)**: Replaced manual `gdk_window_set_shadow_width` with native GTK3 CSD decoration extents (`.libadwaitter-csd`) and a fast-path `window_draw_cb` across `my_application.cc`, `bin/setup.dart`, and `window_bridge.cc`, eliminating 60 Hz Wayland idle CPU loops (`0.0%` idle CPU) and cutting GTK3 main-thread CPU during 60 FPS animations by ~43%.
+* **Web Portal, Demo & Dependency Updates**: Added Web portal file-picker support (`adw_portal_web.dart`), added the new-tab button next to `AdwTabButton` in narrow Tab View mode, marked alpha/beta GitHub releases as pre-releases in `release.yml`, and bumped `adwaitter` to `^1.0.0-alpha.14`.
+
 ## 1.0.0-alpha.13
 
 * **Symbolic Notification Icons**: Added `com.carrster.libadwaitter.notification_icon` `<meta-data>` resolution on Android (`PortalChannel` / `MediaChannel`) and default `<app-id>-symbolic` icon fallback on Linux (`portal_bridge.cc`), plus bundled `hicolor` symbolic/scalable icons in the `.AppImage` package.
