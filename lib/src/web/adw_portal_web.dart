@@ -242,7 +242,7 @@ Future<Map<String, dynamic>> webOpenFiles({
     );
 
     input.callMethod<JSAny?>('click'.toJS);
-    return completer.future;
+    return await completer.future;
   } catch (e) {
     return {'status': 'error', 'errorMessage': e.toString()};
   }

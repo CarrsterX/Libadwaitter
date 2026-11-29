@@ -57,7 +57,7 @@ jobs:
             fi
           fi
 
-          if [[ "$APP_NAME" == *"-alpha-"* || "$APP_NAME" == *"-beta-"* ]]; then
+          if [[ "$APP_NAME" == *"-alpha"* || "$APP_NAME" == *"-beta"* || "$PUB_VERSION" == *"-alpha"* || "$PUB_VERSION" == *"-beta"* ]]; then
             IS_PRERELEASE="true"
           else
             IS_PRERELEASE="false"
