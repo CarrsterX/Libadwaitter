@@ -8,12 +8,26 @@ const char* kWindowChannelName = "libadwaitter/window";
 
 static GHashTable *g_windows_by_view_id = nullptr;
 
+struct SubWindowDrawState {
+  GtkWidget *view;
+  gint last_width;
+  gint last_height;
+  gint full_draws_remaining;
+};
+
 static gboolean window_draw_cb(GtkWidget *widget, cairo_t *cr,
                                gpointer user_data);
+static gboolean on_sub_window_state_invalidate(GtkWidget *widget,
+                                               GdkEventWindowState *event,
+                                               gpointer user_data);
+static void on_sub_window_active_invalidate(GObject *object, GParamSpec *pspec,
+                                            gpointer user_data);
+static void on_sub_window_style_invalidate(GtkWidget *widget,
+                                           gpointer user_data);
+static void on_sub_window_size_allocate(GtkWidget *widget,
+                                        GtkAllocation *allocation,
+                                        gpointer user_data);
 static void apply_window_shadow_margin(GtkWindow *window, gint margin);
-static void on_window_size_allocate(GtkWidget *widget,
-                                    GtkAllocation *allocation,
-                                    gpointer user_data);
 
 static void on_sub_window_destroyed(GtkWidget *widget, gpointer user_data) {
   if (g_windows_by_view_id != nullptr) {
@@ -64,10 +78,13 @@ static gboolean on_window_state_changed(GtkWidget *widget,
                 GDK_WINDOW_STATE_RIGHT_TILED | GDK_WINDOW_STATE_BOTTOM_TILED |
                 GDK_WINDOW_STATE_LEFT_TILED | GDK_WINDOW_STATE_FULLSCREEN)) !=
       0;
+  gboolean is_hidden =
+      (state & (GDK_WINDOW_STATE_ICONIFIED | GDK_WINDOW_STATE_WITHDRAWN)) != 0;
   g_autoptr(FlValue) args = fl_value_new_map();
   fl_value_set_string_take(args, "viewId", fl_value_new_int(view_id));
   fl_value_set_string_take(args, "isMaximized", fl_value_new_bool(is_max));
   fl_value_set_string_take(args, "isTiled", fl_value_new_bool(is_tiled));
+  fl_value_set_string_take(args, "isHidden", fl_value_new_bool(is_hidden));
   fl_method_channel_invoke_method(channel, "onWindowStateChanged", args,
                                   nullptr, nullptr, nullptr);
   return FALSE;
@@ -241,12 +258,32 @@ static void window_method_call_handler(FlMethodChannel *channel,
         g_object_set_data(G_OBJECT(sub_win), "libadwaitter-view-id",
                           GINT_TO_POINTER(view_id));
         g_object_set_data(G_OBJECT(sub_win), "libadwaitter-fl-view", sub_view);
+        GtkStyleContext *sub_ctx =
+            gtk_widget_get_style_context(GTK_WIDGET(sub_win));
+        if (sub_ctx != nullptr) {
+          gtk_style_context_add_class(sub_ctx, "libadwaitter-csd");
+        }
         g_signal_connect(sub_win, "destroy",
                          G_CALLBACK(on_sub_window_destroyed),
                          GINT_TO_POINTER(view_id));
-        g_signal_connect(sub_win, "draw", G_CALLBACK(window_draw_cb), nullptr);
+        auto *draw_state = g_new0(SubWindowDrawState, 1);
+        draw_state->view = GTK_WIDGET(sub_view);
+        draw_state->full_draws_remaining = 2;
+        g_object_set_data_full(G_OBJECT(sub_win), "libadwaitter-draw-state",
+                               draw_state, g_free);
+        g_signal_connect(sub_win, "draw", G_CALLBACK(window_draw_cb),
+                         draw_state);
         g_signal_connect(sub_win, "size-allocate",
-                         G_CALLBACK(on_window_size_allocate), nullptr);
+                         G_CALLBACK(on_sub_window_size_allocate), draw_state);
+        g_signal_connect(sub_win, "window-state-event",
+                         G_CALLBACK(on_sub_window_state_invalidate),
+                         draw_state);
+        g_signal_connect(sub_win, "notify::is-active",
+                         G_CALLBACK(on_sub_window_active_invalidate),
+                         draw_state);
+        g_signal_connect(sub_win, "style-updated",
+                         G_CALLBACK(on_sub_window_style_invalidate),
+                         draw_state);
         g_signal_connect(sub_win, "notify::is-active",
                          G_CALLBACK(on_window_active_changed), channel);
         g_signal_connect(sub_win, "window-state-event",
@@ -449,6 +486,12 @@ static void window_method_call_handler(FlMethodChannel *channel,
 static void apply_window_shadow_margin(GtkWindow *window, gint margin) {
   if (window == nullptr)
     return;
+  // Windows styled with `libadwaitter-csd` let GTK3 manage native decoration
+  // shadow extents automatically (avoiding 60 Hz Wayland geometry loops).
+  GtkStyleContext *ctx = gtk_widget_get_style_context(GTK_WIDGET(window));
+  if (ctx != nullptr && gtk_style_context_has_class(ctx, "libadwaitter-csd")) {
+    return;
+  }
   g_object_set_data(G_OBJECT(window), "libadwaitter-shadow-margin",
                     GINT_TO_POINTER(margin));
   GdkWindow *gdk_win = gtk_widget_get_window(GTK_WIDGET(window));
@@ -457,23 +500,77 @@ static void apply_window_shadow_margin(GtkWindow *window, gint margin) {
   }
 }
 
-static void on_window_size_allocate(GtkWidget *widget,
-                                    GtkAllocation *allocation,
-                                    gpointer user_data) {
-  gint margin = GPOINTER_TO_INT(
-      g_object_get_data(G_OBJECT(widget), "libadwaitter-shadow-margin"));
-  if (margin > 0) {
-    apply_window_shadow_margin(GTK_WINDOW(widget), margin);
+static void invalidate_sub_window_decoration(SubWindowDrawState *state) {
+  if (state != nullptr) {
+    state->full_draws_remaining = 2;
+  }
+}
+
+static gboolean on_sub_window_state_invalidate(GtkWidget *widget,
+                                               GdkEventWindowState *event,
+                                               gpointer user_data) {
+  invalidate_sub_window_decoration(
+      static_cast<SubWindowDrawState *>(user_data));
+  return FALSE;
+}
+
+static void on_sub_window_active_invalidate(GObject *object, GParamSpec *pspec,
+                                            gpointer user_data) {
+  invalidate_sub_window_decoration(
+      static_cast<SubWindowDrawState *>(user_data));
+}
+
+static void on_sub_window_style_invalidate(GtkWidget *widget,
+                                           gpointer user_data) {
+  invalidate_sub_window_decoration(
+      static_cast<SubWindowDrawState *>(user_data));
+}
+
+static void on_sub_window_size_allocate(GtkWidget *widget,
+                                        GtkAllocation *allocation,
+                                        gpointer user_data) {
+  auto *state = static_cast<SubWindowDrawState *>(user_data);
+  if (state != nullptr && (allocation->width != state->last_width ||
+                           allocation->height != state->last_height)) {
+    state->last_width = allocation->width;
+    state->last_height = allocation->height;
+    state->full_draws_remaining = 2;
   }
 }
 
 // Cairo draw callback ensuring true alpha transparency (preventing opaque
-// corner artifacts)
+// corner artifacts) while skipping per-frame CPU CSD box-shadow re-blurring on
+// 60 FPS Flutter frame commits.
 static gboolean window_draw_cb(GtkWidget *widget, cairo_t *cr,
                                gpointer user_data) {
-  cairo_set_source_rgba(cr, 0.0, 0.0, 0.0, 0.0);
+  auto *state = static_cast<SubWindowDrawState *>(user_data);
+  if (state != nullptr && state->full_draws_remaining <= 0 &&
+      state->view != nullptr && gtk_widget_get_mapped(state->view)) {
+    gint vx = 0, vy = 0;
+    if (gtk_widget_translate_coordinates(state->view, widget, 0, 0, &vx, &vy)) {
+      GtkAllocation view_alloc;
+      gtk_widget_get_allocation(state->view, &view_alloc);
+      double x1 = 0, y1 = 0, x2 = 0, y2 = 0;
+      cairo_clip_extents(cr, &x1, &y1, &x2, &y2);
+      if (x1 >= vx && y1 >= vy && x2 <= vx + view_alloc.width &&
+          y2 <= vy + view_alloc.height) {
+        GtkWidget *child = gtk_bin_get_child(GTK_BIN(widget));
+        if (child != nullptr) {
+          gtk_container_propagate_draw(GTK_CONTAINER(widget), child, cr);
+        }
+        return TRUE;
+      }
+    }
+  }
+
+  if (state != nullptr && state->full_draws_remaining > 0) {
+    state->full_draws_remaining--;
+  }
+
+  cairo_save(cr);
   cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
   cairo_paint(cr);
+  cairo_restore(cr);
   return FALSE;
 }
 

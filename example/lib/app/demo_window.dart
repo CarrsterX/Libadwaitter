@@ -56,7 +56,8 @@ class AdwaitaDemoWindow extends StatefulWidget {
 }
 
 class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
-  DemoPage _selectedPage = DemoPage.welcome;
+  final ValueNotifier<DemoPage> _selectedPage =
+      ValueNotifier<DemoPage>(DemoPage.welcome);
   String _searchFilter = '';
   bool _searchBarVisible = false;
   final TextEditingController _searchController = TextEditingController();
@@ -117,6 +118,7 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
 
   @override
   void dispose() {
+    _selectedPage.dispose();
     _searchFocusNode.removeListener(_handleSearchFocusChange);
     _searchFocusNode.dispose();
     _searchController.dispose();
@@ -472,8 +474,12 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
               duration: AdwCurves.normalDuration,
               curve: AdwCurves.standard,
               opacity: _searchBarVisible ? 1.0 : 0.0,
-              child: IgnorePointer(
-                ignoring: !_searchBarVisible,
+              child: TickerMode(
+                enabled: _searchBarVisible,
+                child: ExcludeFocus(
+                  excluding: !_searchBarVisible,
+                  child: IgnorePointer(
+                    ignoring: !_searchBarVisible,
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
                   child: TextFieldTapRegion(
@@ -589,6 +595,8 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
               ),
             ),
           ),
+        ),
+        ),
         ),
       ],
     );
@@ -962,7 +970,7 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
     return Builder(
       builder: (itemContext) {
         void handleSelect() {
-          setState(() => _selectedPage = page);
+          _selectedPage.value = page;
           AdwNavigationSplitViewScope.maybeOf(itemContext)?.showContentPage();
         }
 
@@ -977,11 +985,19 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
           );
         }
 
-        return AdwSidebarItem(
-          icon: iconWidget ?? (icon != null ? Icon(icon) : null),
-          title: Text(title),
-          isSelected: _selectedPage == page,
-          onTap: handleSelect,
+        final Widget? resolvedIcon =
+            iconWidget ?? (icon != null ? Icon(icon) : null);
+        final Widget titleWidget = Text(title);
+        return ValueListenableBuilder<DemoPage>(
+          valueListenable: _selectedPage,
+          builder: (context, selected, _) {
+            return AdwSidebarItem(
+              icon: resolvedIcon,
+              title: titleWidget,
+              isSelected: selected == page,
+              onTap: handleSelect,
+            );
+          },
         );
       },
     );
@@ -1040,35 +1056,40 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
   }
 
   Widget _buildContent() {
-    if (_selectedPage == DemoPage.bottomSheet) {
-      return const BottomSheetPage();
-    }
+    return ValueListenableBuilder<DemoPage>(
+      valueListenable: _selectedPage,
+      builder: (context, selectedPage, _) {
+        if (selectedPage == DemoPage.bottomSheet) {
+          return const BottomSheetPage();
+        }
 
-    return AdwToolbarView(
-      bottomSafeArea: !_isScrollablePage(_selectedPage),
-      topBar: Builder(
-        builder: (contentContext) {
-          final isCollapsed =
-              AdwNavigationSplitViewScope.maybeOf(contentContext)
-                      ?.isCollapsed ??
-                  false;
-          return AdwHeaderBar(
-            isFlat: true,
-            showWindowControls: true,
-            showStartWindowControls: isCollapsed,
-            showEndWindowControls: true,
-          );
-        },
-      ),
-      content: KeyedSubtree(
-        key: ValueKey(_selectedPage),
-        child: _buildPageBody(),
-      ),
+        return AdwToolbarView(
+          bottomSafeArea: !_isScrollablePage(selectedPage),
+          topBar: Builder(
+            builder: (contentContext) {
+              final isCollapsed =
+                  AdwNavigationSplitViewScope.maybeOf(contentContext)
+                          ?.isCollapsed ??
+                      false;
+              return AdwHeaderBar(
+                isFlat: true,
+                showWindowControls: true,
+                showStartWindowControls: isCollapsed,
+                showEndWindowControls: true,
+              );
+            },
+          ),
+          content: KeyedSubtree(
+            key: ValueKey(selectedPage),
+            child: _buildPageBody(selectedPage),
+          ),
+        );
+      },
     );
   }
 
-  Widget _buildPageBody() {
-    return switch (_selectedPage) {
+  Widget _buildPageBody(DemoPage selectedPage) {
+    return switch (selectedPage) {
       DemoPage.welcome => const WelcomePage(),
       DemoPage.navigationView => const NavigationViewPage(),
       DemoPage.splitViews => const SplitViewsPage(),

@@ -11,34 +11,91 @@ struct _MyApplication {
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
 
-static void apply_window_shadow_margin(GtkWindow *window, gint margin) {
-  if (window == nullptr)
-    return;
-  GdkWindow *gdk_win = gtk_widget_get_window(GTK_WIDGET(window));
-  if (gdk_win == nullptr)
-    return;
-  gint w = gtk_widget_get_allocated_width(GTK_WIDGET(window));
-  gint h = gtk_widget_get_allocated_height(GTK_WIDGET(window));
-  if (w > margin * 2 && h > margin * 2) {
-    gdk_window_set_shadow_width(gdk_win, margin, margin, margin, margin);
+struct WindowDrawState {
+  GtkWidget *view;
+  GtkWidget *root_overlay;
+  gint last_width;
+  gint last_height;
+  gint full_draws_remaining;
+};
+
+static void invalidate_window_decoration(WindowDrawState *state) {
+  if (state != nullptr) {
+    state->full_draws_remaining = 2;
   }
+}
+
+static gboolean on_window_state_event(GtkWidget *widget,
+                                      GdkEventWindowState *event,
+                                      gpointer user_data) {
+  invalidate_window_decoration(static_cast<WindowDrawState *>(user_data));
+  return FALSE;
+}
+
+static void on_window_active_changed(GObject *object, GParamSpec *pspec,
+                                     gpointer user_data) {
+  invalidate_window_decoration(static_cast<WindowDrawState *>(user_data));
+}
+
+static void on_window_style_updated(GtkWidget *widget, gpointer user_data) {
+  invalidate_window_decoration(static_cast<WindowDrawState *>(user_data));
 }
 
 static void on_window_size_allocate(GtkWidget *widget,
                                     GtkAllocation *allocation,
                                     gpointer user_data) {
-  gint margin = GPOINTER_TO_INT(
-      g_object_get_data(G_OBJECT(widget), "libadwaitter-shadow-margin"));
-  if (margin >= 0) {
-    apply_window_shadow_margin(GTK_WINDOW(widget), margin);
+  auto *state = static_cast<WindowDrawState *>(user_data);
+  if (state != nullptr && (allocation->width != state->last_width ||
+                           allocation->height != state->last_height)) {
+    state->last_width = allocation->width;
+    state->last_height = allocation->height;
+    state->full_draws_remaining = 2;
   }
 }
 
 static gboolean window_draw_cb(GtkWidget *widget, cairo_t *cr,
                                gpointer user_data) {
+  auto *state = static_cast<WindowDrawState *>(user_data);
+
+  // Fast path for 60 FPS Flutter frame commits: when the dirty region lies
+  // strictly inside FlView's bounds and the CSD decoration shadow has already
+  // been rendered, skip re-clearing the Cairo backing store and skip GTK3's
+  // per-frame CPU Gaussian blur of `decoration { box-shadow }`.
+  if (state != nullptr && state->full_draws_remaining <= 0 &&
+      state->view != nullptr && gtk_widget_get_mapped(state->view)) {
+    gboolean has_extra_overlays = FALSE;
+    if (state->root_overlay != nullptr) {
+      GList *children =
+          gtk_container_get_children(GTK_CONTAINER(state->root_overlay));
+      has_extra_overlays = (children != nullptr && children->next != nullptr);
+      g_list_free(children);
+    }
+    if (!has_extra_overlays) {
+      gint vx = 0, vy = 0;
+      if (gtk_widget_translate_coordinates(state->view, widget, 0, 0, &vx,
+                                           &vy)) {
+        GtkAllocation view_alloc;
+        gtk_widget_get_allocation(state->view, &view_alloc);
+        double x1 = 0, y1 = 0, x2 = 0, y2 = 0;
+        cairo_clip_extents(cr, &x1, &y1, &x2, &y2);
+        if (x1 >= vx && y1 >= vy && x2 <= vx + view_alloc.width &&
+            y2 <= vy + view_alloc.height) {
+          GtkWidget *child = gtk_bin_get_child(GTK_BIN(widget));
+          if (child != nullptr) {
+            gtk_container_propagate_draw(GTK_CONTAINER(widget), child, cr);
+          }
+          return TRUE;
+        }
+      }
+    }
+  }
+
+  if (state != nullptr && state->full_draws_remaining > 0) {
+    state->full_draws_remaining--;
+  }
+
   cairo_save(cr);
-  cairo_set_source_rgba(cr, 0.0, 0.0, 0.0, 0.0);
-  cairo_set_operator(cr, CAIRO_OPERATOR_SOURCE);
+  cairo_set_operator(cr, CAIRO_OPERATOR_CLEAR);
   cairo_paint(cr);
   cairo_restore(cr);
   return FALSE;
@@ -47,11 +104,6 @@ static gboolean window_draw_cb(GtkWidget *widget, cairo_t *cr,
 static void first_frame_cb(MyApplication *self, FlView *view) {
   GtkWidget *toplevel = gtk_widget_get_toplevel(GTK_WIDGET(view));
   gtk_widget_show(toplevel);
-  if (GTK_IS_WINDOW(toplevel)) {
-    gint margin = GPOINTER_TO_INT(
-        g_object_get_data(G_OBJECT(toplevel), "libadwaitter-shadow-margin"));
-    apply_window_shadow_margin(GTK_WINDOW(toplevel), margin);
-  }
 }
 
 // Implements GApplication::activate.
@@ -66,19 +118,14 @@ static void my_application_activate(GApplication *application) {
 
   GtkWindow *window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
-  // Account for 24px CSD shadow margin on each side so the visible window
-  // starts at 1000x720 (exact adwaita-1-demo default-width/default-height)
-  // identically in both debug and release builds.
-  constexpr gint kInitialShadowMargin = 24;
-  g_object_set_data(G_OBJECT(window), "libadwaitter-shadow-margin",
-                    GINT_TO_POINTER(kInitialShadowMargin));
-  gtk_window_set_default_size(window, 1000 + kInitialShadowMargin * 2,
-                              720 + kInitialShadowMargin * 2);
+  // Match adwaita-1-demo default-width/default-height (1000x720) and Libadwaita
+  // minimum window dimensions (360x294). GTK3's native CSD decoration margin
+  // automatically handles the outer shadow extents on Wayland and X11.
+  gtk_window_set_default_size(window, 1000, 720);
 
-  // Enforce Libadwaita's standard minimum window dimensions (360x294)
   GdkGeometry min_geometry = {};
-  min_geometry.min_width = 360 + kInitialShadowMargin * 2;
-  min_geometry.min_height = 294 + kInitialShadowMargin * 2;
+  min_geometry.min_width = 360;
+  min_geometry.min_height = 294;
   gtk_window_set_geometry_hints(window, nullptr, &min_geometry,
                                 GDK_HINT_MIN_SIZE);
 
@@ -90,30 +137,82 @@ static void my_application_activate(GApplication *application) {
     gtk_widget_set_visual(GTK_WIDGET(window), visual);
   }
 
-  // Hook draw signal to clear the Cairo surface to transparent black
-  g_signal_connect(window, "draw", G_CALLBACK(window_draw_cb), nullptr);
+  // Track CSD decoration draw state so 60 FPS Flutter frame commits don't
+  // re-run Cairo clearing + CPU box-shadow Gaussian blur on every frame.
+  auto *draw_state = g_new0(WindowDrawState, 1);
+  draw_state->full_draws_remaining = 2;
+  g_object_set_data_full(G_OBJECT(window), "libadwaitter-draw-state",
+                         draw_state, g_free);
+  g_signal_connect(window, "draw", G_CALLBACK(window_draw_cb), draw_state);
   g_signal_connect(window, "size-allocate", G_CALLBACK(on_window_size_allocate),
-                   nullptr);
+                   draw_state);
+  g_signal_connect(window, "window-state-event",
+                   G_CALLBACK(on_window_state_event), draw_state);
+  g_signal_connect(window, "notify::is-active",
+                   G_CALLBACK(on_window_active_changed), draw_state);
+  g_signal_connect(window, "style-updated", G_CALLBACK(on_window_style_updated),
+                   draw_state);
 
-  // Apply transparent GTK CSS rule preventing opaque background drawing
+  // Use native GTK3 CSD decoration extents (margin + box-shadow) so GtkWindow
+  // natively sets xdg_surface.set_window_geometry without fighting
+  // gdk_window_set_shadow_width (0% idle CPU on Wayland and proper snapping,
+  // tiling, and GNOME Shell extension alignment).
+  GtkStyleContext *win_ctx = gtk_widget_get_style_context(GTK_WIDGET(window));
+  gtk_style_context_add_class(win_ctx, "libadwaitter-csd");
+
   GtkCssProvider *css_provider = gtk_css_provider_new();
   gtk_css_provider_load_from_data(
       css_provider,
-      "window, .background, decoration { background-color: transparent "
-      "!important; background: transparent !important; border: none "
-      "!important; outline: none !important; box-shadow: none !important; }",
+      "window.libadwaitter-csd,"
+      "window.libadwaitter-csd.background {"
+      "  background-color: transparent;"
+      "  background: none;"
+      "  border: none;"
+      "  outline: none;"
+      "  box-shadow: none;"
+      "}"
+      "window.libadwaitter-csd .libadwaitter-empty-titlebar {"
+      "  min-height: 0;"
+      "  min-width: 0;"
+      "  padding: 0;"
+      "  margin: 0;"
+      "  border: none;"
+      "  background: none;"
+      "  box-shadow: none;"
+      "}"
+      "window.libadwaitter-csd decoration {"
+      "  border-radius: 15px;"
+      "  background-color: transparent;"
+      "  border: none;"
+      "  outline: none;"
+      "  box-shadow: 0 2px 8px 1px rgba(0, 0, 0, 0.34);"
+      "  margin: 24px;"
+      "}"
+      "window.libadwaitter-csd.backdrop decoration {"
+      "  box-shadow: 0 1px 5px 0 rgba(0, 0, 0, 0.18);"
+      "}"
+      "window.libadwaitter-csd.maximized decoration,"
+      "window.libadwaitter-csd.tiled decoration,"
+      "window.libadwaitter-csd.fullscreen decoration {"
+      "  border-radius: 0;"
+      "  box-shadow: none;"
+      "  margin: 0;"
+      "}",
       -1, nullptr);
   gtk_style_context_add_provider_for_screen(screen,
                                             GTK_STYLE_PROVIDER(css_provider),
                                             GTK_STYLE_PROVIDER_PRIORITY_USER);
+  g_object_unref(css_provider);
 
-  // Disable server-side decorations (SSD) to enable in-app client-side
-  // decorations (CSD). Setting a 0x0 empty titlebar forces KWin (KDE
-  // Wayland/X11) to honor CSD instead of drawing server-side window frames.
+  // Enable native GTK3 CSD with a 0px titlebar so Flutter draws AdwHeaderBar
+  // while GTK3 manages native shadow extents and Wayland/KWin CSD negotiation.
   GtkWidget *empty_titlebar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
   gtk_widget_set_size_request(empty_titlebar, 0, 0);
+  gtk_style_context_add_class(
+      gtk_widget_get_style_context(empty_titlebar),
+      "libadwaitter-empty-titlebar");
   gtk_window_set_titlebar(window, empty_titlebar);
-  gtk_window_set_decorated(window, FALSE);
+  gtk_window_set_decorated(window, TRUE);
 
   gtk_window_set_title(window, "Adwaitter Demo");
 
@@ -142,6 +241,8 @@ static void my_application_activate(GApplication *application) {
   gtk_container_add(GTK_CONTAINER(window), root_overlay);
   g_object_set_data(G_OBJECT(window), "libadwaitter-root-overlay",
                     root_overlay);
+  draw_state->view = GTK_WIDGET(view);
+  draw_state->root_overlay = root_overlay;
 
   // Show the window when Flutter renders.
   g_signal_connect_swapped(view, "first-frame", G_CALLBACK(first_frame_cb),
