@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:libadwaitter/libadwaitter.dart';
@@ -27,5 +29,392 @@ void main() {
 
     expect(find.text('Libadwaitter Smoke Test'), findsOneWidget);
     expect(find.text('Draggable File'), findsOneWidget);
+  });
+
+  testWidgets(
+      'AdwPortal routes system notifications and events on Windows',
+      (WidgetTester tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    const testChannel = MethodChannel('libadwaitter/portal_windows_test');
+    AdwPortal.setChannelForTesting(testChannel);
+
+    final recorded = <MethodCall>[];
+    bool permissionGranted = true;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(testChannel, (MethodCall call) async {
+      recorded.add(call);
+      switch (call.method) {
+        case 'requestNotificationPermission':
+          return <String, Object?>{
+            'status': permissionGranted ? 'granted' : 'denied',
+            'value': permissionGranted,
+            if (!permissionGranted)
+              'errorMessage': 'Notifications are disabled in Windows Settings.',
+          };
+        case 'sendNotification':
+        case 'withdrawNotification':
+          return <String, Object?>{'status': 'granted'};
+        default:
+          return null;
+      }
+    });
+
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(testChannel, null);
+      AdwPortal.resetChannelForTesting();
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    final events = <AdwNotificationEvent>[];
+    final sub = AdwPortal.notificationEvents.listen(events.add);
+    addTearDown(sub.cancel);
+
+    final permGranted = await AdwPortal.requestNotificationPermission();
+    expect(permGranted.isGranted, isTrue);
+    expect(permGranted.value, isTrue);
+
+    permissionGranted = false;
+    final permDenied = await AdwPortal.requestNotificationPermission();
+    expect(permDenied.isDenied, isTrue);
+    expect(permDenied.value, isFalse);
+
+    final sent = await AdwPortal.sendNotification(
+      id: 'win-notif-1',
+      title: 'Hello Windows',
+      body: 'Body text',
+      iconName: 'assets/icons/libadwaitter-symbolic.png',
+      priority: AdwNotificationPriority.high,
+      payload: 'demo-payload',
+      actions: const [
+        AdwNotificationAction(id: 'open', label: 'Open'),
+      ],
+    );
+    expect(sent.isGranted, isTrue);
+
+    final sendArgs = recorded.last.arguments as Map<Object?, Object?>;
+    expect(sendArgs['id'], 'win-notif-1');
+    expect(sendArgs['title'], 'Hello Windows');
+    expect(sendArgs['body'], 'Body text');
+    expect(sendArgs['iconName'], 'assets/icons/libadwaitter-symbolic.png');
+    expect(sendArgs['priority'], 'high');
+    expect(sendArgs['payload'], 'demo-payload');
+    expect(sendArgs['actions'], [
+      <String, String>{'id': 'open', 'label': 'Open'},
+    ]);
+
+    final withdrawn = await AdwPortal.withdrawNotification('win-notif-1');
+    expect(withdrawn.isGranted, isTrue);
+    expect(recorded.last.method, 'withdrawNotification');
+    expect((recorded.last.arguments as Map<Object?, Object?>)['id'],
+        'win-notif-1');
+
+    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+      testChannel.name,
+      const StandardMethodCodec().encodeMethodCall(
+        const MethodCall('onNotificationAction', <String, Object?>{
+          'id': 'win-notif-1',
+          'actionId': '',
+          'payload': 'demo-payload',
+        }),
+      ),
+      (_) {},
+    );
+    await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+      testChannel.name,
+      const StandardMethodCodec().encodeMethodCall(
+        const MethodCall('onNotificationAction', <String, Object?>{
+          'id': 'win-notif-1',
+          'actionId': 'open',
+          'payload': 'demo-payload',
+        }),
+      ),
+      (_) {},
+    );
+    await tester.pump();
+
+    expect(events, hasLength(2));
+    expect(events[0].notificationId, 'win-notif-1');
+    expect(events[0].isDefaultAction, isTrue);
+    expect(events[0].payload, 'demo-payload');
+    expect(events[1].notificationId, 'win-notif-1');
+    expect(events[1].isDefaultAction, isFalse);
+    expect(events[1].actionId, 'open');
+  });
+
+  testWidgets(
+      'AdwMediaSession publishes state and receives SMTC commands on Windows',
+      (WidgetTester tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    const testChannel = MethodChannel('libadwaitter/media_windows_test');
+    AdwMediaSession.setChannelForTesting(testChannel);
+
+    final calls = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(testChannel, (MethodCall call) async {
+      calls.add(call);
+      return null;
+    });
+
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(testChannel, null);
+      AdwMediaSession.resetChannelForTesting();
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    final received = <AdwMediaCommand>[];
+    final sub = AdwMediaSession.commands.listen(received.add);
+    addTearDown(sub.cancel);
+
+    await AdwMediaSession.setMetadata(
+      const AdwMediaMetadata(
+        title: 'Aurora Borealis',
+        artist: 'GNOME Soundscape',
+        album: 'Adwaita Sessions',
+        duration: Duration(minutes: 3, seconds: 42),
+      ),
+    );
+    await AdwMediaSession.setPlaybackState(
+      status: AdwPlaybackStatus.playing,
+      position: const Duration(seconds: 42),
+      loopMode: AdwLoopMode.playlist,
+      shuffle: true,
+    );
+    await AdwMediaSession.setPosition(const Duration(seconds: 90));
+    await AdwMediaSession.dispose();
+
+    expect(
+      calls.map((c) => c.method).toList(),
+      <String>['setMetadata', 'setPlaybackState', 'setPosition', 'dispose'],
+    );
+    final metaArgs = calls[0].arguments as Map<Object?, Object?>;
+    expect(metaArgs['title'], 'Aurora Borealis');
+    expect(metaArgs['artist'], 'GNOME Soundscape');
+    expect(metaArgs['album'], 'Adwaita Sessions');
+    expect(metaArgs['durationUs'], const Duration(minutes: 3, seconds: 42).inMicroseconds);
+
+    final stateArgs = calls[1].arguments as Map<Object?, Object?>;
+    expect(stateArgs['status'], 'playing');
+    expect(stateArgs['loopMode'], 'playlist');
+    expect(stateArgs['shuffle'], isTrue);
+
+    for (final payload in const [
+      <String, Object?>{'command': 'play'},
+      <String, Object?>{'command': 'next'},
+      <String, Object?>{'command': 'setPosition', 'positionUs': 15000000},
+      <String, Object?>{'command': 'setLoopMode', 'loopMode': 'track'},
+      <String, Object?>{'command': 'setShuffle', 'shuffle': false},
+    ]) {
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        testChannel.name,
+        const StandardMethodCodec().encodeMethodCall(
+          MethodCall('onMediaCommand', payload),
+        ),
+        (_) {},
+      );
+    }
+    await tester.pump();
+
+    expect(received, hasLength(5));
+    expect(received[0].type, AdwMediaCommandType.play);
+    expect(received[1].type, AdwMediaCommandType.next);
+    expect(received[2].type, AdwMediaCommandType.setPosition);
+    expect(received[2].position, const Duration(seconds: 15));
+    expect(received[3].type, AdwMediaCommandType.setLoopMode);
+    expect(received[3].loopMode, AdwLoopMode.track);
+    expect(received[4].type, AdwMediaCommandType.setShuffle);
+    expect(received[4].shuffle, isFalse);
+  });
+
+  testWidgets(
+      'AdwDragAndDrop, AdwPortal.share, and AdwPortal.pickEmoji work on Windows',
+      (WidgetTester tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    const dndChannel = MethodChannel('libadwaitter/dnd_windows_test');
+    const portalChannel = MethodChannel('libadwaitter/portal_dnd_windows_test');
+    AdwDragAndDrop.setChannelForTesting(dndChannel);
+    AdwPortal.setChannelForTesting(portalChannel);
+
+    final dndCalls = <MethodCall>[];
+    final portalCalls = <MethodCall>[];
+
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(dndChannel, (MethodCall call) async {
+      dndCalls.add(call);
+      if (call.method == 'startDrag') {
+        return true;
+      }
+      return null;
+    });
+
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(portalChannel, (MethodCall call) async {
+      portalCalls.add(call);
+      switch (call.method) {
+        case 'share':
+          return <String, Object?>{'status': 'granted'};
+        case 'pickEmoji':
+          return <String, Object?>{'status': 'granted', 'value': '🪟'};
+        default:
+          return null;
+      }
+    });
+
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(dndChannel, null);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(portalChannel, null);
+      AdwDragAndDrop.resetChannelForTesting();
+      AdwPortal.resetChannelForTesting();
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    final dropEvents = <AdwDropEvent>[];
+    final sub = AdwDragAndDrop.events.listen(dropEvents.add);
+    addTearDown(sub.cancel);
+
+    final started = await AdwDragAndDrop.startDrag(
+      files: const [r'C:\Users\demo\example.txt'],
+      text: 'Hello Windows!',
+      position: const Offset(120, 240),
+    );
+    expect(started, isTrue);
+    expect(dndCalls, hasLength(1));
+    expect(dndCalls.first.method, 'startDrag');
+    final startArgs = dndCalls.first.arguments as Map<Object?, Object?>;
+    expect(startArgs['files'], const [r'C:\Users\demo\example.txt']);
+    expect(startArgs['text'], 'Hello Windows!');
+
+    for (final ev in const [
+      <String, Object?>{'type': 'enter', 'x': 50.0, 'y': 60.0},
+      <String, Object?>{
+        'type': 'drop',
+        'x': 55.0,
+        'y': 65.0,
+        'files': [r'C:\Temp\dropped.txt'],
+      },
+    ]) {
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        dndChannel.name,
+        const StandardMethodCodec().encodeMethodCall(
+          MethodCall('onDropEvent', ev),
+        ),
+        (_) {},
+      );
+    }
+    await tester.pump();
+
+    expect(dropEvents, hasLength(2));
+    expect(dropEvents[0].type, AdwDropEventType.enter);
+    expect(dropEvents[1].type, AdwDropEventType.drop);
+    expect(dropEvents[1].files, const [r'C:\Temp\dropped.txt']);
+
+    final shareRes = await AdwPortal.share(
+      title: 'Share Windows',
+      subject: 'Subject',
+      text: 'Shared text',
+      filePaths: const [r'C:\Temp\dropped.txt'],
+    );
+    expect(shareRes.isGranted, isTrue);
+
+    final emojiRes = await AdwPortal.pickEmoji(x: 100, y: 200);
+    expect(emojiRes.isGranted, isTrue);
+    expect(emojiRes.value, '🪟');
+    expect(portalCalls.map((c) => c.method).toList(), ['share', 'pickEmoji']);
+  });
+
+  testWidgets(
+      'AdwPortal routes admin authorization, runElevated, and runCommand on Windows',
+      (WidgetTester tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    const portalChannel = MethodChannel('libadwaitter/portal_admin_windows');
+    AdwPortal.setChannelForTesting(portalChannel);
+
+    final calls = <MethodCall>[];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(portalChannel, (MethodCall call) async {
+      calls.add(call);
+      switch (call.method) {
+        case 'requestAdminAuthorization':
+          final args = call.arguments as Map<Object?, Object?>;
+          final interactive = args['allowUserInteraction'] == true;
+          return <String, Object?>{
+            'status': interactive ? 'granted' : 'denied',
+            'value': interactive,
+          };
+        case 'runElevated':
+          return <String, Object?>{
+            'status': 'granted',
+            'value': <String, Object?>{
+              'exitCode': 0,
+              'stdout': 'Elevated OK\n',
+              'stderr': '',
+            },
+          };
+        case 'runCommand':
+          return <String, Object?>{
+            'status': 'granted',
+            'value': <String, Object?>{
+              'exitCode': 0,
+              'stdout': 'Normal OK\n',
+              'stderr': '',
+            },
+          };
+        default:
+          return null;
+      }
+    });
+
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(portalChannel, null);
+      AdwPortal.resetChannelForTesting();
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    final silentCheck = await AdwPortal.requestAdminAuthorization(
+      allowUserInteraction: false,
+    );
+    expect(silentCheck.isDenied, isTrue);
+    expect(silentCheck.value, isFalse);
+
+    final interactiveCheck = await AdwPortal.requestAdminAuthorization();
+    expect(interactiveCheck.isGranted, isTrue);
+    expect(interactiveCheck.value, isTrue);
+
+    final elevatedRes = await AdwPortal.runElevated(
+      'whoami',
+      arguments: const ['/priv'],
+    );
+    expect(elevatedRes.isGranted, isTrue);
+    expect(elevatedRes.value?.isSuccess, isTrue);
+    expect(elevatedRes.value?.stdout, 'Elevated OK\n');
+
+    final cmdRes = await AdwPortal.runCommand(
+      'cmd',
+      arguments: const ['/c', 'ver'],
+      workingDirectory: r'C:\Temp',
+      detached: false,
+    );
+    expect(cmdRes.isGranted, isTrue);
+    expect(cmdRes.value?.exitCode, 0);
+    expect(cmdRes.value?.stdout, 'Normal OK\n');
+
+    expect(
+      calls.map((c) => c.method).toList(),
+      [
+        'requestAdminAuthorization',
+        'requestAdminAuthorization',
+        'runElevated',
+        'runCommand',
+      ],
+    );
+    final cmdArgs = calls.last.arguments as Map<Object?, Object?>;
+    expect(cmdArgs['executable'], 'cmd');
+    expect(cmdArgs['arguments'], const ['/c', 'ver']);
+    expect(cmdArgs['workingDirectory'], r'C:\Temp');
+    expect(cmdArgs['detached'], isFalse);
   });
 }

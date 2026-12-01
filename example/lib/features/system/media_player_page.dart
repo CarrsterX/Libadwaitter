@@ -244,7 +244,7 @@ class _MediaPlayerPageState extends State<MediaPlayerPage> {
           icon: Icon(AdwIcons.audio_x_generic_symbolic, size: 128),
           title: Text('Media Player'),
           description: Text(
-            'Publishes playback metadata and receives system controls via MPRIS2 on Linux (GNOME Shell / media keys) and MediaSession on Android.',
+            'Publishes playback metadata and receives system controls via MPRIS2 on Linux, SystemMediaTransportControls on Windows, and MediaSession on Android.',
           ),
         ),
         const SizedBox(height: 16),

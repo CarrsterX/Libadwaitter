@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
@@ -60,7 +61,7 @@ class _DemoColorsDialogState extends State<_DemoColorsDialog> {
     return AdwDialog(
       title: 'Colors',
       contentWidth: 480,
-      contentHeight: 520,
+      contentHeight: kIsWeb ? 440 : 520,
       child: AdwToolbarView(
         topBar: const AdwHeaderBar(
           isFlat: true,
@@ -109,42 +110,45 @@ class _DemoColorsDialogState extends State<_DemoColorsDialog> {
             AdwPreferencesGroup(
               title: const Text('Accent Color'),
               description: const Text(
-                'Choose a highlight color or use the adaptive system color from GNOME or Android.',
+                kIsWeb
+                    ? 'Choose a highlight color for the application.'
+                    : 'Choose a highlight color or use the adaptive system accent color.',
               ),
               children: [
-                AdwActionRow(
-                  title: const Text('Adaptive System Color'),
-                  subtitle: const Text(
-                    'Automatically follows GNOME or Android system accent',
+                if (!kIsWeb)
+                  AdwActionRow(
+                    title: const Text('Adaptive System Color'),
+                    subtitle: const Text(
+                      'Automatically follows your system accent color',
+                    ),
+                    onPressed: () => _selectAccent(null),
+                    trailing: _accent == null
+                        ? Container(
+                            width: 20,
+                            height: 20,
+                            decoration: BoxDecoration(
+                              color: accentColor,
+                              shape: BoxShape.circle,
+                            ),
+                            child: const CustomPaint(
+                              painter: _CheckPainter(
+                                color: Color(0xFFFFFFFF),
+                                strokeWidth: 2.0,
+                              ),
+                            ),
+                          )
+                        : Container(
+                            width: 20,
+                            height: 20,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: theme.colors.borderColor,
+                                width: 1.5,
+                              ),
+                            ),
+                          ),
                   ),
-                  onPressed: () => _selectAccent(null),
-                  trailing: _accent == null
-                      ? Container(
-                          width: 20,
-                          height: 20,
-                          decoration: BoxDecoration(
-                            color: accentColor,
-                            shape: BoxShape.circle,
-                          ),
-                          child: const CustomPaint(
-                            painter: _CheckPainter(
-                              color: Color(0xFFFFFFFF),
-                              strokeWidth: 2.0,
-                            ),
-                          ),
-                        )
-                      : Container(
-                          width: 20,
-                          height: 20,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: theme.colors.borderColor,
-                              width: 1.5,
-                            ),
-                          ),
-                        ),
-                ),
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 16,
@@ -158,7 +162,9 @@ class _DemoColorsDialogState extends State<_DemoColorsDialog> {
                       for (final accent in AdwAccentColor.values)
                         _AccentSwatch(
                           accent: accent,
-                          selected: _accent == accent,
+                          selected: kIsWeb
+                              ? (_accent ?? AdwAccentColor.blue) == accent
+                              : _accent == accent,
                           onTap: () => _selectAccent(accent),
                         ),
                     ],

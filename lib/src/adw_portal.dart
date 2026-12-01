@@ -220,8 +220,8 @@ class AdwPortal {
 
   /// Stream of system notification clicks and action button activations.
   ///
-  /// Works on Linux (`GNotification` / `org.freedesktop.portal.Notification`)
-  /// and Android (`NotificationManager`).
+  /// Works on Linux (`GNotification` / `org.freedesktop.portal.Notification`),
+  /// Windows (`ToastNotificationManager`), and Android (`NotificationManager`).
   static Stream<AdwNotificationEvent> get notificationEvents {
     _ensureHandlerRegistered();
     return _notificationController.stream;
@@ -274,6 +274,9 @@ class AdwPortal {
 
   static bool get _isAndroid =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+
+  static bool get _isWindows =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
 
   /// Inspects whether the app is running natively on Linux, inside Flatpak,
   /// or inside Snap, and whether Wayland is active.
@@ -353,6 +356,8 @@ class AdwPortal {
   ///   with `ACTION_SEND` / `ACTION_SEND_MULTIPLE`).
   /// - **Linux:** Opens the native "Open With..." chooser for files via
   ///   `org.freedesktop.portal.OpenURI` (or copies plain text to the clipboard).
+  /// - **Windows:** Opens the native Windows Share UI
+  ///   (`DataTransferManager`, with clipboard / shell open fallback).
   /// - **Web:** Uses `navigator.share` with clipboard fallback.
   static Future<AdwPortalResult<void>> share({
     String? text,
@@ -377,13 +382,15 @@ class AdwPortal {
         if (title != null) 'title': title,
       },
       true,
+      true,
     );
   }
 
   /// Requests permission to post system notifications.
   ///
   /// On Android 13+ (API 33+) this prompts for `POST_NOTIFICATIONS` if not yet
-  /// granted. On Web this calls `Notification.requestPermission()`.
+  /// granted. On Windows this checks the host app's Toast Notification setting.
+  /// On Web this calls `Notification.requestPermission()`.
   /// On Linux and older Android versions it returns granted immediately.
   static Future<AdwPortalResult<bool>> requestNotificationPermission() async {
     if (kIsWeb) {
@@ -399,14 +406,15 @@ class AdwPortal {
     if (_isLinux) {
       return const AdwPortalResult.granted(true);
     }
-    if (!_isAndroid) {
+    if (!_isAndroid && !_isWindows) {
       return const AdwPortalResult.unsupported(
-        'System notifications are only supported on Linux, Android, and Web.',
+        'System notifications are only supported on Linux, Windows, Android, and Web.',
       );
     }
     final result = await _invokePortal<bool>(
       'requestNotificationPermission',
       null,
+      true,
       true,
     );
     return AdwPortalResult<bool>(
@@ -417,8 +425,9 @@ class AdwPortal {
   }
 
   /// Sends a system notification via `GNotification` /
-  /// `org.freedesktop.portal.Notification` on Linux, `NotificationManager` on
-  /// Android, or the Web Notifications API on Web.
+  /// `org.freedesktop.portal.Notification` on Linux, `ToastNotificationManager`
+  /// on Windows, `NotificationManager` on Android, or the Web Notifications API
+  /// on Web.
   ///
   /// Taps on the notification body or any [actions] button are delivered on
   /// [notificationEvents].
@@ -466,6 +475,7 @@ class AdwPortal {
         if (category != null) 'category': category,
       },
       true,
+      true,
     );
   }
 
@@ -476,11 +486,12 @@ class AdwPortal {
         await web_portal.webWithdrawNotification(id),
       );
     }
-    return _invokePortal<void>('withdrawNotification', {'id': id}, true);
+    return _invokePortal<void>('withdrawNotification', {'id': id}, true, true);
   }
 
-  /// Opens the native Linux GTK Emoji Chooser popover anchored at optional
-  /// window coordinates [x], [y] and returns the selected emoji string.
+  /// Opens the native desktop emoji chooser (`GtkEntry::insert-emoji` on Linux
+  /// or the Windows Emoji Panel on Windows) anchored near optional window
+  /// coordinates [x], [y] and returns the selected emoji string.
   ///
   /// On Android, emojis are entered natively via the system virtual keyboard,
   /// so this returns [AdwPortalStatus.unsupported].
@@ -488,10 +499,15 @@ class AdwPortal {
     double? x,
     double? y,
   }) async {
-    return _invokePortal<String?>('pickEmoji', {
-      if (x != null) 'x': x,
-      if (y != null) 'y': y,
-    });
+    return _invokePortal<String?>(
+      'pickEmoji',
+      {
+        if (x != null) 'x': x,
+        if (y != null) 'y': y,
+      },
+      false,
+      true,
+    );
   }
 
   /// Opens the native system file chooser (portal-backed in Flatpak/Snap)
@@ -630,20 +646,26 @@ class AdwPortal {
     return _invokePortal<void>('uninhibit', {'handle': handle});
   }
 
-  /// Requests administrator authorization on Linux via Polkit
-  /// (`org.freedesktop.PolicyKit1.Authority.CheckAuthorization`), displaying
-  /// the native desktop authentication dialog when [allowUserInteraction] is
-  /// `true`.
+  /// Requests administrator authorization via Polkit on Linux
+  /// (`org.freedesktop.PolicyKit1.Authority.CheckAuthorization`) or User
+  /// Account Control (UAC) on Windows, displaying the native desktop
+  /// authentication dialog when [allowUserInteraction] is `true`.
   ///
-  /// Returns [AdwPortalStatus.unsupported] on non-Linux platforms.
+  /// Returns [AdwPortalStatus.unsupported] on platforms other than Linux and
+  /// Windows.
   static Future<AdwPortalResult<bool>> requestAdminAuthorization({
     String actionId = 'org.freedesktop.policykit.exec',
     bool allowUserInteraction = true,
   }) async {
-    final result = await _invokePortal<bool>('requestAdminAuthorization', {
-      'actionId': actionId,
-      'allowUserInteraction': allowUserInteraction,
-    });
+    final result = await _invokePortal<bool>(
+      'requestAdminAuthorization',
+      {
+        'actionId': actionId,
+        'allowUserInteraction': allowUserInteraction,
+      },
+      false,
+      true,
+    );
     return AdwPortalResult<bool>(
       status: result.status,
       value: result.value ?? result.isGranted,
@@ -652,19 +674,25 @@ class AdwPortal {
   }
 
   /// Executes [executable] with [arguments] using Linux Polkit elevation
-  /// (`pkexec`), showing the native system administrator prompt and returning
-  /// the command's exit code and output.
+  /// (`pkexec`) or Windows UAC elevation (`ShellExecuteExW` with `runas`),
+  /// showing the native system administrator prompt and returning the command's
+  /// exit code and output.
   ///
   /// Returns [AdwPortalStatus.cancelled] if the user dismisses the prompt, or
-  /// [AdwPortalStatus.unsupported] on non-Linux platforms.
+  /// [AdwPortalStatus.unsupported] on platforms other than Linux and Windows.
   static Future<AdwPortalResult<AdwElevatedCommandResult>> runElevated(
     String executable, {
     List<String> arguments = const [],
   }) async {
-    final result = await _invokePortal<Map<dynamic, dynamic>>('runElevated', {
-      'executable': executable,
-      'arguments': arguments,
-    });
+    final result = await _invokePortal<Map<dynamic, dynamic>>(
+      'runElevated',
+      {
+        'executable': executable,
+        'arguments': arguments,
+      },
+      false,
+      true,
+    );
     if (!result.isGranted || result.value == null) {
       return AdwPortalResult<AdwElevatedCommandResult>(
         status: result.status,
@@ -682,25 +710,31 @@ class AdwPortal {
   }
 
   /// Executes [executable] with [arguments] as the current unprivileged user
-  /// on Linux via the native runner (`GSubprocess`).
+  /// on Linux (`GSubprocess`) or Windows (`CreateProcessW`).
   ///
   /// When [detached] is `true`, the process is launched without waiting for it
   /// to exit (useful for launching desktop/GUI applications).
   ///
-  /// Returns [AdwPortalStatus.unsupported] on non-Linux platforms.
+  /// Returns [AdwPortalStatus.unsupported] on platforms other than Linux and
+  /// Windows.
   static Future<AdwPortalResult<AdwCommandResult>> runCommand(
     String executable, {
     List<String> arguments = const [],
     String? workingDirectory,
     bool detached = false,
   }) async {
-    final result = await _invokePortal<Map<dynamic, dynamic>>('runCommand', {
-      'executable': executable,
-      'arguments': arguments,
-      if (workingDirectory != null && workingDirectory.isNotEmpty)
-        'workingDirectory': workingDirectory,
-      'detached': detached,
-    });
+    final result = await _invokePortal<Map<dynamic, dynamic>>(
+      'runCommand',
+      {
+        'executable': executable,
+        'arguments': arguments,
+        if (workingDirectory != null && workingDirectory.isNotEmpty)
+          'workingDirectory': workingDirectory,
+        'detached': detached,
+      },
+      false,
+      true,
+    );
     if (!result.isGranted || result.value == null) {
       return AdwPortalResult<AdwCommandResult>(
         status: result.status,
@@ -721,8 +755,11 @@ class AdwPortal {
     String method, [
     Map<String, dynamic>? arguments,
     bool allowAndroid = false,
+    bool allowWindows = false,
   ]) async {
-    if (!_isLinux && !(allowAndroid && _isAndroid)) {
+    if (!_isLinux &&
+        !(allowAndroid && _isAndroid) &&
+        !(allowWindows && _isWindows)) {
       return const AdwPortalResult.unsupported(
         'AdwPortal is not supported on this platform.',
       );
@@ -751,7 +788,7 @@ class AdwPortal {
       return AdwPortalResult<T>.granted(raw as T?);
     } on MissingPluginException {
       return const AdwPortalResult.unsupported(
-        'libadwaitter/portal channel is not registered in the Linux runner.',
+        'libadwaitter/portal channel is not registered on this platform.',
       );
     } on PlatformException catch (e) {
       return AdwPortalResult<T>.error(e.message ?? e.code);

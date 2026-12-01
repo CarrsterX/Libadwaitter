@@ -1,4 +1,6 @@
 import 'package:adwaitter_icons/adwaitter_icons.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
@@ -10,10 +12,13 @@ class PolkitPage extends StatefulWidget {
 }
 
 class _PolkitPageState extends State<PolkitPage> {
-  final TextEditingController _executableController =
-      TextEditingController(text: 'id');
-  final TextEditingController _argumentsController =
-      TextEditingController(text: '-un');
+  static bool get _isWindows =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+
+  late final TextEditingController _executableController =
+      TextEditingController(text: _isWindows ? 'whoami' : 'id');
+  late final TextEditingController _argumentsController =
+      TextEditingController(text: _isWindows ? '' : '-un');
 
   bool _isAuthorizing = false;
   bool _isRunning = false;
@@ -39,7 +44,9 @@ class _PolkitPageState extends State<PolkitPage> {
     setState(() {
       _isAuthorizing = true;
       _authStatus = allowUserInteraction
-          ? 'Waiting for Polkit authentication...'
+          ? (_isWindows
+                ? 'Waiting for Windows UAC confirmation...'
+                : 'Waiting for Polkit authentication...')
           : 'Checking authorization silently...';
     });
 
@@ -49,7 +56,9 @@ class _PolkitPageState extends State<PolkitPage> {
     if (!mounted) return;
 
     final statusText = res.isGranted
-        ? 'Authorized (Polkit granted)'
+        ? (_isWindows
+              ? 'Authorized (UAC granted)'
+              : 'Authorized (Polkit granted)')
         : '${res.status.name}${res.errorMessage != null ? ' — ${res.errorMessage}' : ''}';
 
     setState(() {
@@ -59,7 +68,7 @@ class _PolkitPageState extends State<PolkitPage> {
 
     if (toastContext.mounted) {
       AdwToastOverlay.maybeOf(toastContext)?.addToast(
-        AdwToast(title: Text('Polkit: $statusText')),
+        AdwToast(title: Text('${_isWindows ? 'UAC' : 'Polkit'}: $statusText')),
       );
     }
   }
@@ -75,7 +84,7 @@ class _PolkitPageState extends State<PolkitPage> {
     if (trimmedExecutable.isEmpty || _isRunning) return;
 
     final fullCmd = [
-      if (elevated) 'pkexec',
+      if (elevated) (_isWindows ? 'runas' : 'pkexec'),
       trimmedExecutable,
       ...arguments,
     ].join(' ');
@@ -160,19 +169,27 @@ class _PolkitPageState extends State<PolkitPage> {
 
     return Builder(
       builder: (toastContext) => AdwPreferencesPage(
-          children: [
-            const AdwStatusPage(
-              icon: Icon(AdwIcons.security_high_symbolic, size: 128),
-              title: Text('Polkit (Superuser)'),
+        children: [
+            AdwStatusPage(
+              icon: const Icon(AdwIcons.security_high_symbolic, size: 128),
+              title: Text(
+                _isWindows ? 'Administrator (UAC)' : 'Polkit (Superuser)',
+              ),
               description: Text(
-                'Linux-only bridge to org.freedesktop.PolicyKit1 and pkexec for requesting administrator privileges and running elevated commands.',
+                _isWindows
+                    ? 'Native Windows bridge to UAC elevation (ShellExecuteExW runas) and CreateProcessW for requesting administrator privileges and running elevated commands.'
+                    : 'Linux bridge to org.freedesktop.PolicyKit1 and pkexec for requesting administrator privileges and running elevated commands.',
               ),
             ),
             const SizedBox(height: 16),
             AdwPreferencesGroup(
-              title: const Text('Polkit Authorization'),
-              description: const Text(
-                'Calls org.freedesktop.PolicyKit1.Authority.CheckAuthorization on the system D-Bus.',
+              title: Text(
+                _isWindows ? 'UAC Authorization' : 'Polkit Authorization',
+              ),
+              description: Text(
+                _isWindows
+                    ? 'Checks token elevation or prompts with the Windows User Account Control dialog.'
+                    : 'Calls org.freedesktop.PolicyKit1.Authority.CheckAuthorization on the system D-Bus.',
               ),
               children: [
                 AdwActionRow(
@@ -211,57 +228,128 @@ class _PolkitPageState extends State<PolkitPage> {
             const SizedBox(height: 24),
             AdwPreferencesGroup(
               title: const Text('Quick Tests (Unprivileged & Elevated)'),
-              description: const Text(
-                'Safe read-only commands to verify both normal (GSubprocess) and elevated (pkexec) execution.',
+              description: Text(
+                _isWindows
+                    ? 'Safe read-only commands to verify both normal (CreateProcessW) and elevated (UAC) execution.'
+                    : 'Safe read-only commands to verify both normal (GSubprocess) and elevated (pkexec) execution.',
               ),
-              children: [
-                AdwActionRow(
-                  prefix: const Icon(AdwIcons.utilities_terminal_symbolic, size: 18),
-                  title: const Text('Current User (Normal)'),
-                  subtitle: const Text('id -un (no sudo / no prompt)'),
-                  trailing: AdwButton(
-                    onPressed: _isRunning
-                        ? null
-                        : () => _runCommand(
-                              toastContext,
-                              executable: 'id',
-                              arguments: const ['-un'],
-                            ),
-                    child: const Text('Run'),
-                  ),
-                ),
-                AdwActionRow(
-                  prefix: const Icon(AdwIcons.utilities_terminal_symbolic, size: 18),
-                  title: const Text('Kernel Info (Normal)'),
-                  subtitle: const Text('uname -a (no sudo / no prompt)'),
-                  trailing: AdwButton(
-                    onPressed: _isRunning
-                        ? null
-                        : () => _runCommand(
-                              toastContext,
-                              executable: 'uname',
-                              arguments: const ['-a'],
-                            ),
-                    child: const Text('Run'),
-                  ),
-                ),
-                AdwActionRow(
-                  prefix: const Icon(AdwIcons.security_high_symbolic, size: 18),
-                  title: const Text('Effective User (pkexec)'),
-                  subtitle: const Text('pkexec id -un (should output "root")'),
-                  trailing: AdwButton.suggested(
-                    onPressed: _isRunning
-                        ? null
-                        : () => _runCommand(
-                              toastContext,
-                              executable: 'id',
-                              arguments: const ['-un'],
-                              elevated: true,
-                            ),
-                    child: const Text('pkexec'),
-                  ),
-                ),
-              ],
+              children: _isWindows
+                  ? [
+                      AdwActionRow(
+                        prefix: const Icon(
+                          AdwIcons.utilities_terminal_symbolic,
+                          size: 18,
+                        ),
+                        title: const Text('Current User (Normal)'),
+                        subtitle: const Text('whoami (no elevation prompt)'),
+                        trailing: AdwButton(
+                          onPressed: _isRunning
+                              ? null
+                              : () => _runCommand(
+                                    toastContext,
+                                    executable: 'whoami',
+                                  ),
+                          child: const Text('Run'),
+                        ),
+                      ),
+                      AdwActionRow(
+                        prefix: const Icon(
+                          AdwIcons.utilities_terminal_symbolic,
+                          size: 18,
+                        ),
+                        title: const Text('Windows Version (Normal)'),
+                        subtitle: const Text('cmd /c ver (no elevation prompt)'),
+                        trailing: AdwButton(
+                          onPressed: _isRunning
+                              ? null
+                              : () => _runCommand(
+                                    toastContext,
+                                    executable: 'cmd',
+                                    arguments: const ['/c', 'ver'],
+                                  ),
+                          child: const Text('Run'),
+                        ),
+                      ),
+                      AdwActionRow(
+                        prefix: const Icon(
+                          AdwIcons.security_high_symbolic,
+                          size: 18,
+                        ),
+                        title: const Text('Elevated Privileges (UAC)'),
+                        subtitle: const Text(
+                          'whoami /priv (elevated administrator token)',
+                        ),
+                        trailing: AdwButton.suggested(
+                          onPressed: _isRunning
+                              ? null
+                              : () => _runCommand(
+                                    toastContext,
+                                    executable: 'whoami',
+                                    arguments: const ['/priv'],
+                                    elevated: true,
+                                  ),
+                          child: const Text('Run as Admin'),
+                        ),
+                      ),
+                    ]
+                  : [
+                      AdwActionRow(
+                        prefix: const Icon(
+                          AdwIcons.utilities_terminal_symbolic,
+                          size: 18,
+                        ),
+                        title: const Text('Current User (Normal)'),
+                        subtitle: const Text('id -un (no sudo / no prompt)'),
+                        trailing: AdwButton(
+                          onPressed: _isRunning
+                              ? null
+                              : () => _runCommand(
+                                    toastContext,
+                                    executable: 'id',
+                                    arguments: const ['-un'],
+                                  ),
+                          child: const Text('Run'),
+                        ),
+                      ),
+                      AdwActionRow(
+                        prefix: const Icon(
+                          AdwIcons.utilities_terminal_symbolic,
+                          size: 18,
+                        ),
+                        title: const Text('Kernel Info (Normal)'),
+                        subtitle: const Text('uname -a (no sudo / no prompt)'),
+                        trailing: AdwButton(
+                          onPressed: _isRunning
+                              ? null
+                              : () => _runCommand(
+                                    toastContext,
+                                    executable: 'uname',
+                                    arguments: const ['-a'],
+                                  ),
+                          child: const Text('Run'),
+                        ),
+                      ),
+                      AdwActionRow(
+                        prefix: const Icon(
+                          AdwIcons.security_high_symbolic,
+                          size: 18,
+                        ),
+                        title: const Text('Effective User (pkexec)'),
+                        subtitle:
+                            const Text('pkexec id -un (should output "root")'),
+                        trailing: AdwButton.suggested(
+                          onPressed: _isRunning
+                              ? null
+                              : () => _runCommand(
+                                    toastContext,
+                                    executable: 'id',
+                                    arguments: const ['-un'],
+                                    elevated: true,
+                                  ),
+                          child: const Text('pkexec'),
+                        ),
+                      ),
+                    ],
             ),
             const SizedBox(height: 24),
             AdwPreferencesGroup(
@@ -270,12 +358,14 @@ class _PolkitPageState extends State<PolkitPage> {
                 AdwEntryRow(
                   title: const Text('Executable'),
                   controller: _executableController,
-                  placeholder: 'e.g. id, whoami, gnome-calculator',
+                  placeholder: _isWindows
+                      ? 'e.g. whoami, cmd, notepad'
+                      : 'e.g. id, whoami, gnome-calculator',
                 ),
                 AdwEntryRow(
                   title: const Text('Arguments (space-separated)'),
                   controller: _argumentsController,
-                  placeholder: 'e.g. -un',
+                  placeholder: _isWindows ? 'e.g. /priv' : 'e.g. -un',
                   onSubmitted: (_) =>
                       _runCustomCommand(toastContext, elevated: false),
                 ),
@@ -315,7 +405,7 @@ class _PolkitPageState extends State<PolkitPage> {
                                 ),
                         child: _isRunning
                             ? const AdwSpinner(size: 16)
-                            : const Text('pkexec'),
+                            : Text(_isWindows ? 'Run as Admin' : 'pkexec'),
                       ),
                     ],
                   ),

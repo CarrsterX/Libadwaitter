@@ -905,11 +905,15 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
                           isCollapsed: isCollapsed,
                         ),
                         if (!kIsWeb &&
-                            defaultTargetPlatform == TargetPlatform.linux)
+                            (defaultTargetPlatform == TargetPlatform.linux ||
+                                defaultTargetPlatform ==
+                                    TargetPlatform.windows))
                           _buildSidebarItem(
                             page: DemoPage.polkit,
                             icon: AdwIcons.security_high_symbolic,
-                            title: 'Polkit (Superuser)',
+                            title: defaultTargetPlatform == TargetPlatform.windows
+                                ? 'Administrator (UAC)'
+                                : 'Polkit (Superuser)',
                             isCollapsed: isCollapsed,
                           ),
                       ],
@@ -952,6 +956,8 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
       'drag & drop',
       if (!kIsWeb && defaultTargetPlatform == TargetPlatform.linux)
         'polkit (superuser)',
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows)
+        'administrator (uac)',
     ];
     return titles.any((t) => t.contains(_searchFilter));
   }

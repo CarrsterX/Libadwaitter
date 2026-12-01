@@ -49,7 +49,7 @@ class _DragDropPageState extends State<DragDropPage> {
         '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}';
     setState(() {
       for (final path in files) {
-        final name = path.split('/').last;
+        final name = path.split(RegExp(r'[/\\]')).last;
         _droppedItems.insert(0, (title: name, subtitle: '[$ts] File: $path'));
         _droppedFiles.insert(0, path);
       }
@@ -100,7 +100,9 @@ class _DragDropPageState extends State<DragDropPage> {
     } else if (toastContext.mounted && res.isUnsupported) {
       AdwToastOverlay.maybeOf(toastContext)?.addToast(
         const AdwToast(
-          title: Text('Native emoji chooser is Linux-only (use keyboard on Android)'),
+          title: Text(
+            'Native emoji chooser is available on Linux and Windows desktop',
+          ),
         ),
       );
     }
@@ -135,7 +137,7 @@ class _DragDropPageState extends State<DragDropPage> {
           icon: Icon(AdwIcons.folder_download_symbolic, size: 128),
           title: Text('Drag & Drop / Share'),
           description: Text(
-            'Drop files or text from external apps, or share content via the native Android Share Sheet and Linux portals.',
+            'Drop files or text from external apps, or share content via native Share Sheets and desktop portals.',
           ),
         ),
         const SizedBox(height: 16),
@@ -145,7 +147,7 @@ class _DragDropPageState extends State<DragDropPage> {
             AdwActionRow(
               title: const Text('Share Sample Text'),
               subtitle: const Text(
-                'Opens Android Share Sheet or copies to clipboard on Linux',
+                'Opens the native Share Sheet on Windows/Android or copies to clipboard on Linux',
               ),
               trailing: AdwButton.suggested(
                 onPressed: () => _shareText(toastContext),
@@ -154,6 +156,7 @@ class _DragDropPageState extends State<DragDropPage> {
             ),
             if (!kIsWeb &&
                 (defaultTargetPlatform == TargetPlatform.linux ||
+                    defaultTargetPlatform == TargetPlatform.windows ||
                     defaultTargetPlatform == TargetPlatform.android))
               AdwActionRow(
                 title: const Text('Share Dropped Files'),
@@ -169,9 +172,11 @@ class _DragDropPageState extends State<DragDropPage> {
                   child: const Text('Share Files'),
                 ),
               ),
-            if (!kIsWeb && defaultTargetPlatform == TargetPlatform.linux)
+            if (!kIsWeb &&
+                (defaultTargetPlatform == TargetPlatform.linux ||
+                    defaultTargetPlatform == TargetPlatform.windows))
               AdwActionRow(
-                title: const Text('Native Emoji Chooser (Linux)'),
+                title: const Text('Native Emoji Chooser'),
                 subtitle: Text('Selected: $_selectedEmoji'),
                 trailing: AdwButton(
                   key: _emojiButtonKey,
@@ -184,11 +189,12 @@ class _DragDropPageState extends State<DragDropPage> {
         const SizedBox(height: 16),
         if (!kIsWeb &&
             (defaultTargetPlatform == TargetPlatform.linux ||
+                defaultTargetPlatform == TargetPlatform.windows ||
                 defaultTargetPlatform == TargetPlatform.android)) ...[
           AdwPreferencesGroup(
             title: const Text('Drag Out'),
             description: const Text(
-              'Grab the file below and drag it into Files (Nautilus), a text editor, or another app.',
+              'Grab the file below and drag it into your file manager, a text editor, or another app.',
             ),
             children: [
               Padding(

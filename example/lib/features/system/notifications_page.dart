@@ -147,7 +147,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
               ),
               title: Text('Notifications'),
               description: Text(
-                'Send interactive system notifications on Linux (GNotification / XDG Portal) and Android (NotificationManager).',
+                'Send interactive system notifications on Linux (GNotification / XDG Portal), Windows (Toast Notifications), and Android (NotificationManager).',
               ),
             ),
             const SizedBox(height: 16),

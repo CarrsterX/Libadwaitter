@@ -1,4 +1,4 @@
-/// Pure Dart & Flutter suite for GNOME Libadwaita on Linux, Android, and Web.
+/// Pure Dart & Flutter suite for GNOME Libadwaita on Linux, Windows, Android, and Web.
 ///
 /// Re-exports the complete `package:adwaitter/adwaitter.dart` UI widget and
 /// design system library and adds native OS integration bridges:
@@ -6,7 +6,8 @@
 /// * **Desktop Portals** ([AdwPortal]): XDG Desktop Portals, notifications,
 ///   sandbox detection, and Polkit command execution.
 /// * **Drag & Drop** ([AdwDragAndDrop], [AdwDropTarget], [AdwDragSource]):
-///   External file/text drag-and-drop across Linux GTK3, Android, and Web.
+///   External file/text drag-and-drop across Linux GTK3, Windows OLE, Android,
+///   and Web.
 /// * **Media Session** ([AdwMediaSession]): MPRIS2 (Linux), Android
 ///   `MediaSession`, and Web Media Session API integration.
 /// * **System Tray** ([AdwSystemTray]): Linux StatusNotifierItem /
@@ -40,7 +41,7 @@ export 'src/adw_media_session.dart';
 export 'src/adw_portal.dart';
 export 'src/adw_system_tray.dart';
 
-/// No-op Dart plugin registration for Android, Linux, and Web.
+/// No-op Dart plugin registration for Android, Linux, Web, and Windows.
 class LibadwaitterDartPlugin {
   /// Registers the pure-Dart side of the `libadwaitter` plugin.
   static void registerWith([Object? registrar]) {}

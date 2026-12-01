@@ -255,6 +255,35 @@ static void window_method_call_handler(FlMethodChannel *channel,
             gtk_window_set_transient_for(sub_win, parent_win);
           }
         }
+        const gchar *initial_pos = "centerOnParent";
+        FlValue *pos_mode_val =
+            fl_value_lookup_string(call_args, "initialPosition");
+        if (pos_mode_val != nullptr &&
+            fl_value_get_type(pos_mode_val) == FL_VALUE_TYPE_STRING) {
+          initial_pos = fl_value_get_string(pos_mode_val);
+        }
+        if (strcmp(initial_pos, "centerOnScreen") == 0) {
+          gtk_window_set_position(sub_win, GTK_WIN_POS_CENTER);
+        } else if (strcmp(initial_pos, "systemDefault") == 0) {
+          gtk_window_set_position(sub_win, GTK_WIN_POS_NONE);
+        } else if (strcmp(initial_pos, "custom") == 0) {
+          FlValue *x_val = fl_value_lookup_string(call_args, "positionX");
+          FlValue *y_val = fl_value_lookup_string(call_args, "positionY");
+          if (x_val != nullptr && y_val != nullptr) {
+            auto to_int = [](FlValue *v) -> gint {
+              if (fl_value_get_type(v) == FL_VALUE_TYPE_FLOAT) {
+                return static_cast<gint>(fl_value_get_float(v));
+              }
+              if (fl_value_get_type(v) == FL_VALUE_TYPE_INT) {
+                return static_cast<gint>(fl_value_get_int(v));
+              }
+              return 0;
+            };
+            gtk_window_move(sub_win, to_int(x_val), to_int(y_val));
+          }
+        } else {
+          gtk_window_set_position(sub_win, GTK_WIN_POS_CENTER_ON_PARENT);
+        }
         g_object_set_data(G_OBJECT(sub_win), "libadwaitter-view-id",
                           GINT_TO_POINTER(view_id));
         g_object_set_data(G_OBJECT(sub_win), "libadwaitter-fl-view", sub_view);

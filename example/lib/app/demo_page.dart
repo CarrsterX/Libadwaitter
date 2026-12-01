@@ -1,3 +1,6 @@
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
+
 /// All pages showcased in the Adwaitter Demo application.
 enum DemoPage {
   welcome,
@@ -83,7 +86,9 @@ extension DemoPageMeta on DemoPage {
       case DemoPage.dragDrop:
         return 'Drag & Drop';
       case DemoPage.polkit:
-        return 'Polkit (Superuser)';
+        return (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows)
+            ? 'Administrator (UAC)'
+            : 'Polkit (Superuser)';
       case DemoPage.appearance:
         return 'Appearance & Accent';
     }

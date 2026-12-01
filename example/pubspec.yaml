@@ -24,4 +24,5 @@ flutter:
   uses-material-design: false
   assets:
     - assets/example.txt
+    - assets/icons/libadwaitter-symbolic.png
 

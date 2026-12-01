@@ -37,4 +37,7 @@ flutter:
       web:
         pluginClass: LibadwaitterDartPlugin
         fileName: libadwaitter.dart
+      windows:
+        pluginClass: LibadwaitterPluginCApi
+        dartPluginClass: LibadwaitterDartPlugin
 

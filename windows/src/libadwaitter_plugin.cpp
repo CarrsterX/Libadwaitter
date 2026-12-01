@@ -1,0 +1,24 @@
+#include "libadwaitter_plugin.h"
+
+#include <memory>
+
+namespace libadwaitter {
+
+// static
+void LibadwaitterPlugin::RegisterWithRegistrar(
+    flutter::PluginRegistrarWindows* registrar) {
+  auto plugin = std::make_unique<LibadwaitterPlugin>(registrar);
+  registrar->AddPlugin(std::move(plugin));
+}
+
+LibadwaitterPlugin::LibadwaitterPlugin(
+    flutter::PluginRegistrarWindows* registrar)
+    : window_bridge_(std::make_unique<WindowBridge>(registrar)),
+      style_bridge_(std::make_unique<StyleBridge>(registrar)),
+      portal_bridge_(std::make_unique<PortalBridge>(registrar)),
+      smtc_bridge_(std::make_unique<SmtcBridge>(registrar)),
+      dnd_bridge_(std::make_unique<DndBridge>(registrar)) {}
+
+LibadwaitterPlugin::~LibadwaitterPlugin() = default;
+
+}  // namespace libadwaitter

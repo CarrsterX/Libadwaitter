@@ -25,7 +25,8 @@ enum AdwDropEventType {
 }
 
 /// Payload emitted on [AdwDragAndDrop.events] when files or text are dragged
-/// from another application into the window (Linux GTK3, Android, and Web).
+/// from another application into the window (Linux GTK3, Windows OLE, Android,
+/// and Web).
 ///
 /// {@category Drag & Drop}
 class AdwDropEvent {
@@ -54,6 +55,8 @@ class AdwDropEvent {
 ///
 /// * **Linux:** Receives external files (`text/uri-list`) and text (`text/plain`)
 ///   dragged from file managers or browsers via GTK3 `drag-data-received`.
+/// * **Windows:** Receives and exports external files (`CF_HDROP`) and text
+///   (`CF_UNICODETEXT` / `CF_TEXT`) via native OLE Drag & Drop.
 /// * **Android:** Receives files and text dragged in split-screen / desktop
 ///   mode via `View.OnDragListener` and `requestDragAndDropPermissions`.
 /// * **Web:** Bridges HTML5 Drag & Drop events.
@@ -144,7 +147,8 @@ class AdwDragAndDrop {
   }
 
   /// Starts an outgoing native Drag & Drop session carrying local [files]
-  /// and/or plain [text] to external applications (Linux GTK3 and Android 7+).
+  /// and/or plain [text] to external applications (Linux GTK3, Windows OLE,
+  /// and Android 7+).
   ///
   /// Returns `true` if the host OS accepted and initiated the drag session.
   static Future<bool> startDrag({

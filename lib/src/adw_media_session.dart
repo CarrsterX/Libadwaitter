@@ -7,7 +7,7 @@ import 'web/adw_media_web_stub.dart'
     if (dart.library.js_interop) 'web/adw_media_web.dart' as web_media;
 
 /// Playback state published to the system media controller (MPRIS2 on Linux,
-/// `MediaSession` on Android).
+/// `SystemMediaTransportControls` on Windows, `MediaSession` on Android).
 ///
 /// {@category Media & System Tray}
 enum AdwPlaybackStatus {
@@ -78,8 +78,9 @@ class AdwMediaMetadata {
       };
 }
 
-/// Command types emitted by the system media controls (GNOME Shell, lock
-/// screen, hardware media keys, Android media shade / Bluetooth controls).
+/// Command types emitted by the system media controls (GNOME Shell, Windows
+/// media overlay, lock screen, hardware media keys, Android media shade /
+/// Bluetooth controls).
 ///
 /// {@category Media & System Tray}
 enum AdwMediaCommandType {
@@ -162,6 +163,9 @@ class AdwMediaCommand {
 ///
 /// - **Linux:** Exposes an `org.mpris.MediaPlayer2` D-Bus service so GNOME
 ///   Shell, lock-screen controls, and hardware media keys control your player.
+/// - **Windows:** Connects to `SystemMediaTransportControls` (SMTC) so the
+///   Windows media flyout, Quick Settings card, lock screen, and hardware
+///   media keys control your player.
 /// - **Android:** Registers a native `android.media.session.MediaSession` and
 ///   system media notification with transport controls.
 class AdwMediaSession {
@@ -178,6 +182,7 @@ class AdwMediaSession {
   static bool get _isSupported =>
       kIsWeb ||
       defaultTargetPlatform == TargetPlatform.linux ||
+      defaultTargetPlatform == TargetPlatform.windows ||
       defaultTargetPlatform == TargetPlatform.android;
 
   /// Stream of media transport commands initiated by the operating system.
@@ -336,7 +341,8 @@ class AdwMediaSession {
   }
 
   /// Unregisters the system media session (releases the MPRIS2 bus name on
-  /// Linux and removes the media notification/session on Android).
+  /// Linux, disables SMTC on Windows, and removes the media
+  /// notification/session on Android).
   static Future<void> dispose() async {
     if (!_isSupported) return;
     if (kIsWeb) {
