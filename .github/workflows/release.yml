@@ -264,12 +264,17 @@ jobs:
           flutter pub get
           flutter build windows --release
 
+      - name: Install NSIS
+        shell: pwsh
+        run: choco install nsis -y
+
       - name: Package portable Windows exe
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           $outFile = "dist\${{ needs.prepare.outputs.app_name }}-windows-x64-portable.exe"
           $nsi = @"
+          Name "Adwaitter Demo"
           Unicode true
           SetCompressor /SOLID lzma
           RequestExecutionLevel user
@@ -280,7 +285,7 @@ jobs:
           Section ""
             InitPluginsDir
             SetOutPath "`$PLUGINSDIR"
-            File /r "example\build\windows\x64\runner\Release\*.*"
+            File /r "example\build\windows\x64\runner\Release\*"
             ExecWait '"`$PLUGINSDIR\example.exe"'
           SectionEnd
           "@
@@ -288,6 +293,8 @@ jobs:
           $makensis = (Get-Command makensis -ErrorAction SilentlyContinue)?.Source
           if (-not $makensis) { $makensis = "C:\Program Files (x86)\NSIS\makensis.exe" }
           & $makensis /V2 portable.nsi
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if (-not (Test-Path $outFile)) { throw "Missing portable exe: $outFile" }
 
       - uses: actions/upload-artifact@v4
         with:
