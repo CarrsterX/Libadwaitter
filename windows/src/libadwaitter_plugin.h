@@ -9,6 +9,7 @@
 #include "media/smtc_bridge.h"
 #include "portal/portal_bridge.h"
 #include "style/style_bridge.h"
+#include "tray/tray_bridge.h"
 #include "window/window_bridge.h"
 
 namespace libadwaitter {
@@ -30,6 +31,7 @@ class LibadwaitterPlugin : public flutter::Plugin {
   std::unique_ptr<PortalBridge> portal_bridge_;
   std::unique_ptr<SmtcBridge> smtc_bridge_;
   std::unique_ptr<DndBridge> dnd_bridge_;
+  std::unique_ptr<TrayBridge> tray_bridge_;
 };
 
 }  // namespace libadwaitter

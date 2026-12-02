@@ -417,4 +417,212 @@ void main() {
     expect(cmdArgs['workingDirectory'], r'C:\Temp');
     expect(cmdArgs['detached'], isFalse);
   });
+
+  testWidgets('AdwSystemTray channel works on Windows and forwards events',
+      (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    const trayChannel = MethodChannel('libadwaitter/tray');
+    AdwSystemTray.setChannelForTesting(trayChannel);
+
+    final calls = <MethodCall>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(trayChannel, (call) async {
+      calls.add(call);
+      switch (call.method) {
+        case 'isAvailable':
+        case 'show':
+          return true;
+        default:
+          return null;
+      }
+    });
+
+    final receivedEvents = <AdwTrayEvent>[];
+    final sub = AdwSystemTray.events.listen(receivedEvents.add);
+
+    addTearDown(() async {
+      await sub.cancel();
+      messenger.setMockMethodCallHandler(trayChannel, null);
+      AdwSystemTray.resetChannelForTesting();
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    expect(await AdwSystemTray.isAvailable(), isTrue);
+
+    final shown = await AdwSystemTray.show(
+      title: 'Demo App',
+      tooltip: 'Demo Tooltip',
+      iconName: 'applications-system-symbolic',
+      menuItems: const [
+        AdwTrayMenuItem(id: 'show', label: 'Show Window'),
+        AdwTrayMenuItem.separator(),
+        AdwTrayMenuItem(id: 'quit', label: 'Quit', enabled: true),
+      ],
+    );
+    expect(shown, isTrue);
+
+    await AdwSystemTray.updateMenu(const [
+      AdwTrayMenuItem(id: 'ping', label: 'Ping'),
+    ]);
+    await AdwSystemTray.setHideOnClose(true);
+    await AdwSystemTray.hideWindow();
+    await AdwSystemTray.showWindow();
+
+    const codec = StandardMethodCodec();
+    await messenger.handlePlatformMessage(
+      trayChannel.name,
+      codec.encodeMethodCall(
+        const MethodCall('onTrayEvent', {'event': 'activate'}),
+      ),
+      (_) {},
+    );
+    await messenger.handlePlatformMessage(
+      trayChannel.name,
+      codec.encodeMethodCall(
+        const MethodCall('onTrayEvent', {
+          'event': 'menuItemClicked',
+          'itemId': 'ping',
+        }),
+      ),
+      (_) {},
+    );
+    await messenger.handlePlatformMessage(
+      trayChannel.name,
+      codec.encodeMethodCall(
+        const MethodCall('onTrayEvent', {'event': 'windowHiddenToTray'}),
+      ),
+      (_) {},
+    );
+    await messenger.handlePlatformMessage(
+      trayChannel.name,
+      codec.encodeMethodCall(
+        const MethodCall('onTrayEvent', {'event': 'windowRestored'}),
+      ),
+      (_) {},
+    );
+
+    await AdwSystemTray.hide();
+    await tester.pump();
+
+    expect(
+      calls.map((c) => c.method).toList(),
+      [
+        'isAvailable',
+        'show',
+        'updateMenu',
+        'setHideOnClose',
+        'hideWindow',
+        'showWindow',
+        'hide',
+      ],
+    );
+    expect(
+      receivedEvents.map((e) => (e.type, e.itemId)).toList(),
+      [
+        (AdwTrayEventType.activate, null),
+        (AdwTrayEventType.menuItemClicked, 'ping'),
+        (AdwTrayEventType.windowHiddenToTray, null),
+        (AdwTrayEventType.windowRestored, null),
+      ],
+    );
+  });
+
+  testWidgets('AdwPortal secondary methods work on Windows', (tester) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    const portalChannel = MethodChannel('libadwaitter/portal');
+    AdwPortal.setChannelForTesting(portalChannel);
+
+    final calls = <MethodCall>[];
+    final messenger =
+        TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(portalChannel, (call) async {
+      calls.add(call);
+      switch (call.method) {
+        case 'openUri':
+        case 'uninhibit':
+          return <String, Object?>{'status': 'granted'};
+        case 'openFiles':
+          return <String, Object?>{
+            'status': 'granted',
+            'value': <String>[r'C:\Users\demo\notes.txt'],
+          };
+        case 'saveFile':
+          return <String, Object?>{
+            'status': 'granted',
+            'value': r'C:\Users\demo\export.txt',
+          };
+        case 'requestBackground':
+        case 'requestCamera':
+          return <String, Object?>{'status': 'granted', 'value': true};
+        case 'takeScreenshot':
+          return <String, Object?>{
+            'status': 'granted',
+            'value': 'file:///C:/Temp/screenshot.png',
+          };
+        case 'inhibit':
+          return <String, Object?>{
+            'status': 'granted',
+            'value': 'inhibit_1',
+          };
+        default:
+          return null;
+      }
+    });
+
+    addTearDown(() {
+      messenger.setMockMethodCallHandler(portalChannel, null);
+      AdwPortal.resetChannelForTesting();
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    final uriRes = await AdwPortal.openUri('https://example.org');
+    expect(uriRes.isGranted, isTrue);
+
+    final openRes = await AdwPortal.openFiles(title: 'Pick File');
+    expect(openRes.isGranted, isTrue);
+    expect(openRes.value, [r'C:\Users\demo\notes.txt']);
+
+    final saveRes = await AdwPortal.saveFile(currentName: 'export.txt');
+    expect(saveRes.isGranted, isTrue);
+    expect(saveRes.value, r'C:\Users\demo\export.txt');
+
+    final bgRes = await AdwPortal.requestBackground(autostart: true);
+    expect(bgRes.isGranted, isTrue);
+    expect(bgRes.value, isTrue);
+
+    final camRes = await AdwPortal.requestCamera();
+    expect(camRes.isGranted, isTrue);
+    expect(camRes.value, isTrue);
+
+    final shotRes = await AdwPortal.takeScreenshot(interactive: false);
+    expect(shotRes.isGranted, isTrue);
+    expect(shotRes.value, 'file:///C:/Temp/screenshot.png');
+
+    final inhibitRes = await AdwPortal.inhibit(
+      reason: 'Rendering export',
+      idle: true,
+      suspend: true,
+      logout: true,
+    );
+    expect(inhibitRes.isGranted, isTrue);
+    expect(inhibitRes.value, 'inhibit_1');
+
+    final uninhibitRes = await AdwPortal.uninhibit('inhibit_1');
+    expect(uninhibitRes.isGranted, isTrue);
+
+    expect(
+      calls.map((c) => c.method).toList(),
+      [
+        'openUri',
+        'openFiles',
+        'saveFile',
+        'requestBackground',
+        'requestCamera',
+        'takeScreenshot',
+        'inhibit',
+        'uninhibit',
+      ],
+    );
+  });
 }

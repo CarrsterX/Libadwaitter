@@ -347,7 +347,7 @@ class AdwPortal {
     if (kIsWeb) {
       return _parseWebResult<void>(await web_portal.webOpenUri(uri));
     }
-    return _invokePortal<void>('openUri', {'uri': uri}, true);
+    return _invokePortal<void>('openUri', {'uri': uri}, true, true);
   }
 
   /// Shares [text] and/or local [filePaths] with other applications.
@@ -533,11 +533,16 @@ class AdwPortal {
           parsed.value?.whereType<String>().toList(growable: false) ?? const [];
       return AdwPortalResult.granted(paths);
     }
-    final result = await _invokePortal<List<dynamic>>('openFiles', {
-      if (title != null) 'title': title,
-      'multiple': multiple,
-      'directory': directory,
-    });
+    final result = await _invokePortal<List<dynamic>>(
+      'openFiles',
+      {
+        if (title != null) 'title': title,
+        'multiple': multiple,
+        'directory': directory,
+      },
+      false,
+      true,
+    );
     if (!result.isGranted) {
       return AdwPortalResult<List<String>>(
         status: result.status,
@@ -561,10 +566,15 @@ class AdwPortal {
     String? title,
     String? currentName,
   }) async {
-    return _invokePortal<String?>('saveFile', {
-      if (title != null) 'title': title,
-      if (currentName != null) 'currentName': currentName,
-    });
+    return _invokePortal<String?>(
+      'saveFile',
+      {
+        if (title != null) 'title': title,
+        if (currentName != null) 'currentName': currentName,
+      },
+      false,
+      true,
+    );
   }
 
   /// Triggers a browser file download of [bytes] as [fileName] on Web.
@@ -593,10 +603,15 @@ class AdwPortal {
     String? reason,
     bool autostart = false,
   }) async {
-    final result = await _invokePortal<bool>('requestBackground', {
-      if (reason != null) 'reason': reason,
-      'autostart': autostart,
-    });
+    final result = await _invokePortal<bool>(
+      'requestBackground',
+      {
+        if (reason != null) 'reason': reason,
+        'autostart': autostart,
+      },
+      false,
+      true,
+    );
     return AdwPortalResult<bool>(
       status: result.status,
       value: result.value ?? result.isGranted,
@@ -606,7 +621,12 @@ class AdwPortal {
 
   /// Requests camera permission via `org.freedesktop.portal.Camera`.
   static Future<AdwPortalResult<bool>> requestCamera() async {
-    final result = await _invokePortal<bool>('requestCamera');
+    final result = await _invokePortal<bool>(
+      'requestCamera',
+      null,
+      false,
+      true,
+    );
     return AdwPortalResult<bool>(
       status: result.status,
       value: result.value ?? result.isGranted,
@@ -619,9 +639,12 @@ class AdwPortal {
   static Future<AdwPortalResult<String?>> takeScreenshot({
     bool interactive = true,
   }) async {
-    return _invokePortal<String?>('takeScreenshot', {
-      'interactive': interactive,
-    });
+    return _invokePortal<String?>(
+      'takeScreenshot',
+      {'interactive': interactive},
+      false,
+      true,
+    );
   }
 
   /// Inhibits idle, suspend, or logout via `org.freedesktop.portal.Inhibit`.
@@ -633,17 +656,27 @@ class AdwPortal {
     bool suspend = false,
     bool logout = false,
   }) async {
-    return _invokePortal<String?>('inhibit', {
-      'reason': reason,
-      'idle': idle,
-      'suspend': suspend,
-      'logout': logout,
-    });
+    return _invokePortal<String?>(
+      'inhibit',
+      {
+        'reason': reason,
+        'idle': idle,
+        'suspend': suspend,
+        'logout': logout,
+      },
+      false,
+      true,
+    );
   }
 
   /// Releases a previously acquired [inhibit] handle.
   static Future<AdwPortalResult<void>> uninhibit(String handle) async {
-    return _invokePortal<void>('uninhibit', {'handle': handle});
+    return _invokePortal<void>(
+      'uninhibit',
+      {'handle': handle},
+      false,
+      true,
+    );
   }
 
   /// Requests administrator authorization via Polkit on Linux

@@ -10,8 +10,9 @@
 ///   and Web.
 /// * **Media Session** ([AdwMediaSession]): MPRIS2 (Linux), Android
 ///   `MediaSession`, and Web Media Session API integration.
-/// * **System Tray** ([AdwSystemTray]): Linux StatusNotifierItem /
-///   AppIndicator tray icon and background-mode window support.
+/// * **System Tray** ([AdwSystemTray]): Desktop system tray icon
+///   (Linux StatusNotifierItem / AppIndicator, Windows Shell_NotifyIconW)
+///   and background-mode window support.
 ///
 /// ## Quick Start
 ///

@@ -15,8 +15,10 @@ add_library(${PLUGIN_NAME} SHARED
   "src/portal/notification_service.cpp"
   "src/portal/portal_bridge.cpp"
   "src/portal/share_service.cpp"
+  "src/portal/system_portal_service.cpp"
   "src/process/process_runner.cpp"
   "src/style/style_bridge.cpp"
+  "src/tray/tray_bridge.cpp"
   "src/window/window_bridge.cpp"
 )
 

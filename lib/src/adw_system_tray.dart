@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-/// Menu item displayed in the Linux StatusNotifierItem / AppIndicator tray menu.
+/// Menu item displayed in the desktop system tray context menu.
 ///
 /// {@category Media & System Tray}
 class AdwTrayMenuItem {
@@ -59,7 +59,7 @@ enum AdwTrayEventType {
   windowRestored,
 }
 
-/// Event received from the Linux system tray bridge.
+/// Event received from the native system tray bridge.
 ///
 /// {@category Media & System Tray}
 class AdwTrayEvent {
@@ -76,11 +76,12 @@ class AdwTrayEvent {
   final String? itemId;
 }
 
-/// Linux StatusNotifierItem / AppIndicator system tray & background-mode bridge
-/// (`libadwaitter/tray`).
+/// Desktop system tray & background-mode bridge (`libadwaitter/tray`).
 ///
-/// Uses pure GLib `GDBus` (`org.kde.StatusNotifierItem` + `com.canonical.dbusmenu`)
-/// with zero external library dependencies. On non-Linux platforms (such as
+/// On Linux, uses pure GLib `GDBus` (`org.kde.StatusNotifierItem` +
+/// `com.canonical.dbusmenu`) with zero external library dependencies.
+/// On Windows, uses native `Shell_NotifyIconW`, `CreatePopupMenu`, and
+/// `WM_CLOSE` hide-to-tray interception. On unsupported platforms (such as
 /// Android), [isAvailable] safely returns `false` and other calls are no-ops.
 ///
 /// ```dart
@@ -101,8 +102,10 @@ class AdwSystemTray {
   static final StreamController<AdwTrayEvent> _eventController =
       StreamController<AdwTrayEvent>.broadcast();
 
-  static bool get _isLinux =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.linux;
+  static bool get _isSupported =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.linux ||
+          defaultTargetPlatform == TargetPlatform.windows);
 
   /// Broadcast stream of system tray interactions and background-mode transitions.
   static Stream<AdwTrayEvent> get events {
@@ -138,10 +141,11 @@ class AdwSystemTray {
     );
   }
 
-  /// Returns `true` when running on Linux and a StatusNotifier host (e.g.
-  /// GNOME AppIndicator extension, KDE Plasma, Waybar, XFCE) is active on D-Bus.
+  /// Returns `true` when running on Linux (with an active D-Bus
+  /// StatusNotifier host such as GNOME AppIndicator, KDE Plasma, Waybar, or
+  /// XFCE) or on Windows desktop.
   static Future<bool> isAvailable() async {
-    if (!_isLinux) return false;
+    if (!_isSupported) return false;
     try {
       final result = await _channel.invokeMethod<bool>('isAvailable');
       return result == true;
@@ -160,7 +164,7 @@ class AdwSystemTray {
     String? iconName,
     List<AdwTrayMenuItem> menuItems = const [],
   }) async {
-    if (!_isLinux) return false;
+    if (!_isSupported) return false;
     _ensureHandlerRegistered();
     try {
       final result = await _channel.invokeMethod<bool>('show', {
@@ -179,7 +183,7 @@ class AdwSystemTray {
 
   /// Updates the tray icon's context menu items live.
   static Future<void> updateMenu(List<AdwTrayMenuItem> menuItems) async {
-    if (!_isLinux) return;
+    if (!_isSupported) return;
     try {
       await _channel.invokeMethod<void>('updateMenu', {
         'menuItems': menuItems.map((m) => m.toMap()).toList(growable: false),
@@ -192,7 +196,7 @@ class AdwSystemTray {
   /// When enabled, closing the main window hides it to the background instead
   /// of terminating the process.
   static Future<void> setHideOnClose(bool enabled) async {
-    if (!_isLinux) return;
+    if (!_isSupported) return;
     _ensureHandlerRegistered();
     try {
       await _channel.invokeMethod<void>('setHideOnClose', {
@@ -205,7 +209,7 @@ class AdwSystemTray {
 
   /// Hides the main window to background (e.g. minimize to tray).
   static Future<void> hideWindow() async {
-    if (!_isLinux) return;
+    if (!_isSupported) return;
     try {
       await _channel.invokeMethod<void>('hideWindow');
     } on MissingPluginException {
@@ -215,7 +219,7 @@ class AdwSystemTray {
 
   /// Restores and presents the main window from background.
   static Future<void> showWindow() async {
-    if (!_isLinux) return;
+    if (!_isSupported) return;
     try {
       await _channel.invokeMethod<void>('showWindow');
     } on MissingPluginException {
@@ -225,7 +229,7 @@ class AdwSystemTray {
 
   /// Unregisters the system tray icon and disables hide-on-close.
   static Future<void> hide() async {
-    if (!_isLinux) return;
+    if (!_isSupported) return;
     try {
       await _channel.invokeMethod<void>('hide');
     } on MissingPluginException {

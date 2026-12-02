@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:adwaitter_icons/adwaitter_icons.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
@@ -120,19 +121,28 @@ class _SystemTrayPageState extends State<SystemTrayPage> {
   @override
   Widget build(BuildContext context) {
     final theme = AdwTheme.of(context);
+    final isWindows = !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
     final statusText = switch (_trayAvailable) {
-      null => 'Checking D-Bus StatusNotifierWatcher...',
-      true => 'Available (StatusNotifierHost / AppIndicator detected)',
-      false => 'Unavailable (Linux desktop with AppIndicator / SNI host required)',
+      null => isWindows
+          ? 'Checking Windows notification area bridge...'
+          : 'Checking D-Bus StatusNotifierWatcher...',
+      true => isWindows
+          ? 'Available (Windows Shell_NotifyIconW active)'
+          : 'Available (StatusNotifierHost / AppIndicator detected)',
+      false => isWindows
+          ? 'Unavailable (Windows desktop runner required)'
+          : 'Unavailable (Linux desktop with AppIndicator / SNI host required)',
     };
 
     return AdwPreferencesPage(
       children: [
-        const AdwStatusPage(
-          icon: Icon(AdwIcons.applications_system_symbolic, size: 128),
-          title: Text('System Tray'),
+        AdwStatusPage(
+          icon: const Icon(AdwIcons.applications_system_symbolic, size: 128),
+          title: const Text('System Tray'),
           description: Text(
-            'Linux background mode and interactive StatusNotifierItem / AppIndicator tray icon via pure GDBus (zero external dependencies).',
+            isWindows
+                ? 'Windows background mode and native notification area icon via Shell_NotifyIconW and Win32 context menus.'
+                : 'Linux background mode and interactive StatusNotifierItem / AppIndicator tray icon via pure GDBus (zero external dependencies).',
           ),
         ),
         const SizedBox(height: 16),
@@ -140,7 +150,7 @@ class _SystemTrayPageState extends State<SystemTrayPage> {
           title: const Text('Detection'),
           children: [
             AdwActionRow(
-              title: const Text('StatusNotifier Host'),
+              title: Text(isWindows ? 'Notification Area' : 'StatusNotifier Host'),
               subtitle: Text(statusText),
               trailing: AdwButton(
                 onPressed: _checkAvailability,
@@ -155,8 +165,10 @@ class _SystemTrayPageState extends State<SystemTrayPage> {
           children: [
             AdwActionRow(
               title: const Text('Show Tray Icon'),
-              subtitle: const Text(
-                'Publishes org.kde.StatusNotifierItem + com.canonical.dbusmenu',
+              subtitle: Text(
+                isWindows
+                    ? 'Registers a Shell_NotifyIconW tray icon and Win32 popup menu'
+                    : 'Publishes org.kde.StatusNotifierItem + com.canonical.dbusmenu',
               ),
               trailing: AdwSwitch(
                 value: _trayActive,

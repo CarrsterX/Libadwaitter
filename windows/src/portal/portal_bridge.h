@@ -13,6 +13,7 @@
 #include "emoji/emoji_bridge.h"
 #include "portal/notification_service.h"
 #include "portal/share_service.h"
+#include "portal/system_portal_service.h"
 
 namespace libadwaitter {
 
@@ -51,6 +52,7 @@ class PortalBridge {
   std::unique_ptr<ShareService> share_;
   std::unique_ptr<EmojiBridge> emoji_;
   std::unique_ptr<ElevationService> elevation_;
+  std::unique_ptr<SystemPortalService> system_portal_;
 };
 
 }  // namespace libadwaitter

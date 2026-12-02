@@ -48,7 +48,8 @@ PortalBridge::PortalBridge(flutter::PluginRegistrarWindows* registrar)
       notifications_(std::make_unique<NotificationService>()),
       share_(std::make_unique<ShareService>()),
       emoji_(std::make_unique<EmojiBridge>()),
-      elevation_(std::make_unique<ElevationService>()) {
+      elevation_(std::make_unique<ElevationService>()),
+      system_portal_(std::make_unique<SystemPortalService>()) {
   if (registrar_ == nullptr) {
     return;
   }
@@ -82,6 +83,10 @@ PortalBridge::~PortalBridge() {
   if (emoji_) {
     emoji_->Cancel();
     emoji_.reset();
+  }
+  if (system_portal_) {
+    system_portal_->ClearInhibits(top_level_hwnd_);
+    system_portal_.reset();
   }
   elevation_.reset();
   share_.reset();
@@ -169,6 +174,9 @@ std::optional<LRESULT> PortalBridge::HandleWindowProc(HWND hwnd,
   }
 
   if (message == WM_DESTROY && hwnd == top_level_hwnd_) {
+    if (system_portal_) {
+      system_portal_->ClearInhibits(top_level_hwnd_);
+    }
     top_level_hwnd_ = nullptr;
     if (notifications_) {
       notifications_->SetNotifyWindow(nullptr);
@@ -323,6 +331,141 @@ void PortalBridge::HandleMethodCall(
       const std::string err = "Elevation service unavailable.";
       result->Success(flutter::EncodableValue(
           BuildPortalResult("unsupported", nullptr, &err)));
+    }
+  } else if (method == "openUri") {
+    std::string uri;
+    TryGetStringArg(call.arguments(), "uri", &uri);
+    std::string error;
+    if (system_portal_ &&
+        system_portal_->OpenUri(top_level_hwnd_, uri, &error)) {
+      result->Success(flutter::EncodableValue(BuildPortalResult("granted")));
+    } else {
+      result->Success(flutter::EncodableValue(
+          BuildPortalResult("error", nullptr, &error)));
+    }
+  } else if (method == "openFiles") {
+    std::string title;
+    bool multiple = false;
+    bool directory = false;
+    TryGetStringArg(call.arguments(), "title", &title);
+    TryGetBoolArg(call.arguments(), "multiple", &multiple);
+    TryGetBoolArg(call.arguments(), "directory", &directory);
+    std::vector<std::string> paths;
+    std::string error;
+    const PortalDialogStatus status =
+        system_portal_
+            ? system_portal_->OpenFiles(top_level_hwnd_, title, multiple,
+                                        directory, &paths, &error)
+            : PortalDialogStatus::kError;
+    if (status == PortalDialogStatus::kGranted) {
+      flutter::EncodableList list;
+      list.reserve(paths.size());
+      for (const auto& p : paths) {
+        list.emplace_back(p);
+      }
+      const flutter::EncodableValue val(std::move(list));
+      result->Success(flutter::EncodableValue(
+          BuildPortalResult("granted", &val)));
+    } else if (status == PortalDialogStatus::kCancelled) {
+      result->Success(flutter::EncodableValue(BuildPortalResult("cancelled")));
+    } else {
+      result->Success(flutter::EncodableValue(
+          BuildPortalResult("error", nullptr, &error)));
+    }
+  } else if (method == "saveFile") {
+    std::string title;
+    std::string current_name;
+    TryGetStringArg(call.arguments(), "title", &title);
+    TryGetStringArg(call.arguments(), "currentName", &current_name);
+    std::string path;
+    std::string error;
+    const PortalDialogStatus status =
+        system_portal_
+            ? system_portal_->SaveFile(top_level_hwnd_, title, current_name,
+                                       &path, &error)
+            : PortalDialogStatus::kError;
+    if (status == PortalDialogStatus::kGranted) {
+      const flutter::EncodableValue val(path);
+      result->Success(flutter::EncodableValue(
+          BuildPortalResult("granted", &val)));
+    } else if (status == PortalDialogStatus::kCancelled) {
+      result->Success(flutter::EncodableValue(BuildPortalResult("cancelled")));
+    } else {
+      result->Success(flutter::EncodableValue(
+          BuildPortalResult("error", nullptr, &error)));
+    }
+  } else if (method == "requestBackground") {
+    bool autostart = false;
+    TryGetBoolArg(call.arguments(), "autostart", &autostart);
+    std::string error;
+    if (system_portal_ &&
+        system_portal_->RequestBackground(autostart, &error)) {
+      const flutter::EncodableValue val(true);
+      result->Success(flutter::EncodableValue(
+          BuildPortalResult("granted", &val)));
+    } else {
+      result->Success(flutter::EncodableValue(
+          BuildPortalResult("error", nullptr, &error)));
+    }
+  } else if (method == "requestCamera") {
+    bool granted = false;
+    std::string error;
+    if (!system_portal_ ||
+        !system_portal_->CheckCameraPermission(&granted, &error)) {
+      result->Success(flutter::EncodableValue(
+          BuildPortalResult("error", nullptr, &error)));
+    } else {
+      const flutter::EncodableValue val(granted);
+      if (granted) {
+        result->Success(flutter::EncodableValue(
+            BuildPortalResult("granted", &val)));
+      } else {
+        result->Success(flutter::EncodableValue(
+            BuildPortalResult("denied", &val, &error)));
+      }
+    }
+  } else if (method == "takeScreenshot") {
+    std::string uri;
+    std::string error;
+    if (system_portal_ && system_portal_->TakeScreenshot(&uri, &error)) {
+      const flutter::EncodableValue val(uri);
+      result->Success(flutter::EncodableValue(
+          BuildPortalResult("granted", &val)));
+    } else {
+      result->Success(flutter::EncodableValue(
+          BuildPortalResult("error", nullptr, &error)));
+    }
+  } else if (method == "inhibit") {
+    std::string reason;
+    bool idle = true;
+    bool suspend = false;
+    bool logout = false;
+    TryGetStringArg(call.arguments(), "reason", &reason);
+    TryGetBoolArg(call.arguments(), "idle", &idle);
+    TryGetBoolArg(call.arguments(), "suspend", &suspend);
+    TryGetBoolArg(call.arguments(), "logout", &logout);
+    if (system_portal_) {
+      const std::string handle =
+          system_portal_->Inhibit(top_level_hwnd_, reason, idle, suspend,
+                                  logout);
+      const flutter::EncodableValue val(handle);
+      result->Success(flutter::EncodableValue(
+          BuildPortalResult("granted", &val)));
+    } else {
+      const std::string err = "System portal service unavailable.";
+      result->Success(flutter::EncodableValue(
+          BuildPortalResult("error", nullptr, &err)));
+    }
+  } else if (method == "uninhibit") {
+    std::string handle;
+    TryGetStringArg(call.arguments(), "handle", &handle);
+    if (system_portal_) {
+      system_portal_->Uninhibit(top_level_hwnd_, handle);
+      result->Success(flutter::EncodableValue(BuildPortalResult("granted")));
+    } else {
+      const std::string err = "System portal service unavailable.";
+      result->Success(flutter::EncodableValue(
+          BuildPortalResult("error", nullptr, &err)));
     }
   } else {
     result->NotImplemented();

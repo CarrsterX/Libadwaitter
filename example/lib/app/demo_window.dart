@@ -891,7 +891,9 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
                           isCollapsed: isCollapsed,
                         ),
                         if (!kIsWeb &&
-                            defaultTargetPlatform == TargetPlatform.linux)
+                            (defaultTargetPlatform == TargetPlatform.linux ||
+                                defaultTargetPlatform ==
+                                    TargetPlatform.windows))
                           _buildSidebarItem(
                             page: DemoPage.systemTray,
                             icon: AdwIcons.applications_system_symbolic,
@@ -951,7 +953,9 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
       'animations',
       'notifications',
       'media player',
-      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.linux)
+      if (!kIsWeb &&
+          (defaultTargetPlatform == TargetPlatform.linux ||
+              defaultTargetPlatform == TargetPlatform.windows))
         'system tray',
       'drag & drop',
       if (!kIsWeb && defaultTargetPlatform == TargetPlatform.linux)
