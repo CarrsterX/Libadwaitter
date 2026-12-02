@@ -1,3 +1,8 @@
+## 1.0.0-alpha.17
+
+* Hardened Linux GTK3 CSD handling for KDE/KWin and attached CSD titlebar to subwindows before realize (`bin/setup.dart`, `example/linux/runner/my_application.cc`, `linux/src/window/window_bridge.cc`).
+* Bumped `adwaitter` dependency to `^1.0.0-alpha.17`.
+
 ## 1.0.0-alpha.16
 
 * Updated Windows `WindowBridge` (`window_bridge.cpp`) and CI portable Windows `.exe` packaging (`release.yml`).
