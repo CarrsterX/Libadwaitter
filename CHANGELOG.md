@@ -1,3 +1,8 @@
+## 1.0.0-alpha.15
+
+* **Full Native Windows Support (`Win32` / `WinRT`)**: Added zero-config `LibadwaitterPlugin` Windows bridges for frameless CSD / DWM rounded corners, dark/Mica titlebar & multi-window (`WindowBridge`), system accent color & high-contrast sync (`StyleBridge`), Toast notifications with symbolic icon & `.ico` resolution (`NotificationService`), SMTC media controls (`SmtcBridge`), bidirectional OLE Drag & Drop (`DndBridge`), Windows Share UI (`ShareService`), Emoji Panel (`EmojiBridge`), UAC elevation & process runner (`ElevationService` / `ProcessRunner`), System Tray with native Win32 context menus & hide-to-tray (`TrayBridge`), and secondary desktop portals (`SystemPortalService`: `openUri`, `openFiles`, `saveFile`, `requestBackground`, `requestCamera`, `takeScreenshot`, `inhibit`/`uninhibit`).
+* **Startup, Permissions & Documentation**: Fixed Windows initial window visibility and white startup flash, aligned `AdwPortal.requestNotificationPermission` as a non-intrusive status check on Windows, and updated `README.md` and `example/README.md` with Windows zero-config documentation.
+
 ## 1.0.0-alpha.14
 
 * **Native GTK3 CSD & Fast-Path Draw (Linux)**: Replaced manual `gdk_window_set_shadow_width` with native GTK3 CSD decoration extents (`.libadwaitter-csd`) and a fast-path `window_draw_cb` across `my_application.cc`, `bin/setup.dart`, and `window_bridge.cc`, eliminating 60 Hz Wayland idle CPU loops (`0.0%` idle CPU) and cutting GTK3 main-thread CPU during 60 FPS animations by ~43%.
