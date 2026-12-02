@@ -1,7 +1,7 @@
 # Libadwaitter
 
 [![License: LGPL v2.1](https://img.shields.io/badge/License-LGPL_v2.1--or--later-blue.svg)](https://github.com/CarrsterX/Libadwaitter/blob/alpha/LICENSE)
-[![Platform](https://img.shields.io/badge/Platform-Linux%20%7C%20Android%20%7C%20Web-blue)](https://flutter.dev)
+[![Platform](https://img.shields.io/badge/Platform-Linux%20%7C%20Windows%20%7C%20Android%20%7C%20Web-blue)](https://flutter.dev)
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20the%20project-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/carrster)
 
 **Libadwaitter** is a modern, **pure Dart & Flutter** implementation of GNOME's **Libadwaita** design system and UI components, built strictly following the [GNOME Human Interface Guidelines (HIG)](https://developer.gnome.org/hig/).
@@ -16,7 +16,7 @@ Its goal is to enable Flutter developers to build native-feeling desktop applica
 
 ## 🖥️ Native Platform Integrations Showcase
 
-`Libadwaitter` extends [`adwaitter`](https://github.com/CarrsterX/Adwaitter) with native **Linux (GTK3/Wayland)**, **Android (Kotlin)**, and **Web / WASM (`dart:js_interop`)** system bridges — zero third-party packages required:
+`Libadwaitter` extends [`adwaitter`](https://github.com/CarrsterX/Adwaitter) with native **Linux (GTK3/Wayland)**, **Windows (Win32/WinRT)**, **Android (Kotlin)**, and **Web / WASM (`dart:js_interop`)** system bridges — zero third-party packages required:
 
 ### Native Multi-Window & Client-Side Decorations (CSD)
 
@@ -116,6 +116,13 @@ No manual edits to `MainActivity.kt` or `AndroidManifest.xml` are needed. Adding
 * Android 14+ **Predictive Back** (`android:enableOnBackInvokedCallback="true"` via manifest merger) across `AdwNavigationView`, `AdwBottomSheet`, and bottom-sheet `AdwDialog`s.
 * Edge-to-edge system navigation bar insets (`adwBottomSystemInset` & `AdwBottomInsetConsumer`).
 * Android 12+ Material You dynamic accent color sync and `isInMultiWindowMode` / Desktop Mode detection.
+
+### Windows Setup (Zero-Config)
+
+No `dart run libadwaitter:setup` command and no manual edits to `windows/runner/*` are needed. Adding `libadwaitter` automatically registers `LibadwaitterPlugin`, enabling:
+* Frameless CSD / custom window chrome, DWM rounded corners, Mica/dark titlebar sync, and multi-window support.
+* Native Windows system accent color and high-contrast theme detection.
+* Native system bridges: Toast notifications (`libadwaitter/portal`), SMTC media controls, OLE Drag & Drop, Windows Share UI, Emoji Panel, UAC elevation & process runner, System Tray (`Shell_NotifyIconW`), and desktop portals (`openUri`, `openFiles`, `saveFile`, `requestBackground`, `requestCamera`, `takeScreenshot`, `inhibit`).
 
 ### Component Highlights
 
