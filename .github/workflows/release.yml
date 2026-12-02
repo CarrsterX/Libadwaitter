@@ -256,7 +256,7 @@ jobs:
           $content = $content -replace '(?m)^(\s*libadwaitter:\s*\r?\n\s*path:\s*\.\./\s*)$', "  libadwaitter: ^$pubVersion"
           $content = $content -replace '(?m)^(\s*adwaitter:\s*\r?\n\s*path:\s*\.\./packages/adwaitter\s*)$', "  adwaitter: ^$pubVersion"
           $content = $content -replace '(?m)^(\s*adwaitter_icons:\s*\r?\n\s*path:\s*\.\./packages/adwaitter_icons\s*)$', "  adwaitter_icons: ^$pubVersion"
-          Set-Content -NoNewline example/pubspec.yaml $content
+          [System.IO.File]::WriteAllText((Resolve-Path "example/pubspec.yaml"), $content)
 
       - name: Build Windows release
         working-directory: example
@@ -271,12 +271,13 @@ jobs:
           Invoke-WebRequest -Uri "https://www.7-zip.org/a/7z2409-extra.7z" -OutFile "7z-extra.7z"
           7z x 7z-extra.7z 7zS.sfx -y | Out-Null
           7z a -mx=9 app.7z .\example\build\windows\x64\runner\Release\* | Out-Null
-          @"
+          $cfg = @"
           ;!@Install@!UTF-8!
           GUIMode="2"
           RunProgram="example.exe"
           ;!@InstallEnd@!
-          "@ | Set-Content -Encoding UTF8 -NoNewline config.txt
+          "@
+          [System.IO.File]::WriteAllText("config.txt", $cfg, [System.Text.UTF8Encoding]::new($false))
           $exePath = "dist/${{ needs.prepare.outputs.app_name }}-windows-x64-portable.exe"
           cmd /c copy /b 7zS.sfx + config.txt + app.7z "$exePath"
 
