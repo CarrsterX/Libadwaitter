@@ -17,7 +17,7 @@ dependencies:
     sdk: flutter
   flutter_web_plugins:
     sdk: flutter
-  adwaitter: ^1.0.0-alpha.14
+  adwaitter: ^1.0.0-alpha.15
 
 dev_dependencies:
   flutter_test:

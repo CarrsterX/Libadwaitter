@@ -237,8 +237,47 @@ jobs:
           name: android-apks
           path: dist/*.apk
 
+  build-windows:
+    needs: prepare
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Configure example pubspec for pub.dev release
+        shell: pwsh
+        run: |
+          $pubVersion = "${{ needs.prepare.outputs.pub_version }}"
+          $content = Get-Content -Raw example/pubspec.yaml
+          $content = $content -replace '(?m)^(\s*libadwaitter:\s*\r?\n\s*path:\s*\.\./\s*)$', "  libadwaitter: ^$pubVersion"
+          $content = $content -replace '(?m)^(\s*adwaitter:\s*\r?\n\s*path:\s*\.\./packages/adwaitter\s*)$', "  adwaitter: ^$pubVersion"
+          $content = $content -replace '(?m)^(\s*adwaitter_icons:\s*\r?\n\s*path:\s*\.\./packages/adwaitter_icons\s*)$', "  adwaitter_icons: ^$pubVersion"
+          Set-Content -NoNewline example/pubspec.yaml $content
+
+      - name: Build Windows release
+        working-directory: example
+        run: |
+          flutter pub get
+          flutter build windows --release
+
+      - name: Package Windows zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          $zipPath = "dist/${{ needs.prepare.outputs.app_name }}-windows-x64.zip"
+          Compress-Archive -Path "example/build/windows/x64/runner/Release/*" -DestinationPath $zipPath -Force
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-zip
+          path: dist/*.zip
+
   release:
-    needs: [prepare, build-linux, build-android]
+    needs: [prepare, build-linux, build-android, build-windows]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
@@ -322,6 +361,7 @@ jobs:
               "### 📥 Demo App Downloads\n"
               f"- **Linux (x64):** `{app_name}-linux-x64.tar.gz`\n"
               f"- **Linux (x64):** `{app_name}-linux-x64.AppImage`\n"
+              f"- **Windows (x64):** `{app_name}-windows-x64.zip`\n"
               f"- **Android (arm64-v8a):** `{app_name}-android-arm64.apk`\n"
               f"- **Android (armeabi-v7a):** `{app_name}-android-arm.apk`\n"
               f"- **Android (x86_64):** `{app_name}-android-x86_64.apk`"
