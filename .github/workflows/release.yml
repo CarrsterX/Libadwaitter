@@ -261,6 +261,7 @@ jobs:
       - name: Build Windows release
         working-directory: example
         run: |
+          flutter config --enable-windowing
           flutter pub get
           flutter build windows --release
 
