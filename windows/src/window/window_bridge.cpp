@@ -2,6 +2,7 @@
 
 #include <commctrl.h>
 #include <dwmapi.h>
+#include <windowsx.h>
 #include <flutter/standard_method_codec.h>
 
 #include <cmath>
@@ -704,19 +705,71 @@ std::optional<LRESULT> WindowBridge::HandleEntryWindowProc(WindowEntry& entry,
         if (entry.is_fullscreen) {
           params->rgrc[0].top = original_top;
         } else if (::IsZoomed(hwnd)) {
-          // Clamp the maximized client top to the monitor work area so the
-          // header bar is never clipped by the off-screen sizing border.
-          LONG frame_y = original_bottom - params->rgrc[0].bottom;
-          if (frame_y <= 0) {
-            frame_y = GetVerticalFrameThickness(hwnd);
+          // Clamp the maximized client top against the monitor work area so the
+          // header bar is never clipped off-screen and never pushed down into an
+          // artificial top gap on widescreen / Surround / Eyefinity displays.
+          MONITORINFO mi{};
+          mi.cbSize = sizeof(mi);
+          HMONITOR monitor =
+              ::MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+          if (monitor != nullptr && ::GetMonitorInfoW(monitor, &mi) != FALSE) {
+            params->rgrc[0].top = (original_top < mi.rcWork.top)
+                                      ? mi.rcWork.top
+                                      : original_top;
+          } else {
+            LONG frame_y = original_bottom - params->rgrc[0].bottom;
+            if (frame_y <= 0) {
+              frame_y = GetVerticalFrameThickness(hwnd);
+            }
+            params->rgrc[0].top = original_top + frame_y;
           }
-          params->rgrc[0].top = original_top + frame_y;
         } else {
           params->rgrc[0].top = original_top;
         }
         return 0;
       }
       break;
+    }
+
+    case WM_NCHITTEST: {
+      if (entry.is_fullscreen || ::IsZoomed(hwnd)) {
+        return HTCLIENT;
+      }
+      LRESULT hit = entry.is_sub_window
+                        ? ::DefSubclassProc(hwnd, message, wparam, lparam)
+                        : ::DefWindowProc(hwnd, message, wparam, lparam);
+      // Suppress hidden native Windows caption buttons and titlebar hit-test
+      // regions so they never interact behind our custom Adwaita header.
+      switch (hit) {
+        case HTMINBUTTON:
+        case HTMAXBUTTON:
+        case HTCLOSE:
+        case HTHELP:
+        case HTSYSMENU:
+        case HTCAPTION:
+          hit = HTCLIENT;
+          break;
+        default:
+          break;
+      }
+      if (hit == HTCLIENT) {
+        RECT win_rc{};
+        if (::GetWindowRect(hwnd, &win_rc) != FALSE) {
+          const LONG border_y = GetVerticalFrameThickness(hwnd);
+          const int cursor_x = GET_X_LPARAM(lparam);
+          const int cursor_y = GET_Y_LPARAM(lparam);
+          if (cursor_y >= win_rc.top && cursor_y < win_rc.top + border_y) {
+            if (cursor_x < win_rc.left + border_y) {
+              return HTTOPLEFT;
+            }
+            if (cursor_x >= win_rc.right - border_y) {
+              return HTTOPRIGHT;
+            }
+            return HTTOP;
+          }
+        }
+      }
+      return hit;
     }
 
     case WM_DWMCOMPOSITIONCHANGED:
