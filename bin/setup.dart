@@ -603,7 +603,7 @@ struct WindowDrawState {
 
 static void invalidate_window_decoration(WindowDrawState* state) {
   if (state != nullptr) {
-    state->full_draws_remaining = 2;
+    state->full_draws_remaining = 3;
   }
 }
 
@@ -631,7 +631,7 @@ static void on_window_size_allocate(GtkWidget* widget,
                            allocation->height != state->last_height)) {
     state->last_width = allocation->width;
     state->last_height = allocation->height;
-    state->full_draws_remaining = 2;
+    state->full_draws_remaining = 3;
   }
 }
 
@@ -691,6 +691,7 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   g_setenv("GTK_USE_PORTAL", "1", FALSE);
+  g_setenv("GTK_CSD", "1", FALSE);
   MyApplication* self = MY_APPLICATION(application);
 
   g_set_prgname(APPLICATION_ID);
@@ -717,7 +718,7 @@ static void my_application_activate(GApplication* application) {
   // Track CSD decoration draw state so 60 FPS Flutter frame commits don't
   // re-run Cairo clearing + CPU box-shadow Gaussian blur on every frame.
   auto* draw_state = g_new0(WindowDrawState, 1);
-  draw_state->full_draws_remaining = 2;
+  draw_state->full_draws_remaining = 3;
   g_object_set_data_full(G_OBJECT(window), "libadwaitter-draw-state",
                          draw_state, g_free);
   g_signal_connect(window, "draw", G_CALLBACK(window_draw_cb), draw_state);
@@ -730,10 +731,6 @@ static void my_application_activate(GApplication* application) {
   g_signal_connect(window, "style-updated", G_CALLBACK(on_window_style_updated),
                    draw_state);
 
-  // Use native GTK3 CSD decoration extents (margin + box-shadow) so GtkWindow
-  // natively sets xdg_surface.set_window_geometry without fighting
-  // gdk_window_set_shadow_width (0% idle CPU on Wayland and proper snapping,
-  // tiling, and GNOME Shell extension alignment).
   GtkStyleContext* win_ctx = gtk_widget_get_style_context(GTK_WIDGET(window));
   gtk_style_context_add_class(win_ctx, "libadwaitter-csd");
 
@@ -741,23 +738,33 @@ static void my_application_activate(GApplication* application) {
   gtk_css_provider_load_from_data(
       css_provider,
       "window.libadwaitter-csd,"
-      "window.libadwaitter-csd.background {"
+      "window.libadwaitter-csd.background,"
+      "window.libadwaitter-csd.background:backdrop,"
+      "window.libadwaitter-csd.csd,"
+      "window.libadwaitter-csd.csd:backdrop {"
       "  background-color: transparent;"
+      "  background-image: none;"
       "  background: none;"
       "  border: none;"
       "  outline: none;"
       "  box-shadow: none;"
+      "  border-radius: 15px;"
       "}"
-      "window.libadwaitter-csd .libadwaitter-empty-titlebar {"
+      "window.libadwaitter-csd .libadwaitter-empty-titlebar,"
+      "window.libadwaitter-csd .titlebar.libadwaitter-empty-titlebar,"
+      "window.libadwaitter-csd .titlebar.libadwaitter-empty-titlebar:backdrop {"
       "  min-height: 0;"
       "  min-width: 0;"
       "  padding: 0;"
       "  margin: 0;"
       "  border: none;"
       "  background: none;"
+      "  background-color: transparent;"
+      "  background-image: none;"
       "  box-shadow: none;"
       "}"
-      "window.libadwaitter-csd decoration {"
+      "window.libadwaitter-csd decoration,"
+      "window.libadwaitter-csd.csd decoration {"
       "  border-radius: 15px;"
       "  background-color: transparent;"
       "  border: none;"
@@ -765,12 +772,21 @@ static void my_application_activate(GApplication* application) {
       "  box-shadow: 0 2px 8px 1px rgba(0, 0, 0, 0.34);"
       "  margin: 24px;"
       "}"
-      "window.libadwaitter-csd.backdrop decoration {"
+      "window.libadwaitter-csd:backdrop decoration,"
+      "window.libadwaitter-csd.csd:backdrop decoration {"
       "  box-shadow: 0 1px 5px 0 rgba(0, 0, 0, 0.18);"
+      "}"
+      "window.libadwaitter-csd.maximized,"
+      "window.libadwaitter-csd.tiled,"
+      "window.libadwaitter-csd.fullscreen {"
+      "  border-radius: 0;"
       "}"
       "window.libadwaitter-csd.maximized decoration,"
       "window.libadwaitter-csd.tiled decoration,"
-      "window.libadwaitter-csd.fullscreen decoration {"
+      "window.libadwaitter-csd.fullscreen decoration,"
+      "window.libadwaitter-csd.csd.maximized decoration,"
+      "window.libadwaitter-csd.csd.tiled decoration,"
+      "window.libadwaitter-csd.csd.fullscreen decoration {"
       "  border-radius: 0;"
       "  box-shadow: none;"
       "  margin: 0;"

@@ -15,6 +15,40 @@ struct SubWindowDrawState {
   gint full_draws_remaining;
 };
 
+static void (*g_orig_gtk_window_realize)(GtkWidget *widget) = nullptr;
+
+static void libadwaitter_gtk_window_realize(GtkWidget *widget) {
+  if (GTK_IS_WINDOW(widget)) {
+    GtkWindow *win = GTK_WINDOW(widget);
+    if (gtk_window_get_window_type(win) == GTK_WINDOW_TOPLEVEL &&
+        !gtk_window_get_decorated(win) &&
+        gtk_window_get_titlebar(win) == nullptr) {
+      GdkScreen *screen = gtk_window_get_screen(win);
+      if (screen != nullptr) {
+        GdkVisual *visual = gdk_screen_get_rgba_visual(screen);
+        if (visual != nullptr && gdk_screen_is_composited(screen)) {
+          gtk_widget_set_app_paintable(widget, TRUE);
+          gtk_widget_set_visual(widget, visual);
+        }
+      }
+      GtkStyleContext *ctx = gtk_widget_get_style_context(widget);
+      if (ctx != nullptr) {
+        gtk_style_context_add_class(ctx, "libadwaitter-csd");
+      }
+      GtkWidget *empty_titlebar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+      gtk_widget_set_size_request(empty_titlebar, 0, 0);
+      gtk_style_context_add_class(
+          gtk_widget_get_style_context(empty_titlebar),
+          "libadwaitter-empty-titlebar");
+      gtk_window_set_titlebar(win, empty_titlebar);
+      gtk_window_set_decorated(win, TRUE);
+    }
+  }
+  if (g_orig_gtk_window_realize != nullptr) {
+    g_orig_gtk_window_realize(widget);
+  }
+}
+
 static gboolean window_draw_cb(GtkWidget *widget, cairo_t *cr,
                                gpointer user_data);
 static gboolean on_sub_window_state_invalidate(GtkWidget *widget,
@@ -297,7 +331,7 @@ static void window_method_call_handler(FlMethodChannel *channel,
                          GINT_TO_POINTER(view_id));
         auto *draw_state = g_new0(SubWindowDrawState, 1);
         draw_state->view = GTK_WIDGET(sub_view);
-        draw_state->full_draws_remaining = 2;
+        draw_state->full_draws_remaining = 3;
         g_object_set_data_full(G_OBJECT(sub_win), "libadwaitter-draw-state",
                                draw_state, g_free);
         g_signal_connect(sub_win, "draw", G_CALLBACK(window_draw_cb),
@@ -531,7 +565,7 @@ static void apply_window_shadow_margin(GtkWindow *window, gint margin) {
 
 static void invalidate_sub_window_decoration(SubWindowDrawState *state) {
   if (state != nullptr) {
-    state->full_draws_remaining = 2;
+    state->full_draws_remaining = 3;
   }
 }
 
@@ -563,7 +597,7 @@ static void on_sub_window_size_allocate(GtkWidget *widget,
                            allocation->height != state->last_height)) {
     state->last_width = allocation->width;
     state->last_height = allocation->height;
-    state->full_draws_remaining = 2;
+    state->full_draws_remaining = 3;
   }
 }
 
@@ -614,6 +648,15 @@ void ApplyWindowShadowMargin(GtkWindow* window, gint margin) {
 
 void RegisterWindowBridge(FlPluginRegistrar* registrar, FlView* view,
                           GtkWindow* window) {
+  if (g_orig_gtk_window_realize == nullptr) {
+    GtkWidgetClass *win_widget_class =
+        GTK_WIDGET_CLASS(g_type_class_ref(GTK_TYPE_WINDOW));
+    if (win_widget_class != nullptr &&
+        win_widget_class->realize != libadwaitter_gtk_window_realize) {
+      g_orig_gtk_window_realize = win_widget_class->realize;
+      win_widget_class->realize = libadwaitter_gtk_window_realize;
+    }
+  }
   FlBinaryMessenger* messenger = fl_plugin_registrar_get_messenger(registrar);
   g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
   FlMethodChannel* window_channel = fl_method_channel_new(
