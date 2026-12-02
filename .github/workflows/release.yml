@@ -268,16 +268,26 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          $release = Invoke-RestMethod -Uri "https://api.github.com/repos/ip7z/7zip/releases/latest" -Headers @{ "User-Agent" = "GitHub-Actions" }
-          $extraUrl = ($release.assets | Where-Object { $_.name -like "*-extra.7z" } | Select-Object -First 1).browser_download_url
-          Invoke-WebRequest -Uri $extraUrl -OutFile "7z-extra.7z"
-          7z e 7z-extra.7z 7zS.sfx 7zSD.sfx -y | Out-Null
-          $sfx = if (Test-Path "7zS.sfx") { "7zS.sfx" } else { "7zSD.sfx" }
-          7z a -mx=9 app.7z .\example\build\windows\x64\runner\Release\* | Out-Null
-          $cfg = ";!@Install@!UTF-8!`r`nProgress=`"no`"`r`nRunProgram=`"example.exe`"`r`n;!@InstallEnd@!`r`n"
-          [System.IO.File]::WriteAllText((Join-Path (Get-Location) "config.txt"), $cfg, [System.Text.UTF8Encoding]::new($false))
-          $exePath = "dist\${{ needs.prepare.outputs.app_name }}-windows-x64-portable.exe"
-          cmd /c copy /b "$sfx" + config.txt + app.7z "$exePath"
+          $outFile = "dist\${{ needs.prepare.outputs.app_name }}-windows-x64-portable.exe"
+          $nsi = @"
+          Unicode true
+          SetCompressor /SOLID lzma
+          RequestExecutionLevel user
+          SilentInstall silent
+          Icon "example\windows\runner\resources\app_icon.ico"
+          OutFile "$outFile"
+
+          Section ""
+            InitPluginsDir
+            SetOutPath "`$PLUGINSDIR"
+            File /r "example\build\windows\x64\runner\Release\*.*"
+            ExecWait '"`$PLUGINSDIR\example.exe"'
+          SectionEnd
+          "@
+          [System.IO.File]::WriteAllText((Join-Path (Get-Location) "portable.nsi"), $nsi, [System.Text.UTF8Encoding]::new($false))
+          $makensis = (Get-Command makensis -ErrorAction SilentlyContinue)?.Source
+          if (-not $makensis) { $makensis = "C:\Program Files (x86)\NSIS\makensis.exe" }
+          & $makensis /V2 portable.nsi
 
       - uses: actions/upload-artifact@v4
         with:
