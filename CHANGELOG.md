@@ -1,3 +1,8 @@
+## 1.0.0-alpha.16
+
+* Updated Windows `WindowBridge` (`window_bridge.cpp`) and CI portable Windows `.exe` packaging (`release.yml`).
+* Bumped `adwaitter` dependency to `^1.0.0-alpha.16`.
+
 ## 1.0.0-alpha.15
 
 * **Full Native Windows Support (`Win32` / `WinRT`)**: Added zero-config `LibadwaitterPlugin` Windows bridges for frameless CSD / DWM rounded corners, dark/Mica titlebar & multi-window (`WindowBridge`), system accent color & high-contrast sync (`StyleBridge`), Toast notifications with symbolic icon & `.ico` resolution (`NotificationService`), SMTC media controls (`SmtcBridge`), bidirectional OLE Drag & Drop (`DndBridge`), Windows Share UI (`ShareService`), Emoji Panel (`EmojiBridge`), UAC elevation & process runner (`ElevationService` / `ProcessRunner`), System Tray with native Win32 context menus & hide-to-tray (`TrayBridge`), and secondary desktop portals (`SystemPortalService`: `openUri`, `openFiles`, `saveFile`, `requestBackground`, `requestCamera`, `takeScreenshot`, `inhibit`/`uninhibit`).
