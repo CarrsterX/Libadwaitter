@@ -53,6 +53,12 @@ class WindowBridge {
     bool last_hidden = false;
     bool has_emitted_active = false;
     bool last_active = true;
+    bool view_subclass_attached = false;
+    bool hover_monitor_timer_active = false;
+    bool has_maximize_button_rect = false;
+    RECT maximize_button_rect{};
+    bool maximize_button_hovered = false;
+    bool maximize_button_pressed = false;
   };
 
   static LRESULT CALLBACK SubWindowSubclassProc(HWND hwnd,
@@ -61,6 +67,12 @@ class WindowBridge {
                                                 LPARAM lparam,
                                                 UINT_PTR uIdSubclass,
                                                 DWORD_PTR dwRefData);
+  static LRESULT CALLBACK ViewSubclassProc(HWND hwnd,
+                                           UINT message,
+                                           WPARAM wparam,
+                                           LPARAM lparam,
+                                           UINT_PTR uIdSubclass,
+                                           DWORD_PTR dwRefData);
 
   void HandleMethodCall(
       const flutter::MethodCall<flutter::EncodableValue>& call,
@@ -89,6 +101,12 @@ class WindowBridge {
   void ReleasePointerForNativeDrag(const WindowEntry& entry) const;
   void NotifyWindowStateChanged(WindowEntry& entry, bool is_hidden);
   void NotifyWindowActiveChanged(WindowEntry& entry, bool is_active);
+  void EnsureViewSubclass(WindowEntry& entry);
+  bool IsPointInMaximizeButton(const WindowEntry& entry,
+                               LPARAM screen_lparam) const;
+  void UpdateMaximizeButtonHover(WindowEntry& entry);
+  void StopHoverMonitorTimer(WindowEntry& entry);
+  void SetMaximizeButtonState(WindowEntry& entry, bool hovered, bool pressed);
 
   flutter::PluginRegistrarWindows* registrar_ = nullptr;
   int window_proc_id_ = -1;

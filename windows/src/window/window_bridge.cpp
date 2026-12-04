@@ -31,6 +31,9 @@ namespace {
 
 constexpr char kWindowChannelName[] = "libadwaitter/window";
 constexpr UINT_PTR kSubWindowSubclassId = 0x4C414457u;
+constexpr UINT_PTR kViewSubclassId = 0x4C415657u;
+constexpr UINT_PTR kHoverMonitorTimerId = 0x4C41484Du;
+constexpr UINT kHoverMonitorIntervalMs = 24;
 constexpr UINT_PTR kWakeFrameTimerId = 0x4C415746u;
 constexpr UINT kWakeFrameDelayMs = 120;
 constexpr UINT_PTR kEnsureVisibleTimerId = 0x4C415654u;
@@ -192,6 +195,15 @@ WindowBridge::~WindowBridge() {
   }
   for (auto& pair : windows_) {
     WindowEntry* entry = pair.second.get();
+    if (entry != nullptr) {
+      StopHoverMonitorTimer(*entry);
+      if (entry->view_subclass_attached && entry->view_hwnd != nullptr &&
+          ::IsWindow(entry->view_hwnd)) {
+        ::RemoveWindowSubclass(entry->view_hwnd, ViewSubclassProc,
+                               kViewSubclassId);
+        entry->view_subclass_attached = false;
+      }
+    }
     if (entry != nullptr && entry->hwnd != nullptr && ::IsWindow(entry->hwnd)) {
       if (entry->wake_frame_timer_active) {
         ::KillTimer(entry->hwnd, kWakeFrameTimerId);
@@ -242,8 +254,169 @@ LRESULT CALLBACK WindowBridge::SubWindowSubclassProc(HWND hwnd,
 
 void WindowBridge::DetachSubWindow(int64_t view_id) {
   if (view_id != 0) {
+    const auto it = windows_.find(view_id);
+    if (it != windows_.end() && it->second != nullptr) {
+      StopHoverMonitorTimer(*it->second);
+      if (it->second->view_subclass_attached &&
+          it->second->view_hwnd != nullptr &&
+          ::IsWindow(it->second->view_hwnd)) {
+        ::RemoveWindowSubclass(it->second->view_hwnd, ViewSubclassProc,
+                               kViewSubclassId);
+        it->second->view_subclass_attached = false;
+      }
+    }
     windows_.erase(view_id);
   }
+}
+
+void WindowBridge::StopHoverMonitorTimer(WindowEntry& entry) {
+  if (entry.hover_monitor_timer_active && entry.view_hwnd != nullptr &&
+      ::IsWindow(entry.view_hwnd)) {
+    ::KillTimer(entry.view_hwnd, kHoverMonitorTimerId);
+  }
+  entry.hover_monitor_timer_active = false;
+}
+
+void WindowBridge::UpdateMaximizeButtonHover(WindowEntry& entry) {
+  if (!IsSnapLayoutsFlyoutEnabled() || !entry.has_maximize_button_rect ||
+      entry.is_fullscreen || entry.view_hwnd == nullptr ||
+      !::IsWindow(entry.view_hwnd)) {
+    StopHoverMonitorTimer(entry);
+    SetMaximizeButtonState(entry, false, false);
+    return;
+  }
+
+  POINT cursor{};
+  ::GetCursorPos(&cursor);
+  ::ScreenToClient(entry.view_hwnd, &cursor);
+  const bool hovering = ::PtInRect(&entry.maximize_button_rect, cursor) != FALSE;
+
+  if (hovering && !entry.maximize_button_hovered) {
+    SetMaximizeButtonState(entry, true, entry.maximize_button_pressed);
+    if (!entry.hover_monitor_timer_active) {
+      ::SetTimer(entry.view_hwnd, kHoverMonitorTimerId, kHoverMonitorIntervalMs,
+                 nullptr);
+      entry.hover_monitor_timer_active = true;
+    }
+  } else if (!hovering &&
+             (entry.maximize_button_hovered || entry.maximize_button_pressed)) {
+    StopHoverMonitorTimer(entry);
+    SetMaximizeButtonState(entry, false, false);
+  }
+}
+
+// static
+LRESULT CALLBACK WindowBridge::ViewSubclassProc(HWND hwnd,
+                                                UINT message,
+                                                WPARAM wparam,
+                                                LPARAM lparam,
+                                                UINT_PTR uIdSubclass,
+                                                DWORD_PTR dwRefData) {
+  auto* entry = reinterpret_cast<WindowEntry*>(dwRefData);
+  if (message == WM_NCDESTROY) {
+    ::RemoveWindowSubclass(hwnd, ViewSubclassProc, uIdSubclass);
+    if (entry != nullptr) {
+      entry->view_subclass_attached = false;
+      entry->hover_monitor_timer_active = false;
+    }
+    return ::DefSubclassProc(hwnd, message, wparam, lparam);
+  }
+  if (entry != nullptr && entry->bridge != nullptr) {
+    switch (message) {
+      case WM_TIMER:
+        if (wparam == kHoverMonitorTimerId) {
+          entry->bridge->UpdateMaximizeButtonHover(*entry);
+          return 0;
+        }
+        break;
+      case WM_MOUSEMOVE:
+      case WM_NCMOUSEMOVE:
+        entry->bridge->UpdateMaximizeButtonHover(*entry);
+        break;
+      case WM_NCHITTEST:
+        if (entry->maximize_button_hovered && !entry->is_fullscreen) {
+          return HTMAXBUTTON;
+        }
+        break;
+      case WM_NCLBUTTONDOWN:
+        if (IsSnapLayoutsFlyoutEnabled() && wparam == HTMAXBUTTON &&
+            entry->has_maximize_button_rect && !entry->is_fullscreen) {
+          entry->bridge->SetMaximizeButtonState(*entry, true, true);
+          return 0;
+        }
+        break;
+      case WM_NCLBUTTONUP:
+        if (IsSnapLayoutsFlyoutEnabled() && wparam == HTMAXBUTTON &&
+            entry->has_maximize_button_rect && !entry->is_fullscreen) {
+          const bool was_pressed = entry->maximize_button_pressed;
+          entry->bridge->SetMaximizeButtonState(*entry, true, false);
+          if (was_pressed && entry->hwnd != nullptr &&
+              ::IsWindow(entry->hwnd)) {
+            ::PostMessageW(
+                entry->hwnd, WM_SYSCOMMAND,
+                ::IsZoomed(entry->hwnd) ? SC_RESTORE : SC_MAXIMIZE, 0);
+          }
+          return 0;
+        }
+        break;
+      default:
+        break;
+    }
+  }
+  return ::DefSubclassProc(hwnd, message, wparam, lparam);
+}
+
+void WindowBridge::EnsureViewSubclass(WindowEntry& entry) {
+  if (!IsSnapLayoutsFlyoutEnabled() || entry.view_subclass_attached ||
+      entry.view_hwnd == nullptr || !::IsWindow(entry.view_hwnd)) {
+    return;
+  }
+  if (::SetWindowSubclass(entry.view_hwnd, ViewSubclassProc, kViewSubclassId,
+                          reinterpret_cast<DWORD_PTR>(&entry))) {
+    entry.view_subclass_attached = true;
+  }
+}
+
+bool WindowBridge::IsPointInMaximizeButton(const WindowEntry& entry,
+                                           LPARAM screen_lparam) const {
+  if (!IsSnapLayoutsFlyoutEnabled() || !entry.has_maximize_button_rect ||
+      entry.is_fullscreen) {
+    return false;
+  }
+  HWND target = (entry.view_hwnd != nullptr && ::IsWindow(entry.view_hwnd))
+                    ? entry.view_hwnd
+                    : entry.hwnd;
+  if (target == nullptr || !::IsWindow(target)) {
+    return false;
+  }
+  POINT pt{GET_X_LPARAM(screen_lparam), GET_Y_LPARAM(screen_lparam)};
+  if (::ScreenToClient(target, &pt) == FALSE) {
+    return false;
+  }
+  return ::PtInRect(&entry.maximize_button_rect, pt) != FALSE;
+}
+
+void WindowBridge::SetMaximizeButtonState(WindowEntry& entry,
+                                          bool hovered,
+                                          bool pressed) {
+  if (entry.maximize_button_hovered == hovered &&
+      entry.maximize_button_pressed == pressed) {
+    return;
+  }
+  entry.maximize_button_hovered = hovered;
+  entry.maximize_button_pressed = pressed;
+  if (!channel_) {
+    return;
+  }
+  flutter::EncodableMap args;
+  args[flutter::EncodableValue("viewId")] =
+      flutter::EncodableValue(entry.view_id);
+  args[flutter::EncodableValue("isHovered")] =
+      flutter::EncodableValue(hovered);
+  args[flutter::EncodableValue("isPressed")] =
+      flutter::EncodableValue(pressed);
+  channel_->InvokeMethod("onMaximizeButtonStateChanged",
+                         std::make_unique<flutter::EncodableValue>(args));
 }
 
 WindowBridge::WindowEntry* WindowBridge::ResolveWindowEntry(int64_t view_id) {
@@ -277,9 +450,7 @@ void WindowBridge::ApplyDwmAttributes(HWND hwnd) const {
   ::DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark_mode,
                           sizeof(dark_mode));
 
-  // Extend a 1px top frame into the client area so DWM keeps native drop
-  // shadows and crisp top border rendering when the standard titlebar is hidden.
-  MARGINS margins = {0, 0, 1, 0};
+  MARGINS margins = {0, 0, 0, 0};
   ::DwmExtendFrameIntoClientArea(hwnd, &margins);
 }
 
@@ -289,6 +460,7 @@ void WindowBridge::EnsureFramelessStyle(WindowEntry& entry) {
     return;
   }
   entry.frameless_applied = true;
+  EnsureViewSubclass(entry);
   if (!entry.is_sub_window) {
     RestoreOrCenterPrimaryWindow(entry);
   }
@@ -724,7 +896,8 @@ std::optional<LRESULT> WindowBridge::HandleEntryWindowProc(WindowEntry& entry,
             params->rgrc[0].top = original_top + frame_y;
           }
         } else {
-          params->rgrc[0].top = original_top;
+          params->rgrc[0].top =
+              IsWindows11OrGreater() ? (original_top + 1) : original_top;
         }
         return 0;
       }
@@ -732,7 +905,13 @@ std::optional<LRESULT> WindowBridge::HandleEntryWindowProc(WindowEntry& entry,
     }
 
     case WM_NCHITTEST: {
-      if (entry.is_fullscreen || ::IsZoomed(hwnd)) {
+      if (entry.is_fullscreen) {
+        return HTCLIENT;
+      }
+      if (entry.maximize_button_hovered) {
+        return HTMAXBUTTON;
+      }
+      if (::IsZoomed(hwnd)) {
         return HTCLIENT;
       }
       LRESULT hit = entry.is_sub_window
@@ -771,6 +950,30 @@ std::optional<LRESULT> WindowBridge::HandleEntryWindowProc(WindowEntry& entry,
       }
       return hit;
     }
+
+    case WM_MOUSEMOVE:
+    case WM_NCMOUSEMOVE:
+      UpdateMaximizeButtonHover(entry);
+      break;
+
+    case WM_NCLBUTTONDOWN:
+      if (entry.maximize_button_hovered && !entry.is_fullscreen) {
+        SetMaximizeButtonState(entry, true, true);
+        return HTNOWHERE;
+      }
+      break;
+
+    case WM_NCLBUTTONUP:
+      if (entry.maximize_button_hovered && !entry.is_fullscreen) {
+        const bool was_pressed = entry.maximize_button_pressed;
+        SetMaximizeButtonState(entry, true, false);
+        if (was_pressed) {
+          ::PostMessageW(hwnd, WM_SYSCOMMAND,
+                         ::IsZoomed(hwnd) ? SC_RESTORE : SC_MAXIMIZE, 0);
+        }
+        return HTNOWHERE;
+      }
+      break;
 
     case WM_DWMCOMPOSITIONCHANGED:
       ApplyDwmAttributes(hwnd);
@@ -853,11 +1056,25 @@ std::optional<LRESULT> WindowBridge::HandleEntryWindowProc(WindowEntry& entry,
       if (wparam == SIZE_RESTORED) {
         UpdateNormalRect(entry);
       }
+      if (wparam == SIZE_MINIMIZED) {
+        StopHoverMonitorTimer(entry);
+        SetMaximizeButtonState(entry, false, false);
+      }
       NotifyWindowStateChanged(entry, wparam == SIZE_MINIMIZED);
       break;
 
     case WM_ACTIVATE:
+      if (LOWORD(wparam) == WA_INACTIVE) {
+        StopHoverMonitorTimer(entry);
+        SetMaximizeButtonState(entry, false, false);
+      }
       NotifyWindowActiveChanged(entry, LOWORD(wparam) != WA_INACTIVE);
+      break;
+
+    case WM_NCACTIVATE:
+      if (!entry.is_fullscreen) {
+        return 1;
+      }
       break;
 
     case WM_CLOSE:
@@ -1040,6 +1257,42 @@ void WindowBridge::HandleMethodCall(
     map[flutter::EncodableValue("viewId")] = flutter::EncodableValue(view_id);
     result->Success(flutter::EncodableValue(map));
   } else if (method == "attachPopupWindow") {
+    result->Success();
+  } else if (method == "setMaximizeButtonRect") {
+    if (entry != nullptr) {
+      bool clear = false;
+      TryGetBoolArg(call.arguments(), "clear", &clear);
+      if (clear || !IsSnapLayoutsFlyoutEnabled()) {
+        entry->has_maximize_button_rect = false;
+        entry->maximize_button_rect = RECT{};
+        StopHoverMonitorTimer(*entry);
+        SetMaximizeButtonState(*entry, false, false);
+      } else {
+        double left = 0.0;
+        double top = 0.0;
+        double right = 0.0;
+        double bottom = 0.0;
+        if (TryGetDoubleArg(call.arguments(), "left", &left) &&
+            TryGetDoubleArg(call.arguments(), "top", &top) &&
+            TryGetDoubleArg(call.arguments(), "right", &right) &&
+            TryGetDoubleArg(call.arguments(), "bottom", &bottom) &&
+            right > left && bottom > top) {
+          entry->maximize_button_rect = RECT{
+              static_cast<LONG>(std::lround(left)),
+              static_cast<LONG>(std::lround(top)),
+              static_cast<LONG>(std::lround(right)),
+              static_cast<LONG>(std::lround(bottom)),
+          };
+          entry->has_maximize_button_rect = true;
+          EnsureViewSubclass(*entry);
+        } else {
+          entry->has_maximize_button_rect = false;
+          entry->maximize_button_rect = RECT{};
+          StopHoverMonitorTimer(*entry);
+          SetMaximizeButtonState(*entry, false, false);
+        }
+      }
+    }
     result->Success();
   } else {
     result->NotImplemented();

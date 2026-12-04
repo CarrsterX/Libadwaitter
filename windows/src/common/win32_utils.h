@@ -163,6 +163,47 @@ inline bool TryGetDoubleArg(const flutter::EncodableValue* args,
   return false;
 }
 
+/// Returns whether the host OS is Windows 11 (build >= 22000).
+inline bool IsWindows11OrGreater() {
+  static const bool is_win11 = []() {
+    using RtlGetVersionFn = LONG(WINAPI*)(OSVERSIONINFOW*);
+    HMODULE ntdll = ::GetModuleHandleW(L"ntdll.dll");
+    if (ntdll == nullptr) {
+      return false;
+    }
+    auto fn = reinterpret_cast<RtlGetVersionFn>(
+        ::GetProcAddress(ntdll, "RtlGetVersion"));
+    if (fn == nullptr) {
+      return false;
+    }
+    OSVERSIONINFOW info{};
+    info.dwOSVersionInfoSize = sizeof(info);
+    if (fn(&info) != 0) {
+      return false;
+    }
+    return info.dwMajorVersion > 10 ||
+           (info.dwMajorVersion == 10 && info.dwBuildNumber >= 22000);
+  }();
+  return is_win11;
+}
+
+/// Returns whether Windows 11 Snap Layouts flyout is enabled in Explorer settings.
+inline bool IsSnapLayoutsFlyoutEnabled() {
+  if (!IsWindows11OrGreater()) {
+    return false;
+  }
+  DWORD enabled = 1;
+  DWORD size = sizeof(enabled);
+  const LSTATUS status = ::RegGetValueW(
+      HKEY_CURRENT_USER,
+      L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
+      L"EnableSnapAssistFlyout", RRF_RT_REG_DWORD, nullptr, &enabled, &size);
+  if (status == ERROR_SUCCESS && enabled == 0) {
+    return false;
+  }
+  return true;
+}
+
 /// Returns whether Windows app personalization currently prefers dark mode.
 inline bool IsSystemDarkTheme() {
   DWORD apps_use_light_theme = 1;
