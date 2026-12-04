@@ -447,6 +447,7 @@ class AdwPortal {
           id: id,
           title: title,
           body: body,
+          icon: iconName,
           onEvent: (notifId, actionId, isClosed) {
             if (isClosed) return;
             _notificationController.add(

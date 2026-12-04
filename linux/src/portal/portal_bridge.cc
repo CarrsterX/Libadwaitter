@@ -245,6 +245,203 @@ static gchar *build_portal_request_path(GDBusConnection *bus,
                          token);
 }
 
+static gboolean is_kde_desktop() {
+  const gchar *desktop = g_getenv("XDG_CURRENT_DESKTOP");
+  if (desktop == nullptr || desktop[0] == '\0')
+    return FALSE;
+  g_autofree gchar *upper = g_ascii_strup(desktop, -1);
+  return strstr(upper, "KDE") != nullptr;
+}
+
+static GVariant *build_notification_image_data(GdkPixbuf *source) {
+  if (source == nullptr)
+    return nullptr;
+  gint width = gdk_pixbuf_get_width(source);
+  gint height = gdk_pixbuf_get_height(source);
+  if (width <= 0 || height <= 0)
+    return nullptr;
+
+  g_autoptr(GdkPixbuf) pixbuf = nullptr;
+  constexpr gint kMaxIconSize = 128;
+  if (width > kMaxIconSize || height > kMaxIconSize) {
+    gint target_w = kMaxIconSize;
+    gint target_h = kMaxIconSize;
+    if (width >= height) {
+      target_h = MAX(1, (height * kMaxIconSize) / width);
+    } else {
+      target_w = MAX(1, (width * kMaxIconSize) / height);
+    }
+    pixbuf = gdk_pixbuf_scale_simple(source, target_w, target_h,
+                                     GDK_INTERP_BILINEAR);
+  } else {
+    pixbuf = GDK_PIXBUF(g_object_ref(source));
+  }
+  if (pixbuf == nullptr)
+    return nullptr;
+
+  width = gdk_pixbuf_get_width(pixbuf);
+  height = gdk_pixbuf_get_height(pixbuf);
+  gint rowstride = gdk_pixbuf_get_rowstride(pixbuf);
+  gboolean has_alpha = gdk_pixbuf_get_has_alpha(pixbuf);
+  gint bits_per_sample = gdk_pixbuf_get_bits_per_sample(pixbuf);
+  gint channels = gdk_pixbuf_get_n_channels(pixbuf);
+  gsize byte_len = gdk_pixbuf_get_byte_length(pixbuf);
+  const guint8 *pixels = gdk_pixbuf_read_pixels(pixbuf);
+  if (pixels == nullptr || byte_len == 0)
+    return nullptr;
+
+  GVariant *pixel_bytes = g_variant_new_from_data(
+      G_VARIANT_TYPE("ay"), pixels, byte_len, TRUE,
+      reinterpret_cast<GDestroyNotify>(g_object_unref), g_object_ref(pixbuf));
+  return g_variant_new("(iiibii@ay)", width, height, rowstride, has_alpha,
+                       bits_per_sample, channels, pixel_bytes);
+}
+
+static gboolean is_system_dark_mode(GDBusConnection *bus, GtkWindow *window) {
+  if (bus != nullptr) {
+    g_autoptr(GError) err = nullptr;
+    g_autoptr(GVariant) res = g_dbus_connection_call_sync(
+        bus, "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
+        "org.freedesktop.portal.Settings", "Read",
+        g_variant_new("(ss)", "org.freedesktop.appearance", "color-scheme"),
+        G_VARIANT_TYPE("(v)"), G_DBUS_CALL_FLAGS_NONE, 200, nullptr, &err);
+    if (res != nullptr) {
+      g_autoptr(GVariant) outer = nullptr;
+      g_variant_get(res, "(v)", &outer);
+      if (outer != nullptr) {
+        g_autoptr(GVariant) inner = g_variant_is_of_type(outer, G_VARIANT_TYPE_VARIANT)
+                                        ? g_variant_get_variant(outer)
+                                        : g_variant_ref(outer);
+        if (inner != nullptr &&
+            g_variant_is_of_type(inner, G_VARIANT_TYPE_UINT32)) {
+          guint32 scheme = g_variant_get_uint32(inner);
+          if (scheme == 1)
+            return TRUE;
+          if (scheme == 2)
+            return FALSE;
+        }
+      }
+    }
+  }
+  if (window != nullptr) {
+    GtkStyleContext *ctx = gtk_widget_get_style_context(GTK_WIDGET(window));
+    if (ctx != nullptr) {
+      GdkRGBA fg = {0.0, 0.0, 0.0, 1.0};
+      gtk_style_context_get_color(ctx, GTK_STATE_FLAG_NORMAL, &fg);
+      return (0.2126 * fg.red + 0.7152 * fg.green + 0.0722 * fg.blue) > 0.5;
+    }
+  }
+  return FALSE;
+}
+
+static void tint_symbolic_pixbuf(GdkPixbuf *pixbuf, guint8 r, guint8 g,
+                                 guint8 b) {
+  if (pixbuf == nullptr || !gdk_pixbuf_get_has_alpha(pixbuf) ||
+      gdk_pixbuf_get_n_channels(pixbuf) != 4 ||
+      gdk_pixbuf_get_bits_per_sample(pixbuf) != 8) {
+    return;
+  }
+  gint width = gdk_pixbuf_get_width(pixbuf);
+  gint height = gdk_pixbuf_get_height(pixbuf);
+  gint rowstride = gdk_pixbuf_get_rowstride(pixbuf);
+  guint8 *pixels = gdk_pixbuf_get_pixels(pixbuf);
+  for (gint y = 0; y < height; ++y) {
+    guint8 *row = pixels + y * rowstride;
+    for (gint x = 0; x < width; ++x) {
+      guint8 *px = row + x * 4;
+      if (px[3] > 0) {
+        px[0] = r;
+        px[1] = g;
+        px[2] = b;
+      }
+    }
+  }
+}
+
+static GdkPixbuf *load_symbolic_icon_pixbuf(const gchar *app_id,
+                                            GtkIconTheme *icon_theme,
+                                            const gchar *symbolic_icon_name) {
+  g_autoptr(GdkPixbuf) loaded = nullptr;
+  if (icon_theme != nullptr && symbolic_icon_name != nullptr &&
+      gtk_icon_theme_has_icon(icon_theme, symbolic_icon_name)) {
+    loaded = gtk_icon_theme_load_icon(icon_theme, symbolic_icon_name, 64,
+                                      GTK_ICON_LOOKUP_FORCE_SIZE, nullptr);
+  }
+  if (loaded == nullptr && app_id != nullptr) {
+    g_autofree gchar *exe_path = g_file_read_link("/proc/self/exe", nullptr);
+    if (exe_path != nullptr) {
+      g_autofree gchar *exe_dir = g_path_get_dirname(exe_path);
+      g_autofree gchar *svg_name = g_strconcat(app_id, "-symbolic.svg", nullptr);
+      g_autofree gchar *png_name = g_strconcat(app_id, "-symbolic.png", nullptr);
+      g_autofree gchar *data_svg =
+          g_build_filename(exe_dir, "data", svg_name, nullptr);
+      g_autofree gchar *data_png =
+          g_build_filename(exe_dir, "data", png_name, nullptr);
+      g_autofree gchar *share_svg = g_build_filename(
+          exe_dir, "..", "share", "icons", "hicolor", "symbolic", "apps",
+          svg_name, nullptr);
+      const gchar *candidates[] = {data_svg, data_png, share_svg};
+      for (const gchar *path : candidates) {
+        if (g_file_test(path, G_FILE_TEST_EXISTS)) {
+          loaded = gdk_pixbuf_new_from_file_at_scale(path, 64, 64, TRUE,
+                                                     nullptr);
+          if (loaded != nullptr)
+            break;
+        }
+      }
+    }
+  }
+  if (loaded == nullptr)
+    return nullptr;
+  if (!gdk_pixbuf_get_has_alpha(loaded)) {
+    return gdk_pixbuf_add_alpha(loaded, FALSE, 0, 0, 0);
+  }
+  return GDK_PIXBUF(g_steal_pointer(&loaded));
+}
+
+static gchar *resolve_app_header_icon(const gchar *app_id,
+                                      GtkIconTheme *icon_theme,
+                                      GtkWindow *window) {
+  if (icon_theme != nullptr && app_id != nullptr &&
+      gtk_icon_theme_has_icon(icon_theme, app_id)) {
+    return g_strdup(app_id);
+  }
+  if (window != nullptr) {
+    const gchar *stored_path = static_cast<const gchar *>(
+        g_object_get_data(G_OBJECT(window), "libadwaitter-app-icon-path"));
+    if (stored_path != nullptr && stored_path[0] != '\0' &&
+        g_file_test(stored_path, G_FILE_TEST_EXISTS)) {
+      return g_strdup(stored_path);
+    }
+    const gchar *win_icon_name = gtk_window_get_icon_name(window);
+    if (win_icon_name != nullptr && win_icon_name[0] != '\0') {
+      return g_strdup(win_icon_name);
+    }
+  }
+  if (app_id != nullptr) {
+    g_autofree gchar *exe_path = g_file_read_link("/proc/self/exe", nullptr);
+    if (exe_path != nullptr) {
+      g_autofree gchar *exe_dir = g_path_get_dirname(exe_path);
+      g_autofree gchar *png_name = g_strconcat(app_id, ".png", nullptr);
+      g_autofree gchar *svg_name = g_strconcat(app_id, ".svg", nullptr);
+      g_autofree gchar *data_png =
+          g_build_filename(exe_dir, "data", png_name, nullptr);
+      g_autofree gchar *data_svg =
+          g_build_filename(exe_dir, "data", svg_name, nullptr);
+      g_autofree gchar *share_svg = g_build_filename(
+          exe_dir, "..", "share", "icons", "hicolor", "scalable", "apps",
+          svg_name, nullptr);
+      const gchar *candidates[] = {data_png, data_svg, share_svg};
+      for (const gchar *path : candidates) {
+        if (g_file_test(path, G_FILE_TEST_EXISTS)) {
+          return g_strdup(path);
+        }
+      }
+    }
+  }
+  return g_strdup("");
+}
+
 static void portal_method_call_handler(FlMethodChannel *channel,
                                        FlMethodCall *method_call,
                                        gpointer user_data) {
@@ -424,22 +621,64 @@ static void portal_method_call_handler(FlMethodChannel *channel,
           g_variant_builder_add(&hints_builder, "{sv}", "category",
                                 g_variant_new_string(category));
         }
+        const gchar *app_id = libadwaitter::GetApplicationId();
         const gchar *app_name = g_get_application_name();
         if (app_name == nullptr)
-          app_name = libadwaitter::GetApplicationId();
+          app_name = app_id;
+
+        GtkIconTheme *icon_theme = gtk_icon_theme_get_default();
         g_autofree gchar *default_symbolic_icon =
-            g_strconcat(libadwaitter::GetApplicationId(), "-symbolic", nullptr);
-        const gchar *effective_icon =
-            (icon_name != nullptr && icon_name[0] != '\0')
-                ? icon_name
-                : default_symbolic_icon;
+            g_strconcat(app_id, "-symbolic", nullptr);
+        g_autofree gchar *resolved_icon = nullptr;
+        gboolean attach_window_icon_data = FALSE;
+
+        if (icon_name != nullptr && icon_name[0] != '\0') {
+          resolved_icon = g_strdup(icon_name);
+        } else if (!is_kde_desktop() && icon_theme != nullptr &&
+                   gtk_icon_theme_has_icon(icon_theme, default_symbolic_icon)) {
+          resolved_icon = g_strdup(default_symbolic_icon);
+        } else {
+          g_autoptr(GdkPixbuf) symbolic_px = load_symbolic_icon_pixbuf(
+              app_id, icon_theme, default_symbolic_icon);
+          if (symbolic_px != nullptr) {
+            if (is_system_dark_mode(bus, window)) {
+              tint_symbolic_pixbuf(symbolic_px, 255, 255, 255);
+            } else {
+              tint_symbolic_pixbuf(symbolic_px, 36, 31, 49);
+            }
+            GVariant *image_data = build_notification_image_data(symbolic_px);
+            if (image_data != nullptr) {
+              g_variant_builder_add(&hints_builder, "{sv}", "image-data",
+                                    image_data);
+            }
+            resolved_icon =
+                resolve_app_header_icon(app_id, icon_theme, window);
+          } else if (icon_theme != nullptr &&
+                     gtk_icon_theme_has_icon(icon_theme, app_id)) {
+            resolved_icon = g_strdup(app_id);
+          } else {
+            resolved_icon =
+                resolve_app_header_icon(app_id, icon_theme, window);
+            attach_window_icon_data = TRUE;
+          }
+        }
+
+        if (attach_window_icon_data && window != nullptr) {
+          GVariant *image_data =
+              build_notification_image_data(gtk_window_get_icon(window));
+          if (image_data != nullptr) {
+            g_variant_builder_add(&hints_builder, "{sv}", "image-data",
+                                  image_data);
+          }
+        }
+
         g_autoptr(GError) call_err = nullptr;
         g_autoptr(GVariant) res = g_dbus_connection_call_sync(
             bus, "org.freedesktop.Notifications",
             "/org/freedesktop/Notifications", "org.freedesktop.Notifications",
             "Notify",
             g_variant_new("(susssasa{sv}i)", app_name, replaces_id,
-                          effective_icon, title,
+                          resolved_icon != nullptr ? resolved_icon : "", title,
                           body != nullptr ? body : "", &actions_builder,
                           &hints_builder, -1),
             G_VARIANT_TYPE("(u)"), G_DBUS_CALL_FLAGS_NONE, -1, nullptr,

@@ -101,6 +101,16 @@ install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/runner/adwaitter_demo.png"
   DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
   COMPONENT Runtime)
 
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../assets/icons/libadwaitter-symbolic.svg"
+  DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
+  RENAME "${APPLICATION_ID}-symbolic.svg"
+  COMPONENT Runtime)
+
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../assets/icons/libadwaitter-symbolic.png"
+  DESTINATION "${INSTALL_BUNDLE_DATA_DIR}"
+  RENAME "${APPLICATION_ID}-symbolic.png"
+  COMPONENT Runtime)
+
 install(FILES "${FLUTTER_LIBRARY}" DESTINATION "${INSTALL_BUNDLE_LIB_DIR}"
   COMPONENT Runtime)
 

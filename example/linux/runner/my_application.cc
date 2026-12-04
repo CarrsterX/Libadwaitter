@@ -239,6 +239,8 @@ static void my_application_activate(GApplication *application) {
         g_build_filename(exe_dir, "data", "adwaitter_demo.png", nullptr);
     if (g_file_test(icon_path, G_FILE_TEST_EXISTS)) {
       gtk_window_set_icon_from_file(window, icon_path, nullptr);
+      g_object_set_data_full(G_OBJECT(window), "libadwaitter-app-icon-path",
+                             g_strdup(icon_path), g_free);
     }
   }
 

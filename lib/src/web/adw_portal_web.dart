@@ -116,10 +116,48 @@ Future<Map<String, dynamic>> webRequestNotificationPermission() async {
   }
 }
 
+String? _resolveWebNotificationIcon(String? icon) {
+  if (icon != null && icon.isNotEmpty) {
+    final lower = icon.toLowerCase();
+    if (lower.startsWith('http://') ||
+        lower.startsWith('https://') ||
+        lower.startsWith('/') ||
+        lower.startsWith('./') ||
+        lower.startsWith('../') ||
+        lower.startsWith('data:') ||
+        lower.startsWith('blob:') ||
+        lower.endsWith('.png') ||
+        lower.endsWith('.svg') ||
+        lower.endsWith('.jpg') ||
+        lower.endsWith('.jpeg') ||
+        lower.endsWith('.webp') ||
+        lower.endsWith('.ico')) {
+      return icon;
+    }
+  }
+  try {
+    final doc = _window['document'] as JSObject?;
+    if (doc == null) return null;
+    const selectors = <String>[
+      'link[rel="apple-touch-icon"]',
+      'link[rel~="icon"]',
+    ];
+    for (final selector in selectors) {
+      final link = doc.callMethod<JSObject?>('querySelector'.toJS, selector.toJS);
+      final href = (link?['href'] as JSString?)?.toDart;
+      if (href != null && href.isNotEmpty) {
+        return href;
+      }
+    }
+  } catch (_) {}
+  return null;
+}
+
 Future<Map<String, dynamic>> webSendNotification({
   required String id,
   required String title,
   String? body,
+  String? icon,
   required WebNotificationCallback onEvent,
 }) async {
   final ctor = _notificationCtor;
@@ -147,6 +185,10 @@ Future<Map<String, dynamic>> webSendNotification({
     final options = JSObject();
     if (body != null && body.isNotEmpty) {
       options['body'] = body.toJS;
+    }
+    final resolvedIcon = _resolveWebNotificationIcon(icon);
+    if (resolvedIcon != null && resolvedIcon.isNotEmpty) {
+      options['icon'] = resolvedIcon.toJS;
     }
     options['tag'] = id.toJS;
 

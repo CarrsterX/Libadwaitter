@@ -21,6 +21,7 @@ Future<Map<String, dynamic>> webSendNotification({
   required String id,
   required String title,
   String? body,
+  String? icon,
   required WebNotificationCallback onEvent,
 }) async =>
     const {'status': 'unsupported'};
