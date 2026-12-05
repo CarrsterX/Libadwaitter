@@ -1,3 +1,9 @@
+## 1.0.0-alpha.19
+
+* **Linux / KWin CSD & Notifications**: Used compact CSD shadow margin with a corner-shadow atlas (`bin/setup.dart`, `my_application.cc`, `window_bridge.cc`) and added KDE symbolic/header notification icon support (`portal_bridge.cc`), plus Web app notification icon support (`adw_portal_web.dart`).
+* **Documentation**: Updated `README.md` with per-platform integration details.
+* Bumped `adwaitter` dependency to `^1.0.0-alpha.19`.
+
 ## 1.0.0-alpha.18
 
 * Implemented native Windows 11 Snap Layouts bridge in `WindowBridge` (`windows/src/window/window_bridge.cpp`).
