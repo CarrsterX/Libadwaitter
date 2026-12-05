@@ -258,7 +258,7 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [[ -n "$ANDROID_KEYSTORE_BASE64" ]]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > example/android/app/upload-keystore.jks
+            printf '%s' "$ANDROID_KEYSTORE_BASE64" | tr -d '[:space:]' | base64 -d > example/android/app/upload-keystore.jks
             cat > example/android/key.properties <<EOF
           storePassword=$ANDROID_KEYSTORE_PASSWORD
           keyPassword=$ANDROID_KEY_PASSWORD
@@ -318,10 +318,7 @@ jobs:
         run: |
           flutter config --enable-windowing
           flutter pub get
-          flutter build windows --release \
-            --build-name="${{ needs.prepare.outputs.pub_version }}" \
-            --build-number="${{ needs.prepare.outputs.win_build_number }}" \
-            --dart-define="APP_VERSION=${{ needs.prepare.outputs.pub_version }}"
+          flutter build windows --release --build-name="${{ needs.prepare.outputs.pub_version }}" --build-number="${{ needs.prepare.outputs.win_build_number }}" --dart-define="APP_VERSION=${{ needs.prepare.outputs.pub_version }}"
 
       - name: Install NSIS
         shell: pwsh
