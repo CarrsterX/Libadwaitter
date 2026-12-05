@@ -54,6 +54,7 @@ This project is directly inspired by and builds upon the incredible work of the 
 * **[Adwaita Fonts on GitLab](https://gitlab.gnome.org/GNOME/adwaita-fonts)**: The official contemporary typeface family (`Adwaita Sans` and `Adwaita Mono`), licensed under the SIL Open Font License 1.1.
 * **[Adwaita Icon Theme on GitLab](https://gitlab.gnome.org/GNOME/adwaita-icon-theme)**: The official symbolic icon set of the GNOME desktop.
 * **[GNOME Human Interface Guidelines (HIG)](https://developer.gnome.org/hig/)**: The official design principles and guidelines.
+* **[`win11_snap_layouts`](https://github.com/W2XiaoYu/win11_snap_layouts)** (by W2XiaoYu): Inspiration for the native Windows 11 Snap Layouts `WM_NCHITTEST` / `HTMAXBUTTON` architecture used in `WindowBridge`.
 
 ---
 
@@ -63,7 +64,7 @@ This project is directly inspired by and builds upon the incredible work of the 
 * **Bundled Official Typography**: Includes `Adwaita Sans` and `Adwaita Mono` in assets out-of-the-box with SIL OFL 1.1 license compliance.
 * **Official Palette & GNOME 47 Accent Colors**: Full Light and Dark theme stylesheets extracted from Libadwaita 1.10+, featuring the 9 official GNOME 47 accent colors (*Blue, Teal, Green, Yellow, Orange, Red, Pink, Purple, Slate*).
 * **1:1 Naming with Flutter Ergonomics**: Intuitive widget naming (`AdwActionRow`, `AdwPreferencesGroup`, `AdwHeaderBar`, `AdwButton`, `AdwSwitchRow`) backed by standard Flutter callbacks (`onPressed`, `onChanged`, `child`).
-* **Decoupled Window & CSD Management**: `AdwWindow` provides client-side decorations with 12px rounded corners, Mutter drop-shadows, and automatic 0px square corners on maximize.
+* **Decoupled Window & CSD Management**: `AdwWindow` provides client-side decorations with 15px rounded corners, native drop-shadows, and automatic 0px square corners on maximize.
 * **Native Internationalization (i18n)**: Built-in `AdwLocalizations` with English as default and extensible delegates.
 * **Companion Icon Package**: Independent [`adwaitter_icons`](https://github.com/CarrsterX/Adwaitter_Icons) package so you are never forced to bundle icon sets you don't use.
 * **Android Out-of-the-Box**: Automatic edge-to-edge safe areas, Android 14+ **Predictive Back**, 2-level system contrast, multi-window / Desktop Mode support, and Android 12+ Material You dynamic accent colors via `LibadwaitterPlugin` — no manual `MainActivity.kt` or `AndroidManifest.xml` edits required.
@@ -82,7 +83,30 @@ dependencies:
   adwaitter_icons: ^0.1.0 # Optional: official Adwaita symbolic icons
 ```
 
-### Linux Native Setup (Automatic Generator)
+---
+
+## 🌍 Platform Integrations & Setup
+
+Each target platform implements Libadwaitter's native integrations differently. Use the matrix below for an overview, then follow the platform-specific section for setup and API details.
+
+| Capability | Linux (GTK3 / Wayland / X11) | Windows (Win32 / WinRT / DWM) | Android (Kotlin) | Web & WASM (`dart:js_interop`) |
+| :--- | :--- | :--- | :--- | :--- |
+| **Setup Method** | `dart run libadwaitter:setup` | Zero-Config | Zero-Config | Zero-Config |
+| **Windowing & CSD** | GTK3 CSD, 15px corners, corner-shadow atlas, multi-window | Frameless DWM, Mica/dark titlebar, Win11 Snap Layouts | Edge-to-edge, Predictive Back, Multi-Window / Desktop Mode | Browser viewport |
+| **Theme & Accent Sync** | GNOME/XDG dark mode, 9 GNOME 47 accents, high contrast | Windows light/dark, system accent, high contrast | Material You dynamic accent, 2-level contrast | `prefers-color-scheme` / manual |
+| **Portals & File Pickers** | XDG Desktop Portals (`openFiles`, `saveFile`, `openUri`, `share`) | Native Win32 file dialogs, `ShellExecute`, Share UI | Storage Access Framework (SAF), `FileProvider` Share Sheet | HTML5 `<input type="file">`, Blob download, Web Share / Clipboard |
+| **Notifications** | FDO / XDG Portal with actions & KDE symbolic/header icons | Windows Toast notifications with actions | `POST_NOTIFICATIONS` + importance-tiered channels | Web Notifications API + favicon/touch-icon fallback |
+| **Media Session** | MPRIS2 (D-Bus) | WinRT SMTC (`SystemMediaTransportControls`) | Android `MediaSession` & media notification | W3C `navigator.mediaSession` |
+| **Drag & Drop** | Bidirectional GTK3 (`AdwDropTarget` / `AdwDragSource`) | Bidirectional OLE DnD | Split-screen / multi-window DnD | HTML5 `dragover` / `dragleave` / `drop` |
+| **System Tray** | `StatusNotifierItem` / AppIndicator + hide-on-close | `Shell_NotifyIconW` + Win32 menu + hide-on-close | — | — |
+| **Elevation & Processes** | Polkit (`pkexec`) & `Process` runner | UAC elevation & `Process` runner | — | — |
+| **Text Actions & Emoji** | GTK3/Cairo/Pango touch magnifier & GTK3 Emoji Picker | Windows Emoji Panel (`Win + .`) | `ACTION_PROCESS_TEXT` & localized selection labels | Browser native |
+
+---
+
+### 🐧 Linux (GTK3 / Wayland / X11)
+
+#### Setup (Automated CLI Generator)
 
 Run the built-in CLI generator from the root of your Flutter project (ensure Linux support is enabled first with `flutter create --platforms=linux .`):
 
@@ -90,7 +114,7 @@ Run the built-in CLI generator from the root of your Flutter project (ensure Lin
 dart run libadwaitter:setup
 ```
 
-This automatically configures `linux/runner/my_application.cc` with frameless CSD, RGBA transparency for rounded corners, `GTK_USE_PORTAL=1`, Wayland `app_id`, and the native platform channels (`libadwaitter/window`, `libadwaitter/settings`, `libadwaitter/style`, `libadwaitter/portal`, and `PopupWindow`). A backup (`linux/runner/my_application.cc.bak`) is created before overwriting.
+This automatically configures `linux/runner/my_application.cc` with native GTK3 CSD (`15px` rounded corners, cached GTK3 corner-shadow atlas, RGBA transparency, `GTK_USE_PORTAL=1`, Wayland `app_id`), and registers all native Linux bridges (`libadwaitter/window`, `libadwaitter/settings`, `libadwaitter/style`, `libadwaitter/portal`, `libadwaitter/media`, `libadwaitter/tray`, `libadwaitter/dnd`, `libadwaitter/text_actions`). A backup (`linux/runner/my_application.cc.bak`) is created before overwriting.
 
 **Available options:**
 
@@ -100,7 +124,7 @@ dart run libadwaitter:setup [options]
 
 * `--title <name>`: Initial GTK window title (defaults to `pubspec.yaml` `name`).
 * `--app-id <reverse.dns>`: Freedesktop/Wayland application ID (e.g. `io.github.user.myapp`) and updates `linux/CMakeLists.txt`.
-* `--width <px>` / `--height <px>`: Initial window dimensions (default: `1080x720`).
+* `--width <px>` / `--height <px>`: Initial window dimensions (default: `900x625`).
 * `--counter`: Also generate a starter Libadwaitter counter app in `lib/main.dart`.
 * `--flatpak`: Generate Flatpak manifest, `.desktop`, `.metainfo.xml`, and bundle script under `linux/packaging/flatpak/`.
 * `--snap`: Generate `snap/snapcraft.yaml` with strict confinement and GNOME extension.
@@ -110,19 +134,72 @@ dart run libadwaitter:setup [options]
 * `--no-backup`: Skip creating `.bak` files.
 * `-h`, `--help`: Show full CLI help.
 
-### Android Setup (Zero-Config)
+#### Native Integrations
 
-No manual edits to `MainActivity.kt` or `AndroidManifest.xml` are needed. Adding `libadwaitter` automatically bundles `LibadwaitterPlugin`, enabling:
-* Android 14+ **Predictive Back** (`android:enableOnBackInvokedCallback="true"` via manifest merger) across `AdwNavigationView`, `AdwBottomSheet`, and bottom-sheet `AdwDialog`s.
-* Edge-to-edge system navigation bar insets (`adwBottomSystemInset` & `AdwBottomInsetConsumer`).
-* Android 12+ Material You dynamic accent color sync and `isInMultiWindowMode` / Desktop Mode detection.
+* **Windowing & CSD (`libadwaitter/window`)**: Native GTK3 Client-Side Decorations with `15px` rounded corners, cached GTK3 `corner_shadow_atlas` for clean corners on both Mutter and KWin, multi-window (`attachSubWindow`), popups (`attachPopupWindow`), interactive move/resize drags, and active/maximized/tiled/fullscreen state sync.
+* **Appearance & Settings (`libadwaitter/style`, `libadwaitter/settings`)**: Syncs system dark mode, GNOME 47 accent colors, high-contrast mode, animation settings, window button layout (left/right), and system emoji font path.
+* **XDG Desktop Portals & System (`AdwPortal`)**: File open/save dialogs, URI launching (`openUri`), Share, Flatpak/Snap sandbox detection (`getSandboxInfo`), FDO/Portal notifications with action callbacks and KDE symbolic/header icons, session inhibit/uninhibit, background/camera/screenshot requests, native GTK3 Emoji Picker (`pickEmoji`), Polkit privilege elevation (`requestAdminAuthorization`, `runElevated`), and `runCommand`.
+* **Media Session (`AdwMediaSession`)**: Full MPRIS2 D-Bus integration (metadata, playback state, position, seek, shuffle/loop).
+* **System Tray (`AdwSystemTray`)**: `StatusNotifierItem` / AppIndicator icon, dynamic menu updates, and `setHideOnClose` background window mode.
+* **Drag & Drop (`AdwDragAndDrop`)**: Bidirectional GTK3 file and text drag-and-drop (`AdwDropTarget` / `AdwDragSource`).
+* **Text Actions & Touch Magnifier (`libadwaitter/text_actions`)**: Native GTK3/Cairo/Pango touch text magnifier popup and localized text-action labels.
 
-### Windows Setup (Zero-Config)
+---
 
-No `dart run libadwaitter:setup` command and no manual edits to `windows/runner/*` are needed. Adding `libadwaitter` automatically registers `LibadwaitterPlugin`, enabling:
-* Frameless CSD / custom window chrome, DWM rounded corners, Mica/dark titlebar sync, and multi-window support.
-* Native Windows system accent color and high-contrast theme detection.
-* Native system bridges: Toast notifications (`libadwaitter/portal`), SMTC media controls, OLE Drag & Drop, Windows Share UI, Emoji Panel, UAC elevation & process runner, System Tray (`Shell_NotifyIconW`), and desktop portals (`openUri`, `openFiles`, `saveFile`, `requestBackground`, `requestCamera`, `takeScreenshot`, `inhibit`).
+### 🪟 Windows (Win32 / WinRT / DWM)
+
+#### Setup (Zero-Config)
+
+No `dart run libadwaitter:setup` command and no manual edits to `windows/runner/*` are needed. Adding `libadwaitter` automatically registers `LibadwaitterPluginCApi`.
+
+#### Native Integrations
+
+* **Windowing, CSD & Windows 11 Snap Layouts (`libadwaitter/window`)**: Custom frameless window chrome, DWM rounded corners, dark titlebar/Mica sync, multi-window (`attachSubWindow`), popups, and move/resize drags. Native **Windows 11 Snap Layouts** (inspired by [`win11_snap_layouts`](https://github.com/W2XiaoYu/win11_snap_layouts)) work by syncing `AdwWindowControls`'s maximize button physical bounds via `setMaximizeButtonRect` while `WindowBridge` intercepts `WM_NCHITTEST` (`HTMAXBUTTON`) and `WM_NCMOUSEMOVE` to trigger the native OS flyout (toggled via `AdwWindow.windowsSnapLayouts`).
+* **Appearance & Accent (`libadwaitter/style`)**: Syncs Windows light/dark mode, dynamic Windows system accent color (`getSystemDynamicAccent`), and high-contrast theme detection.
+* **Portals & Services (`AdwPortal`)**: Windows Toast notifications with actions, native Open/Save file dialogs, `openUri`, Windows Share UI, Windows Emoji Panel (`pickEmoji`), UAC elevation (`requestAdminAuthorization`, `runElevated`) and `runCommand`, session inhibit, and background/camera/screenshot requests.
+* **Media Session (`AdwMediaSession`)**: WinRT System Media Transport Controls (SMTC) integration.
+* **System Tray (`AdwSystemTray`)**: `Shell_NotifyIconW` tray icon, native Win32 context menu, and `setHideOnClose` background window mode.
+* **Drag & Drop (`AdwDragAndDrop`)**: Bidirectional OLE file and text drag-and-drop.
+
+---
+
+### 🤖 Android (Kotlin)
+
+#### Setup (Zero-Config)
+
+No manual edits to `MainActivity.kt` or `AndroidManifest.xml` are needed. Adding `libadwaitter` automatically bundles `LibadwaitterPlugin` and merges `POST_NOTIFICATIONS`, `VIEW`/`PROCESS_TEXT` queries, `android:enableOnBackInvokedCallback="true"`, and `LibadwaitterFileProvider`.
+
+#### Native Integrations
+
+* **Edge-to-Edge, Predictive Back & Multi-Window**: Automatic system navbar insets (`adwBottomSystemInset` & `AdwBottomInsetConsumer`), Android 14+ **Predictive Back** across `AdwNavigationView`, `AdwBottomSheet`, and bottom-sheet `AdwDialog`s, `isInMultiWindowMode` / Desktop Mode detection, synced native Activity window background, and switch haptics (`performSwitchHaptic`).
+* **Material You & Accessibility**: Android 12+ dynamic accent color sync (`getSystemDynamicAccent`), 2-level system contrast & high-text-contrast settings, and system animator duration scale sync.
+* **Portals, SAF & Notifications (`AdwPortal`)**: Storage Access Framework (`openFiles`, `saveFile`, `writeUriBytes`), Share Sheet via `LibadwaitterFileProvider`, `openUri`, runtime `POST_NOTIFICATIONS` permission requests, and importance-tiered notification channels with tap/dismiss callbacks.
+* **Media Session (`AdwMediaSession`)**: Native Android `MediaSession` and media notification controls.
+* **Drag & Drop (`AdwDragAndDrop`)**: Split-screen and multi-window drag-and-drop.
+* **Text Actions**: `ACTION_PROCESS_TEXT` integration and localized text-selection labels.
+
+---
+
+### 🌐 Web & WASM (`dart:js_interop`)
+
+#### Setup (Zero-Config + Optional `web/index.html`)
+
+`LibadwaitterDartPlugin` works out-of-the-box with both JS and WasmGC builds — no external JavaScript files required. For the best experience in `web/index.html`:
+* Add `html, body { overscroll-behavior-x: none; }` so browser swipe-back gestures don't interfere with in-app navigation.
+* Include `<link rel="icon" ...>` or `<link rel="apple-touch-icon" ...>` so web notifications automatically resolve your app icon.
+
+#### Native Integrations
+
+* **Browser Portals (`AdwPortal`)**: Web Notifications API (with click/close callbacks and automatic favicon/apple-touch-icon fallback), Web Share API (with Clipboard fallback), HTML5 file/directory picker (`openFiles`), Blob download (`saveFileBytes`), and `openUri`.
+* **Media Session (`AdwMediaSession`)**: W3C `navigator.mediaSession` metadata, artwork, position state, and media-key handlers.
+* **Drag & Drop (`AdwDragAndDrop`)**: HTML5 `dragover` / `dragleave` / `drop` events routed to `AdwDropTarget`.
+* **Touch Web Ergonomics**: `AdwNavigationView` reserves a `72px` safe zone on both screen edges so swipe-back never collides with browser history gestures.
+
+---
+
+### 🍎 macOS & iOS (Planned)
+
+All pure-Flutter UI widgets from `adwaitter` work cross-platform on macOS and iOS. Native Cocoa/AppKit/UIKit platform bridges are planned — you can support hardware access on [Ko-fi](https://ko-fi.com/carrster).
 
 ### Component Highlights
 
