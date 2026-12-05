@@ -1,3 +1,9 @@
+## 1.0.0-alpha.18
+
+* Implemented native Windows 11 Snap Layouts bridge in `WindowBridge` (`windows/src/window/window_bridge.cpp`).
+* Added persistent Android release signing, monotonic release build numbers, and Windows/Linux/Demo version metadata across CI workflows (`release.yml`, `pages.yml`).
+* Bumped `adwaitter` dependency to `^1.0.0-alpha.18`.
+
 ## 1.0.0-alpha.17
 
 * Hardened Linux GTK3 CSD handling for KDE/KWin and attached CSD titlebar to subwindows before realize (`bin/setup.dart`, `example/linux/runner/my_application.cc`, `linux/src/window/window_bridge.cc`).
