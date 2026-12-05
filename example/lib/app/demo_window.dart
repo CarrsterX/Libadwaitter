@@ -391,7 +391,7 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
       applicationIcon: const AdwaitterAppLogo(size: 140),
       applicationName: 'Adwaitter Demo',
       developerName: 'Claudio Carrasco',
-      version: '1.0.0-alpha',
+      version: const String.fromEnvironment('APP_VERSION', defaultValue: '1.0.0-alpha'),
       comments: 'Tour of the features in Adwaitter.',
       website: 'https://github.com/CarrsterX/Libadwaitter',
       issueUrl: 'https://github.com/CarrsterX/Libadwaitter/issues',

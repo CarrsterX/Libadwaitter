@@ -89,13 +89,13 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "com.carrster.adwaitter" "\0"
-            VALUE "FileDescription", "example" "\0"
+            VALUE "CompanyName", "Claudio Carrasco" "\0"
+            VALUE "FileDescription", "Adwaitter Demo" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
-            VALUE "InternalName", "example" "\0"
-            VALUE "LegalCopyright", "Copyright (C) 2026 com.carrster.adwaitter. All rights reserved." "\0"
-            VALUE "OriginalFilename", "example.exe" "\0"
-            VALUE "ProductName", "example" "\0"
+            VALUE "InternalName", "adwaitter_demo" "\0"
+            VALUE "LegalCopyright", "Copyright (C) 2026 Claudio Carrasco. All rights reserved." "\0"
+            VALUE "OriginalFilename", "adwaitter_demo.exe" "\0"
+            VALUE "ProductName", "Adwaitter Demo" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END

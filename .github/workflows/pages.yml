@@ -31,6 +31,7 @@ jobs:
       - name: Configure pub.dev dependencies for Web demo
         run: |
           PUB_VER="$(grep '^version:' pubspec.yaml | awk '{print $2}')"
+          echo "PUB_VER=${PUB_VER}" >> "$GITHUB_ENV"
           python3 -c '
           import re, sys
           ver = sys.argv[1]
@@ -46,7 +47,7 @@ jobs:
         working-directory: example
         run: |
           flutter pub get
-          flutter build web --release --wasm --base-href /Libadwaitter/
+          flutter build web --release --wasm --base-href /Libadwaitter/ --dart-define="APP_VERSION=${PUB_VER}"
 
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v3

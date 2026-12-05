@@ -32,40 +32,69 @@ jobs:
       app_name: ${{ steps.meta.outputs.app_name }}
       is_prerelease: ${{ steps.meta.outputs.is_prerelease }}
       pub_version: ${{ steps.meta.outputs.pub_version }}
+      android_build_number: ${{ steps.meta.outputs.android_build_number }}
+      win_build_number: ${{ steps.meta.outputs.win_build_number }}
+      win_version: ${{ steps.meta.outputs.win_version }}
     steps:
       - name: Compute release name and type
         id: meta
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VER: ${{ inputs.version }}
+          INPUT_CHAN: ${{ inputs.channel }}
+          INPUT_NUM: ${{ inputs.number }}
         run: |
-          if [[ "${{ github.event_name }}" == "push" ]]; then
-            TAG="${GITHUB_REF_NAME#v}"
-            APP_NAME="Adwaitter-${TAG}"
-            if [[ "$TAG" == *"-stable" ]]; then
-              PUB_VERSION="${TAG%-stable}"
-            else
-              PUB_VERSION="$(echo "$TAG" | sed -E 's/-(alpha|beta)-/-\1./')"
-            fi
-          else
-            VER="${{ inputs.version }}"
-            CHAN="${{ inputs.channel }}"
-            NUM="${{ inputs.number }}"
-            if [[ "$CHAN" == "stable" ]]; then
-              APP_NAME="Adwaitter-${VER}-stable"
-              PUB_VERSION="${VER}"
-            else
-              APP_NAME="Adwaitter-${VER}-${CHAN}-${NUM}"
-              PUB_VERSION="${VER}-${CHAN}.${NUM}"
-            fi
-          fi
+          python3 - <<'PY'
+          import os, re
 
-          if [[ "$APP_NAME" == *"-alpha"* || "$APP_NAME" == *"-beta"* || "$PUB_VERSION" == *"-alpha"* || "$PUB_VERSION" == *"-beta"* ]]; then
-            IS_PRERELEASE="true"
-          else
-            IS_PRERELEASE="false"
-          fi
+          event = os.environ["EVENT_NAME"]
+          if event == "push":
+              tag = os.environ["REF_NAME"].lstrip("v")
+              app_name = f"Adwaitter-{tag}"
+              if tag.endswith("-stable"):
+                  pub_version = tag[:-len("-stable")]
+              else:
+                  pub_version = re.sub(r"-(alpha|beta|rc)-", r"-\1.", tag)
+          else:
+              ver = os.environ["INPUT_VER"]
+              chan = os.environ["INPUT_CHAN"]
+              num = os.environ["INPUT_NUM"]
+              if chan == "stable":
+                  app_name = f"Adwaitter-{ver}-stable"
+                  pub_version = ver
+              else:
+                  app_name = f"Adwaitter-{ver}-{chan}-{num}"
+                  pub_version = f"{ver}-{chan}.{num}"
 
-          echo "app_name=${APP_NAME}" >> "$GITHUB_OUTPUT"
-          echo "is_prerelease=${IS_PRERELEASE}" >> "$GITHUB_OUTPUT"
-          echo "pub_version=${PUB_VERSION}" >> "$GITHUB_OUTPUT"
+          m = re.match(r"^(\d+)\.(\d+)\.(\d+)(?:-(alpha|beta|rc)\.(\d+))?$", pub_version)
+          if not m:
+              raise SystemExit(f"Unsupported version format: {pub_version}")
+
+          major, minor, patch = int(m.group(1)), int(m.group(2)), int(m.group(3))
+          chan = m.group(4)
+          num = int(m.group(5)) if m.group(5) is not None else 0
+
+          if chan is None:
+              is_prerelease = "false"
+              patch_build = 999
+          else:
+              is_prerelease = "true"
+              offsets = {"alpha": 0, "beta": 200, "rc": 400}
+              patch_build = offsets[chan] + num
+
+          android_build_number = (major * 10000 + minor * 100 + patch) * 1000 + patch_build
+          win_build_number = patch_build
+          win_version = f"{major}.{minor}.{patch}.{patch_build}"
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"app_name={app_name}\n")
+              out.write(f"is_prerelease={is_prerelease}\n")
+              out.write(f"pub_version={pub_version}\n")
+              out.write(f"android_build_number={android_build_number}\n")
+              out.write(f"win_build_number={win_build_number}\n")
+              out.write(f"win_version={win_version}\n")
+          PY
 
   build-linux:
     needs: prepare
@@ -119,7 +148,10 @@ jobs:
         run: |
           flutter config --enable-windowing
           flutter pub get
-          flutter build linux --release
+          flutter build linux --release \
+            --build-name="${{ needs.prepare.outputs.pub_version }}" \
+            --build-number="${{ needs.prepare.outputs.win_build_number }}" \
+            --dart-define="APP_VERSION=${{ needs.prepare.outputs.pub_version }}"
 
       - name: Package .tar.gz
         run: |
@@ -141,7 +173,7 @@ jobs:
           cp example/assets/icons/libadwaitter-symbolic.svg "$APPDIR/usr/share/icons/hicolor/symbolic/apps/com.carrster.adwaitter_demo-symbolic.svg"
           ln -sf com.carrster.adwaitter_demo.png "$APPDIR/.DirIcon"
 
-          cat > "$APPDIR/com.carrster.adwaitter_demo.desktop" <<'EOF'
+          cat > "$APPDIR/com.carrster.adwaitter_demo.desktop" <<EOF
           [Desktop Entry]
           Type=Application
           Name=Adwaitter Demo
@@ -151,6 +183,7 @@ jobs:
           Categories=Development;Utility;GTK;
           StartupWMClass=com.carrster.adwaitter_demo
           Terminal=false
+          X-AppImage-Version=${{ needs.prepare.outputs.pub_version }}
           EOF
 
           cat > "$APPDIR/AppRun" <<'EOF'
@@ -217,11 +250,33 @@ jobs:
               f.write(content)
           ' "$PUB_VER"
 
+      - name: Configure Android release signing
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [[ -n "$ANDROID_KEYSTORE_BASE64" ]]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > example/android/app/upload-keystore.jks
+            cat > example/android/key.properties <<EOF
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyPassword=$ANDROID_KEY_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          storeFile=upload-keystore.jks
+          EOF
+          else
+            echo "::warning::ANDROID_KEYSTORE_BASE64 secret not set; falling back to ephemeral debug keystore"
+          fi
+
       - name: Build APKs per ABI
         working-directory: example
         run: |
           flutter pub get
-          flutter build apk --release --split-per-abi
+          flutter build apk --release --split-per-abi \
+            --build-name="${{ needs.prepare.outputs.pub_version }}" \
+            --build-number="${{ needs.prepare.outputs.android_build_number }}" \
+            --dart-define="APP_VERSION=${{ needs.prepare.outputs.pub_version }}"
 
       - name: Rename APKs
         run: |
@@ -263,7 +318,10 @@ jobs:
         run: |
           flutter config --enable-windowing
           flutter pub get
-          flutter build windows --release
+          flutter build windows --release \
+            --build-name="${{ needs.prepare.outputs.pub_version }}" \
+            --build-number="${{ needs.prepare.outputs.win_build_number }}" \
+            --dart-define="APP_VERSION=${{ needs.prepare.outputs.pub_version }}"
 
       - name: Install NSIS
         shell: pwsh
@@ -274,6 +332,8 @@ jobs:
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           $outFile = "dist\${{ needs.prepare.outputs.app_name }}-windows-x64-portable.exe"
+          $winVersion = "${{ needs.prepare.outputs.win_version }}"
+          $pubVersion = "${{ needs.prepare.outputs.pub_version }}"
           $nsi = @"
           Name "Adwaitter Demo"
           Unicode true
@@ -282,12 +342,21 @@ jobs:
           SilentInstall silent
           Icon "example\windows\runner\resources\app_icon.ico"
           OutFile "$outFile"
+          VIProductVersion "$winVersion"
+          VIFileVersion "$winVersion"
+          VIAddVersionKey "ProductName" "Adwaitter Demo"
+          VIAddVersionKey "CompanyName" "Claudio Carrasco"
+          VIAddVersionKey "LegalCopyright" "Copyright (C) 2026 Claudio Carrasco"
+          VIAddVersionKey "FileDescription" "Adwaitter Demo (Portable)"
+          VIAddVersionKey "FileVersion" "$pubVersion"
+          VIAddVersionKey "ProductVersion" "$pubVersion"
+          VIAddVersionKey "OriginalFilename" "${{ needs.prepare.outputs.app_name }}-windows-x64-portable.exe"
 
           Section ""
             InitPluginsDir
             SetOutPath "`$PLUGINSDIR"
             File /r "example\build\windows\x64\runner\Release\*"
-            ExecWait '"`$PLUGINSDIR\example.exe"'
+            ExecWait '"`$PLUGINSDIR\adwaitter_demo.exe"'
           SectionEnd
           "@
           [System.IO.File]::WriteAllText((Join-Path (Get-Location) "portable.nsi"), $nsi, [System.Text.UTF8Encoding]::new($false))
