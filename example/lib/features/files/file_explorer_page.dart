@@ -1331,24 +1331,10 @@ class _FileExplorerPageState extends State<FileExplorerPage> {
                     minViewportWidth: 0,
                     cellBuilder: (context, entry) {
                       final isStarred = _starredPaths.contains(entry.path);
-                      return MouseRegion(
-                        cursor: SystemMouseCursors.click,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: () => _toggleStarred(entry),
-                          child: Padding(
-                            padding: const EdgeInsets.all(6.0),
-                            child: Icon(
-                              isStarred
-                                  ? AdwIcons.starred_symbolic
-                                  : AdwIcons.non_starred_symbolic,
-                              size: 16,
-                              color: isStarred
-                                  ? theme.colors.windowForeground
-                                  : theme.colors.secondaryForeground,
-                            ),
-                          ),
-                        ),
+                      return _AnimatedStarButton(
+                        key: ValueKey<String>('star_${entry.path}'),
+                        isStarred: isStarred,
+                        onTap: () => _toggleStarred(entry),
                       );
                     },
                   ),
@@ -2213,6 +2199,62 @@ class _RenamePopoverContentState extends State<_RenamePopoverContent> {
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AnimatedStarButton extends StatefulWidget {
+  final bool isStarred;
+  final VoidCallback onTap;
+
+  const _AnimatedStarButton({
+    super.key,
+    required this.isStarred,
+    required this.onTap,
+  });
+
+  @override
+  State<_AnimatedStarButton> createState() => _AnimatedStarButtonState();
+}
+
+class _AnimatedStarButtonState extends State<_AnimatedStarButton> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = AdwTheme.of(context);
+    final Color color = widget.isStarred
+        ? theme.colors.windowForeground
+        : (_hovered
+            ? theme.colors.secondaryForeground
+            : theme.colors.subtleIconForeground);
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(6.0),
+          child: AnimatedRotation(
+            turns: widget.isStarred ? 0.2 : 0.0,
+            duration: AdwCurves.resolve(
+              context,
+              const Duration(milliseconds: 200),
+            ),
+            curve: AdwCurves.standard,
+            child: Icon(
+              widget.isStarred
+                  ? AdwIcons.starred_symbolic
+                  : AdwIcons.non_starred_symbolic,
+              size: 16,
+              color: color,
+            ),
+          ),
         ),
       ),
     );
