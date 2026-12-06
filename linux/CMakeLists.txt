@@ -9,6 +9,7 @@ add_library(${PLUGIN_NAME} SHARED
   "src/libadwaitter_plugin.cc"
   "src/common/portal_result.cc"
   "src/window/window_bridge.cc"
+  "src/window/wayland_icon.cc"
   "src/settings/settings_bridge.cc"
   "src/style/style_bridge.cc"
   "src/portal/portal_bridge.cc"
@@ -35,6 +36,13 @@ target_include_directories(${PLUGIN_NAME} PRIVATE
 
 target_link_libraries(${PLUGIN_NAME} PRIVATE flutter)
 target_link_libraries(${PLUGIN_NAME} PRIVATE PkgConfig::GTK)
+
+find_package(PkgConfig REQUIRED)
+pkg_check_modules(WAYLAND_CLIENT IMPORTED_TARGET wayland-client)
+if(WAYLAND_CLIENT_FOUND)
+  target_compile_definitions(${PLUGIN_NAME} PRIVATE HAVE_WAYLAND_CLIENT=1)
+  target_link_libraries(${PLUGIN_NAME} PRIVATE PkgConfig::WAYLAND_CLIENT ${CMAKE_DL_LIBS})
+endif()
 
 set(libadwaitter_bundled_libraries
   ""

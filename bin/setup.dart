@@ -47,6 +47,7 @@ void main(List<String> args) {
 
   final renderedCpp = _renderMyApplicationCc(
     title: resolvedTitle,
+    binaryName: resolvedSlug,
     width: options.width,
     height: options.height,
   );
@@ -478,12 +479,15 @@ String _escapeDartSingleQuote(String input) {
 
 String _renderMyApplicationCc({
   required String title,
+  required String binaryName,
   required int width,
   required int height,
 }) {
   final escapedTitle = _escapeCString(title);
+  final escapedBinaryName = _escapeCString(binaryName);
   return _myApplicationCcTemplate
       .replaceAll('__APP_TITLE__', escapedTitle)
+      .replaceAll('__BINARY_NAME__', escapedBinaryName)
       .replaceAll('__WINDOW_WIDTH__', width.toString())
       .replaceAll('__WINDOW_HEIGHT__', height.toString());
 }
@@ -848,6 +852,33 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(toplevel);
 }
 
+static void configure_window_icon(GtkWindow* window) {
+  g_autofree gchar* exe_path = g_file_read_link("/proc/self/exe", nullptr);
+  if (exe_path != nullptr) {
+    g_autofree gchar* exe_dir = g_path_get_dirname(exe_path);
+    const gchar* candidates[] = {
+        "__BINARY_NAME__.png",
+        APPLICATION_ID ".png",
+    };
+    for (const gchar* filename : candidates) {
+      g_autofree gchar* icon_path =
+          g_build_filename(exe_dir, "data", filename, nullptr);
+      if (g_file_test(icon_path, G_FILE_TEST_EXISTS)) {
+        gtk_window_set_icon_from_file(window, icon_path, nullptr);
+        gtk_window_set_default_icon_from_file(icon_path, nullptr);
+        g_object_set_data_full(G_OBJECT(window), "libadwaitter-app-icon-path",
+                               g_strdup(icon_path), g_free);
+        return;
+      }
+    }
+  }
+  GtkIconTheme* theme = gtk_icon_theme_get_default();
+  if (theme != nullptr && gtk_icon_theme_has_icon(theme, APPLICATION_ID)) {
+    gtk_window_set_icon_name(window, APPLICATION_ID);
+    gtk_window_set_default_icon_name(APPLICATION_ID);
+  }
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   g_setenv("GTK_USE_PORTAL", "1", FALSE);
@@ -971,6 +1002,7 @@ static void my_application_activate(GApplication* application) {
   gtk_window_set_titlebar(window, empty_titlebar);
   gtk_window_set_decorated(window, TRUE);
   gtk_window_set_title(window, "__APP_TITLE__");
+  configure_window_icon(window);
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(
@@ -1044,6 +1076,7 @@ static void my_application_class_init(MyApplicationClass* klass) {
 }
 
 MyApplication* my_application_new() {
+  g_set_prgname(APPLICATION_ID);
   return MY_APPLICATION(g_object_new(my_application_get_type(),
                                      "application-id", APPLICATION_ID, "flags",
                                      G_APPLICATION_NON_UNIQUE, nullptr));

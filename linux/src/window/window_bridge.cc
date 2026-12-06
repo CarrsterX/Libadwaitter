@@ -1,4 +1,5 @@
 #include "window/window_bridge.h"
+#include "window/wayland_icon.h"
 
 #include <cstring>
 
@@ -37,6 +38,9 @@ static void (*g_orig_gtk_window_realize)(GtkWidget *widget) = nullptr;
 static void libadwaitter_gtk_window_realize(GtkWidget *widget) {
   if (GTK_IS_WINDOW(widget)) {
     GtkWindow *win = GTK_WINDOW(widget);
+    if (gtk_window_get_window_type(win) == GTK_WINDOW_TOPLEVEL) {
+      libadwaitter::AttachWaylandWindowIcon(win);
+    }
     if (gtk_window_get_window_type(win) == GTK_WINDOW_TOPLEVEL &&
         !gtk_window_get_decorated(win) &&
         gtk_window_get_titlebar(win) == nullptr) {
@@ -824,6 +828,7 @@ void RegisterWindowBridge(FlPluginRegistrar* registrar, FlView* view,
     }
   }
   FlBinaryMessenger* messenger = fl_plugin_registrar_get_messenger(registrar);
+  libadwaitter::AttachWaylandWindowIcon(window);
   g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
   FlMethodChannel* window_channel = fl_method_channel_new(
       messenger, kWindowChannelName, FL_METHOD_CODEC(codec));
