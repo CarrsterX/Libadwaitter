@@ -13,6 +13,7 @@ import '../features/boxed_lists/boxed_lists_page.dart';
 import '../features/buttons/buttons_page.dart';
 import '../features/carousel/carousel_page.dart';
 import '../features/dialogs/dialogs_pages.dart';
+import '../features/files/file_explorer_page.dart';
 import '../features/display/avatar_page.dart';
 import '../features/display/banner_page.dart';
 import '../features/display/spinner_page.dart';
@@ -63,6 +64,7 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
   final TextEditingController _searchController = TextEditingController();
   final FocusNode _searchFocusNode = FocusNode();
   final GlobalKey _menuButtonKey = GlobalKey();
+  final FileExplorerController _fileExplorerController = FileExplorerController();
   bool _searchFocused = false;
 
   @override
@@ -118,6 +120,7 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
 
   @override
   void dispose() {
+    _fileExplorerController.dispose();
     _selectedPage.dispose();
     _searchFocusNode.removeListener(_handleSearchFocusChange);
     _searchFocusNode.dispose();
@@ -168,10 +171,32 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
           },
           child: Focus(
             autofocus: true,
-            child: AdwNavigationSplitView(
-              breakpoint: 600.0,
-              sidebar: _buildSidebar(theme),
-              content: _buildContent(),
+            child: ListenableBuilder(
+              listenable: Listenable.merge([
+                _fileExplorerController.overviewOpen,
+                _selectedPage,
+              ]),
+              builder: (context, splitChild) {
+                final isFilesOverviewOpen =
+                    _selectedPage.value == DemoPage.files &&
+                    _fileExplorerController.overviewOpen.value;
+                return AdwTabOverview(
+                  controller: _fileExplorerController.tabController,
+                  open: isFilesOverviewOpen,
+                  onOpenChanged: _fileExplorerController.setOverviewOpen,
+                  enableNewTab: true,
+                  onCreateTab: _fileExplorerController.openNewTab,
+                  showThumbnailIcons: false,
+                  showStartWindowControls: true,
+                  showEndWindowControls: true,
+                  child: splitChild!,
+                );
+              },
+              child: AdwNavigationSplitView(
+                breakpoint: 600.0,
+                sidebar: _buildSidebar(theme),
+                content: _buildContent(),
+              ),
             ),
           ),
         ),
@@ -197,7 +222,7 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
       constraints: const BoxConstraints(
         minWidth: 240,
         maxWidth: 260,
-        maxHeight: 340,
+        maxHeight: 440,
       ),
       builder: (popoverContext, handle) {
         final theme = AdwTheme.of(popoverContext);
@@ -205,6 +230,9 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
           color: theme.colors.secondaryForeground,
           fontSize: 13.5,
         );
+        final bool showFilesTabActions =
+            _selectedPage.value == DemoPage.files &&
+            MediaQuery.sizeOf(dialogContext).width > 600.0;
 
         return AdwPopoverSurface(
           arrowSide: AdwPopoverArrowSide.top,
@@ -214,6 +242,25 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (showFilesTabActions) ...[
+                  AdwPopoverMenuItem(
+                    label: 'New Tab',
+                    trailing: Text('Ctrl+T', style: shortcutStyle),
+                    onTap: () {
+                      handle.dismiss();
+                      _fileExplorerController.openNewTab();
+                    },
+                  ),
+                  AdwPopoverMenuItem(
+                    label: 'Show All Tabs',
+                    trailing: Text('Shift+Ctrl+O', style: shortcutStyle),
+                    onTap: () {
+                      handle.dismiss();
+                      _fileExplorerController.showAllTabs();
+                    },
+                  ),
+                  const AdwPopoverDivider(),
+                ],
                 AdwPopoverMenuItem(
                   label: 'Inspector',
                   onTap: () {
@@ -906,6 +953,12 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
                           title: 'Drag & Drop',
                           isCollapsed: isCollapsed,
                         ),
+                        _buildSidebarItem(
+                          page: DemoPage.files,
+                          icon: AdwIcons.folder_symbolic,
+                          title: 'Files',
+                          isCollapsed: isCollapsed,
+                        ),
                         if (!kIsWeb &&
                             (defaultTargetPlatform == TargetPlatform.linux ||
                                 defaultTargetPlatform ==
@@ -958,6 +1011,7 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
               defaultTargetPlatform == TargetPlatform.windows))
         'system tray',
       'drag & drop',
+      'files',
       if (!kIsWeb && defaultTargetPlatform == TargetPlatform.linux)
         'polkit (superuser)',
       if (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows)
@@ -1058,6 +1112,7 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
       DemoPage.mediaPlayer ||
       DemoPage.systemTray ||
       DemoPage.dragDrop ||
+      DemoPage.files ||
       DemoPage.polkit ||
       DemoPage.appearance =>
         true,
@@ -1071,6 +1126,9 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
       builder: (context, selectedPage, _) {
         if (selectedPage == DemoPage.bottomSheet) {
           return const BottomSheetPage();
+        }
+        if (selectedPage == DemoPage.files) {
+          return FileExplorerPage(controller: _fileExplorerController);
         }
 
         return AdwToolbarView(
@@ -1131,6 +1189,7 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
       DemoPage.mediaPlayer => const MediaPlayerPage(),
       DemoPage.systemTray => const SystemTrayPage(),
       DemoPage.dragDrop => const DragDropPage(),
+      DemoPage.files => FileExplorerPage(controller: _fileExplorerController),
       DemoPage.polkit => const PolkitPage(),
     };
   }

@@ -455,40 +455,37 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
                                   painter: _WindowNewSymbolicPainter(color: fg),
                                 ),
                               ),
-                        end: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            AdwButton.flat(
-                              width: 34,
-                              height: 34,
-                              padding: EdgeInsets.zero,
-                              onPressed: _addNewTab,
-                              child: CustomPaint(
-                                size: const Size(16, 16),
-                                painter: _TabNewSymbolicPainter(color: fg),
+                        end: isNarrow
+                            ? null
+                            : Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  AdwButton.flat(
+                                    width: 34,
+                                    height: 34,
+                                    padding: EdgeInsets.zero,
+                                    onPressed: _addNewTab,
+                                    child: CustomPaint(
+                                      size: const Size(16, 16),
+                                      painter:
+                                          _TabNewSymbolicPainter(color: fg),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  AdwButton.flat(
+                                    width: 34,
+                                    height: 34,
+                                    padding: EdgeInsets.zero,
+                                    onPressed: () =>
+                                        setState(() => _overviewOpen = true),
+                                    child: CustomPaint(
+                                      size: const Size(16, 16),
+                                      painter:
+                                          _ViewGridSymbolicPainter(color: fg),
+                                    ),
+                                  ),
+                                ],
                               ),
-                            ),
-                            const SizedBox(width: 6),
-                            if (isNarrow)
-                              AdwTabButton(
-                                controller: widget.controller,
-                                onPressed: () =>
-                                    setState(() => _overviewOpen = true),
-                              )
-                            else
-                              AdwButton.flat(
-                                width: 34,
-                                height: 34,
-                                padding: EdgeInsets.zero,
-                                onPressed: () =>
-                                    setState(() => _overviewOpen = true),
-                                child: CustomPaint(
-                                  size: const Size(16, 16),
-                                  painter: _ViewGridSymbolicPainter(color: fg),
-                                ),
-                              ),
-                          ],
-                        ),
                       ),
                       if (!isNarrow)
                         AdwTabBar(
@@ -501,6 +498,16 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
                     ],
                   ),
                 ),
+                bottomSafeArea: !isNarrow,
+                bottomBar: isNarrow
+                    ? AdwTabBottomBar(
+                        controller: widget.controller,
+                        onOverviewPressed: () =>
+                            setState(() => _overviewOpen = true),
+                        showNewTabButton: true,
+                        onNewTabPressed: _addNewTab,
+                      )
+                    : null,
                 content: AdwTabView(
                   controller: widget.controller,
                   onNewTabShortcut: _addNewTab,

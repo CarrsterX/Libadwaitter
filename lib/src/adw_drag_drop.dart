@@ -204,6 +204,8 @@ class AdwDropTarget extends StatefulWidget {
     super.key,
     required this.child,
     this.onDrop,
+    this.onDropAt,
+    this.onDragMove,
     this.onDragStateChanged,
     this.builder,
   });
@@ -213,6 +215,14 @@ class AdwDropTarget extends StatefulWidget {
 
   /// Invoked when files and/or text are dropped inside this widget's bounds.
   final void Function(List<String> files, String? text)? onDrop;
+
+  /// Invoked when files and/or text are dropped inside this widget's bounds,
+  /// including the global drop position.
+  final void Function(List<String> files, String? text, Offset position)?
+      onDropAt;
+
+  /// Invoked when an external drag moves inside this widget's bounds.
+  final ValueChanged<Offset>? onDragMove;
 
   /// Invoked when an external drag enters or leaves this widget's bounds.
   final ValueChanged<bool>? onDragStateChanged;
@@ -263,7 +273,11 @@ class _AdwDropTargetState extends State<AdwDropTarget> {
     switch (event.type) {
       case AdwDropEventType.enter:
       case AdwDropEventType.update:
-        _setDraggingOver(_containsGlobalPoint(event.position));
+        final inside = _containsGlobalPoint(event.position);
+        _setDraggingOver(inside);
+        if (inside) {
+          widget.onDragMove?.call(event.position);
+        }
       case AdwDropEventType.leave:
         _setDraggingOver(false);
       case AdwDropEventType.drop:
@@ -272,6 +286,7 @@ class _AdwDropTargetState extends State<AdwDropTarget> {
         _setDraggingOver(false);
         if (inside && (event.files.isNotEmpty || event.text != null)) {
           widget.onDrop?.call(event.files, event.text);
+          widget.onDropAt?.call(event.files, event.text, event.position);
         }
     }
   }

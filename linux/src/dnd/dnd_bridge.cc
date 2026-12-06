@@ -34,7 +34,7 @@ static gboolean on_view_drag_motion(GtkWidget *widget, GdkDragContext *context,
     fl_method_channel_invoke_method(g_dnd_channel, "onDropEvent", map, nullptr,
                                     nullptr, nullptr);
   }
-  gdk_drag_status(context, GDK_ACTION_COPY, time);
+  gdk_drag_status(context, GDK_ACTION_MOVE, time);
   return TRUE;
 }
 
@@ -204,13 +204,20 @@ static void on_dnd_method_call(FlMethodChannel *channel,
     }
 
     GdkDragContext *ctx = gtk_drag_begin_with_coordinates(
-        GTK_WIDGET(g_dnd_view), target_list, GDK_ACTION_COPY, 1, nullptr, x, y);
+        GTK_WIDGET(g_dnd_view), target_list,
+        static_cast<GdkDragAction>(GDK_ACTION_MOVE | GDK_ACTION_COPY), 1,
+        nullptr, x, y);
     gtk_target_list_unref(target_list);
 
     if (ctx != nullptr) {
-      gtk_drag_set_icon_name(
-          ctx, !g_outgoing_files.empty() ? "text-x-generic" : "edit-copy", 0,
-          0);
+      const char *icon_name = "edit-copy";
+      if (g_outgoing_files.size() == 1 &&
+          g_file_test(g_outgoing_files[0].c_str(), G_FILE_TEST_IS_DIR)) {
+        icon_name = "folder";
+      } else if (!g_outgoing_files.empty()) {
+        icon_name = "text-x-generic";
+      }
+      gtk_drag_set_icon_name(ctx, icon_name, 0, 0);
       fl_method_call_respond_success(method_call, fl_value_new_bool(TRUE),
                                      nullptr);
     } else {
@@ -238,8 +245,10 @@ void RegisterDndBridge(FlPluginRegistrar* registrar, FlView* view) {
   g_dnd_view = view;
   fl_method_channel_set_method_call_handler(dnd_channel, on_dnd_method_call,
                                             nullptr, nullptr);
-  gtk_drag_dest_set(GTK_WIDGET(view), GTK_DEST_DEFAULT_ALL, kDropTargets,
-                    G_N_ELEMENTS(kDropTargets), GDK_ACTION_COPY);
+  gtk_drag_dest_set(
+      GTK_WIDGET(view), GTK_DEST_DEFAULT_ALL, kDropTargets,
+      G_N_ELEMENTS(kDropTargets),
+      static_cast<GdkDragAction>(GDK_ACTION_MOVE | GDK_ACTION_COPY));
   g_signal_connect(view, "drag-motion", G_CALLBACK(on_view_drag_motion),
                    nullptr);
   g_signal_connect(view, "drag-leave", G_CALLBACK(on_view_drag_leave), nullptr);
