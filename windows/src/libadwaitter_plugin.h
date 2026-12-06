@@ -8,6 +8,7 @@
 #include "dnd/dnd_bridge.h"
 #include "media/smtc_bridge.h"
 #include "portal/portal_bridge.h"
+#include "settings/settings_bridge.h"
 #include "style/style_bridge.h"
 #include "tray/tray_bridge.h"
 #include "window/window_bridge.h"
@@ -28,6 +29,7 @@ class LibadwaitterPlugin : public flutter::Plugin {
  private:
   std::unique_ptr<WindowBridge> window_bridge_;
   std::unique_ptr<StyleBridge> style_bridge_;
+  std::unique_ptr<SettingsBridge> settings_bridge_;
   std::unique_ptr<PortalBridge> portal_bridge_;
   std::unique_ptr<SmtcBridge> smtc_bridge_;
   std::unique_ptr<DndBridge> dnd_bridge_;

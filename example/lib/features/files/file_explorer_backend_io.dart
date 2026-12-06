@@ -1,3 +1,4 @@
+import 'dart:ffi';
 import 'dart:io';
 
 import 'package:adwaitter_icons/adwaitter_icons.dart';
@@ -135,7 +136,8 @@ class IoFileExplorerBackend implements FileExplorerBackend {
           isDirectory: isDir,
           sizeBytes: size,
           modified: modified,
-          isHidden: name.startsWith('.'),
+          isHidden: name.startsWith('.') ||
+              _Win32FileAttributes.isHiddenOrSystem(entityPath),
           isSymlink: isSymlink,
         ),
       );
@@ -482,6 +484,76 @@ class IoFileExplorerBackend implements FileExplorerBackend {
       } else if (entity is File) {
         await entity.copy(targetChildPath);
       }
+    }
+  }
+}
+
+abstract final class _Win32FileAttributes {
+  static const int _fileAttributeHidden = 0x02;
+  static const int _fileAttributeSystem = 0x04;
+  static const int _invalidFileAttributes = 0xFFFFFFFF;
+
+  static DynamicLibrary? _kernel32;
+  static int Function(Pointer<Uint16>)? _getFileAttributesW;
+  static Pointer<Void> Function()? _getProcessHeap;
+  static Pointer<Uint16> Function(Pointer<Void>, int, int)? _heapAlloc;
+  static int Function(Pointer<Void>, int, Pointer<Uint16>)? _heapFree;
+  static bool _initialized = false;
+
+  static void _ensureInitialized() {
+    if (_initialized) return;
+    _initialized = true;
+    if (!Platform.isWindows) return;
+    try {
+      final lib = DynamicLibrary.open('kernel32.dll');
+      _kernel32 = lib;
+      _getFileAttributesW = lib.lookupFunction<Uint32 Function(Pointer<Uint16>),
+          int Function(Pointer<Uint16>)>('GetFileAttributesW');
+      _getProcessHeap = lib.lookupFunction<Pointer<Void> Function(),
+          Pointer<Void> Function()>('GetProcessHeap');
+      _heapAlloc = lib.lookupFunction<
+          Pointer<Uint16> Function(Pointer<Void>, Uint32, IntPtr),
+          Pointer<Uint16> Function(Pointer<Void>, int, int)>('HeapAlloc');
+      _heapFree = lib.lookupFunction<
+          Int32 Function(Pointer<Void>, Uint32, Pointer<Uint16>),
+          int Function(Pointer<Void>, int, Pointer<Uint16>)>('HeapFree');
+    } catch (_) {
+      _kernel32 = null;
+    }
+  }
+
+  static bool isHiddenOrSystem(String path) {
+    if (!Platform.isWindows) return false;
+    _ensureInitialized();
+    final getAttrs = _getFileAttributesW;
+    final getHeap = _getProcessHeap;
+    final alloc = _heapAlloc;
+    final free = _heapFree;
+    if (_kernel32 == null ||
+        getAttrs == null ||
+        getHeap == null ||
+        alloc == null ||
+        free == null) {
+      return false;
+    }
+
+    final units = path.codeUnits;
+    final heap = getHeap();
+    final ptr = alloc(heap, 0, (units.length + 1) * 2);
+    if (ptr == nullptr) return false;
+
+    try {
+      final buf = ptr.asTypedList(units.length + 1);
+      for (var i = 0; i < units.length; i++) {
+        buf[i] = units[i];
+      }
+      buf[units.length] = 0;
+
+      final attrs = getAttrs(ptr);
+      if (attrs == _invalidFileAttributes) return false;
+      return (attrs & (_fileAttributeHidden | _fileAttributeSystem)) != 0;
+    } finally {
+      free(heap, 0, ptr);
     }
   }
 }

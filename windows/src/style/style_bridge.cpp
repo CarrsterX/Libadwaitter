@@ -158,6 +158,19 @@ StyleBridge::AppearanceSnapshot StyleBridge::ReadAppearanceSnapshot() const {
     snapshot.high_contrast = (hc.dwFlags & HCF_HIGHCONTRASTON) != 0;
   }
 
+  // Windows does not update AppsUseLightTheme when a High Contrast theme is
+  // active. Derive light/dark directly from the active COLOR_WINDOW background
+  // luminance so Aquatic/Dusk/Night Sky resolve to dark and Desert to light,
+  // regardless of OS locale or custom contrast themes.
+  if (snapshot.high_contrast) {
+    const COLORREF window_bg = ::GetSysColor(COLOR_WINDOW);
+    const int r = static_cast<int>(GetRValue(window_bg));
+    const int g = static_cast<int>(GetGValue(window_bg));
+    const int b = static_cast<int>(GetBValue(window_bg));
+    const bool is_dark_hc = (299 * r + 587 * g + 114 * b) < 128000;
+    snapshot.color_scheme = is_dark_hc ? "prefer-dark" : "prefer-light";
+  }
+
   uint32_t light_argb = 0;
   uint32_t dark_argb = 0;
   if (ReadAccentPalette(&light_argb, &dark_argb)) {

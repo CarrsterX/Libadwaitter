@@ -15,6 +15,7 @@ LibadwaitterPlugin::LibadwaitterPlugin(
     flutter::PluginRegistrarWindows* registrar)
     : window_bridge_(std::make_unique<WindowBridge>(registrar)),
       style_bridge_(std::make_unique<StyleBridge>(registrar)),
+      settings_bridge_(std::make_unique<SettingsBridge>(registrar)),
       portal_bridge_(std::make_unique<PortalBridge>(registrar)),
       smtc_bridge_(std::make_unique<SmtcBridge>(registrar)),
       dnd_bridge_(std::make_unique<DndBridge>(registrar)),

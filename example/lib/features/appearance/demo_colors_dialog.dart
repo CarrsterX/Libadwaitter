@@ -1,9 +1,10 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
-/// Displays the Colors modal dialog for switching between Light, Dark, and
-/// System themes, as well as choosing an Accent Color or Adaptive System Color.
+/// Displays the Theme modal dialog for switching between Light, Dark, and
+/// System themes, choosing an Accent Color, and toggling accessibility options.
 Future<void> showDemoColorsDialog({
   required BuildContext context,
   required AdwThemeMode currentThemeMode,
@@ -57,16 +58,19 @@ class _DemoColorsDialogState extends State<_DemoColorsDialog> {
   Widget build(BuildContext context) {
     final theme = AdwTheme.of(context);
     final accentColor = theme.colors.accentColor;
+    final bool showSwitchIconsOption = kIsWeb ||
+        defaultTargetPlatform == TargetPlatform.android ||
+        defaultTargetPlatform == TargetPlatform.windows;
 
     return AdwDialog(
-      title: 'Colors',
+      title: 'Theme',
       contentWidth: 480,
-      contentHeight: kIsWeb ? 440 : 520,
+      contentHeight: kIsWeb ? 540 : (showSwitchIconsOption ? 620 : 520),
       child: AdwToolbarView(
         topBar: const AdwHeaderBar(
           isFlat: true,
           showBackButton: false,
-          title: Text('Colors'),
+          title: Text('Theme'),
         ),
         content: AdwPreferencesPage(
           children: [
@@ -172,6 +176,27 @@ class _DemoColorsDialogState extends State<_DemoColorsDialog> {
                 ),
               ],
             ),
+            if (showSwitchIconsOption)
+              AdwPreferencesGroup(
+                title: const Text('Accessibility'),
+                children: [
+                  ValueListenableBuilder<bool>(
+                    valueListenable: AdwDesktopSettings.showStatusShapes,
+                    builder: (context, showShapes, _) {
+                      return AdwSwitchRow(
+                        title: const Text('Switch Status Shapes'),
+                        subtitle: const Text(
+                          'Show I/O state indicators inside toggle switches',
+                        ),
+                        value: showShapes,
+                        onChanged: (value) {
+                          AdwDesktopSettings.showStatusShapes.value = value;
+                        },
+                      );
+                    },
+                  ),
+                ],
+              ),
           ],
         ),
       ),

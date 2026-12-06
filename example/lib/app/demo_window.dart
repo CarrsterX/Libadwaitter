@@ -277,7 +277,7 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
                 ),
                 const AdwPopoverDivider(),
                 AdwPopoverMenuItem(
-                  label: 'Colors',
+                  label: 'Theme',
                   onTap: () {
                     handle.dismiss();
                     showDemoColorsDialog(
