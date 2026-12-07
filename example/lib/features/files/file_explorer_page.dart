@@ -117,7 +117,11 @@ class FileExplorerPage extends StatefulWidget {
   State<FileExplorerPage> createState() => _FileExplorerPageState();
 }
 
-class _FileExplorerPageState extends State<FileExplorerPage> {
+class _FileExplorerPageState extends State<FileExplorerPage>
+    with WidgetsBindingObserver {
+  static const MethodChannel _storageChannel =
+      MethodChannel('com.carrster.libadwaitter/demo_storage');
+
   late FileExplorerBackend _backend;
   late final AdwTabViewController _tabController;
   late final bool _ownsTabController;
@@ -136,10 +140,12 @@ class _FileExplorerPageState extends State<FileExplorerPage> {
   AdwItemZoomLevel _zoomLevel = AdwItemZoomLevel.medium;
   _SortOption _sortOption = _SortOption.nameAsc;
   bool _showHidden = false;
+  bool _androidNeedsStoragePermission = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     widget.controller?._state = this;
     _backend = createPlatformFileBackend();
     _ownsTabController = widget.controller == null;
@@ -163,6 +169,45 @@ class _FileExplorerPageState extends State<FileExplorerPage> {
         }
       });
     }
+    _checkAndroidStoragePermission();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkAndroidStoragePermission();
+    }
+  }
+
+  Future<void> _checkAndroidStoragePermission() async {
+    if (kIsWeb ||
+        defaultTargetPlatform != TargetPlatform.android ||
+        _backend.isVirtual) {
+      return;
+    }
+    try {
+      final hasAccess =
+          await _storageChannel.invokeMethod<bool>('hasAllFilesAccess') ?? true;
+      if (!mounted) return;
+      final wasNeeded = _androidNeedsStoragePermission;
+      if (wasNeeded != !hasAccess) {
+        setState(() => _androidNeedsStoragePermission = !hasAccess);
+      }
+      if (wasNeeded && hasAccess) {
+        for (final page in _tabController.pages) {
+          final tab = page.userData as _FileTabState?;
+          if (tab != null) {
+            _navigateTabTo(page, tab, tab.currentPath, recordHistory: false);
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _requestAndroidStorageAccess() async {
+    try {
+      await _storageChannel.invokeMethod<void>('requestAllFilesAccess');
+    } catch (_) {}
   }
 
   @override
@@ -178,6 +223,7 @@ class _FileExplorerPageState extends State<FileExplorerPage> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     if (widget.controller?._state == this) {
       widget.controller?._state = null;
     }
@@ -264,6 +310,7 @@ class _FileExplorerPageState extends State<FileExplorerPage> {
     tab.loading = true;
     tab.errorMessage = null;
     tab.selectedKeys = const {};
+    tab.itemViewController.resetScroll();
 
     if (recordHistory) {
       if (tab.historyIndex < tab.history.length - 1) {
@@ -1542,6 +1589,34 @@ class _FileExplorerPageState extends State<FileExplorerPage> {
     );
   }
 
+  bool _canInterceptBack(bool overviewOpen, _FileTabState? activeTab) =>
+      overviewOpen ||
+      _pathBarController.isSearching ||
+      _pathBarController.isEditing ||
+      (activeTab?.canGoBack ?? false);
+
+  void _handleSystemBack(bool overviewOpen, _FileTabState? activeTab) {
+    if (overviewOpen) {
+      if (widget.controller != null) {
+        widget.controller!.setOverviewOpen(false);
+      } else {
+        setState(() => _overviewOpen = false);
+      }
+      return;
+    }
+    if (_pathBarController.isSearching) {
+      _pathBarController.cancelSearch();
+      return;
+    }
+    if (_pathBarController.isEditing) {
+      _pathBarController.cancelEditing();
+      return;
+    }
+    if (activeTab?.canGoBack ?? false) {
+      _goBack();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final splitScope = AdwNavigationSplitViewScope.maybeOf(context);
@@ -1552,7 +1627,7 @@ class _FileExplorerPageState extends State<FileExplorerPage> {
     final activeTab = _activeTab;
     final currentPath = activeTab?.currentPath ?? _backend.homePath;
 
-    return CallbackShortcuts(
+    final Widget shortcutsChild = CallbackShortcuts(
       bindings: <ShortcutActivator, VoidCallback>{
         const SingleActivator(LogicalKeyboardKey.keyL, control: true): () =>
             _pathBarController.beginEditing(currentPath),
@@ -1764,6 +1839,15 @@ class _FileExplorerPageState extends State<FileExplorerPage> {
                   autohide: true,
                   isInline: true,
                 ),
+              if (_androidNeedsStoragePermission)
+                AdwBanner(
+                  title: const Text(
+                    'Grant file access to display all files on Android',
+                  ),
+                  buttonLabel: 'Allow',
+                  onButtonPressed: _requestAndroidStorageAccess,
+                  revealed: true,
+                ),
               if (_backend.isVirtual)
                 AdwBanner(
                   title: Text(
@@ -1837,6 +1921,27 @@ class _FileExplorerPageState extends State<FileExplorerPage> {
           );
         },
       ),
+    );
+
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        _pathBarController,
+        if (widget.controller != null) widget.controller!.overviewOpen,
+      ]),
+      builder: (context, child) {
+        final isOverviewOpen =
+            widget.controller?.overviewOpen.value ?? _overviewOpen;
+        final canIntercept = _canInterceptBack(isOverviewOpen, activeTab);
+        return PopScope(
+          canPop: !canIntercept,
+          onPopInvokedWithResult: (didPop, _) {
+            if (didPop) return;
+            _handleSystemBack(isOverviewOpen, activeTab);
+          },
+          child: child!,
+        );
+      },
+      child: shortcutsChild,
     );
   }
 }

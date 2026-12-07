@@ -658,7 +658,7 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
                           ?.isCollapsed ??
                       false;
               final double bottomSafeInset =
-                  MediaQuery.maybePaddingOf(sidebarContext)?.bottom ?? 0.0;
+                  adwBottomSystemInset(sidebarContext);
               if (_searchFilter.isNotEmpty && !_hasSidebarResults()) {
                 return Center(
                   child: Padding(

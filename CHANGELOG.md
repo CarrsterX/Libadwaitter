@@ -1,3 +1,9 @@
+## 1.0.0-alpha.20
+
+* **Nautilus-Style File Explorer Demo (`Files`)**: Added cross-platform `FileExplorerPage` across Linux, Windows, Android (with `MANAGE_EXTERNAL_STORAGE` access flow and hierarchical system-back navigation), and Web (virtual filesystem), featuring window-wide `AdwTabOverview`, `AdwPathBar`, `AdwItemView`, native file move Drag & Drop, animated 72° favorite star, and file picker integration.
+* **Windows & Linux Platform Bridges**: Added Windows settings bridge (`settings_bridge.cpp`), Linux Wayland window icon support (`wayland_icon.cc`), high-contrast polarity sync, and hidden file attributes support on Windows.
+* Bumped `adwaitter` dependency to `^1.0.0-alpha.20`.
+
 ## 1.0.0-alpha.19
 
 * **Linux / KWin CSD & Notifications**: Used compact CSD shadow margin with a corner-shadow atlas (`bin/setup.dart`, `my_application.cc`, `window_bridge.cc`) and added KDE symbolic/header notification icon support (`portal_bridge.cc`), plus Web app notification icon support (`adw_portal_web.dart`).
