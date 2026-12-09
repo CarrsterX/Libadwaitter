@@ -443,7 +443,7 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
       website: 'https://github.com/CarrsterX/Libadwaitter',
       issueUrl: 'https://github.com/CarrsterX/Libadwaitter/issues',
       copyright: '© 2026 Claudio Carrasco',
-      license: 'GNU Lesser General Public License v2.1',
+      license: 'BSD 3-Clause License',
       developers: const ['Claudio Carrasco'],
       artists: const ['GNOME Design Team'],
       acknowledgements: const [

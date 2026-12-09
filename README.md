@@ -1,6 +1,6 @@
 # Libadwaitter
 
-[![License: LGPL v2.1](https://img.shields.io/badge/License-LGPL_v2.1--or--later-blue.svg)](https://github.com/CarrsterX/Libadwaitter/blob/alpha/LICENSE)
+[![License: BSD-3-Clause](https://img.shields.io/badge/License-BSD_3--Clause-blue.svg)](https://github.com/CarrsterX/Libadwaitter/blob/alpha/LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Linux%20%7C%20Windows%20%7C%20Android%20%7C%20Web-blue)](https://flutter.dev)
 [![Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20the%20project-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/carrster)
 
@@ -282,8 +282,9 @@ class _SettingsPageState extends State<SettingsPage> {
 
 ## 📜 License
 
-* **Library Code**: Licensed under the **GNU Lesser General Public License v2.1 or later (LGPL-2.1-or-later)**. See [LICENSE](https://github.com/CarrsterX/Libadwaitter/blob/alpha/LICENSE) for details.
+* **Library Code**: Licensed under the **BSD 3-Clause License (BSD-3-Clause)**. See [LICENSE](https://github.com/CarrsterX/Libadwaitter/blob/alpha/LICENSE) for details.
 * **Typefaces (`assets/fonts/`)**: `Adwaita Sans` and `Adwaita Mono` are licensed under the **SIL Open Font License 1.1 (OFL-1.1)**. See [assets/fonts/OFL.txt](https://github.com/CarrsterX/Adwaitter/blob/alpha/assets/fonts/OFL.txt).
+* **Optional GNOME Icon Assets (`adwaitter_icons`)**: Upstream GNOME Adwaita icons (`AdwaitaIcons.ttf` and `assets/fullcolor/`) remain under **LGPL-3.0-or-later OR CC-BY-SA-3.0**.
 
 ---
 
