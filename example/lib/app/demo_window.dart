@@ -14,6 +14,7 @@ import '../features/buttons/buttons_page.dart';
 import '../features/carousel/carousel_page.dart';
 import '../features/dialogs/dialogs_pages.dart';
 import '../features/files/file_explorer_page.dart';
+import '../features/console/console_page.dart';
 import '../features/display/avatar_page.dart';
 import '../features/display/banner_page.dart';
 import '../features/display/spinner_page.dart';
@@ -959,6 +960,12 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
                           title: 'Files',
                           isCollapsed: isCollapsed,
                         ),
+                        _buildSidebarItem(
+                          page: DemoPage.console,
+                          icon: AdwIcons.utilities_terminal_symbolic,
+                          title: 'Console',
+                          isCollapsed: isCollapsed,
+                        ),
                         if (!kIsWeb &&
                             (defaultTargetPlatform == TargetPlatform.linux ||
                                 defaultTargetPlatform ==
@@ -1190,6 +1197,7 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
       DemoPage.systemTray => const SystemTrayPage(),
       DemoPage.dragDrop => const DragDropPage(),
       DemoPage.files => FileExplorerPage(controller: _fileExplorerController),
+      DemoPage.console => const ConsolePage(),
       DemoPage.polkit => const PolkitPage(),
     };
   }

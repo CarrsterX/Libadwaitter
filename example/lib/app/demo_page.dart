@@ -29,6 +29,7 @@ enum DemoPage {
   systemTray,
   dragDrop,
   files,
+  console,
   polkit,
   appearance,
 }
@@ -88,6 +89,8 @@ extension DemoPageMeta on DemoPage {
         return 'Drag & Drop';
       case DemoPage.files:
         return 'Files';
+      case DemoPage.console:
+        return 'Console';
       case DemoPage.polkit:
         return (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows)
             ? 'Administrator (UAC)'

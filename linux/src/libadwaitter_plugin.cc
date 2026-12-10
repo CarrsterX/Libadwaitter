@@ -6,6 +6,7 @@
 #include "dnd/dnd_bridge.h"
 #include "media/mpris_bridge.h"
 #include "portal/portal_bridge.h"
+#include "pty/pty_bridge.h"
 #include "settings/settings_bridge.h"
 #include "style/style_bridge.h"
 #include "text_actions/text_actions_bridge.h"
@@ -26,6 +27,7 @@ static void on_application_shutdown(GApplication* application,
                                     gpointer user_data) {
   libadwaitter::UnregisterMprisBridge();
   libadwaitter::UnregisterTrayBridge();
+  libadwaitter::UnregisterPtyBridge();
 }
 
 static void libadwaitter_plugin_dispose(GObject* object) {
@@ -54,6 +56,7 @@ void libadwaitter_plugin_register_with_registrar(FlPluginRegistrar* registrar) {
     libadwaitter::RegisterSettingsBridge(registrar, window);
     libadwaitter::RegisterStyleBridge(registrar, window);
     libadwaitter::RegisterPortalBridge(registrar, window);
+    libadwaitter::RegisterPtyBridge(registrar, window);
     libadwaitter::RegisterMprisBridge(registrar, window);
     libadwaitter::RegisterTrayBridge(registrar, window);
     libadwaitter::RegisterTextActionsBridge(registrar, window);

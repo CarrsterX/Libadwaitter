@@ -15,6 +15,7 @@ add_library(${PLUGIN_NAME} SHARED
   "src/portal/portal_bridge.cc"
   "src/polkit/polkit_bridge.cc"
   "src/process/process_bridge.cc"
+  "src/pty/pty_bridge.cc"
   "src/emoji/emoji_bridge.cc"
   "src/media/mpris_bridge.cc"
   "src/tray/tray_bridge.cc"
