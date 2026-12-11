@@ -15,6 +15,7 @@ import '../features/carousel/carousel_page.dart';
 import '../features/dialogs/dialogs_pages.dart';
 import '../features/files/file_explorer_page.dart';
 import '../features/console/console_page.dart';
+import '../features/text_editor/text_editor_page.dart';
 import '../features/display/avatar_page.dart';
 import '../features/display/banner_page.dart';
 import '../features/display/spinner_page.dart';
@@ -66,6 +67,8 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
   final FocusNode _searchFocusNode = FocusNode();
   final GlobalKey _menuButtonKey = GlobalKey();
   final FileExplorerController _fileExplorerController = FileExplorerController();
+  final AdwTextEditorController _textEditorController =
+      AdwTextEditorController();
   bool _searchFocused = false;
 
   @override
@@ -122,6 +125,7 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
   @override
   void dispose() {
     _fileExplorerController.dispose();
+    _textEditorController.dispose();
     _selectedPage.dispose();
     _searchFocusNode.removeListener(_handleSearchFocusChange);
     _searchFocusNode.dispose();
@@ -175,18 +179,28 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
             child: ListenableBuilder(
               listenable: Listenable.merge([
                 _fileExplorerController.overviewOpen,
+                _textEditorController.overviewOpen,
                 _selectedPage,
               ]),
               builder: (context, splitChild) {
+                final isTextEditor = _selectedPage.value == DemoPage.textEditor;
                 final isFilesOverviewOpen =
                     _selectedPage.value == DemoPage.files &&
                     _fileExplorerController.overviewOpen.value;
+                final isTextOverviewOpen =
+                    isTextEditor && _textEditorController.overviewOpen.value;
                 return AdwTabOverview(
-                  controller: _fileExplorerController.tabController,
-                  open: isFilesOverviewOpen,
-                  onOpenChanged: _fileExplorerController.setOverviewOpen,
+                  controller: isTextEditor
+                      ? _textEditorController.tabController
+                      : _fileExplorerController.tabController,
+                  open: isTextEditor ? isTextOverviewOpen : isFilesOverviewOpen,
+                  onOpenChanged: isTextEditor
+                      ? _textEditorController.setOverviewOpen
+                      : _fileExplorerController.setOverviewOpen,
                   enableNewTab: true,
-                  onCreateTab: _fileExplorerController.openNewTab,
+                  onCreateTab: isTextEditor
+                      ? () => _textEditorController.newDocument()
+                      : _fileExplorerController.openNewTab,
                   showThumbnailIcons: false,
                   showStartWindowControls: true,
                   showEndWindowControls: true,
@@ -966,6 +980,12 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
                           title: 'Console',
                           isCollapsed: isCollapsed,
                         ),
+                        _buildSidebarItem(
+                          page: DemoPage.textEditor,
+                          icon: AdwIcons.accessories_text_editor_symbolic,
+                          title: 'Text Editor',
+                          isCollapsed: isCollapsed,
+                        ),
                         if (!kIsWeb &&
                             (defaultTargetPlatform == TargetPlatform.linux ||
                                 defaultTargetPlatform ==
@@ -1137,6 +1157,9 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
         if (selectedPage == DemoPage.files) {
           return FileExplorerPage(controller: _fileExplorerController);
         }
+        if (selectedPage == DemoPage.textEditor) {
+          return TextEditorPage(controller: _textEditorController);
+        }
 
         return AdwToolbarView(
           bottomSafeArea: !_isScrollablePage(selectedPage),
@@ -1198,6 +1221,8 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
       DemoPage.dragDrop => const DragDropPage(),
       DemoPage.files => FileExplorerPage(controller: _fileExplorerController),
       DemoPage.console => const ConsolePage(),
+      DemoPage.textEditor =>
+        TextEditorPage(controller: _textEditorController),
       DemoPage.polkit => const PolkitPage(),
     };
   }

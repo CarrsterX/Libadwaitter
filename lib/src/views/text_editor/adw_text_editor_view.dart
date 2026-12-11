@@ -1,0 +1,347 @@
+import 'package:adwaitter/adwaitter.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+
+import 'adw_text_editor_backend.dart';
+import 'adw_text_editor_config.dart';
+import 'adw_text_editor_controller.dart';
+import 'adw_text_editor_dialogs.dart';
+import 'adw_text_editor_find_bar.dart';
+import 'adw_text_editor_header_bar.dart';
+import 'adw_text_editor_scope.dart';
+import 'adw_text_editor_status_bar.dart';
+
+/// Universal ready-to-use GNOME Text Editor view built from atomic widgets.
+///
+/// Composes [AdwTextEditorScope], [AdwToolbarView], [AdwTextEditorHeaderBar],
+/// [AdwTextEditorFindBar], [AdwTabView], [AdwSourceView], and
+/// [AdwTextEditorStatusBar] wired to [AdwTextEditorController].
+class AdwTextEditorView extends StatefulWidget {
+  final AdwTextEditorController? controller;
+  final AdwTextEditorConfig config;
+  final AdwTextEditorBackend? backend;
+  final String? initialContent;
+  final String? initialTitle;
+  final String? initialFilePath;
+  final AdwSubWindowHandle? windowHandle;
+  final VoidCallback? onClose;
+  final Widget? headerBar;
+
+  const AdwTextEditorView({
+    super.key,
+    this.controller,
+    this.config = const AdwTextEditorConfig(),
+    this.backend,
+    this.initialContent,
+    this.initialTitle,
+    this.initialFilePath,
+    this.windowHandle,
+    this.onClose,
+    this.headerBar,
+  });
+
+  @override
+  State<AdwTextEditorView> createState() => _AdwTextEditorViewState();
+}
+
+class _AdwTextEditorViewState extends State<AdwTextEditorView> {
+  AdwTextEditorController? _ownedController;
+
+  AdwTextEditorController get _effectiveController =>
+      widget.controller ?? _ownedController!;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.controller == null) {
+      _ownedController = AdwTextEditorController(
+        backend: widget.backend,
+        config: widget.config,
+      );
+    }
+    _wireController(_effectiveController);
+    if (_effectiveController.tabs.isEmpty) {
+      if (widget.initialFilePath != null &&
+          widget.initialFilePath!.isNotEmpty) {
+        _effectiveController.newDocument(
+          title: widget.initialTitle,
+          initialContent: widget.initialContent ?? '',
+        );
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          _effectiveController.openFileFromPath(widget.initialFilePath!);
+        });
+      } else {
+        _effectiveController.newDocument(
+          title: widget.initialTitle,
+          initialContent: widget.initialContent ?? '',
+        );
+      }
+    }
+  }
+
+  void _wireController(AdwTextEditorController controller) {
+    controller.tabBodyBuilder = (context, tab) {
+      final content = _buildTabEditor(tab);
+      if (AdwTextEditorScope.maybeOf(context) != null) {
+        return content;
+      }
+      return AdwTextEditorScope(
+        controller: controller,
+        config: widget.config,
+        windowHandle: widget.windowHandle,
+        onClose: widget.onClose,
+        child: content,
+      );
+    };
+    controller.tabController.onClosePage = (page) {
+      final tab =
+          controller.tabs.where((t) => t.id == page.userData).firstOrNull;
+      if (tab == null) return true;
+      if (!tab.isModified) {
+        controller.closeTabImmediate(tab);
+        return false;
+      }
+      _requestCloseTab(tab);
+      return false;
+    };
+    controller.onToast = (message) {
+      if (!mounted) return;
+      AdwToastOverlay.maybeOf(context)?.addToast(
+        AdwToast(title: Text(message)),
+      );
+    };
+  }
+
+  Widget _buildTabEditor(AdwTextDocumentTab tab) {
+    final controller = _effectiveController;
+    final config = widget.config;
+    return ValueListenableBuilder<int>(
+      valueListenable: controller.zoomPercent,
+      builder: (context, zoom, _) => AdwSourceView(
+        controller: tab.textController,
+        focusNode: tab.focusNode,
+        undoController: tab.undoController,
+        scrollController: tab.scrollController,
+        fontSize: config.baseFontSize * zoom / 100.0,
+        useMonospaceFont: config.useMonospaceFont,
+        showLineNumbers: controller.showLineNumbers,
+        highlightCurrentLine: controller.highlightCurrentLine,
+        wordWrap: controller.wordWrap,
+        showRightMargin: controller.showRightMargin,
+        rightMarginColumn: config.rightMarginColumn,
+        insertSpacesInsteadOfTabs: config.insertSpacesInsteadOfTabs,
+        tabWidth: config.tabWidth,
+        readOnly: config.readOnly,
+        autofocus: config.autofocus,
+        onCursorPositionChanged: tab.updateCursorPosition,
+      ),
+    );
+  }
+
+  @override
+  void didUpdateWidget(covariant AdwTextEditorView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      if (widget.controller == null && _ownedController == null) {
+        _ownedController = AdwTextEditorController(
+          backend: widget.backend,
+          config: widget.config,
+        );
+      } else if (widget.controller != null && _ownedController != null) {
+        _ownedController!.dispose();
+        _ownedController = null;
+      }
+      _wireController(_effectiveController);
+    }
+  }
+
+  @override
+  void dispose() {
+    _ownedController?.dispose();
+    super.dispose();
+  }
+
+  Future<void> _requestCloseTab(AdwTextDocumentTab tab) async {
+    if (!tab.isModified) {
+      _effectiveController.closeTabImmediate(tab);
+      return;
+    }
+    final action = await showAdwUnsavedChangesDialog(
+      context,
+      documentTitle: tab.title,
+    );
+    if (!mounted) return;
+    switch (action) {
+      case AdwUnsavedChangesAction.cancel:
+        return;
+      case AdwUnsavedChangesAction.discard:
+        _effectiveController.closeTabImmediate(tab);
+        return;
+      case AdwUnsavedChangesAction.save:
+        final saved = await _effectiveController.saveTab(tab);
+        if (saved && mounted) {
+          _effectiveController.closeTabImmediate(tab);
+        }
+        return;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _effectiveController;
+    final config = widget.config;
+
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        controller,
+        controller.overviewOpen,
+        if (controller.activeTab != null) controller.activeTab!,
+      ]),
+      builder: (context, _) {
+        final activeTab = controller.activeTab;
+        final bool interceptBack =
+            controller.overviewOpen.value || (activeTab?.findBarVisible ?? false);
+        return PopScope(
+          canPop: !interceptBack,
+          onPopInvokedWithResult: (didPop, _) {
+            if (didPop) return;
+            if (controller.overviewOpen.value) {
+              controller.setOverviewOpen(false);
+            } else if (activeTab?.findBarVisible ?? false) {
+              activeTab!.closeFind();
+            }
+          },
+          child: AdwTextEditorScope(
+            controller: controller,
+            config: config,
+            windowHandle: widget.windowHandle,
+            onClose: widget.onClose,
+            child: CallbackShortcuts(
+              bindings: <ShortcutActivator, VoidCallback>{
+                if (config.enableMultipleTabs)
+                  const SingleActivator(LogicalKeyboardKey.keyN, control: true):
+                      () => controller.newDocument(),
+                if (config.enableMultipleTabs)
+                  const SingleActivator(
+                    LogicalKeyboardKey.keyO,
+                    control: true,
+                    shift: true,
+                  ): controller.showAllTabs,
+                if (config.enablePortalOpenSave)
+                  const SingleActivator(LogicalKeyboardKey.keyO, control: true):
+                      controller.openWithPortal,
+                if (!config.readOnly && config.enablePortalOpenSave)
+                  const SingleActivator(LogicalKeyboardKey.keyS, control: true):
+                      controller.saveActiveDocument,
+                if (!config.readOnly && config.enablePortalOpenSave)
+                  const SingleActivator(
+                    LogicalKeyboardKey.keyS,
+                    control: true,
+                    shift: true,
+                  ): controller.saveActiveDocumentAs,
+                if (config.enableFindReplace)
+                  const SingleActivator(LogicalKeyboardKey.keyF, control: true):
+                      () => controller.activeTab?.openFind(),
+                if (config.enableFindReplace && !config.readOnly)
+                  const SingleActivator(LogicalKeyboardKey.keyH, control: true):
+                      () => controller.activeTab?.openFind(withReplace: true),
+                if (config.enableMultipleTabs)
+                  const SingleActivator(LogicalKeyboardKey.keyW, control: true):
+                      () {
+                    if (activeTab != null) {
+                      _requestCloseTab(activeTab);
+                    }
+                  },
+                const SingleActivator(LogicalKeyboardKey.equal, control: true):
+                    controller.zoomIn,
+                const SingleActivator(LogicalKeyboardKey.minus, control: true):
+                    controller.zoomOut,
+                const SingleActivator(LogicalKeyboardKey.digit0, control: true):
+                    controller.resetZoom,
+              },
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final isMobileLayout = constraints.maxWidth <= 600.0;
+                  final isCollapsed = AdwNavigationSplitViewScope.maybeOf(
+                        context,
+                      )?.isCollapsed ??
+                      false;
+
+                  final Widget? bottomBar = (isMobileLayout &&
+                          config.enableMultipleTabs)
+                      ? Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (config.showStatusBar)
+                              const AdwTextEditorStatusBar(),
+                            AdwTabBottomBar(
+                              controller: controller.tabController,
+                              onOverviewPressed: controller.showAllTabs,
+                              showNewTabButton: true,
+                              onNewTabPressed: () => controller.newDocument(),
+                              respectBottomSafeArea: false,
+                            ),
+                          ],
+                        )
+                      : (config.showStatusBar
+                          ? const AdwTextEditorStatusBar()
+                          : null);
+
+                  final toolbarView = AdwToolbarView(
+                    bottomSafeArea: true,
+                    topBar: config.showHeaderBar
+                        ? (widget.headerBar ??
+                            AdwTextEditorHeaderBar(
+                              isMobileLayout: isMobileLayout,
+                            ))
+                        : null,
+                    bottomBar: bottomBar,
+                    content: Column(
+                      children: [
+                        if (config.enableFindReplace &&
+                            config.findBarPosition == AdwFindBarPosition.top)
+                          const AdwTextEditorFindBar(),
+                        Expanded(
+                          child: activeTab == null
+                              ? const SizedBox.shrink()
+                              : (config.enableMultipleTabs
+                                  ? AdwTabView(
+                                      controller: controller.tabController,
+                                    )
+                                  : _buildTabEditor(activeTab)),
+                        ),
+                        if (config.enableFindReplace &&
+                            config.findBarPosition == AdwFindBarPosition.bottom)
+                          const AdwTextEditorFindBar(),
+                      ],
+                    ),
+                  );
+
+                  if (widget.controller != null) {
+                    return toolbarView;
+                  }
+
+                  return ValueListenableBuilder<bool>(
+                    valueListenable: controller.overviewOpen,
+                    builder: (context, overviewOpen, _) => AdwTabOverview(
+                      controller: controller.tabController,
+                      open: overviewOpen,
+                      onOpenChanged: controller.setOverviewOpen,
+                      enableNewTab: true,
+                      onCreateTab: () => controller.newDocument(),
+                      showThumbnailIcons: false,
+                      showStartWindowControls: isCollapsed,
+                      showEndWindowControls: true,
+                      child: toolbarView,
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}

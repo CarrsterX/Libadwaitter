@@ -30,6 +30,7 @@ enum DemoPage {
   dragDrop,
   files,
   console,
+  textEditor,
   polkit,
   appearance,
 }
@@ -91,6 +92,8 @@ extension DemoPageMeta on DemoPage {
         return 'Files';
       case DemoPage.console:
         return 'Console';
+      case DemoPage.textEditor:
+        return 'Text Editor';
       case DemoPage.polkit:
         return (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows)
             ? 'Administrator (UAC)'

@@ -65,7 +65,19 @@ class _AdwFileViewState extends State<AdwFileView> {
   }
 
   void _wireController(AdwFileViewController controller) {
-    controller.tabBodyBuilder = (context, tab) => AdwFileContentArea(tab: tab);
+    controller.tabBodyBuilder = (context, tab) {
+      final content = AdwFileContentArea(tab: tab);
+      if (AdwFileViewScope.maybeOf(context) != null) {
+        return content;
+      }
+      return AdwFileViewScope(
+        controller: controller,
+        config: widget.config,
+        windowHandle: widget.windowHandle,
+        onClose: widget.onClose,
+        child: content,
+      );
+    };
     controller.onToast = (message) {
       if (!mounted) return;
       AdwToastOverlay.maybeOf(context)?.addToast(
@@ -123,8 +135,26 @@ class _AdwFileViewState extends State<AdwFileView> {
     final config = widget.config;
 
     return ListenableBuilder(
-      listenable: controller,
-      builder: (context, _) => AdwFileViewScope(
+      listenable: Listenable.merge([
+        controller,
+        controller.overviewOpen,
+        if (controller.activeTab != null) controller.activeTab!,
+      ]),
+      builder: (context, _) {
+        final bool interceptBack =
+            controller.overviewOpen.value ||
+            (controller.activeTab?.canGoBack ?? false);
+        return PopScope(
+          canPop: !interceptBack,
+          onPopInvokedWithResult: (didPop, _) {
+            if (didPop) return;
+            if (controller.overviewOpen.value) {
+              controller.setOverviewOpen(false);
+            } else if (controller.activeTab?.canGoBack ?? false) {
+              controller.goBack();
+            }
+          },
+          child: AdwFileViewScope(
         controller: controller,
         config: config,
         windowHandle: widget.windowHandle,
@@ -258,7 +288,9 @@ class _AdwFileViewState extends State<AdwFileView> {
             },
           ),
         ),
-      ),
+        ),
+        );
+      },
     );
   }
 }

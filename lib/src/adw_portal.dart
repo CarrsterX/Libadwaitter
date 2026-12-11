@@ -541,7 +541,7 @@ class AdwPortal {
         'multiple': multiple,
         'directory': directory,
       },
-      false,
+      true,
       true,
     );
     if (!result.isGranted) {
@@ -573,8 +573,48 @@ class AdwPortal {
         if (title != null) 'title': title,
         if (currentName != null) 'currentName': currentName,
       },
-      false,
       true,
+      true,
+    );
+  }
+
+  /// Writes [bytes] to an Android `content://` URI returned by [saveFile].
+  static Future<AdwPortalResult<bool>> writeUriBytes({
+    required String uri,
+    required List<int> bytes,
+  }) async {
+    return _invokePortal<bool>(
+      'writeUriBytes',
+      {
+        'uri': uri,
+        'bytes': Uint8List.fromList(bytes),
+      },
+      true,
+      false,
+    );
+  }
+
+  /// Returns Android metadata (`uri`, `displayName`, `displayPath`) for a
+  /// cached file path returned by [openFiles].
+  static Future<AdwPortalResult<Map<String, String>?>> getFileInfo(
+    String path,
+  ) async {
+    final res = await _invokePortal<Map<dynamic, dynamic>?>(
+      'getFileInfo',
+      {'path': path},
+      true,
+      false,
+    );
+    if (!res.isGranted) {
+      return AdwPortalResult<Map<String, String>?>(
+        status: res.status,
+        errorMessage: res.errorMessage,
+      );
+    }
+    final raw = res.value;
+    if (raw == null) return const AdwPortalResult.granted(null);
+    return AdwPortalResult.granted(
+      raw.map((k, v) => MapEntry(k.toString(), v.toString())),
     );
   }
 

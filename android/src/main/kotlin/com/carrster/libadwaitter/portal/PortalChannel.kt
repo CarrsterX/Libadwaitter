@@ -39,6 +39,7 @@ internal class PortalChannel(
     private var pendingPortalResult: Result? = null
     private var pendingPortalRequestCode: Int = 0
     private var pendingNotificationPermissionResult: Result? = null
+    private val cachedPathInfo = mutableMapOf<String, Map<String, String>>()
 
     init {
         channel.setMethodCallHandler(this)
@@ -58,6 +59,7 @@ internal class PortalChannel(
             "openFiles" -> openFiles(call, result)
             "saveFile" -> saveFile(call, result)
             "writeUriBytes" -> writeUriBytes(call, result)
+            "getFileInfo" -> getFileInfo(call, result)
             else -> result.notImplemented()
         }
     }
@@ -79,16 +81,27 @@ internal class PortalChannel(
             val paths = mutableListOf<String>()
             val clipData = data.clipData
             if (ctx != null) {
+                val cachePrefix = ctx.cacheDir.absolutePath
+                fun recordUri(uri: Uri) {
+                    val localPath = UriCacheHelper.copyUriToCache(ctx, uri) ?: return
+                    paths.add(localPath)
+                    if (localPath.startsWith(cachePrefix)) {
+                        val displayName = UriCacheHelper.resolveDisplayName(ctx, uri)
+                        val displayPath = UriCacheHelper.resolveDisplayPath(ctx, uri, displayName)
+                            ?: displayName
+                        cachedPathInfo[localPath] = mapOf(
+                            "uri" to uri.toString(),
+                            "displayName" to displayName,
+                            "displayPath" to displayPath,
+                        )
+                    }
+                }
                 if (clipData != null) {
                     for (i in 0 until clipData.itemCount) {
-                        clipData.getItemAt(i).uri?.let { uri ->
-                            UriCacheHelper.copyUriToCache(ctx, uri)?.let { paths.add(it) }
-                        }
+                        clipData.getItemAt(i).uri?.let { recordUri(it) }
                     }
                 } else {
-                    data.data?.let { uri ->
-                        UriCacheHelper.copyUriToCache(ctx, uri)?.let { paths.add(it) }
-                    }
+                    data.data?.let { recordUri(it) }
                 }
             }
             result.success(paths)
@@ -265,6 +278,10 @@ internal class PortalChannel(
         val multiple = call.argument<Boolean>("multiple") ?: false
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
+            addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
             type = "*/*"
             if (multiple) {
                 putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
@@ -286,10 +303,19 @@ internal class PortalChannel(
             return
         }
         val currentName = call.argument<String>("currentName") ?: "file"
-        val mime = if (currentName.endsWith(".png", ignoreCase = true)) {
-            "image/png"
-        } else {
-            "application/octet-stream"
+        val lower = currentName.lowercase()
+        val mime = when {
+            lower.endsWith(".png") -> "image/png"
+            lower.endsWith(".txt") ||
+                lower.endsWith(".md") ||
+                lower.endsWith(".json") ||
+                lower.endsWith(".dart") ||
+                lower.endsWith(".yaml") ||
+                lower.endsWith(".yml") ||
+                lower.endsWith(".xml") ||
+                lower.endsWith(".csv") ||
+                lower.endsWith(".log") -> "text/plain"
+            else -> "application/octet-stream"
         }
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
@@ -299,6 +325,12 @@ internal class PortalChannel(
         pendingPortalResult = result
         pendingPortalRequestCode = REQ_SAVE_FILE
         act.startActivityForResult(intent, REQ_SAVE_FILE)
+    }
+
+    private fun getFileInfo(call: MethodCall, result: Result) {
+        val path = call.argument<String>("path")
+        val info = if (path != null) cachedPathInfo[path] else null
+        result.success(mapOf("status" to "granted", "value" to info))
     }
 
     private fun writeUriBytes(call: MethodCall, result: Result) {

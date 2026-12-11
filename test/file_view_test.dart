@@ -184,4 +184,89 @@ void main() {
     await tester.pumpAndSettle();
     expect(controller.activeTab!.currentPath, '/home/user');
   });
+
+  testWidgets(
+      'AdwTabOverview above AdwFileView renders thumbnails without missing AdwFileViewScope',
+      (tester) async {
+    final controller = AdwFileViewController(
+      backend: createAdwMemoryFileBackend(),
+    );
+    addTearDown(controller.dispose);
+
+    await tester.pumpWidget(
+      AdwApplication(
+        home: AdwWindow(
+          child: ValueListenableBuilder<bool>(
+            valueListenable: controller.overviewOpen,
+            builder: (context, open, _) => AdwTabOverview(
+              controller: controller.tabController,
+              open: open,
+              onOpenChanged: controller.setOverviewOpen,
+              child: AdwFileView(controller: controller),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    controller.showAllTabs();
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'AdwFileView intercepts system back to navigate folder history before popping route',
+      (tester) async {
+    final controller = AdwFileViewController(
+      backend: createAdwMemoryFileBackend(),
+    );
+    addTearDown(controller.dispose);
+    final navKey = GlobalKey<NavigatorState>();
+
+    await tester.pumpWidget(
+      AdwApplication(
+        home: Navigator(
+          key: navKey,
+          onGenerateRoute: (_) => PageRouteBuilder<void>(
+            pageBuilder: (context, _, __) => const AdwWindow(
+              child: SizedBox.shrink(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    navKey.currentState!.push(
+      PageRouteBuilder<void>(
+        pageBuilder: (context, _, __) => AdwWindow(
+          child: AdwFileView(controller: controller),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await controller.navigateTabTo(
+      controller.tabController.selectedPage!,
+      controller.activeTab!,
+      '/home/user/Documents',
+    );
+    await tester.pumpAndSettle();
+    expect(controller.activeTab!.currentPath, '/home/user/Documents');
+    expect(controller.activeTab!.canGoBack, isTrue);
+
+    // First back goes to /home/user without popping the route.
+    final firstPop = await navKey.currentState!.maybePop();
+    await tester.pumpAndSettle();
+    expect(firstPop, isFalse);
+    expect(controller.activeTab!.currentPath, '/home/user');
+    expect(controller.activeTab!.canGoBack, isFalse);
+
+    // Second back pops the route now that folder history is at root.
+    final secondPop = await navKey.currentState!.maybePop();
+    await tester.pumpAndSettle();
+    expect(secondPop, isTrue);
+  });
 }
