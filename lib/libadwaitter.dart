@@ -42,6 +42,8 @@ export 'src/adw_media_session.dart';
 export 'src/adw_portal.dart';
 export 'src/adw_pty.dart';
 export 'src/adw_system_tray.dart';
+export 'src/views/console/adw_console.dart';
+export 'src/views/files/adw_files.dart';
 
 /// No-op Dart plugin registration for Android, Linux, Web, and Windows.
 class LibadwaitterDartPlugin {

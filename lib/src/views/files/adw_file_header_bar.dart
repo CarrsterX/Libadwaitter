@@ -1,0 +1,278 @@
+import 'package:adwaitter/adwaitter.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
+import 'package:flutter/widgets.dart';
+
+import '../../adw_drag_drop.dart';
+import 'adw_file_menus.dart';
+import 'adw_file_view_scope.dart';
+
+/// Atomic header bar + inline tab bar + virtual banner for [AdwFileView].
+class AdwFileHeaderBar extends StatefulWidget {
+  final bool isMobileLayout;
+  final AdwSplitButton? viewSplitButton;
+
+  const AdwFileHeaderBar({
+    super.key,
+    this.isMobileLayout = false,
+    this.viewSplitButton,
+  });
+
+  @override
+  State<AdwFileHeaderBar> createState() => _AdwFileHeaderBarState();
+}
+
+class _AdwFileHeaderBarState extends State<AdwFileHeaderBar> {
+  final GlobalKey _pathMenuButtonKey = GlobalKey();
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = AdwFileViewScope.of(context);
+    final controller = scope.controller;
+    final splitScope = AdwNavigationSplitViewScope.maybeOf(context);
+    final bool isCollapsed = splitScope?.isCollapsed ?? false;
+    final bool isMobilePlatform = !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS);
+    final activeTab = controller.activeTab;
+    if (activeTab != null) {
+      return ListenableBuilder(
+        listenable: activeTab,
+        builder: (context, _) => _buildHeader(
+          context,
+          scope: scope,
+          splitScope: splitScope,
+          isCollapsed: isCollapsed,
+          isMobilePlatform: isMobilePlatform,
+        ),
+      );
+    }
+    return _buildHeader(
+      context,
+      scope: scope,
+      splitScope: splitScope,
+      isCollapsed: isCollapsed,
+      isMobilePlatform: isMobilePlatform,
+    );
+  }
+
+  Widget _buildHeader(
+    BuildContext context, {
+    required AdwFileViewScope scope,
+    required AdwNavigationSplitViewScope? splitScope,
+    required bool isCollapsed,
+    required bool isMobilePlatform,
+  }) {
+    final controller = scope.controller;
+    final config = scope.config;
+    final activeTab = controller.activeTab;
+    final currentPath = activeTab?.currentPath ?? controller.backend.homePath;
+
+    final pathBarWidget = AdwPathBar(
+      controller: controller.pathBarController,
+      location: currentPath,
+      allowLocationEditing: config.enableLocationEditing,
+      progress: (activeTab?.loading ?? false) ? 0.65 : null,
+      selectAllOnFocus: true,
+      editOnCurrentSegmentTap: true,
+      searchPlaceholder: config.searchPlaceholder,
+      segments: controller.backend.buildBreadcrumbs(
+        currentPath,
+        (path, isHome) => isHome
+            ? (isMobilePlatform
+                ? config.icons.resolvePhone(context, size: 15)
+                : config.icons.resolveHome(context, size: 15))
+            : config.icons.resolveDrive(context, size: 15),
+      ),
+      suffix: GestureDetector(
+        key: _pathMenuButtonKey,
+        behavior: HitTestBehavior.opaque,
+        onTap: () => showAdwFileFolderMenu(
+          context,
+          anchorKey: _pathMenuButtonKey,
+          controller: controller,
+          config: config,
+        ),
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: config.icons.resolveMore(context),
+        ),
+      ),
+      onSegmentPressed: (segment) {
+        final page = controller.tabController.selectedPage;
+        final tab = controller.activeTab;
+        if (page != null && tab != null) {
+          controller.navigateTabTo(page, tab, segment.value);
+        }
+      },
+      onLocationSubmitted: (value) {
+        controller.handleLocationSubmitted(value);
+        controller.activeTab?.itemViewController.requestFocus();
+      },
+      onSearchChanged: (value) {
+        final tab = controller.activeTab;
+        if (tab == null) return;
+        tab.filterQuery = value;
+        tab.notify();
+      },
+      onSearchClosed: () {
+        final tab = controller.activeTab;
+        if (tab == null) return;
+        tab.filterVisible = false;
+        tab.filterQuery = '';
+        tab.notify();
+        tab.itemViewController.requestFocus();
+      },
+    );
+
+    final pathBar = config.enableDragAndDrop
+        ? AdwDropTarget(
+            onDragMove: (globalPos) {
+              final hitSegment = controller.pathBarController
+                  .segmentAtGlobalPosition(globalPos);
+              final nextValue = (hitSegment != null &&
+                      hitSegment.value != currentPath &&
+                      !controller.activeDraggedPaths
+                          .contains(hitSegment.value))
+                  ? hitSegment.value
+                  : null;
+              controller.pathBarController.dropTargetSegmentValue = nextValue;
+            },
+            onDragStateChanged: (over) {
+              controller.pathBarDraggingOver = over;
+              if (!over) {
+                if (!controller.gridDraggingOver) {
+                  controller.activeDraggedPaths = const <String>{};
+                }
+                controller.pathBarController.dropTargetSegmentValue = null;
+              }
+            },
+            onDropAt: (files, text, globalPos) {
+              final tab = controller.activeTab;
+              if (tab == null) return;
+              final hitSegment = controller.pathBarController
+                  .segmentAtGlobalPosition(globalPos);
+              final targetValue = hitSegment?.value ??
+                  controller.pathBarController.dropTargetSegmentValue;
+              if (targetValue == null || targetValue == tab.currentPath) {
+                return;
+              }
+              final targetLabel = hitSegment?.label ??
+                  (targetValue
+                          .split(controller.backend.pathSeparator)
+                          .where((s) => s.isNotEmpty)
+                          .lastOrNull ??
+                      targetValue);
+              controller.handleDrop(
+                tab,
+                files,
+                text,
+                targetDir: targetValue,
+                targetLabel: targetLabel,
+              );
+            },
+            child: pathBarWidget,
+          )
+        : pathBarWidget;
+
+    final effectiveViewSplitButton = widget.viewSplitButton ??
+        AdwSplitButton(
+          isFlat: true,
+          icon: controller.viewMode == AdwItemViewMode.grid
+              ? config.icons.resolveViewList(context)
+              : config.icons.resolveViewGrid(context),
+          onPressed: controller.toggleViewMode,
+          menuBuilder: (popoverContext, handle) => buildAdwFileViewOptionsMenu(
+            popoverContext,
+            handle,
+            controller: controller,
+            config: config,
+          ),
+        );
+
+    final searchButton = AdwButton(
+      style: (activeTab?.filterVisible ?? false)
+          ? AdwButtonStyle.standard
+          : AdwButtonStyle.flat,
+      width: 34,
+      height: 34,
+      padding: EdgeInsets.zero,
+      onPressed: controller.toggleFilterBar,
+      child: config.icons.resolveSearch(context),
+    );
+
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AdwHeaderBar(
+          isFlat: config.isHeaderFlat,
+          showWindowControls: config.showWindowControls ?? true,
+          showStartWindowControls: isCollapsed,
+          showEndWindowControls: true,
+          start: widget.isMobileLayout
+              ? (isCollapsed && splitScope != null
+                  ? AdwButton.flat(
+                      width: 34,
+                      height: 34,
+                      padding: EdgeInsets.zero,
+                      onPressed: splitScope.showSidebarPage,
+                      child: config.icons.resolveSidebar(context),
+                    )
+                  : null)
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AdwButton.flat(
+                      width: 34,
+                      height: 34,
+                      padding: EdgeInsets.zero,
+                      onPressed: (activeTab?.canGoBack ?? false)
+                          ? controller.goBack
+                          : null,
+                      child: config.icons.resolveBack(context),
+                    ),
+                    const SizedBox(width: 2),
+                    AdwButton.flat(
+                      width: 34,
+                      height: 34,
+                      padding: EdgeInsets.zero,
+                      onPressed: (activeTab?.canGoForward ?? false)
+                          ? controller.goForward
+                          : null,
+                      child: config.icons.resolveForward(context),
+                    ),
+                  ],
+                ),
+          titleWidget: pathBar,
+          end: widget.isMobileLayout
+              ? (config.enableSearch ? searchButton : null)
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (config.enableSearch) ...[
+                      searchButton,
+                      const SizedBox(width: 4),
+                    ],
+                    effectiveViewSplitButton,
+                  ],
+                ),
+        ),
+        if (!widget.isMobileLayout && config.enableTabs)
+          AdwTabBar(
+            controller: controller.tabController,
+            autohide: true,
+            isInline: true,
+          ),
+        if (config.showVirtualModeBanner && controller.backend.isVirtual)
+          AdwBanner(
+            title: Text(
+              kIsWeb
+                  ? 'Web demo mode — browsing a virtual in-memory filesystem'
+                  : 'Virtual demo mode — browsing an in-memory filesystem',
+            ),
+            revealed: true,
+          ),
+      ],
+    );
+  }
+}

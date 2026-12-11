@@ -157,12 +157,15 @@ static void on_window_active_changed(GObject *object, GParamSpec *pspec,
   gboolean is_dragging =
       GPOINTER_TO_INT(g_object_get_data(G_OBJECT(window),
                                         "libadwaitter-interactive-drag")) != 0;
+  gboolean is_dnd_drag =
+      GPOINTER_TO_INT(g_object_get_data(G_OBJECT(window),
+                                        "libadwaitter-dnd-drag")) != 0;
 
   if (active) {
     g_object_set_data(G_OBJECT(window), "libadwaitter-interactive-drag",
                       GINT_TO_POINTER(0));
-  } else if (is_dragging) {
-    // Compositor grabs (Wayland/X11 move or resize drag) transiently unset
+  } else if (is_dragging || is_dnd_drag) {
+    // Compositor grabs (Wayland/X11 move, resize, or DnD) transiently unset
     // is-active; keep the window visually focused just like native
     // GTK4/Libadwaita windows.
     return;

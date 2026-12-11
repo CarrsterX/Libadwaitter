@@ -1,0 +1,421 @@
+import 'package:adwaitter/adwaitter.dart';
+import 'package:flutter/widgets.dart';
+
+import '../../adw_portal.dart';
+import 'adw_file_dialogs.dart';
+import 'adw_file_entry.dart';
+import 'adw_file_view_config.dart';
+import 'adw_file_view_controller.dart';
+
+/// Shows the folder actions popover anchored to [anchorKey].
+void showAdwFileFolderMenu(
+  BuildContext context, {
+  required GlobalKey anchorKey,
+  required AdwFileViewController controller,
+  required AdwFileViewConfig config,
+}) {
+  final box = anchorKey.currentContext?.findRenderObject() as RenderBox?;
+  if (box == null || !box.hasSize) return;
+  final anchorRect = box.localToGlobal(Offset.zero) & box.size;
+  final theme = AdwTheme.of(context);
+  final shortcutStyle = theme.typography.caption.copyWith(
+    color: theme.colors.secondaryForeground,
+  );
+  final tab = controller.activeTab;
+  if (tab == null) return;
+
+  showAdwPopover(
+    context: context,
+    anchorRect: anchorRect,
+    owner: anchorKey,
+    parentAnchor: AdwPopoverAnchor.bottom,
+    childAnchor: AdwPopoverAnchor.top,
+    offset: const Offset(0, 4),
+    constraints: const BoxConstraints(minWidth: 235, maxWidth: 270),
+    builder: (popoverContext, handle) => AdwPopoverSurface(
+      arrowSide: AdwPopoverArrowSide.top,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: SizedBox(
+          width: 245,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (config.enableNewFolder)
+                AdwPopoverMenuItem(
+                  label: 'New Folder…',
+                  trailing: Text('Shift+Ctrl+N', style: shortcutStyle),
+                  onTap: () async {
+                    handle.dismiss();
+                    final existing = {for (final e in tab.rawEntries) e.name};
+                    final name = await showAdwNewFolderDialog(
+                      context,
+                      existingNames: existing,
+                    );
+                    if (name != null && name.isNotEmpty) {
+                      await controller.createFolder(name);
+                    }
+                  },
+                ),
+              if (config.enableNewDocument)
+                AdwPopoverMenuItem(
+                  label: 'New Document',
+                  onTap: () {
+                    handle.dismiss();
+                    controller.createNewDocument();
+                  },
+                ),
+              if (config.enableImportExport) ...[
+                AdwPopoverMenuItem(
+                  label: 'Import Files…',
+                  onTap: () {
+                    handle.dismiss();
+                    controller.importFilesWithPicker();
+                  },
+                ),
+                if (!controller.backend.isVirtual)
+                  AdwPopoverMenuItem(
+                    label: 'Open Folder…',
+                    onTap: () {
+                      handle.dismiss();
+                      controller.openFolderWithPicker();
+                    },
+                  ),
+              ],
+              if (!controller.backend.isVirtual)
+                AdwPopoverMenuItem(
+                  label: 'Open With…',
+                  onTap: () {
+                    handle.dismiss();
+                    AdwPortal.share(
+                      title: tab.folderTitle(controller.backend),
+                      filePaths: [tab.currentPath],
+                    );
+                  },
+                ),
+              if (config.extraFolderMenuItems != null)
+                ...config.extraFolderMenuItems!(popoverContext, handle),
+              const AdwPopoverDivider(),
+              AdwPopoverMenuItem(
+                label: 'Reload',
+                trailing: Text('F5', style: shortcutStyle),
+                onTap: () {
+                  handle.dismiss();
+                  controller.refresh();
+                },
+              ),
+              AdwPopoverMenuItem(
+                label: 'Show Hidden Files',
+                trailing: controller.showHidden
+                    ? config.icons.resolveCheck(popoverContext)
+                    : null,
+                onTap: () {
+                  handle.dismiss();
+                  controller.toggleShowHidden();
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+/// Builds the Nautilus-style view options popover (zoom, sort, hidden files).
+Widget buildAdwFileViewOptionsMenu(
+  BuildContext popoverContext,
+  AdwPopoverHandle handle, {
+  required AdwFileViewController controller,
+  required AdwFileViewConfig config,
+}) {
+  final theme = AdwTheme.of(popoverContext);
+  final shortcutStyle = theme.typography.body.copyWith(
+    color: theme.colors.secondaryForeground,
+    fontSize: 13.0,
+  );
+
+  bool isSortSelected(AdwFileSortColumn col, bool asc) =>
+      controller.sortColumn == col && controller.sortAscending == asc;
+
+  return StatefulBuilder(
+    builder: (context, setMenuState) => AdwPopoverSurface(
+      arrowSide: AdwPopoverArrowSide.none,
+      child: SizedBox(
+        width: 230,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              child: Row(
+                children: [
+                  Text('Icon Size', style: theme.typography.body),
+                  const Spacer(),
+                  AdwButton.flat(
+                    width: 28,
+                    height: 28,
+                    padding: EdgeInsets.zero,
+                    onPressed: controller.zoomLevel.canZoomOut
+                        ? () {
+                            controller.zoomOut();
+                            setMenuState(() {});
+                          }
+                        : null,
+                    child: config.icons.resolveZoomOut(context),
+                  ),
+                  const SizedBox(width: 2),
+                  AdwButton.flat(
+                    width: 28,
+                    height: 28,
+                    padding: EdgeInsets.zero,
+                    onPressed: controller.zoomLevel.canZoomIn
+                        ? () {
+                            controller.zoomIn();
+                            setMenuState(() {});
+                          }
+                        : null,
+                    child: config.icons.resolveZoomIn(context),
+                  ),
+                ],
+              ),
+            ),
+            const AdwPopoverDivider(),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
+              child: Text(
+                'Sort',
+                style: theme.typography.captionHeading.copyWith(
+                  color: theme.colors.secondaryForeground,
+                ),
+              ),
+            ),
+            for (final (col, asc, label) in const [
+              (AdwFileSortColumn.name, true, 'A-Z'),
+              (AdwFileSortColumn.name, false, 'Z-A'),
+              (AdwFileSortColumn.modified, false, 'Last Modified'),
+              (AdwFileSortColumn.modified, true, 'First Modified'),
+              (AdwFileSortColumn.size, false, 'Size'),
+              (AdwFileSortColumn.type, true, 'Type'),
+            ])
+              _AdwFilePopoverRadioItem(
+                label: label,
+                selected: isSortSelected(col, asc),
+                onTap: () {
+                  controller.setSort(col, ascending: asc);
+                  handle.dismiss();
+                },
+              ),
+            const AdwPopoverDivider(),
+            AdwPopoverMenuItem(
+              label: 'Show Hidden Files',
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (controller.showHidden) ...[
+                    config.icons.resolveCheck(popoverContext),
+                    const SizedBox(width: 8),
+                  ],
+                  Text('Ctrl+H', style: shortcutStyle),
+                ],
+              ),
+              onTap: () {
+                controller.toggleShowHidden();
+                handle.dismiss();
+              },
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
+class _AdwFilePopoverRadioItem extends StatefulWidget {
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _AdwFilePopoverRadioItem({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  State<_AdwFilePopoverRadioItem> createState() =>
+      _AdwFilePopoverRadioItemState();
+}
+
+class _AdwFilePopoverRadioItemState extends State<_AdwFilePopoverRadioItem> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = AdwTheme.of(context);
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: Container(
+          height: 32,
+          padding: const EdgeInsets.symmetric(horizontal: 10),
+          decoration: BoxDecoration(
+            color: _hovered ? theme.colors.hoverColor : const Color(0x00000000),
+            borderRadius: BorderRadius.circular(6),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: 14,
+                height: 14,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: widget.selected
+                        ? theme.colors.accentColor
+                        : theme.colors.secondaryForeground
+                            .withValues(alpha: 0.6),
+                    width: widget.selected ? 4.5 : 1.5,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(widget.label, style: theme.typography.body),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Builds context menu items for a right-clicked / long-pressed [entry].
+List<Widget> buildAdwFileItemContextMenu(
+  BuildContext context, {
+  required AdwFileViewController controller,
+  required AdwFileViewConfig config,
+  required AdwFileTabState tab,
+  required AdwFileEntry entry,
+  required AdwPopoverHandle handle,
+  required VoidCallback onOpenEntry,
+  required VoidCallback onRenameEntry,
+  required VoidCallback onDeleteEntry,
+  required VoidCallback onShowProperties,
+}) {
+  return [
+    AdwPopoverMenuItem(
+      label: 'Open',
+      onTap: () {
+        handle.dismiss();
+        onOpenEntry();
+      },
+    ),
+    if (entry.isDirectory && config.enableTabs)
+      AdwPopoverMenuItem(
+        label: 'Open in New Tab',
+        onTap: () {
+          handle.dismiss();
+          controller.openNewTab(entry.path);
+        },
+      ),
+    if (config.enableRename)
+      AdwPopoverMenuItem(
+        label: 'Rename…',
+        onTap: () {
+          handle.dismiss();
+          onRenameEntry();
+        },
+      ),
+    if (!entry.isDirectory && config.enableImportExport)
+      AdwPopoverMenuItem(
+        label: 'Export…',
+        onTap: () {
+          handle.dismiss();
+          controller.exportFileWithPicker(entry);
+        },
+      ),
+    if (config.enableProperties)
+      AdwPopoverMenuItem(
+        label: 'Properties',
+        onTap: () {
+          handle.dismiss();
+          onShowProperties();
+        },
+      ),
+    if (config.extraItemMenuItems != null)
+      ...config.extraItemMenuItems!(context, entry, handle),
+    if (config.enableDelete) ...[
+      const AdwPopoverDivider(),
+      AdwPopoverMenuItem(
+        label: 'Delete…',
+        onTap: () {
+          handle.dismiss();
+          onDeleteEntry();
+        },
+      ),
+    ],
+  ];
+}
+
+/// Builds context menu items for empty folder background space.
+List<Widget> buildAdwFileBackgroundContextMenu(
+  BuildContext context, {
+  required AdwFileViewController controller,
+  required AdwFileViewConfig config,
+  required AdwFileTabState tab,
+  required List<AdwFileEntry> entries,
+  required AdwPopoverHandle handle,
+  required VoidCallback onNewFolder,
+}) {
+  return [
+    if (config.enableNewFolder)
+      AdwPopoverMenuItem(
+        label: 'New Folder…',
+        onTap: () {
+          handle.dismiss();
+          onNewFolder();
+        },
+      ),
+    if (config.enableNewDocument)
+      AdwPopoverMenuItem(
+        label: 'New Document',
+        onTap: () {
+          handle.dismiss();
+          controller.createNewDocument();
+        },
+      ),
+    if (config.enableImportExport)
+      AdwPopoverMenuItem(
+        label: 'Import Files…',
+        onTap: () {
+          handle.dismiss();
+          controller.importFilesWithPicker();
+        },
+      ),
+    AdwPopoverMenuItem(
+      label: 'Refresh',
+      onTap: () {
+        handle.dismiss();
+        controller.refresh();
+      },
+    ),
+    AdwPopoverMenuItem(
+      label: 'Select All',
+      onTap: () {
+        handle.dismiss();
+        tab.selectedKeys = {for (final e in entries) e.path};
+        tab.notify();
+      },
+    ),
+    if (config.extraBackgroundMenuItems != null)
+      ...config.extraBackgroundMenuItems!(context, handle),
+  ];
+}

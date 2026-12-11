@@ -700,8 +700,14 @@ void AttachShellDragPreview(IDataObject* data_object,
     return;
   }
 
+  const DWORD file_attrs = ::GetFileAttributesW(payload.files[0].c_str());
+  const DWORD sh_attrs = (file_attrs != INVALID_FILE_ATTRIBUTES &&
+                          (file_attrs & FILE_ATTRIBUTE_DIRECTORY) != 0)
+                             ? FILE_ATTRIBUTE_DIRECTORY
+                             : FILE_ATTRIBUTE_NORMAL;
+
   SHFILEINFOW sfi{};
-  if (::SHGetFileInfoW(payload.files[0].c_str(), FILE_ATTRIBUTE_NORMAL, &sfi,
+  if (::SHGetFileInfoW(payload.files[0].c_str(), sh_attrs, &sfi,
                        sizeof(sfi),
                        SHGFI_ICON | SHGFI_LARGEICON | SHGFI_USEFILEATTRIBUTES) ==
           0 ||
@@ -709,7 +715,8 @@ void AttachShellDragPreview(IDataObject* data_object,
     return;
   }
 
-  constexpr int kDragPreviewSize = 48;
+  const bool is_multi = payload.files.size() > 1;
+  const int kDragPreviewSize = is_multi ? 56 : 48;
   constexpr int kIconSize = 32;
   const COLORREF kColorKey = RGB(255, 0, 255);
 
@@ -728,9 +735,48 @@ void AttachShellDragPreview(IDataObject* data_object,
     ::FillRect(mem_dc, &fill_rc, bg_brush);
     ::DeleteObject(bg_brush);
 
-    const int offset = (kDragPreviewSize - kIconSize) / 2;
-    ::DrawIconEx(mem_dc, offset, offset, sfi.hIcon, kIconSize, kIconSize, 0,
-                 nullptr, DI_NORMAL);
+    if (is_multi) {
+      ::DrawIconEx(mem_dc, 12, 12, sfi.hIcon, kIconSize, kIconSize, 0, nullptr,
+                   DI_NORMAL);
+      ::DrawIconEx(mem_dc, 6, 6, sfi.hIcon, kIconSize, kIconSize, 0, nullptr,
+                   DI_NORMAL);
+
+      wchar_t count_buf[16];
+      if (payload.files.size() > 99) {
+        swprintf_s(count_buf, L"99+");
+      } else {
+        swprintf_s(count_buf, L"%zu", payload.files.size());
+      }
+
+      HBRUSH badge_brush = ::CreateSolidBrush(RGB(53, 132, 228));
+      HPEN badge_pen = ::CreatePen(PS_SOLID, 1, RGB(255, 255, 255));
+      HGDIOBJ prev_brush = ::SelectObject(mem_dc, badge_brush);
+      HGDIOBJ prev_pen = ::SelectObject(mem_dc, badge_pen);
+      RECT badge_rc{kDragPreviewSize - 24, kDragPreviewSize - 20,
+                    kDragPreviewSize - 2, kDragPreviewSize - 2};
+      ::RoundRect(mem_dc, badge_rc.left, badge_rc.top, badge_rc.right,
+                  badge_rc.bottom, 18, 18);
+      ::SelectObject(mem_dc, prev_brush);
+      ::SelectObject(mem_dc, prev_pen);
+      ::DeleteObject(badge_brush);
+      ::DeleteObject(badge_pen);
+
+      HFONT font = ::CreateFontW(13, 0, 0, 0, FW_BOLD, FALSE, FALSE, FALSE,
+                                 DEFAULT_CHARSET, OUT_DEFAULT_PRECIS,
+                                 CLIP_DEFAULT_PRECIS, CLEARTYPE_QUALITY,
+                                 DEFAULT_PITCH | FF_SWISS, L"Segoe UI");
+      HGDIOBJ prev_font = ::SelectObject(mem_dc, font);
+      ::SetBkMode(mem_dc, TRANSPARENT);
+      ::SetTextColor(mem_dc, RGB(255, 255, 255));
+      ::DrawTextW(mem_dc, count_buf, -1, &badge_rc,
+                  DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+      ::SelectObject(mem_dc, prev_font);
+      ::DeleteObject(font);
+    } else {
+      const int offset = (kDragPreviewSize - kIconSize) / 2;
+      ::DrawIconEx(mem_dc, offset, offset, sfi.hIcon, kIconSize, kIconSize, 0,
+                   nullptr, DI_NORMAL);
+    }
     ::SelectObject(mem_dc, prev_bmp);
     ::DeleteDC(mem_dc);
 

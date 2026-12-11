@@ -3,6 +3,11 @@ package com.carrster.libadwaitter.dnd
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipDescription
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Point
+import android.graphics.RectF
 import android.os.Build
 import android.view.DragEvent
 import android.view.View
@@ -63,10 +68,10 @@ internal class DndChannel(
         }
         if (items.isEmpty()) return false
 
-        val label = if (filePaths.isNotEmpty()) {
-            File(filePaths.first()).name
-        } else {
-            "Text"
+        val label = when {
+            filePaths.size > 1 -> "${filePaths.size} items"
+            filePaths.size == 1 -> File(filePaths.first()).name
+            else -> "Text"
         }
         val clipData = ClipData(
             ClipDescription(label, mimeTypes.toTypedArray()),
@@ -77,12 +82,15 @@ internal class DndChannel(
         }
 
         val decorView = act.window.decorView
+        val density = act.resources.displayMetrics.density.coerceAtLeast(1f)
+        val isDirectory = filePaths.size == 1 && File(filePaths.first()).isDirectory
+        val localState = if (filePaths.isNotEmpty()) ArrayList(filePaths) else null
         val flags = View.DRAG_FLAG_GLOBAL or View.DRAG_FLAG_GLOBAL_URI_READ
         return try {
             decorView.startDragAndDrop(
                 clipData,
-                View.DragShadowBuilder(decorView),
-                null,
+                _PillDragShadowBuilder(label, density, isDirectory, filePaths.size),
+                localState,
                 flags,
             )
         } catch (_: Throwable) {
@@ -123,6 +131,19 @@ internal class DndChannel(
                     true
                 }
                 DragEvent.ACTION_DROP -> {
+                    val localPaths = (event.localState as? List<*>)
+                        ?.filterIsInstance<String>()
+                        ?.filter { it.isNotEmpty() }
+                    if (!localPaths.isNullOrEmpty()) {
+                        val payload = mutableMapOf<String, Any>(
+                            "type" to "drop",
+                            "x" to (event.x / density).toDouble(),
+                            "y" to (event.y / density).toDouble(),
+                            "files" to localPaths,
+                        )
+                        channel.invokeMethod("onDropEvent", payload)
+                        return@setOnDragListener true
+                    }
                     val perms = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                         act.requestDragAndDropPermissions(event)
                     } else {
@@ -171,6 +192,115 @@ internal class DndChannel(
         act?.window?.decorView?.setOnDragListener(null)
         if (attachedActivity == act) {
             attachedActivity = null
+        }
+    }
+
+    private class _PillDragShadowBuilder(
+        label: String,
+        private val density: Float,
+        private val isDirectory: Boolean,
+        private val itemCount: Int,
+    ) : View.DragShadowBuilder() {
+        private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = 13f * density
+        }
+        private val badgeTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = 11f * density
+            isFakeBoldText = true
+            textAlign = Paint.Align.CENTER
+        }
+        private val badgeBgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.rgb(53, 132, 228)
+        }
+        private val glyphPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(230, 255, 255, 255)
+            style = Paint.Style.STROKE
+            strokeWidth = 1.5f * density
+            strokeJoin = Paint.Join.ROUND
+            strokeCap = Paint.Cap.ROUND
+        }
+        private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(230, 42, 42, 46)
+        }
+        private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(90, 255, 255, 255)
+            style = Paint.Style.STROKE
+            strokeWidth = 1f * density
+        }
+
+        private val widthPx: Int
+        private val heightPx: Int
+        private val displayLabel: String
+        private val leadingSpace = 24f * density
+
+        init {
+            val maxW = (204f * density).toInt()
+            val minW = (84f * density).toInt()
+            val padH = 14f * density
+            heightPx = (36f * density).toInt().coerceAtLeast(1)
+            val measured = textPaint.measureText(label)
+            val desiredW = (measured + padH * 2f + leadingSpace).toInt()
+            widthPx = desiredW.coerceIn(minW, maxW).coerceAtLeast(1)
+            displayLabel = if (desiredW > maxW && label.length > 3) {
+                var cut = label
+                while (cut.length > 3 &&
+                    textPaint.measureText("$cut…") + padH * 2f + leadingSpace > maxW
+                ) {
+                    cut = cut.dropLast(1)
+                }
+                "$cut…"
+            } else {
+                label
+            }
+        }
+
+        override fun onProvideShadowMetrics(outShadowSize: Point, outShadowTouchPoint: Point) {
+            outShadowSize.set(widthPx, heightPx)
+            outShadowTouchPoint.set(widthPx / 2, heightPx / 2)
+        }
+
+        override fun onDrawShadow(canvas: Canvas) {
+            val rect = RectF(
+                0.5f * density,
+                0.5f * density,
+                widthPx.toFloat() - 0.5f * density,
+                heightPx.toFloat() - 0.5f * density,
+            )
+            val radius = heightPx / 2f
+            canvas.drawRoundRect(rect, radius, radius, bgPaint)
+            canvas.drawRoundRect(rect, radius, radius, borderPaint)
+
+            val cy = heightPx / 2f
+            val glyphCx = 18f * density
+            if (itemCount > 1) {
+                val badgeR = 9f * density
+                canvas.drawCircle(glyphCx, cy, badgeR, badgeBgPaint)
+                val countText = if (itemCount > 99) "99+" else itemCount.toString()
+                val bfm = badgeTextPaint.fontMetrics
+                val by = cy - (bfm.ascent + bfm.descent) / 2f
+                canvas.drawText(countText, glyphCx, by, badgeTextPaint)
+            } else if (isDirectory) {
+                val l = glyphCx - 6.5f * density
+                val t = cy - 5f * density
+                val r = glyphCx + 6.5f * density
+                val b = cy + 5f * density
+                val folderRect = RectF(l, t + 2f * density, r, b)
+                canvas.drawRoundRect(folderRect, 1.5f * density, 1.5f * density, glyphPaint)
+                canvas.drawLine(l + 1f * density, t + 2f * density, l + 5f * density, t, glyphPaint)
+            } else {
+                val l = glyphCx - 5f * density
+                val t = cy - 6.5f * density
+                val r = glyphCx + 5f * density
+                val b = cy + 6.5f * density
+                canvas.drawRoundRect(RectF(l, t, r, b), 1.5f * density, 1.5f * density, glyphPaint)
+            }
+
+            val textX = 32f * density
+            val fm = textPaint.fontMetrics
+            val y = cy - (fm.ascent + fm.descent) / 2f
+            canvas.drawText(displayLabel, textX, y, textPaint)
         }
     }
 }

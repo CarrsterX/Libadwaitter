@@ -283,11 +283,11 @@ class _AdwDropTargetState extends State<AdwDropTarget> {
       case AdwDropEventType.drop:
         final inside =
             _isDraggingOver || _containsGlobalPoint(event.position);
-        _setDraggingOver(false);
         if (inside && (event.files.isNotEmpty || event.text != null)) {
           widget.onDrop?.call(event.files, event.text);
           widget.onDropAt?.call(event.files, event.text, event.position);
         }
+        _setDraggingOver(false);
     }
   }
 

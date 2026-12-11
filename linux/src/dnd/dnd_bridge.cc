@@ -1,5 +1,8 @@
 #include "dnd/dnd_bridge.h"
 
+#include <cairo.h>
+#include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -125,10 +128,125 @@ static void on_view_drag_data_get(GtkWidget *widget, GdkDragContext *context,
   }
 }
 
+static void SetDndDragFlagOnToplevels(bool active, bool notify_after_clear) {
+  GList *toplevels = gtk_window_list_toplevels();
+  for (GList *l = toplevels; l != nullptr; l = l->next) {
+    GtkWidget *w = GTK_WIDGET(l->data);
+    if (w == nullptr) continue;
+    g_object_set_data(G_OBJECT(w), "libadwaitter-dnd-drag",
+                      GINT_TO_POINTER(active ? 1 : 0));
+    if (!active && notify_after_clear) {
+      g_object_notify(G_OBJECT(w), "is-active");
+    }
+  }
+  g_list_free(toplevels);
+}
+
 static void on_view_drag_end(GtkWidget *widget, GdkDragContext *context,
                              gpointer user_data) {
   g_outgoing_files.clear();
   g_outgoing_text.clear();
+  SetDndDragFlagOnToplevels(false, true);
+}
+
+static cairo_surface_t *CreateDragIconSurface(
+    const std::vector<std::string> &files, const std::string &text) {
+  GtkIconTheme *theme = gtk_icon_theme_get_default();
+  if (theme == nullptr) {
+    return nullptr;
+  }
+
+  const int icon_size = 48;
+  GdkPixbuf *pixbuf = nullptr;
+
+  if (!files.empty()) {
+    g_autoptr(GFile) file = g_file_new_for_path(files[0].c_str());
+    if (file != nullptr) {
+      g_autoptr(GFileInfo) info = g_file_query_info(
+          file, G_FILE_ATTRIBUTE_STANDARD_ICON, G_FILE_QUERY_INFO_NONE, nullptr,
+          nullptr);
+      if (info != nullptr) {
+        GIcon *gicon = g_file_info_get_icon(info);
+        if (gicon != nullptr) {
+          g_autoptr(GtkIconInfo) icon_info = gtk_icon_theme_lookup_by_gicon(
+              theme, gicon, icon_size, GTK_ICON_LOOKUP_FORCE_SIZE);
+          if (icon_info != nullptr) {
+            pixbuf = gtk_icon_info_load_icon(icon_info, nullptr);
+          }
+        }
+      }
+    }
+  }
+
+  if (pixbuf == nullptr) {
+    const char *fallback_name = "edit-copy";
+    if (!files.empty()) {
+      fallback_name = g_file_test(files[0].c_str(), G_FILE_TEST_IS_DIR)
+                          ? "folder"
+                          : "text-x-generic";
+    }
+    pixbuf = gtk_icon_theme_load_icon(theme, fallback_name, icon_size,
+                                      GTK_ICON_LOOKUP_FORCE_SIZE, nullptr);
+  }
+
+  if (pixbuf == nullptr) {
+    return nullptr;
+  }
+
+  const int canvas_size = 64;
+  cairo_surface_t *surface = cairo_image_surface_create(
+      CAIRO_FORMAT_ARGB32, canvas_size, canvas_size);
+  cairo_t *cr = cairo_create(surface);
+
+  if (files.size() > 1) {
+    gdk_cairo_set_source_pixbuf(cr, pixbuf, 10, 10);
+    cairo_paint_with_alpha(cr, 0.45);
+    gdk_cairo_set_source_pixbuf(cr, pixbuf, 4, 4);
+    cairo_paint(cr);
+
+    char count_buf[16];
+    if (files.size() > 99) {
+      std::snprintf(count_buf, sizeof(count_buf), "99+");
+    } else {
+      std::snprintf(count_buf, sizeof(count_buf), "%zu", files.size());
+    }
+
+    cairo_select_font_face(cr, "Sans", CAIRO_FONT_SLANT_NORMAL,
+                           CAIRO_FONT_WEIGHT_BOLD);
+    cairo_set_font_size(cr, 12.0);
+    cairo_text_extents_t ext;
+    cairo_text_extents(cr, count_buf, &ext);
+
+    const double badge_h = 20.0;
+    const double badge_w = std::fmax(badge_h, ext.width + 12.0);
+    const double bx = canvas_size - badge_w - 2.0;
+    const double by = canvas_size - badge_h - 2.0;
+    const double r = badge_h / 2.0;
+
+    cairo_new_sub_path(cr);
+    cairo_arc(cr, bx + badge_w - r, by + r, r, -M_PI / 2.0, M_PI / 2.0);
+    cairo_arc(cr, bx + r, by + r, r, M_PI / 2.0, 3.0 * M_PI / 2.0);
+    cairo_close_path(cr);
+
+    cairo_set_source_rgb(cr, 0.208, 0.518, 0.894);  // Adwaita #3584E4
+    cairo_fill_preserve(cr);
+    cairo_set_source_rgba(cr, 1.0, 1.0, 1.0, 0.9);
+    cairo_set_line_width(cr, 1.5);
+    cairo_stroke(cr);
+
+    cairo_set_source_rgb(cr, 1.0, 1.0, 1.0);
+    cairo_move_to(cr, bx + (badge_w - ext.width) / 2.0 - ext.x_bearing,
+                  by + (badge_h - ext.height) / 2.0 - ext.y_bearing);
+    cairo_show_text(cr, count_buf);
+  } else {
+    gdk_cairo_set_source_pixbuf(cr, pixbuf, 8, 8);
+    cairo_paint(cr);
+  }
+
+  cairo_surface_set_device_offset(surface, -16, -16);
+  cairo_destroy(cr);
+  g_object_unref(pixbuf);
+  return surface;
 }
 
 static void on_dnd_method_call(FlMethodChannel *channel,
@@ -203,6 +321,7 @@ static void on_dnd_method_call(FlMethodChannel *channel,
                           gdk_atom_intern_static_string("text/plain"), 0, 2);
     }
 
+    SetDndDragFlagOnToplevels(true, false);
     GdkDragContext *ctx = gtk_drag_begin_with_coordinates(
         GTK_WIDGET(g_dnd_view), target_list,
         static_cast<GdkDragAction>(GDK_ACTION_MOVE | GDK_ACTION_COPY), 1,
@@ -210,17 +329,25 @@ static void on_dnd_method_call(FlMethodChannel *channel,
     gtk_target_list_unref(target_list);
 
     if (ctx != nullptr) {
-      const char *icon_name = "edit-copy";
-      if (g_outgoing_files.size() == 1 &&
-          g_file_test(g_outgoing_files[0].c_str(), G_FILE_TEST_IS_DIR)) {
-        icon_name = "folder";
-      } else if (!g_outgoing_files.empty()) {
-        icon_name = "text-x-generic";
+      cairo_surface_t *surface =
+          CreateDragIconSurface(g_outgoing_files, g_outgoing_text);
+      if (surface != nullptr) {
+        gtk_drag_set_icon_surface(ctx, surface);
+        cairo_surface_destroy(surface);
+      } else {
+        const char *icon_name = "edit-copy";
+        if (g_outgoing_files.size() == 1 &&
+            g_file_test(g_outgoing_files[0].c_str(), G_FILE_TEST_IS_DIR)) {
+          icon_name = "folder";
+        } else if (!g_outgoing_files.empty()) {
+          icon_name = "text-x-generic";
+        }
+        gtk_drag_set_icon_name(ctx, icon_name, 0, 0);
       }
-      gtk_drag_set_icon_name(ctx, icon_name, 0, 0);
       fl_method_call_respond_success(method_call, fl_value_new_bool(TRUE),
                                      nullptr);
     } else {
+      SetDndDragFlagOnToplevels(false, true);
       g_outgoing_files.clear();
       g_outgoing_text.clear();
       fl_method_call_respond_success(method_call, fl_value_new_bool(FALSE),
