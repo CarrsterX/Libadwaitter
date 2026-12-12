@@ -11,14 +11,38 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
+#include <string>
 #include <thread>
+#include <vector>
 
 namespace libadwaitter {
 
 class PtyBridge {
  public:
+  static constexpr UINT kPtyEventMessage = WM_APP + 0x4151;
+
+  struct PtyEvent {
+    enum class Type { kData, kExit };
+    Type type = Type::kData;
+    int session_id = 0;
+    std::string data;
+    int exit_code = 0;
+  };
+
+  struct EventSharedState {
+    std::atomic<bool> alive{true};
+    std::atomic<HWND> notify_hwnd{nullptr};
+    std::atomic<bool> message_posted{false};
+    std::mutex mutex;
+    std::vector<PtyEvent> events;
+  };
+
   explicit PtyBridge(flutter::PluginRegistrarWindows* registrar);
   ~PtyBridge();
+
+  PtyBridge(const PtyBridge&) = delete;
+  PtyBridge& operator=(const PtyBridge&) = delete;
 
  private:
   struct Session {
@@ -44,7 +68,19 @@ class PtyBridge {
   void HandleKill(const flutter::EncodableMap* args);
   void CleanupSession(std::unique_ptr<Session> session);
 
+  std::optional<LRESULT> HandleWindowProc(HWND hwnd,
+                                          UINT message,
+                                          WPARAM wparam,
+                                          LPARAM lparam);
+  HWND ResolveTopLevelWindow();
+  void DispatchPendingEvents();
+
+  flutter::PluginRegistrarWindows* registrar_ = nullptr;
+  HWND view_hwnd_ = nullptr;
+  HWND top_level_hwnd_ = nullptr;
+  int window_proc_id_ = -1;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> channel_;
+  std::shared_ptr<EventSharedState> shared_state_;
   std::mutex sessions_mutex_;
   std::map<int, std::unique_ptr<Session>> sessions_;
   int next_session_id_ = 1;
