@@ -41,6 +41,15 @@ void ExtractStringListArg(const flutter::EncodableValue* args,
   }
 }
 
+static HWND ResolveActiveOwnerHwnd(HWND fallback) {
+  HWND active = ::GetActiveWindow();
+  if (active != nullptr && ::IsWindow(active) && ::IsWindowVisible(active)) {
+    HWND root = ::GetAncestor(active, GA_ROOT);
+    return root != nullptr ? root : active;
+  }
+  return fallback;
+}
+
 }  // namespace
 
 PortalBridge::PortalBridge(flutter::PluginRegistrarWindows* registrar)
@@ -354,8 +363,9 @@ void PortalBridge::HandleMethodCall(
     std::string error;
     const PortalDialogStatus status =
         system_portal_
-            ? system_portal_->OpenFiles(top_level_hwnd_, title, multiple,
-                                        directory, &paths, &error)
+            ? system_portal_->OpenFiles(
+                  ResolveActiveOwnerHwnd(top_level_hwnd_), title, multiple,
+                  directory, &paths, &error)
             : PortalDialogStatus::kError;
     if (status == PortalDialogStatus::kGranted) {
       flutter::EncodableList list;
@@ -381,8 +391,9 @@ void PortalBridge::HandleMethodCall(
     std::string error;
     const PortalDialogStatus status =
         system_portal_
-            ? system_portal_->SaveFile(top_level_hwnd_, title, current_name,
-                                       &path, &error)
+            ? system_portal_->SaveFile(
+                  ResolveActiveOwnerHwnd(top_level_hwnd_), title, current_name,
+                  &path, &error)
             : PortalDialogStatus::kError;
     if (status == PortalDialogStatus::kGranted) {
       const flutter::EncodableValue val(path);

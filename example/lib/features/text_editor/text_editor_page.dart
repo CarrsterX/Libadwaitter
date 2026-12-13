@@ -8,6 +8,7 @@ AdwSubWindowHandle openTextEditorDemoWindow() {
   return AdwSubWindowManager.instance.openWindow(
     size: const Size(860, 620),
     title: 'Text Editor',
+    delegateSafeAreaToChild: true,
     builder: (context, handle) =>
         _TextEditorWindowContent(windowHandle: handle),
   );

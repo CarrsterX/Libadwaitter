@@ -10,6 +10,7 @@ AdwSubWindowHandle openConsoleDemoWindow() {
   return AdwSubWindowManager.instance.openWindow(
     size: const Size(760, 500),
     title: 'Console',
+    delegateSafeAreaToChild: true,
     builder: (context, handle) => _ConsoleWindowContent(windowHandle: handle),
   );
 }

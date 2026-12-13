@@ -16,6 +16,7 @@ import '../features/dialogs/dialogs_pages.dart';
 import '../features/files/file_explorer_page.dart';
 import '../features/console/console_page.dart';
 import '../features/image_viewer/image_viewer_page.dart';
+import '../features/document_view/document_view_page.dart';
 import '../features/text_editor/text_editor_page.dart';
 import '../features/display/avatar_page.dart';
 import '../features/display/banner_page.dart';
@@ -934,6 +935,12 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
                           title: 'Image Viewer',
                           isCollapsed: isCollapsed,
                         ),
+                        _buildSidebarItem(
+                          page: DemoPage.documentView,
+                          icon: AdwIcons.help_contents_symbolic,
+                          title: 'Document Viewer',
+                          isCollapsed: isCollapsed,
+                        ),
                         if (!kIsWeb &&
                             (defaultTargetPlatform == TargetPlatform.linux ||
                                 defaultTargetPlatform ==
@@ -1164,6 +1171,7 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
       DemoPage.console => const ConsolePage(),
       DemoPage.textEditor => const TextEditorPage(),
       DemoPage.imageViewer => const ImageViewerPage(),
+      DemoPage.documentView => const DocumentViewerPage(),
       DemoPage.polkit => const PolkitPage(),
     };
   }

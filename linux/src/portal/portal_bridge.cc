@@ -442,6 +442,59 @@ static gchar *resolve_app_header_icon(const gchar *app_id,
   return g_strdup("");
 }
 
+static GtkWindow *resolve_active_window(GtkWindow *fallback) {
+  GList *toplevels = gtk_window_list_toplevels();
+  GtkWindow *active = nullptr;
+  for (GList *l = toplevels; l != nullptr; l = l->next) {
+    GtkWindow *w = GTK_WINDOW(l->data);
+    if (w != nullptr && gtk_widget_get_visible(GTK_WIDGET(w)) &&
+        gtk_window_is_active(w)) {
+      active = w;
+      break;
+    }
+  }
+  g_list_free(toplevels);
+  return active != nullptr ? active : fallback;
+}
+
+struct FileChooserAsyncContext {
+  FlMethodCall *method_call;
+  bool is_save;
+};
+
+static void on_file_chooser_response(GtkNativeDialog *dialog,
+                                     gint response_id,
+                                     gpointer user_data) {
+  auto *ctx = static_cast<FileChooserAsyncContext *>(user_data);
+  g_autoptr(FlValue) reply = nullptr;
+  if (response_id == GTK_RESPONSE_ACCEPT) {
+    if (ctx->is_save) {
+      g_autofree gchar *path =
+          gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(dialog));
+      reply = libadwaitter::BuildPortalResult(
+          "granted", path != nullptr ? fl_value_new_string(path) : nullptr,
+          nullptr);
+    } else {
+      FlValue *list = fl_value_new_list();
+      GSList *files = gtk_file_chooser_get_filenames(GTK_FILE_CHOOSER(dialog));
+      for (GSList *iter = files; iter != nullptr; iter = iter->next) {
+        gchar *path = static_cast<gchar *>(iter->data);
+        fl_value_append_take(list, fl_value_new_string(path));
+        g_free(path);
+      }
+      g_slist_free(files);
+      reply = libadwaitter::BuildPortalResult("granted", list, nullptr);
+    }
+  } else {
+    reply = libadwaitter::BuildPortalResult("cancelled", nullptr, nullptr);
+  }
+  fl_method_call_respond_success(ctx->method_call, reply, nullptr);
+  gtk_native_dialog_hide(dialog);
+  g_object_unref(ctx->method_call);
+  g_object_unref(dialog);
+  delete ctx;
+}
+
 static void portal_method_call_handler(FlMethodChannel *channel,
                                        FlMethodCall *method_call,
                                        gpointer user_data) {
@@ -782,7 +835,8 @@ static void portal_method_call_handler(FlMethodChannel *channel,
   } else if (strcmp(method, "runCommand") == 0) {
     libadwaitter::HandleRunCommand(method_call, args);
   } else if (strcmp(method, "pickEmoji") == 0) {
-    libadwaitter::HandlePickEmoji(method_call, args, window);
+    libadwaitter::HandlePickEmoji(method_call, args,
+                                  resolve_active_window(window));
   } else if (strcmp(method, "openFiles") == 0) {
     const gchar *title = "Open File";
     gboolean multiple = FALSE;
@@ -799,29 +853,19 @@ static void portal_method_call_handler(FlMethodChannel *channel,
           fl_value_get_type(v) == FL_VALUE_TYPE_BOOL)
         directory = fl_value_get_bool(v);
     }
+    GtkWindow *parent = resolve_active_window(window);
     GtkFileChooserAction action = directory
                                       ? GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER
                                       : GTK_FILE_CHOOSER_ACTION_OPEN;
     GtkFileChooserNative *chooser =
-        gtk_file_chooser_native_new(title, window, action, "_Open", "_Cancel");
+        gtk_file_chooser_native_new(title, parent, action, "_Open", "_Cancel");
     gtk_file_chooser_set_select_multiple(GTK_FILE_CHOOSER(chooser), multiple);
-    gint res = gtk_native_dialog_run(GTK_NATIVE_DIALOG(chooser));
-    g_autoptr(FlValue) reply = nullptr;
-    if (res == GTK_RESPONSE_ACCEPT) {
-      FlValue *list = fl_value_new_list();
-      GSList *files = gtk_file_chooser_get_filenames(GTK_FILE_CHOOSER(chooser));
-      for (GSList *iter = files; iter != nullptr; iter = iter->next) {
-        gchar *path = static_cast<gchar *>(iter->data);
-        fl_value_append_take(list, fl_value_new_string(path));
-        g_free(path);
-      }
-      g_slist_free(files);
-      reply = libadwaitter::BuildPortalResult("granted", list, nullptr);
-    } else {
-      reply = libadwaitter::BuildPortalResult("cancelled", nullptr, nullptr);
-    }
-    g_object_unref(chooser);
-    fl_method_call_respond_success(method_call, reply, nullptr);
+    gtk_native_dialog_set_modal(GTK_NATIVE_DIALOG(chooser), TRUE);
+    auto *ctx = new FileChooserAsyncContext{
+        FL_METHOD_CALL(g_object_ref(method_call)), false};
+    g_signal_connect(chooser, "response",
+                     G_CALLBACK(on_file_chooser_response), ctx);
+    gtk_native_dialog_show(GTK_NATIVE_DIALOG(chooser));
   } else if (strcmp(method, "saveFile") == 0) {
     const gchar *title = "Save File";
     const gchar *current_name = nullptr;
@@ -834,27 +878,21 @@ static void portal_method_call_handler(FlMethodChannel *channel,
           fl_value_get_type(v) == FL_VALUE_TYPE_STRING)
         current_name = fl_value_get_string(v);
     }
+    GtkWindow *parent = resolve_active_window(window);
     GtkFileChooserNative *chooser = gtk_file_chooser_native_new(
-        title, window, GTK_FILE_CHOOSER_ACTION_SAVE, "_Save", "_Cancel");
+        title, parent, GTK_FILE_CHOOSER_ACTION_SAVE, "_Save", "_Cancel");
     gtk_file_chooser_set_do_overwrite_confirmation(GTK_FILE_CHOOSER(chooser),
                                                    TRUE);
     if (current_name != nullptr) {
       gtk_file_chooser_set_current_name(GTK_FILE_CHOOSER(chooser),
                                         current_name);
     }
-    gint res = gtk_native_dialog_run(GTK_NATIVE_DIALOG(chooser));
-    g_autoptr(FlValue) reply = nullptr;
-    if (res == GTK_RESPONSE_ACCEPT) {
-      g_autofree gchar *path =
-          gtk_file_chooser_get_filename(GTK_FILE_CHOOSER(chooser));
-      reply = libadwaitter::BuildPortalResult(
-          "granted", path != nullptr ? fl_value_new_string(path) : nullptr,
-          nullptr);
-    } else {
-      reply = libadwaitter::BuildPortalResult("cancelled", nullptr, nullptr);
-    }
-    g_object_unref(chooser);
-    fl_method_call_respond_success(method_call, reply, nullptr);
+    gtk_native_dialog_set_modal(GTK_NATIVE_DIALOG(chooser), TRUE);
+    auto *ctx = new FileChooserAsyncContext{
+        FL_METHOD_CALL(g_object_ref(method_call)), true};
+    g_signal_connect(chooser, "response",
+                     G_CALLBACK(on_file_chooser_response), ctx);
+    gtk_native_dialog_show(GTK_NATIVE_DIALOG(chooser));
   } else if (strcmp(method, "inhibit") == 0) {
     const gchar *reason = "Application activity";
     gboolean idle = TRUE;

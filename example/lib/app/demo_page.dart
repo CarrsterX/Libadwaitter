@@ -32,6 +32,7 @@ enum DemoPage {
   console,
   textEditor,
   imageViewer,
+  documentView,
   polkit,
   appearance,
 }
@@ -97,6 +98,8 @@ extension DemoPageMeta on DemoPage {
         return 'Text Editor';
       case DemoPage.imageViewer:
         return 'Image Viewer';
+      case DemoPage.documentView:
+        return 'Document Viewer';
       case DemoPage.polkit:
         return (!kIsWeb && defaultTargetPlatform == TargetPlatform.windows)
             ? 'Administrator (UAC)'

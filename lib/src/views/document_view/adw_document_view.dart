@@ -1,0 +1,451 @@
+import 'package:adwaitter/adwaitter.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+
+import '../../adw_portal.dart';
+import 'adw_document_backend.dart';
+import 'adw_document_item.dart';
+import 'adw_document_search_bar.dart';
+import 'adw_document_sidebar.dart';
+import 'adw_document_view_config.dart';
+import 'adw_document_view_controller.dart';
+import 'adw_document_view_scope.dart';
+
+/// Universal ready-to-use GNOME Document / Help Viewer built from atomic
+/// widgets ([AdwMarkdownView], [AdwDocumentSidebar], [AdwDocumentSearchBar],
+/// [AdwOverlaySplitView], and [AdwToolbarView]).
+class AdwDocumentView extends StatefulWidget {
+  final AdwDocumentViewController? controller;
+  final AdwDocumentViewConfig config;
+  final AdwDocumentBackend? backend;
+  final List<AdwDocumentItem> initialDocuments;
+  final int initialIndex;
+  final AdwSubWindowHandle? windowHandle;
+  final VoidCallback? onClose;
+  final void Function(String href, String title)? onTapLink;
+  final void Function(String code, String? language)? onCopyCode;
+  final Widget? headerBar;
+  final Widget? sidebar;
+  final Widget? searchBar;
+  final Widget Function(BuildContext context, AdwDocumentItem document)?
+      documentBuilder;
+  final Widget Function(BuildContext context)? emptyStateBuilder;
+  final List<Widget> extraHeaderStartActions;
+  final List<Widget> extraHeaderEndActions;
+
+  const AdwDocumentView({
+    super.key,
+    this.controller,
+    this.config = const AdwDocumentViewConfig(),
+    this.backend,
+    this.initialDocuments = const [],
+    this.initialIndex = 0,
+    this.windowHandle,
+    this.onClose,
+    this.onTapLink,
+    this.onCopyCode,
+    this.headerBar,
+    this.sidebar,
+    this.searchBar,
+    this.documentBuilder,
+    this.emptyStateBuilder,
+    this.extraHeaderStartActions = const [],
+    this.extraHeaderEndActions = const [],
+  });
+
+  @override
+  State<AdwDocumentView> createState() => _AdwDocumentViewState();
+}
+
+class _AdwDocumentViewState extends State<AdwDocumentView> {
+  AdwDocumentViewController? _ownedController;
+  final ScrollController _scrollController = ScrollController();
+  final Map<String, GlobalKey> _headingKeys = <String, GlobalKey>{};
+  String? _lastDocId;
+  BuildContext? _toastContext;
+
+  AdwDocumentViewController get _effectiveController =>
+      widget.controller ?? _ownedController!;
+
+  void _showToast(String message) {
+    final ctx = _toastContext ?? context;
+    AdwToastOverlay.maybeOf(ctx)?.addToast(AdwToast(title: Text(message)));
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.controller == null) {
+      _ownedController = AdwDocumentViewController(
+        backend: widget.backend,
+        config: widget.config,
+        initialDocuments: widget.initialDocuments,
+        initialIndex: widget.initialIndex,
+      );
+    } else {
+      widget.controller!.updateConfig(widget.config);
+    }
+    _effectiveController.onToast = _showToast;
+  }
+
+  @override
+  void didUpdateWidget(covariant AdwDocumentView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      if (oldWidget.controller?.onToast == _showToast) {
+        oldWidget.controller!.onToast = null;
+      }
+      if (widget.controller == null && _ownedController == null) {
+        _ownedController = AdwDocumentViewController(
+          backend: widget.backend,
+          config: widget.config,
+          initialDocuments: widget.initialDocuments,
+          initialIndex: widget.initialIndex,
+        );
+      }
+      _effectiveController.updateConfig(widget.config);
+      _effectiveController.onToast = _showToast;
+    } else if (oldWidget.config != widget.config) {
+      _effectiveController.updateConfig(widget.config);
+    }
+  }
+
+  @override
+  void dispose() {
+    if (_effectiveController.onToast == _showToast) {
+      _effectiveController.onToast = null;
+    }
+    _ownedController?.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _syncHeadingKeys(AdwDocumentViewController controller) {
+    final docId = controller.currentDocument?.id;
+    if (docId != _lastDocId) {
+      _lastDocId = docId;
+      _headingKeys.clear();
+      if (_scrollController.hasClients) {
+        _scrollController.jumpTo(0);
+      }
+    }
+    for (final h in controller.headings) {
+      _headingKeys.putIfAbsent(h.id, GlobalKey.new);
+    }
+  }
+
+  void _scrollToHeading(String id) {
+    final key = _headingKeys[id];
+    final ctx = key?.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(
+        ctx,
+        duration: AdwCurves.resolve(context, AdwCurves.normalDuration),
+        curve: AdwCurves.standard,
+        alignment: 0.05,
+      );
+    }
+  }
+
+  void _handleLinkTap(String href, String title) {
+    if (href.startsWith('#')) {
+      final targetId = href.substring(1);
+      _effectiveController.setActiveHeading(targetId);
+      _scrollToHeading(targetId);
+      return;
+    }
+    widget.onTapLink?.call(href, title);
+  }
+
+  Map<ShortcutActivator, VoidCallback> _buildShortcuts(
+    AdwDocumentViewController controller,
+  ) {
+    return <ShortcutActivator, VoidCallback>{
+      const SingleActivator(LogicalKeyboardKey.keyF, control: true):
+          () => controller.setSearchOpen(true),
+      const SingleActivator(LogicalKeyboardKey.escape): () {
+        if (controller.searchOpen) {
+          controller.setSearchOpen(false);
+        }
+      },
+      const SingleActivator(LogicalKeyboardKey.equal, control: true):
+          controller.zoomIn,
+      const SingleActivator(LogicalKeyboardKey.minus, control: true):
+          controller.zoomOut,
+      const SingleActivator(LogicalKeyboardKey.digit0, control: true):
+          controller.resetZoom,
+      const SingleActivator(LogicalKeyboardKey.keyO, control: true):
+          () => controller.openDocumentWithBackend(
+                title: widget.config.labels.openFileAction,
+              ),
+      const SingleActivator(LogicalKeyboardKey.f9): controller.toggleSidebar,
+    };
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _effectiveController;
+    final config = widget.config;
+    final theme = AdwTheme.of(context);
+
+    Widget body = ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        _syncHeadingKeys(controller);
+        final doc = controller.currentDocument;
+
+        return LayoutBuilder(
+          builder: (context, constraints) {
+            final isCollapsed =
+                constraints.maxWidth < config.sidebarCollapseBreakpoint;
+
+            final Widget documentStage;
+            if (doc == null) {
+              documentStage = widget.emptyStateBuilder != null
+                  ? widget.emptyStateBuilder!(context)
+                  : Center(
+                      child: AdwStatusPage(
+                        icon: IconTheme(
+                          data: IconThemeData(
+                            color: theme.colors.statusIconColor,
+                            size: 96,
+                          ),
+                          child: config.icons.resolveEmpty(
+                            context,
+                            size: 96,
+                            color: theme.colors.statusIconColor,
+                          ),
+                        ),
+                        title: Text(config.labels.emptyTitle),
+                        description: Text(config.labels.emptyDescription),
+                        child: config.showOpenButton
+                            ? Center(
+                                child: AdwButton.pill(
+                                  onPressed: () =>
+                                      controller.openDocumentWithBackend(
+                                    title: config.labels.openFileAction,
+                                  ),
+                                  child: Text(config.labels.openFileAction),
+                                ),
+                              )
+                            : null,
+                      ),
+                    );
+            } else if (doc.isUnsupportedBinary) {
+              documentStage = Center(
+                child: AdwStatusPage(
+                  icon: IconTheme(
+                    data: IconThemeData(
+                      color: theme.colors.statusIconColor,
+                      size: 96,
+                    ),
+                    child: config.icons.resolveEmpty(
+                      context,
+                      size: 96,
+                      color: theme.colors.statusIconColor,
+                    ),
+                  ),
+                  title: Text(config.labels.unsupportedBinaryTitle),
+                  description: Text(
+                    doc.unsupportedReason ??
+                        config.labels.unsupportedBinaryDescription,
+                  ),
+                  child: doc.path != null
+                      ? Center(
+                          child: AdwButton.pill(
+                            onPressed: () {
+                              final target = doc.path!.contains('://')
+                                  ? doc.path!
+                                  : Uri.file(doc.path!).toString();
+                              AdwPortal.openUri(target);
+                            },
+                            child: Text(config.labels.openExternalAction),
+                          ),
+                        )
+                      : null,
+                ),
+              );
+            } else if (widget.documentBuilder != null) {
+              documentStage = widget.documentBuilder!(context, doc);
+            } else {
+              documentStage = SingleChildScrollView(
+                controller: _scrollController,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 28,
+                ),
+                child: Center(
+                  child: AdwClamp(
+                    maximumSize: config.maxContentWidth,
+                    child: AdwMarkdownView(
+                      data: doc.content,
+                      textScale: controller.textScale,
+                      selectable: config.selectable,
+                      searchQuery: controller.searchQuery,
+                      showCodeCopyButton: config.showCodeCopyButton,
+                      copyIcon: config.icons.copyIcon,
+                      copiedIcon: config.icons.copiedIcon,
+                      headingKeys: _headingKeys,
+                      onTapLink: _handleLinkTap,
+                      onCopyCode: widget.onCopyCode,
+                    ),
+                  ),
+                ),
+              );
+            }
+
+            final bool isNativeWindow =
+                widget.windowHandle?.windowController != null;
+            final VoidCallback? effectiveClose =
+                widget.onClose ??
+                (!isNativeWindow ? widget.windowHandle?.close : null);
+
+            final topBar = config.showHeaderBar
+                ? (widget.headerBar ??
+                      AdwHeaderBar(
+                        showWindowControls: config.showWindowControls,
+                        start: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            if (effectiveClose != null)
+                              AdwButton.flat(
+                                onPressed: effectiveClose,
+                                child: config.icons.resolveBack(context),
+                              ),
+                            AdwButton.flat(
+                              isChecked: controller.showSidebar,
+                              onPressed: controller.toggleSidebar,
+                              child: config.icons.resolveSidebar(context),
+                            ),
+                            if (config.showOpenButton)
+                              AdwButton.flat(
+                                onPressed: () =>
+                                    controller.openDocumentWithBackend(
+                                  title: config.labels.openFileAction,
+                                ),
+                                child: config.icons.resolveOpen(context),
+                              ),
+                            ...widget.extraHeaderStartActions,
+                          ],
+                        ),
+                        titleWidget: AdwWindowTitle(
+                          title: doc?.title ?? config.labels.defaultTitle,
+                          subtitle: doc?.subtitle,
+                        ),
+                        end: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            ...widget.extraHeaderEndActions,
+                            if (config.showSearchButton)
+                              AdwButton.flat(
+                                isChecked: controller.searchOpen,
+                                onPressed: controller.toggleSearch,
+                                child: config.icons.resolveSearch(context),
+                              ),
+                            if (config.showZoomControls) ...[
+                              AdwButton.flat(
+                                onPressed: controller.zoomOut,
+                                child: config.icons.resolveZoomOut(context),
+                              ),
+                              AdwButton.flat(
+                                onPressed: controller.zoomIn,
+                                child: config.icons.resolveZoomIn(context),
+                              ),
+                            ],
+                            if (config.extraMenuItems.isNotEmpty)
+                              Builder(
+                                builder: (menuContext) => AdwButton.flat(
+                                  onPressed: () {
+                                    final box =
+                                        menuContext.findRenderObject()
+                                            as RenderBox?;
+                                    if (box == null) return;
+                                    final anchorRect =
+                                        box.localToGlobal(Offset.zero) &
+                                        box.size;
+                                    showAdwPopover(
+                                      context: menuContext,
+                                      anchorRect: anchorRect,
+                                      builder: (popoverContext, handle) =>
+                                          AdwPopoverSurface(
+                                            arrowSide: AdwPopoverArrowSide.top,
+                                            child: Column(
+                                              mainAxisSize: MainAxisSize.min,
+                                              children: config.extraMenuItems,
+                                            ),
+                                          ),
+                                    );
+                                  },
+                                  child: config.icons.resolveMenu(context),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ))
+                : null;
+
+            final sidebarWidget =
+                widget.sidebar ??
+                AdwDocumentSidebar(
+                  showCloseButton: isCollapsed,
+                  onSelectHeading: (id) {
+                    if (isCollapsed) {
+                      controller.setShowSidebar(false);
+                    }
+                    _scrollToHeading(id);
+                  },
+                );
+
+            final mainContent = Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                widget.searchBar ?? const AdwDocumentSearchBar(),
+                Expanded(child: documentStage),
+              ],
+            );
+
+            return AdwToolbarView(
+              topBarStyle: config.elevatedHeaderBar
+                  ? AdwToolbarStyle.raised
+                  : AdwToolbarStyle.flat,
+              topBar: topBar,
+              content: AdwOverlaySplitView(
+                sidebarPosition: AdwSplitViewPosition.start,
+                collapsed: isCollapsed,
+                showSidebar: controller.showSidebar,
+                onShowSidebarChanged: controller.setShowSidebar,
+                sidebarWidth: config.sidebarWidth,
+                sidebar: sidebarWidget,
+                content: mainContent,
+              ),
+            );
+          },
+        );
+      },
+    );
+
+    if (config.enableKeyboardShortcuts) {
+      body = CallbackShortcuts(
+        bindings: _buildShortcuts(controller),
+        child: Focus(autofocus: true, child: body),
+      );
+    }
+
+    Widget view = AdwDocumentViewScope(
+      controller: controller,
+      config: config,
+      child: Builder(
+        builder: (innerContext) {
+          _toastContext = innerContext;
+          return body;
+        },
+      ),
+    );
+
+    if (AdwToastOverlay.maybeOf(context) == null) {
+      view = AdwToastOverlay(child: view);
+    }
+
+    return view;
+  }
+}

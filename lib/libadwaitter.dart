@@ -47,6 +47,7 @@ export 'src/adw_pty.dart';
 export 'src/adw_storage.dart';
 export 'src/adw_system_tray.dart';
 export 'src/views/console/adw_console.dart';
+export 'src/views/document_view/adw_document.dart';
 export 'src/views/files/adw_files.dart';
 export 'src/views/image_viewer/adw_image_viewer.dart';
 export 'src/views/media_player/adw_media_player.dart';
