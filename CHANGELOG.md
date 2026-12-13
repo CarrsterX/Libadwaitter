@@ -1,3 +1,9 @@
+## 1.0.0-alpha.21
+
+* **Universal Views & FDD Architecture**: Completed and atomized `AdwImageViewer` (dynamic zoom-to-carousel handoff), `AdwMediaPlayerSheet` / `AdwNowPlayingView` (bottom-sheet queue drawer with vertical drag-to-hide and volume popover), and `AdwDocumentView` (TOC/Pages sidebar with mobile header toggle fix, auto-scroll to active item, and Markdown-only fallback toast).
+* **Mobile Edge-to-Edge & Demo App**: Aligned `AdwConsoleView`, `AdwFileView`, `AdwTextEditorView`, `AdwImageViewer`, `AdwDocumentView`, `AdwMediaPlayerSheet`, and `example/` demo pages with universal `AdwToolbarView` / `adwBottomSystemInset` edge-to-edge behavior.
+* Bumped `adwaitter` dependency to `^1.0.0-alpha.21`.
+
 ## 1.0.0-alpha.20
 
 * **Nautilus-Style File Explorer Demo (`Files`)**: Added cross-platform `FileExplorerPage` across Linux, Windows, Android (with `MANAGE_EXTERNAL_STORAGE` access flow and hierarchical system-back navigation), and Web (virtual filesystem), featuring window-wide `AdwTabOverview`, `AdwPathBar`, `AdwItemView`, native file move Drag & Drop, animated 72° favorite star, and file picker integration.
