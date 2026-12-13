@@ -562,6 +562,17 @@ class AdwPortal {
     return web_portal.webFileNameForUrl(url);
   }
 
+  /// Extracts a user-facing file name from [path], resolving Web `blob:` URLs
+  /// and stripping internal Android portal cache prefixes (`adw_portal_<n>_`).
+  static String displayFileName(String path) {
+    if (kIsWeb) {
+      return webFileNameFor(path) ?? path;
+    }
+    final normalized = path.replaceAll('\\', '/');
+    final base = normalized.split('/').last;
+    return base.replaceFirst(RegExp(r'^adw_portal_\d+_'), '');
+  }
+
   /// Opens the native system save file dialog (portal-backed in Flatpak/Snap).
   static Future<AdwPortalResult<String?>> saveFile({
     String? title,

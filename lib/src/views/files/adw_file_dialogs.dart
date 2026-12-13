@@ -269,57 +269,26 @@ Future<bool?> showAdwDeleteConfirmationDialog(
   BuildContext context, {
   required AdwFileEntry entry,
 }) {
-  return showAdwDialog<bool>(
+  return showAdwAlertDialog<bool>(
     context: context,
-    builder: (dialogContext) => AdwDialog(
-      contentWidth: 380.0,
-      title: 'Delete "${entry.name}"?',
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(24, 24, 24, 20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Delete "${entry.name}"?',
-              style: AdwTheme.of(dialogContext).typography.title2,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 10),
-            Text(
-              entry.isDirectory
-                  ? 'This folder and all of its contents will be permanently deleted.'
-                  : 'This file will be permanently deleted.',
-              style: AdwTheme.of(dialogContext).typography.body,
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 22),
-            Row(
-              children: [
-                Expanded(
-                  child: AdwButton.pill(
-                    onPressed: () =>
-                        Navigator.of(dialogContext, rootNavigator: true)
-                            .pop(false),
-                    child: const Text('Cancel'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: AdwButton.pill(
-                    style: AdwButtonStyle.destructive,
-                    onPressed: () =>
-                        Navigator.of(dialogContext, rootNavigator: true)
-                            .pop(true),
-                    child: const Text('Delete'),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
+    heading: Text('Delete "${entry.name}"?'),
+    body: Text(
+      entry.isDirectory
+          ? 'This folder and all of its contents will be permanently deleted.'
+          : 'This file will be permanently deleted.',
     ),
+    actions: [
+      AdwButton(
+        onPressed: () =>
+            Navigator.of(context, rootNavigator: true).pop(false),
+        child: const Text('Cancel'),
+      ),
+      AdwButton.destructive(
+        onPressed: () =>
+            Navigator.of(context, rootNavigator: true).pop(true),
+        child: const Text('Delete'),
+      ),
+    ],
   );
 }
 

@@ -3,12 +3,22 @@ import 'dart:math' as math;
 import 'package:adwaitter/adwaitter.dart';
 import 'package:flutter/widgets.dart';
 
+/// Active mode of [AdwDocumentSidebar].
+enum AdwDocumentSidebarMode {
+  /// Shows the document list and Table of Contents outline.
+  contents,
+
+  /// Shows page thumbnails for navigating paginated documents.
+  pages,
+}
+
 /// Icon-agnostic overrides for [AdwDocumentView] with built-in vector fallbacks.
 @immutable
 class AdwDocumentViewIcons {
   final Widget? backIcon;
   final Widget? sidebarIcon;
   final Widget? tocIcon;
+  final Widget? pagesIcon;
   final Widget? searchIcon;
   final Widget? openIcon;
   final Widget? zoomInIcon;
@@ -25,6 +35,7 @@ class AdwDocumentViewIcons {
     this.backIcon,
     this.sidebarIcon,
     this.tocIcon,
+    this.pagesIcon,
     this.searchIcon,
     this.openIcon,
     this.zoomInIcon,
@@ -42,6 +53,7 @@ class AdwDocumentViewIcons {
     Widget? backIcon,
     Widget? sidebarIcon,
     Widget? tocIcon,
+    Widget? pagesIcon,
     Widget? searchIcon,
     Widget? openIcon,
     Widget? zoomInIcon,
@@ -58,6 +70,7 @@ class AdwDocumentViewIcons {
       backIcon: backIcon ?? this.backIcon,
       sidebarIcon: sidebarIcon ?? this.sidebarIcon,
       tocIcon: tocIcon ?? this.tocIcon,
+      pagesIcon: pagesIcon ?? this.pagesIcon,
       searchIcon: searchIcon ?? this.searchIcon,
       openIcon: openIcon ?? this.openIcon,
       zoomInIcon: zoomInIcon ?? this.zoomInIcon,
@@ -80,6 +93,9 @@ class AdwDocumentViewIcons {
 
   Widget resolveToc(BuildContext context, {double size = 16}) =>
       tocIcon ?? _fallback(context, _DocIconKind.toc, size: size);
+
+  Widget resolvePages(BuildContext context, {double size = 16}) =>
+      pagesIcon ?? _fallback(context, _DocIconKind.pages, size: size);
 
   Widget resolveSearch(BuildContext context, {double size = 16}) =>
       searchIcon ?? _fallback(context, _DocIconKind.search, size: size);
@@ -155,6 +171,10 @@ class AdwDocumentViewLabels {
   final String unsupportedBinaryDescription;
   final String openExternalAction;
   final String markdownOnlyMessage;
+  final String contentsTabLabel;
+  final String pagesTabLabel;
+  final String noPages;
+  final String pageLabelPrefix;
 
   const AdwDocumentViewLabels({
     this.defaultTitle = 'Document Viewer',
@@ -173,6 +193,10 @@ class AdwDocumentViewLabels {
         'This file is not a UTF-8 Markdown or plain text document.',
     this.openExternalAction = 'Open with System App',
     this.markdownOnlyMessage = 'Only Markdown (.md) files are supported',
+    this.contentsTabLabel = 'Contents',
+    this.pagesTabLabel = 'Pages',
+    this.noPages = 'No pages available',
+    this.pageLabelPrefix = 'Page',
   });
 
   AdwDocumentViewLabels copyWith({
@@ -190,6 +214,10 @@ class AdwDocumentViewLabels {
     String? unsupportedBinaryDescription,
     String? openExternalAction,
     String? markdownOnlyMessage,
+    String? contentsTabLabel,
+    String? pagesTabLabel,
+    String? noPages,
+    String? pageLabelPrefix,
   }) {
     return AdwDocumentViewLabels(
       defaultTitle: defaultTitle ?? this.defaultTitle,
@@ -208,6 +236,10 @@ class AdwDocumentViewLabels {
           unsupportedBinaryDescription ?? this.unsupportedBinaryDescription,
       openExternalAction: openExternalAction ?? this.openExternalAction,
       markdownOnlyMessage: markdownOnlyMessage ?? this.markdownOnlyMessage,
+      contentsTabLabel: contentsTabLabel ?? this.contentsTabLabel,
+      pagesTabLabel: pagesTabLabel ?? this.pagesTabLabel,
+      noPages: noPages ?? this.noPages,
+      pageLabelPrefix: pageLabelPrefix ?? this.pageLabelPrefix,
     );
   }
 }
@@ -221,6 +253,9 @@ class AdwDocumentViewConfig {
   final bool elevatedHeaderBar;
   final bool showSidebar;
   final bool showOutline;
+  final bool showPagesTab;
+  final AdwDocumentSidebarMode initialSidebarMode;
+  final bool autoScrollSidebarToActive;
   final bool showSearchButton;
   final bool showZoomControls;
   final bool showOpenButton;
@@ -234,6 +269,11 @@ class AdwDocumentViewConfig {
   final double minTextScale;
   final double maxTextScale;
   final double textScaleStep;
+  final bool enablePageZoomGestures;
+  final double minPageZoom;
+  final double maxPageZoom;
+  final double pageSpacing;
+  final double maxPageWidth;
   final Set<String> allowedExtensions;
   final List<AdwPopoverMenuItem> extraMenuItems;
 
@@ -244,6 +284,9 @@ class AdwDocumentViewConfig {
     this.elevatedHeaderBar = true,
     this.showSidebar = true,
     this.showOutline = true,
+    this.showPagesTab = true,
+    this.initialSidebarMode = AdwDocumentSidebarMode.contents,
+    this.autoScrollSidebarToActive = true,
     this.showSearchButton = true,
     this.showZoomControls = true,
     this.showOpenButton = true,
@@ -257,6 +300,11 @@ class AdwDocumentViewConfig {
     this.minTextScale = 0.75,
     this.maxTextScale = 1.75,
     this.textScaleStep = 0.1,
+    this.enablePageZoomGestures = true,
+    this.minPageZoom = 0.5,
+    this.maxPageZoom = 4.0,
+    this.pageSpacing = 16.0,
+    this.maxPageWidth = 860.0,
     this.allowedExtensions = const {'.md', '.markdown', '.mdown', '.mkd'},
     this.extraMenuItems = const [],
   });
@@ -268,6 +316,9 @@ class AdwDocumentViewConfig {
     bool? elevatedHeaderBar,
     bool? showSidebar,
     bool? showOutline,
+    bool? showPagesTab,
+    AdwDocumentSidebarMode? initialSidebarMode,
+    bool? autoScrollSidebarToActive,
     bool? showSearchButton,
     bool? showZoomControls,
     bool? showOpenButton,
@@ -281,6 +332,11 @@ class AdwDocumentViewConfig {
     double? minTextScale,
     double? maxTextScale,
     double? textScaleStep,
+    bool? enablePageZoomGestures,
+    double? minPageZoom,
+    double? maxPageZoom,
+    double? pageSpacing,
+    double? maxPageWidth,
     Set<String>? allowedExtensions,
     List<AdwPopoverMenuItem>? extraMenuItems,
   }) {
@@ -291,6 +347,10 @@ class AdwDocumentViewConfig {
       elevatedHeaderBar: elevatedHeaderBar ?? this.elevatedHeaderBar,
       showSidebar: showSidebar ?? this.showSidebar,
       showOutline: showOutline ?? this.showOutline,
+      showPagesTab: showPagesTab ?? this.showPagesTab,
+      initialSidebarMode: initialSidebarMode ?? this.initialSidebarMode,
+      autoScrollSidebarToActive:
+          autoScrollSidebarToActive ?? this.autoScrollSidebarToActive,
       showSearchButton: showSearchButton ?? this.showSearchButton,
       showZoomControls: showZoomControls ?? this.showZoomControls,
       showOpenButton: showOpenButton ?? this.showOpenButton,
@@ -306,6 +366,12 @@ class AdwDocumentViewConfig {
       minTextScale: minTextScale ?? this.minTextScale,
       maxTextScale: maxTextScale ?? this.maxTextScale,
       textScaleStep: textScaleStep ?? this.textScaleStep,
+      enablePageZoomGestures:
+          enablePageZoomGestures ?? this.enablePageZoomGestures,
+      minPageZoom: minPageZoom ?? this.minPageZoom,
+      maxPageZoom: maxPageZoom ?? this.maxPageZoom,
+      pageSpacing: pageSpacing ?? this.pageSpacing,
+      maxPageWidth: maxPageWidth ?? this.maxPageWidth,
       allowedExtensions: allowedExtensions ?? this.allowedExtensions,
       extraMenuItems: extraMenuItems ?? this.extraMenuItems,
     );
@@ -316,6 +382,7 @@ enum _DocIconKind {
   back,
   sidebar,
   toc,
+  pages,
   search,
   open,
   zoomIn,
@@ -369,6 +436,16 @@ class _DocFallbackIconPainter extends CustomPainter {
       case _DocIconKind.menu:
         for (final y in const [0.28, 0.5, 0.72]) {
           canvas.drawLine(Offset(w * 0.2, h * y), Offset(w * 0.8, h * y), stroke);
+        }
+      case _DocIconKind.pages:
+        final r = Radius.circular(w * 0.08);
+        for (final rect in [
+          Rect.fromLTWH(w * 0.16, h * 0.16, w * 0.28, h * 0.28),
+          Rect.fromLTWH(w * 0.56, h * 0.16, w * 0.28, h * 0.28),
+          Rect.fromLTWH(w * 0.16, h * 0.56, w * 0.28, h * 0.28),
+          Rect.fromLTWH(w * 0.56, h * 0.56, w * 0.28, h * 0.28),
+        ]) {
+          canvas.drawRRect(RRect.fromRectAndRadius(rect, r), stroke);
         }
       case _DocIconKind.search:
         canvas.drawCircle(Offset(w * 0.44, h * 0.44), w * 0.24, stroke);

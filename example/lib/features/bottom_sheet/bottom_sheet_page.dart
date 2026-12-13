@@ -22,31 +22,21 @@ class BottomSheetPage extends StatelessWidget {
           showStartWindowControls: isCollapsed,
           showEndWindowControls: true,
         ),
-        content: const Padding(
-          padding: EdgeInsets.only(bottom: 46.0),
-          child: AdwStatusPage(
-            icon: DemoWidgetIcon(DemoIconType.bottomSheet, size: 128),
-            title: Text('Bottom Sheet'),
-            description: Text('A bottom sheet with an optional bottom bar'),
-          ),
+        content: const AdwStatusPage(
+          icon: DemoWidgetIcon(DemoIconType.bottomSheet, size: 128),
+          title: Text('Bottom Sheet'),
+          description: Text('A bottom sheet with an optional bottom bar'),
         ),
       ),
-      sheet: Stack(
-        children: [
-          Center(
-            child: Icon(
-              AdwIcons.go_down_symbolic,
-              size: 128,
-              color: theme.colors.statusIconColor,
-            ),
+      sheet: AdwToolbarView(
+        topBar: const AdwHeaderBar(isFlat: true),
+        content: Center(
+          child: Icon(
+            AdwIcons.go_down_symbolic,
+            size: 128,
+            color: theme.colors.statusIconColor,
           ),
-          const Positioned(
-            top: 0,
-            left: 0,
-            right: 0,
-            child: AdwHeaderBar(isFlat: true),
-          ),
-        ],
+        ),
       ),
       bottomBar: SizedBox(
         height: 46.0,

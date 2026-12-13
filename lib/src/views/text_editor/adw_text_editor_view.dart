@@ -332,6 +332,10 @@ class _AdwTextEditorViewState extends State<AdwTextEditorView> {
 
                   final toolbarView = AdwToolbarView(
                     bottomSafeArea: true,
+                    bottomBarBackgroundColor:
+                        (isMobileLayout && config.enableMultipleTabs)
+                        ? AdwTheme.of(context).colors.headerBarBackground
+                        : null,
                     topBar: config.showHeaderBar
                         ? (widget.headerBar ??
                             AdwTextEditorHeaderBar(

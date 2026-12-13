@@ -28,7 +28,7 @@ class _CarouselPageState extends State<CarouselPage> {
 
   Widget _buildIndicator() {
     return AnimatedSwitcher(
-      duration: const Duration(milliseconds: 150),
+      duration: AdwCurves.resolve(context, AdwCurves.shortDuration),
       child: _indicatorStyle == _CarouselIndicatorStyle.dots
           ? AdwCarouselIndicatorDots(
               key: const ValueKey('dots'),
@@ -96,26 +96,19 @@ class _CarouselPageState extends State<CarouselPage> {
     // Match native GtkSizeGroup symmetry: keep carousel centered while placing
     // the indicator at the bottom (horizontal) or right (vertical).
     const double indicatorThickness = 32.0;
+    final isHorizontal = _orientation == Axis.horizontal;
 
-    if (_orientation == Axis.horizontal) {
-      return Column(
-        children: [
-          const SizedBox(height: indicatorThickness),
-          Expanded(child: carousel),
-          SizedBox(
-            height: indicatorThickness,
-            child: Center(child: indicator),
-          ),
-        ],
-      );
-    }
-
-    return Row(
+    return Flex(
+      direction: isHorizontal ? Axis.vertical : Axis.horizontal,
       children: [
-        const SizedBox(width: indicatorThickness),
+        SizedBox(
+          width: isHorizontal ? null : indicatorThickness,
+          height: isHorizontal ? indicatorThickness : null,
+        ),
         Expanded(child: carousel),
         SizedBox(
-          width: indicatorThickness,
+          width: isHorizontal ? null : indicatorThickness,
+          height: isHorizontal ? indicatorThickness : null,
           child: Center(child: indicator),
         ),
       ],

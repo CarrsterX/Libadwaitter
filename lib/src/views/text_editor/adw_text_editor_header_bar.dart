@@ -1,11 +1,16 @@
 import 'package:adwaitter/adwaitter.dart';
 import 'package:flutter/widgets.dart';
 
+import 'adw_text_editor_config.dart';
 import 'adw_text_editor_controller.dart';
 import 'adw_text_editor_scope.dart';
 
 /// Atomic flat-by-default header bar + inline tab bar for [AdwTextEditorView].
 class AdwTextEditorHeaderBar extends StatefulWidget {
+  final AdwTextEditorController? controller;
+  final AdwTextEditorConfig? config;
+  final AdwSubWindowHandle? windowHandle;
+  final VoidCallback? onClose;
   final bool isMobileLayout;
   final Widget? titleWidget;
   final List<Widget> extraStartActions;
@@ -13,6 +18,10 @@ class AdwTextEditorHeaderBar extends StatefulWidget {
 
   const AdwTextEditorHeaderBar({
     super.key,
+    this.controller,
+    this.config,
+    this.windowHandle,
+    this.onClose,
     this.isMobileLayout = false,
     this.titleWidget,
     this.extraStartActions = const [],
@@ -26,14 +35,15 @@ class AdwTextEditorHeaderBar extends StatefulWidget {
 class _AdwTextEditorHeaderBarState extends State<AdwTextEditorHeaderBar> {
   final GlobalKey _menuButtonKey = GlobalKey();
 
-  void _showPrimaryMenu(AdwTextEditorScope scope) {
+  void _showPrimaryMenu(
+    AdwTextEditorController controller,
+    AdwTextEditorConfig config,
+  ) {
     final anchorContext = _menuButtonKey.currentContext;
     if (anchorContext == null) return;
     final box = anchorContext.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return;
     final anchorRect = box.localToGlobal(Offset.zero) & box.size;
-    final controller = scope.controller;
-    final config = scope.config;
     final icons = config.icons;
 
     showAdwPopover(
@@ -72,14 +82,14 @@ class _AdwTextEditorHeaderBarState extends State<AdwTextEditorHeaderBar> {
                             child: icons.resolveZoomOut(context),
                           ),
                           Expanded(
-                            child: GestureDetector(
-                              behavior: HitTestBehavior.opaque,
-                              onTap: controller.resetZoom,
-                              child: Center(
-                                child: Text(
-                                  '$zoom%',
-                                  style: theme.typography.body,
+                            child: Center(
+                              child: AdwButton.flat(
+                                height: 30,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
                                 ),
+                                onPressed: controller.resetZoom,
+                                child: Text('$zoom%'),
                               ),
                             ),
                           ),
@@ -92,7 +102,7 @@ class _AdwTextEditorHeaderBarState extends State<AdwTextEditorHeaderBar> {
                         ],
                       ),
                     ),
-                    Container(height: 1, color: theme.colors.borderColor),
+                    const AdwPopoverDivider(),
                     if (config.enableMultipleTabs) ...[
                       AdwPopoverMenuItem(
                         label: 'New Tab',
@@ -110,7 +120,7 @@ class _AdwTextEditorHeaderBarState extends State<AdwTextEditorHeaderBar> {
                           controller.showAllTabs();
                         },
                       ),
-                      Container(height: 1, color: theme.colors.borderColor),
+                      const AdwPopoverDivider(),
                     ],
                     if (!config.readOnly && config.enablePortalOpenSave)
                       AdwPopoverMenuItem(
@@ -132,7 +142,7 @@ class _AdwTextEditorHeaderBarState extends State<AdwTextEditorHeaderBar> {
                           );
                         },
                       ),
-                    Container(height: 1, color: theme.colors.borderColor),
+                    const AdwPopoverDivider(),
                     _buildToggleMenuItem(
                       context,
                       label: 'Display Line Numbers',
@@ -162,7 +172,7 @@ class _AdwTextEditorHeaderBarState extends State<AdwTextEditorHeaderBar> {
                       onTap: controller.toggleRightMargin,
                     ),
                     if (config.extraMenuItems != null) ...[
-                      Container(height: 1, color: theme.colors.borderColor),
+                      const AdwPopoverDivider(),
                       ...config.extraMenuItems!(context, controller, handle),
                     ],
                   ],
@@ -191,47 +201,63 @@ class _AdwTextEditorHeaderBarState extends State<AdwTextEditorHeaderBar> {
 
   @override
   Widget build(BuildContext context) {
-    final scope = AdwTextEditorScope.of(context);
-    final controller = scope.controller;
+    final scope = AdwTextEditorScope.maybeOf(context);
+    final controller = widget.controller ?? scope!.controller;
+    final config =
+        widget.config ?? scope?.config ?? const AdwTextEditorConfig();
+    final windowHandle = widget.windowHandle ?? scope?.windowHandle;
+    final onClose = widget.onClose ?? scope?.onClose;
     final activeTab = controller.activeTab;
 
     if (activeTab != null) {
       return ListenableBuilder(
         listenable: activeTab,
-        builder: (context, _) => _buildContent(context, scope, activeTab),
+        builder: (context, _) => _buildContent(
+          context,
+          controller,
+          config,
+          windowHandle,
+          onClose,
+          activeTab,
+        ),
       );
     }
-    return _buildContent(context, scope, null);
+    return _buildContent(
+      context,
+      controller,
+      config,
+      windowHandle,
+      onClose,
+      null,
+    );
   }
 
   Widget _buildContent(
     BuildContext context,
-    AdwTextEditorScope scope,
+    AdwTextEditorController controller,
+    AdwTextEditorConfig config,
+    AdwSubWindowHandle? windowHandle,
+    VoidCallback? onClose,
     AdwTextDocumentTab? activeTab,
   ) {
-    final controller = scope.controller;
-    final config = scope.config;
     final icons = config.icons;
     final splitScope = AdwNavigationSplitViewScope.maybeOf(context);
     final isCollapsed = splitScope?.isCollapsed ?? false;
     final bool hasSubWindow =
-        scope.windowHandle != null || scope.onClose != null;
+        windowHandle != null || onClose != null;
     final bool isNativeSubWindow =
-        scope.windowHandle?.windowController != null;
+        windowHandle?.windowController != null;
     final VoidCallback? closeAction =
-        scope.onClose ?? scope.windowHandle?.close;
+        onClose ?? windowHandle?.close;
     final bool showWindowControls =
         config.showWindowControls ?? (hasSubWindow ? isNativeSubWindow : true);
     final bool showStartWindowControls =
         hasSubWindow ? showWindowControls : isCollapsed;
     final bool showEndWindowControls = showWindowControls;
 
-    return SafeArea(
-      top: hasSubWindow && !showWindowControls,
-      bottom: false,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
           AdwHeaderBar(
             isFlat: true,
             showWindowControls: showWindowControls,
@@ -310,7 +336,7 @@ class _AdwTextEditorHeaderBarState extends State<AdwTextEditorHeaderBar> {
                 ...widget.extraEndActions,
                 AdwButton.flat(
                   key: _menuButtonKey,
-                  onPressed: () => _showPrimaryMenu(scope),
+                  onPressed: () => _showPrimaryMenu(controller, config),
                   child: icons.resolveMenu(context),
                 ),
               ],
@@ -323,8 +349,7 @@ class _AdwTextEditorHeaderBarState extends State<AdwTextEditorHeaderBar> {
             AdwTabBar(
               controller: controller.tabController,
             ),
-        ],
-      ),
+      ],
     );
   }
 }

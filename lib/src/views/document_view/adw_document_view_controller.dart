@@ -14,7 +14,11 @@ class AdwDocumentViewController extends ChangeNotifier {
   int _currentIndex;
   List<AdwMarkdownHeading> _headings = const [];
   String? _activeHeadingId;
+  AdwDocumentSidebarMode _sidebarMode;
+  List<AdwDocumentPage> _pages = const [];
+  int _currentPageIndex = 0;
   bool _showSidebar;
+  late final AdwZoomController pageZoomController;
   bool _searchOpen = false;
   String _searchQuery = '';
   int _matchCount = 0;
@@ -36,7 +40,12 @@ class AdwDocumentViewController extends ChangeNotifier {
         _currentIndex = initialDocuments.isEmpty
             ? -1
             : initialIndex.clamp(0, initialDocuments.length - 1),
+        _sidebarMode = config.initialSidebarMode,
         _showSidebar = initialShowSidebar ?? config.showSidebar {
+    pageZoomController = AdwZoomController(
+      minZoom: config.minPageZoom,
+      maxZoom: config.maxPageZoom,
+    );
     _recomputeHeadings();
   }
 
@@ -50,6 +59,11 @@ class AdwDocumentViewController extends ChangeNotifier {
   bool get isEmpty => _documents.isEmpty;
   List<AdwMarkdownHeading> get headings => _headings;
   String? get activeHeadingId => _activeHeadingId;
+  AdwDocumentSidebarMode get sidebarMode => _sidebarMode;
+  List<AdwDocumentPage> get pages => _pages;
+  int get currentPageIndex => _currentPageIndex;
+  bool get canGoPreviousPage => _currentPageIndex > 0;
+  bool get canGoNextPage => _currentPageIndex < _pages.length - 1;
   bool get showSidebar => _showSidebar;
   bool get searchOpen => _searchOpen;
   String get searchQuery => _searchQuery;
@@ -157,11 +171,77 @@ class AdwDocumentViewController extends ChangeNotifier {
     }
   }
 
+  int? _pageIndexForHeading(String headingId) {
+    final direct = _pages.indexWhere((p) => p.headingId == headingId);
+    if (direct >= 0) return direct;
+    final headingPos = _headings.indexWhere((h) => h.id == headingId);
+    if (headingPos < 0) return null;
+    for (var j = headingPos; j >= 0; j--) {
+      final parentId = _headings[j].id;
+      final idx = _pages.indexWhere((p) => p.headingId == parentId);
+      if (idx >= 0) return idx;
+    }
+    return null;
+  }
+
   void setActiveHeading(String? id) {
-    if (_activeHeadingId == id) return;
+    final pageIdx = id != null ? _pageIndexForHeading(id) : null;
+    final headingChanged = _activeHeadingId != id;
+    final pageChanged = pageIdx != null && _currentPageIndex != pageIdx;
+    if (!headingChanged && !pageChanged) return;
     _activeHeadingId = id;
+    if (pageIdx != null) {
+      _currentPageIndex = pageIdx;
+    }
     notifyListeners();
   }
+
+  void syncFromScroll({String? headingId, int? pageIndex}) {
+    final resolvedPageIndex =
+        pageIndex ?? (headingId != null ? _pageIndexForHeading(headingId) : null);
+    final resolvedHeadingId = headingId ??
+        (resolvedPageIndex != null &&
+                resolvedPageIndex >= 0 &&
+                resolvedPageIndex < _pages.length
+            ? _pages[resolvedPageIndex].headingId
+            : null);
+
+    var changed = false;
+    if (resolvedHeadingId != null && _activeHeadingId != resolvedHeadingId) {
+      _activeHeadingId = resolvedHeadingId;
+      changed = true;
+    }
+    if (resolvedPageIndex != null &&
+        resolvedPageIndex >= 0 &&
+        resolvedPageIndex < _pages.length &&
+        _currentPageIndex != resolvedPageIndex) {
+      _currentPageIndex = resolvedPageIndex;
+      changed = true;
+    }
+    if (changed) {
+      notifyListeners();
+    }
+  }
+
+  void setSidebarMode(AdwDocumentSidebarMode mode) {
+    if (_sidebarMode == mode) return;
+    _sidebarMode = mode;
+    notifyListeners();
+  }
+
+  void selectPage(int index) {
+    if (index < 0 || index >= _pages.length) return;
+    _currentPageIndex = index;
+    final headingId = _pages[index].headingId;
+    if (headingId != null) {
+      _activeHeadingId = headingId;
+    }
+    notifyListeners();
+  }
+
+  void previousPage() => selectPage(_currentPageIndex - 1);
+
+  void nextPage() => selectPage(_currentPageIndex + 1);
 
   void toggleSidebar() => setShowSidebar(!_showSidebar);
 
@@ -190,11 +270,20 @@ class AdwDocumentViewController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void zoomIn() => setTextScale(_textScale + _config.textScaleStep);
+  void zoomIn() {
+    setTextScale(_textScale + _config.textScaleStep);
+    pageZoomController.zoomIn();
+  }
 
-  void zoomOut() => setTextScale(_textScale - _config.textScaleStep);
+  void zoomOut() {
+    setTextScale(_textScale - _config.textScaleStep);
+    pageZoomController.zoomOut();
+  }
 
-  void resetZoom() => setTextScale(1.0);
+  void resetZoom() {
+    setTextScale(1.0);
+    pageZoomController.resetZoom();
+  }
 
   void setTextScale(double value) {
     final clamped =
@@ -209,10 +298,35 @@ class AdwDocumentViewController extends ChangeNotifier {
     if (doc == null) {
       _headings = const [];
       _activeHeadingId = null;
+      _pages = const [];
+      _currentPageIndex = 0;
       return;
     }
-    _headings = parseAdwMarkdownHeadings(doc.content);
+    _headings = doc.outline.isNotEmpty
+        ? List<AdwMarkdownHeading>.unmodifiable(doc.outline)
+        : parseAdwMarkdownHeadings(doc.content);
     _activeHeadingId = _headings.isNotEmpty ? _headings.first.id : null;
+    if (doc.pages.isNotEmpty) {
+      _pages = List<AdwDocumentPage>.unmodifiable(doc.pages);
+    } else {
+      final major = _headings.where((h) => h.level <= 2).toList();
+      final source = major.isNotEmpty ? major : _headings;
+      if (source.isNotEmpty) {
+        _pages = List<AdwDocumentPage>.unmodifiable([
+          for (var i = 0; i < source.length; i++)
+            AdwDocumentPage(
+              pageNumber: i + 1,
+              label: source[i].title,
+              headingId: source[i].id,
+            ),
+        ]);
+      } else {
+        _pages = List<AdwDocumentPage>.unmodifiable([
+          AdwDocumentPage(pageNumber: 1, label: doc.title),
+        ]);
+      }
+    }
+    _currentPageIndex = 0;
   }
 
   void _recomputeMatchCount() {
@@ -232,5 +346,11 @@ class AdwDocumentViewController extends ChangeNotifier {
       index = found + query.length;
     }
     _matchCount = count;
+  }
+
+  @override
+  void dispose() {
+    pageZoomController.dispose();
+    super.dispose();
   }
 }

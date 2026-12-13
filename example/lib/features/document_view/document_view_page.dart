@@ -56,6 +56,7 @@ class _DocumentViewerWindowContent extends StatelessWidget {
           backIcon: AdwIcon(AdwIcons.go_previous_symbolic, size: 16),
           sidebarIcon: AdwSidebarIcon(size: 16),
           tocIcon: AdwIcon(AdwIcons.view_list_symbolic, size: 16),
+          pagesIcon: AdwIcon(AdwIcons.view_grid_symbolic, size: 16),
           searchIcon: AdwIcon(AdwIcons.edit_find_symbolic, size: 16),
           openIcon: AdwIcon(AdwIcons.document_open_symbolic, size: 16),
           zoomInIcon: AdwIcon(AdwIcons.zoom_in_symbolic, size: 16),
@@ -74,11 +75,11 @@ class _DocumentViewerWindowContent extends StatelessWidget {
 
 const List<AdwDocumentItem> _sampleDocuments = [
   AdwDocumentItem(
-    id: 'getting-started',
-    title: 'Getting Started',
-    subtitle: 'Libadwaitter Documentation',
+    id: 'libadwaitter-guide',
+    title: 'Libadwaitter Guide',
+    subtitle: 'Documentation & Markdown Showcase',
     content: '''
-# Getting Started with Libadwaitter
+# Libadwaitter Guide
 
 **Libadwaitter** brings the GNOME Libadwaita design system and native desktop integrations to Flutter across Linux, Windows, Android, and Web.
 
@@ -106,18 +107,12 @@ AdwDocumentView(
   ],
 )
 ```
-''',
-  ),
-  AdwDocumentItem(
-    id: 'design-system',
-    title: 'Adwaita Design System',
-    subtitle: 'HIG & Theming',
-    content: '''
-# Adwaita Design System
+
+## Adwaita Design System
 
 Every widget adapts automatically to light and dark modes via `AdwTheme.of(context)`.
 
-## Semantic Colors
+### Semantic Colors
 
 | Token | Purpose |
 | --- | --- |
@@ -128,27 +123,17 @@ Every widget adapts automatically to light and dark modes via `AdwTheme.of(conte
 
 > [!NOTE]
 > `AdwMarkdownView` uses `AdwTypography` (`AdwaitaSans` and `AdwaitaMono`) with zero dependency on `material.dart`.
-''',
-  ),
-  AdwDocumentItem(
-    id: 'markdown-showcase',
-    title: 'Markdown Showcase',
-    subtitle: 'Supported Syntax',
-    content: '''
-# Markdown Showcase
 
-This page demonstrates the blocks supported by `AdwMarkdownView`.
+## Markdown Showcase
 
-## Inline Formatting
+This section demonstrates the blocks supported by `AdwMarkdownView`. You can mix **bold**, *italic*, ***bold italic***, ~~strikethrough~~, `inline code`, and [internal links](#universal-views).
 
-You can mix **bold**, *italic*, ***bold italic***, ~~strikethrough~~, `inline code`, and [internal links](#tasks).
-
-## Alerts
+### Alerts
 
 > [!WARNING]
 > Always dispose custom controllers when embedding views manually.
 
-## Tasks
+### Universal Views
 
 - [x] `AdwFileView`
 - [x] `AdwConsoleView`

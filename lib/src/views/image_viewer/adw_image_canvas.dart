@@ -3,12 +3,15 @@ import 'package:flutter/widgets.dart';
 
 import 'adw_image_item.dart';
 import 'adw_image_viewer_config.dart';
+import 'adw_image_viewer_controller.dart';
 import 'adw_image_viewer_scope.dart';
 
 /// Atomic interactive image canvas composing [AdwCarousel.builder] (with
 /// `allowLongSwipes: false`) and [AdwZoomView] for per-image zoom, pan,
 /// rotation, and intrinsic dimension resolution.
 class AdwImageCanvas extends StatefulWidget {
+  final AdwImageViewerController? controller;
+  final AdwImageViewerConfig? config;
   final Widget Function(BuildContext context)? emptyStateBuilder;
   final Widget Function(
     BuildContext context,
@@ -18,6 +21,8 @@ class AdwImageCanvas extends StatefulWidget {
 
   const AdwImageCanvas({
     super.key,
+    this.controller,
+    this.config,
     this.emptyStateBuilder,
     this.imageBuilder,
   });
@@ -44,13 +49,22 @@ class _AdwImageCanvasState extends State<AdwImageCanvas> {
     _carouselController = AdwCarouselController();
   }
 
+  AdwImageViewerController _resolveController(BuildContext context) =>
+      widget.controller ?? AdwImageViewerScope.of(context).controller;
+
+  AdwImageViewerConfig _resolveConfig(BuildContext context) =>
+      widget.config ??
+      AdwImageViewerScope.maybeOf(context)?.config ??
+      const AdwImageViewerConfig();
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final scope = AdwImageViewerScope.of(context);
-    _syncPageFromController(scope);
-    _syncTransformFromController(scope);
-    _resolveImageDimensions(scope);
+    final controller = _resolveController(context);
+    final config = _resolveConfig(context);
+    _syncPageFromController(controller);
+    _syncTransformFromController(controller, config);
+    _resolveImageDimensions(controller);
   }
 
   @override
@@ -67,7 +81,7 @@ class _AdwImageCanvasState extends State<AdwImageCanvas> {
   AdwZoomController _zoomControllerFor(
     AdwImageItem item,
     AdwImageViewerConfig config,
-    AdwImageViewerScope scope,
+    AdwImageViewerController controller,
   ) {
     return _zoomControllersById.putIfAbsent(
       item.id,
@@ -75,14 +89,14 @@ class _AdwImageCanvasState extends State<AdwImageCanvas> {
         minZoom: config.minZoom,
         maxZoom: config.maxZoom,
         zoomStepFactor: config.zoomStepFactor,
-        initialZoom: scope.controller.zoomFor(item.id),
-        initialQuarterTurns: scope.controller.quarterTurnsFor(item.id),
+        initialZoom: controller.zoomFor(item.id),
+        initialQuarterTurns: controller.quarterTurnsFor(item.id),
       ),
     );
   }
 
-  void _syncPageFromController(AdwImageViewerScope scope) {
-    final targetIndex = scope.controller.currentIndex;
+  void _syncPageFromController(AdwImageViewerController controller) {
+    final targetIndex = controller.currentIndex;
     if (_lastSyncedIndex == targetIndex) return;
     final isFirstSync = _lastSyncedIndex < 0;
     _lastSyncedIndex = targetIndex;
@@ -110,20 +124,22 @@ class _AdwImageCanvasState extends State<AdwImageCanvas> {
     });
   }
 
-  void _syncTransformFromController(AdwImageViewerScope scope) {
-    final controller = scope.controller;
+  void _syncTransformFromController(
+    AdwImageViewerController controller,
+    AdwImageViewerConfig config,
+  ) {
     if (_lastTransformVersion == controller.transformVersion) return;
     _lastTransformVersion = controller.transformVersion;
     final current = controller.currentImage;
     if (current != null) {
-      final zoomController = _zoomControllerFor(current, scope.config, scope);
+      final zoomController = _zoomControllerFor(current, config, controller);
       zoomController.setZoom(controller.zoom);
       zoomController.setQuarterTurns(controller.quarterTurns);
     }
   }
 
-  void _resolveImageDimensions(AdwImageViewerScope scope) {
-    final item = scope.controller.currentImage;
+  void _resolveImageDimensions(AdwImageViewerController controller) {
+    final item = controller.currentImage;
     if (item == null) {
       _lastImageId = null;
       _detachImageListener();
@@ -147,7 +163,7 @@ class _AdwImageCanvasState extends State<AdwImageCanvas> {
         _resolvedSizesById[item.id] = logicalSize;
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (!mounted) return;
-          scope.controller.setResolvedImageSize(Size(w, h));
+          controller.setResolvedImageSize(Size(w, h));
         });
       },
       onError: (error, _) {
@@ -180,9 +196,8 @@ class _AdwImageCanvasState extends State<AdwImageCanvas> {
 
   @override
   Widget build(BuildContext context) {
-    final scope = AdwImageViewerScope.of(context);
-    final controller = scope.controller;
-    final config = scope.config;
+    final controller = _resolveController(context);
+    final config = _resolveConfig(context);
     final theme = AdwTheme.of(context);
 
     if (controller.isEmpty) {
@@ -234,7 +249,7 @@ class _AdwImageCanvasState extends State<AdwImageCanvas> {
         itemBuilder: (context, index) {
           final item = controller.images[index];
           final isActive = index == controller.currentIndex;
-          final zoomController = _zoomControllerFor(item, config, scope);
+          final zoomController = _zoomControllerFor(item, config, controller);
           if (isActive && zoomController.quarterTurns != controller.quarterTurns) {
             zoomController.setQuarterTurns(controller.quarterTurns);
           }

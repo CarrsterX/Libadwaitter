@@ -293,6 +293,9 @@ class _AdwFileViewState extends State<AdwFileView> {
                   !sidebarCollapsed;
 
               final toolbarView = AdwToolbarView(
+                topBarStyle: config.isHeaderFlat
+                    ? AdwToolbarStyle.flat
+                    : AdwToolbarStyle.raised,
                 bottomSafeArea: !isMobileLayout,
                 topBar: config.showHeaderBar
                     ? (widget.headerBar ??

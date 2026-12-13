@@ -1,12 +1,21 @@
 import 'package:adwaitter/adwaitter.dart';
 import 'package:flutter/widgets.dart';
 
+import 'adw_image_viewer_config.dart';
+import 'adw_image_viewer_controller.dart';
 import 'adw_image_viewer_scope.dart';
 
 /// Atomic floating OSD controls (bottom-left prev/next pill and bottom-right
 /// zoom/dropdown pill) for [AdwImageViewer], matching GNOME Loupe.
 class AdwImageOsdControls extends StatefulWidget {
-  const AdwImageOsdControls({super.key});
+  final AdwImageViewerController? controller;
+  final AdwImageViewerConfig? config;
+
+  const AdwImageOsdControls({
+    super.key,
+    this.controller,
+    this.config,
+  });
 
   @override
   State<AdwImageOsdControls> createState() => _AdwImageOsdControlsState();
@@ -15,13 +24,12 @@ class AdwImageOsdControls extends StatefulWidget {
 class _AdwImageOsdControlsState extends State<AdwImageOsdControls> {
   final GlobalKey _zoomMenuKey = GlobalKey();
 
-  void _showZoomMenu(AdwImageViewerScope scope) {
+  void _showZoomMenu(AdwImageViewerController controller) {
     final anchorContext = _zoomMenuKey.currentContext;
     if (anchorContext == null) return;
     final box = anchorContext.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return;
     final anchorRect = box.localToGlobal(Offset.zero) & box.size;
-    final controller = scope.controller;
 
     showAdwPopover(
       context: anchorContext,
@@ -52,7 +60,7 @@ class _AdwImageOsdControlsState extends State<AdwImageOsdControls> {
                     ),
                   ),
                 ),
-                Container(height: 1, color: theme.colors.borderColor),
+                const AdwPopoverDivider(),
                 AdwPopoverMenuItem(
                   label: 'Best Fit',
                   trailing: Text('0', style: shortcutStyle),
@@ -75,7 +83,7 @@ class _AdwImageOsdControlsState extends State<AdwImageOsdControls> {
                     controller.setZoom(2.0);
                   },
                 ),
-                Container(height: 1, color: theme.colors.borderColor),
+                const AdwPopoverDivider(),
                 AdwPopoverMenuItem(
                   label: 'Rotate Left',
                   trailing: Text('Shift+R', style: shortcutStyle),
@@ -102,11 +110,13 @@ class _AdwImageOsdControlsState extends State<AdwImageOsdControls> {
 
   @override
   Widget build(BuildContext context) {
-    final scope = AdwImageViewerScope.of(context);
-    final controller = scope.controller;
-    final icons = scope.config.icons;
+    final scope = AdwImageViewerScope.maybeOf(context);
+    final controller = widget.controller ?? scope!.controller;
+    final config =
+        widget.config ?? scope?.config ?? const AdwImageViewerConfig();
+    final icons = config.icons;
     final isVisible = controller.showControls && !controller.isEmpty;
-    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    final bottomInset = adwBottomSystemInset(context);
 
     return IgnorePointer(
       ignoring: !isVisible,
@@ -172,14 +182,14 @@ class _AdwImageOsdControlsState extends State<AdwImageOsdControls> {
                     children: [
                       AdwButton.osd(
                         isFlat: true,
-                        onPressed: controller.zoom <= scope.config.minZoom
+                        onPressed: controller.zoom <= config.minZoom
                             ? null
                             : controller.zoomOut,
                         child: icons.resolveZoomOut(context),
                       ),
                       AdwButton.osd(
                         isFlat: true,
-                        onPressed: controller.zoom >= scope.config.maxZoom
+                        onPressed: controller.zoom >= config.maxZoom
                             ? null
                             : controller.zoomIn,
                         child: icons.resolveZoomIn(context),
@@ -199,7 +209,7 @@ class _AdwImageOsdControlsState extends State<AdwImageOsdControls> {
                       AdwButton.osd(
                         key: _zoomMenuKey,
                         isFlat: true,
-                        onPressed: () => _showZoomMenu(scope),
+                        onPressed: () => _showZoomMenu(controller),
                         child: icons.resolveDropdown(context),
                       ),
                     ],

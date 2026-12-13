@@ -1,16 +1,24 @@
 import 'package:adwaitter/adwaitter.dart';
 import 'package:flutter/widgets.dart';
 
+import 'adw_document_item.dart';
 import 'adw_document_view_config.dart';
 import 'adw_document_view_controller.dart';
 import 'adw_document_view_scope.dart';
 
-/// Atomic sidebar for [AdwDocumentView] showing the document list (when
-/// multiple documents are loaded) and the Table of Contents outline.
-class AdwDocumentSidebar extends StatelessWidget {
+/// Atomic sidebar for [AdwDocumentView] showing the document list, Table of
+/// Contents outline, and optional Pages thumbnail view.
+class AdwDocumentSidebar extends StatefulWidget {
   final AdwDocumentViewController? controller;
   final AdwDocumentViewConfig? config;
   final ValueChanged<String>? onSelectHeading;
+  final ValueChanged<int>? onSelectPage;
+  final Widget Function(
+    BuildContext context,
+    AdwDocumentPage page,
+    int index,
+    bool selected,
+  )? pageThumbnailBuilder;
   final bool showCloseButton;
 
   const AdwDocumentSidebar({
@@ -18,15 +26,66 @@ class AdwDocumentSidebar extends StatelessWidget {
     this.controller,
     this.config,
     this.onSelectHeading,
+    this.onSelectPage,
+    this.pageThumbnailBuilder,
     this.showCloseButton = false,
   });
 
   @override
+  State<AdwDocumentSidebar> createState() => _AdwDocumentSidebarState();
+}
+
+class _AdwDocumentSidebarState extends State<AdwDocumentSidebar> {
+  final ScrollController _contentsScrollController = ScrollController();
+  final Map<String, GlobalKey> _headingKeys = <String, GlobalKey>{};
+  String? _lastActiveHeadingId;
+  AdwDocumentSidebarMode? _lastMode;
+
+  GlobalKey _keyForHeading(String id) =>
+      _headingKeys.putIfAbsent(id, GlobalKey.new);
+
+  @override
+  void dispose() {
+    _contentsScrollController.dispose();
+    super.dispose();
+  }
+
+  void _scrollContentsToActive(
+    String? activeHeadingId,
+    List<AdwMarkdownHeading> headings,
+  ) {
+    if (!mounted || activeHeadingId == null) return;
+    final ctx = _headingKeys[activeHeadingId]?.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(
+        ctx,
+        alignment: 0.5,
+        duration: AdwCurves.resolve(context, AdwCurves.shortDuration),
+        curve: AdwCurves.standard,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.explicit,
+      );
+      return;
+    }
+    if (_contentsScrollController.hasClients && headings.length > 1) {
+      final idx = headings.indexWhere((h) => h.id == activeHeadingId);
+      if (idx >= 0) {
+        final target = (idx / (headings.length - 1)) *
+            _contentsScrollController.position.maxScrollExtent;
+        _contentsScrollController.animateTo(
+          target.clamp(0.0, _contentsScrollController.position.maxScrollExtent),
+          duration: AdwCurves.resolve(context, AdwCurves.shortDuration),
+          curve: AdwCurves.standard,
+        );
+      }
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final scope = AdwDocumentViewScope.maybeOf(context);
-    final effectiveController = controller ?? scope!.controller;
+    final effectiveController = widget.controller ?? scope!.controller;
     final effectiveConfig =
-        config ?? scope?.config ?? const AdwDocumentViewConfig();
+        widget.config ?? scope?.config ?? const AdwDocumentViewConfig();
     final theme = AdwTheme.of(context);
 
     return ListenableBuilder(
@@ -35,152 +94,436 @@ class AdwDocumentSidebar extends StatelessWidget {
         final docs = effectiveController.documents;
         final headings = effectiveController.headings;
         final activeHeadingId = effectiveController.activeHeadingId;
+        final pages = effectiveController.pages;
+        final currentPageIndex = effectiveController.currentPageIndex;
 
-        final body = SingleChildScrollView(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (docs.length > 1) ...[
-                Padding(
-                  padding: const EdgeInsets.only(left: 8, bottom: 6),
-                  child: Text(
-                    effectiveConfig.labels.documentsTitle,
-                    style: theme.typography.sectionTitle,
-                  ),
-                ),
+        final showModeSwitcher =
+            effectiveConfig.showOutline && effectiveConfig.showPagesTab;
+        final effectiveMode = !effectiveConfig.showOutline && effectiveConfig.showPagesTab
+            ? AdwDocumentSidebarMode.pages
+            : (effectiveConfig.showOutline && !effectiveConfig.showPagesTab
+                ? AdwDocumentSidebarMode.contents
+                : effectiveController.sidebarMode);
+
+        if (effectiveConfig.autoScrollSidebarToActive &&
+            effectiveMode == AdwDocumentSidebarMode.contents &&
+            (activeHeadingId != _lastActiveHeadingId ||
+                _lastMode != effectiveMode)) {
+          _lastActiveHeadingId = activeHeadingId;
+          _lastMode = effectiveMode;
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            _scrollContentsToActive(activeHeadingId, headings);
+          });
+        } else {
+          _lastActiveHeadingId = activeHeadingId;
+          _lastMode = effectiveMode;
+        }
+
+        final modeSwitcher = AdwToggleGroup<AdwDocumentSidebarMode>(
+          selectedValue: effectiveMode,
+          homogeneous: true,
+          items: [
+            AdwToggleItem(
+              value: AdwDocumentSidebarMode.contents,
+              icon: effectiveConfig.icons.resolveToc(context),
+              label: Text(effectiveConfig.labels.contentsTabLabel),
+              tooltip: effectiveConfig.labels.contentsTabLabel,
+            ),
+            AdwToggleItem(
+              value: AdwDocumentSidebarMode.pages,
+              icon: effectiveConfig.icons.resolvePages(context),
+              label: Text(effectiveConfig.labels.pagesTabLabel),
+              tooltip: effectiveConfig.labels.pagesTabLabel,
+            ),
+          ],
+          onChanged: effectiveController.setSidebarMode,
+        );
+
+        final sections = <AdwSidebarSection>[
+          if (docs.length > 1)
+            AdwSidebarSection(
+              title: effectiveConfig.labels.documentsTitle,
+              items: [
                 for (var i = 0; i < docs.length; i++)
-                  _SidebarItemButton(
-                    leading: effectiveConfig.icons.resolveDocument(
+                  AdwSidebarItem(
+                    icon: effectiveConfig.icons.resolveDocument(
                       context,
                       size: 15,
                     ),
-                    label: docs[i].title,
-                    selected: i == effectiveController.currentIndex,
-                    onPressed: () => effectiveController.selectDocument(i),
+                    title: Text(docs[i].title),
+                    isSelected: i == effectiveController.currentIndex,
+                    onTap: () => effectiveController.selectDocument(i),
                   ),
-                if (effectiveConfig.showOutline) const SizedBox(height: 16),
               ],
-              if (effectiveConfig.showOutline) ...[
-                Padding(
-                  padding: const EdgeInsets.only(left: 8, bottom: 6),
-                  child: Text(
-                    effectiveConfig.labels.outlineTitle,
-                    style: theme.typography.sectionTitle,
-                  ),
-                ),
-                if (headings.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 6,
-                    ),
-                    child: Text(
-                      effectiveConfig.labels.noOutline,
-                      style: theme.typography.caption.copyWith(
-                        color: theme.colors.windowForeground.withValues(
-                          alpha: 0.6,
+            ),
+          if (effectiveConfig.showOutline)
+            AdwSidebarSection(
+              title: effectiveConfig.labels.outlineTitle,
+              items: headings.isEmpty
+                  ? [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 6,
+                        ),
+                        child: Text(
+                          effectiveConfig.labels.noOutline,
+                          style: theme.typography.caption.copyWith(
+                            color: theme.colors.windowForeground.withValues(
+                              alpha: 0.6,
+                            ),
+                          ),
                         ),
                       ),
-                    ),
-                  )
-                else
-                  for (final heading in headings)
-                    _SidebarItemButton(
-                      indent: (heading.level - 1).clamp(0, 4) * 12.0,
-                      label: heading.title,
-                      selected: heading.id == activeHeadingId,
-                      onPressed: () {
-                        effectiveController.setActiveHeading(heading.id);
-                        onSelectHeading?.call(heading.id);
-                      },
-                    ),
-              ],
-            ],
-          ),
-        );
+                    ]
+                  : [
+                      for (final heading in headings)
+                        AdwSidebarItem(
+                          key: _keyForHeading(heading.id),
+                          title: Padding(
+                            padding: EdgeInsets.only(
+                              left: (heading.level - 1).clamp(0, 4) * 12.0,
+                            ),
+                            child: Text(heading.title),
+                          ),
+                          isSelected: heading.id == activeHeadingId,
+                          onTap: () {
+                            effectiveController.setActiveHeading(heading.id);
+                            widget.onSelectHeading?.call(heading.id);
+                          },
+                        ),
+                    ],
+            ),
+        ];
 
-        if (!showCloseButton) {
-          return body;
+        final Widget body = effectiveMode == AdwDocumentSidebarMode.pages
+            ? _AdwDocumentPagesList(
+                pages: pages,
+                currentPageIndex: currentPageIndex,
+                config: effectiveConfig,
+                autoScrollToActive: effectiveConfig.autoScrollSidebarToActive,
+                pageThumbnailBuilder: widget.pageThumbnailBuilder,
+                onSelectPage: (index) {
+                  effectiveController.selectPage(index);
+                  widget.onSelectPage?.call(index);
+                },
+              )
+            : AdwSidebar(
+                controller: _contentsScrollController,
+                sections: sections,
+              );
+
+        if (!widget.showCloseButton) {
+          if (!showModeSwitcher) return body;
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
+                child: modeSwitcher,
+              ),
+              Expanded(child: body),
+            ],
+          );
         }
 
-        return Column(
-          children: [
-            SizedBox(
-              height: 46,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        effectiveConfig.labels.outlineTitle,
-                        style: theme.typography.title4,
-                      ),
-                    ),
-                    AdwButton.flat(
-                      padding: const EdgeInsets.all(6),
-                      onPressed: () => effectiveController.setShowSidebar(false),
-                      child: effectiveConfig.icons.resolveClose(context),
-                    ),
-                  ],
-                ),
-              ),
+        return AdwToolbarView(
+          topSafeArea: false,
+          bottomSafeArea: false,
+          topBar: AdwHeaderBar(
+            isFlat: true,
+            showWindowControls: false,
+            titleWidget: showModeSwitcher ? modeSwitcher : null,
+            title: showModeSwitcher
+                ? null
+                : Text(effectiveConfig.labels.outlineTitle),
+            end: AdwButton.flat(
+              padding: const EdgeInsets.all(6),
+              onPressed: () => effectiveController.setShowSidebar(false),
+              child: effectiveConfig.icons.resolveClose(context),
             ),
-            Expanded(child: body),
-          ],
+          ),
+          content: body,
         );
       },
     );
   }
 }
 
-class _SidebarItemButton extends StatelessWidget {
-  final Widget? leading;
-  final String label;
-  final bool selected;
-  final double indent;
-  final VoidCallback onPressed;
+class _AdwDocumentPagesList extends StatefulWidget {
+  final List<AdwDocumentPage> pages;
+  final int currentPageIndex;
+  final AdwDocumentViewConfig config;
+  final bool autoScrollToActive;
+  final Widget Function(
+    BuildContext context,
+    AdwDocumentPage page,
+    int index,
+    bool selected,
+  )? pageThumbnailBuilder;
+  final ValueChanged<int> onSelectPage;
 
-  const _SidebarItemButton({
-    this.leading,
-    required this.label,
-    required this.selected,
-    this.indent = 0.0,
-    required this.onPressed,
+  const _AdwDocumentPagesList({
+    required this.pages,
+    required this.currentPageIndex,
+    required this.config,
+    required this.autoScrollToActive,
+    required this.pageThumbnailBuilder,
+    required this.onSelectPage,
   });
+
+  @override
+  State<_AdwDocumentPagesList> createState() => _AdwDocumentPagesListState();
+}
+
+class _AdwDocumentPagesListState extends State<_AdwDocumentPagesList> {
+  final ScrollController _scrollController = ScrollController();
+  final Map<int, GlobalKey> _pageKeys = <int, GlobalKey>{};
+
+  GlobalKey _keyForPage(int index) =>
+      _pageKeys.putIfAbsent(index, GlobalKey.new);
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autoScrollToActive && widget.currentPageIndex > 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToActivePage());
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _AdwDocumentPagesList oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.autoScrollToActive &&
+        (widget.currentPageIndex != oldWidget.currentPageIndex ||
+            (!oldWidget.autoScrollToActive && widget.autoScrollToActive))) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToActivePage());
+    }
+  }
+
+  void _scrollToActivePage() {
+    if (!mounted) return;
+    final ctx = _pageKeys[widget.currentPageIndex]?.currentContext;
+    if (ctx != null) {
+      Scrollable.ensureVisible(
+        ctx,
+        alignment: 0.5,
+        duration: AdwCurves.resolve(context, AdwCurves.shortDuration),
+        curve: AdwCurves.standard,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.explicit,
+      );
+      return;
+    }
+    if (_scrollController.hasClients && widget.pages.length > 1) {
+      final target = (widget.currentPageIndex / (widget.pages.length - 1)) *
+          _scrollController.position.maxScrollExtent;
+      _scrollController.animateTo(
+        target.clamp(0.0, _scrollController.position.maxScrollExtent),
+        duration: AdwCurves.resolve(context, AdwCurves.shortDuration),
+        curve: AdwCurves.standard,
+      );
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final theme = AdwTheme.of(context);
-    return Padding(
-      padding: EdgeInsets.only(left: indent, bottom: 2),
-      child: AdwButton.flat(
-        isChecked: selected,
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-        onPressed: onPressed,
-        child: Row(
-          children: [
-            if (leading != null) ...[
-              leading!,
-              const SizedBox(width: 8),
-            ],
-            Expanded(
-              child: Text(
-                label,
+    if (widget.pages.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Text(
+            widget.config.labels.noPages,
+            style: theme.typography.caption.copyWith(
+              color: theme.colors.windowForeground.withValues(alpha: 0.6),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return AdwScrollbar(
+      axisDirection: AxisDirection.down,
+      controller: _scrollController,
+      child: ListView.separated(
+        controller: _scrollController,
+        padding: EdgeInsets.fromLTRB(
+          10,
+          10,
+          10,
+          12 + adwBottomSystemInset(context),
+        ),
+        itemCount: widget.pages.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 8),
+        itemBuilder: (context, index) {
+          final page = widget.pages[index];
+          final selected = index == widget.currentPageIndex;
+          final Widget tile = widget.pageThumbnailBuilder != null
+              ? GestureDetector(
+                  onTap: () => widget.onSelectPage(index),
+                  child: widget.pageThumbnailBuilder!(
+                    context,
+                    page,
+                    index,
+                    selected,
+                  ),
+                )
+              : _AdwDocumentPageTile(
+                  page: page,
+                  selected: selected,
+                  pageLabelPrefix: widget.config.labels.pageLabelPrefix,
+                  onTap: () => widget.onSelectPage(index),
+                );
+          return KeyedSubtree(
+            key: _keyForPage(index),
+            child: tile,
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _AdwDocumentPageTile extends StatefulWidget {
+  final AdwDocumentPage page;
+  final bool selected;
+  final String pageLabelPrefix;
+  final VoidCallback onTap;
+
+  const _AdwDocumentPageTile({
+    required this.page,
+    required this.selected,
+    required this.pageLabelPrefix,
+    required this.onTap,
+  });
+
+  @override
+  State<_AdwDocumentPageTile> createState() => _AdwDocumentPageTileState();
+}
+
+class _AdwDocumentPageTileState extends State<_AdwDocumentPageTile> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = AdwTheme.of(context);
+    final page = widget.page;
+    final caption = page.label != null && page.label!.isNotEmpty
+        ? '${page.pageNumber}. ${page.label}'
+        : '${widget.pageLabelPrefix} ${page.pageNumber}';
+
+    final bg = widget.selected
+        ? theme.colors.sidebarSelectedBackground
+        : (_hovered
+            ? theme.colors.sidebarHoverBackground
+            : const Color(0x00000000));
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: bg,
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 140),
+                child: AspectRatio(
+                  aspectRatio: page.aspectRatio,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: theme.colors.cardBackground,
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(
+                        color: widget.selected
+                            ? theme.colors.accentColor
+                            : theme.colors.borderColor,
+                        width: widget.selected ? 2.0 : 1.0,
+                      ),
+                    ),
+                    clipBehavior: Clip.antiAlias,
+                    child: page.thumbnail ??
+                        (page.image != null
+                            ? Image(image: page.image!, fit: BoxFit.cover)
+                            : _DefaultPageThumbnail(
+                                title: page.label,
+                                pageNumber: page.pageNumber,
+                              )),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                caption,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: theme.typography.body.copyWith(
-                  fontSize: 13.5,
-                  fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-                  color: selected
-                      ? theme.colors.accentColor
-                      : theme.colors.windowForeground,
+                style: theme.typography.caption.copyWith(
+                  color: theme.colors.windowForeground,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _DefaultPageThumbnail extends StatelessWidget {
+  final String? title;
+  final int pageNumber;
+
+  const _DefaultPageThumbnail({this.title, required this.pageNumber});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = AdwTheme.of(context);
+    final lineColor = theme.colors.windowForeground.withValues(alpha: 0.14);
+    return Padding(
+      padding: const EdgeInsets.all(10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (title != null && title!.isNotEmpty) ...[
+            Text(
+              title!,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.typography.caption.copyWith(
+                fontSize: 10,
+                fontWeight: FontWeight.w600,
+                color: theme.colors.windowForeground.withValues(alpha: 0.8),
+              ),
+            ),
+            const SizedBox(height: 8),
+          ],
+          for (final w in const [0.95, 0.88, 0.92, 0.72, 0.85, 0.6]) ...[
+            FractionallySizedBox(
+              widthFactor: w,
+              child: Container(
+                height: 4,
+                decoration: BoxDecoration(
+                  color: lineColor,
+                  borderRadius: BorderRadius.circular(2),
                 ),
               ),
             ),
+            const SizedBox(height: 5),
           ],
-        ),
+        ],
       ),
     );
   }

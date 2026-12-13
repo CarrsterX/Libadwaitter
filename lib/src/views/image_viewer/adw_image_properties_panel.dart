@@ -1,20 +1,37 @@
 import 'package:adwaitter/adwaitter.dart';
 import 'package:flutter/widgets.dart';
 
+import 'adw_image_viewer_controller.dart';
 import 'adw_image_viewer_scope.dart';
 
 /// Atomic properties inspector panel for [AdwImageViewer].
-class AdwImagePropertiesPanel extends StatelessWidget {
-  const AdwImagePropertiesPanel({super.key});
+class AdwImagePropertiesPanel extends StatefulWidget {
+  final AdwImageViewerController? controller;
+
+  const AdwImagePropertiesPanel({super.key, this.controller});
+
+  @override
+  State<AdwImagePropertiesPanel> createState() =>
+      _AdwImagePropertiesPanelState();
+}
+
+class _AdwImagePropertiesPanelState extends State<AdwImagePropertiesPanel> {
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final scope = AdwImageViewerScope.of(context);
-    final controller = scope.controller;
+    final effectiveController =
+        widget.controller ?? AdwImageViewerScope.of(context).controller;
     final theme = AdwTheme.of(context);
-    final item = controller.currentImage;
+    final item = effectiveController.currentImage;
 
-    final resolvedSize = controller.resolvedImageSize;
+    final resolvedSize = effectiveController.resolvedImageSize;
     final width = item?.width ?? resolvedSize?.width.round();
     final height = item?.height ?? resolvedSize?.height.round();
     final format = item?.mimeType ??
@@ -31,8 +48,12 @@ class AdwImagePropertiesPanel extends StatelessWidget {
               ),
             ),
           )
-        : ListView(
-            padding: const EdgeInsets.all(16.0),
+        : AdwScrollbar(
+            axisDirection: AxisDirection.down,
+            controller: _scrollController,
+            child: ListView(
+              controller: _scrollController,
+              padding: const EdgeInsets.all(16.0),
             children: [
               if (item.path != null && item.path!.isNotEmpty) ...[
                 AdwPreferencesGroup(
@@ -62,7 +83,7 @@ class AdwImagePropertiesPanel extends StatelessWidget {
                     ),
                   _PropertyRow(
                     label: 'Rotation',
-                    value: '${controller.rotationDegrees}°',
+                    value: '${effectiveController.rotationDegrees}°',
                   ),
                 ],
               ),
@@ -75,7 +96,8 @@ class AdwImagePropertiesPanel extends StatelessWidget {
                   ],
                 ),
               ],
-            ],
+              ],
+            ),
           );
   }
 

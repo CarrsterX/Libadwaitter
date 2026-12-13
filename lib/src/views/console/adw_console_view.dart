@@ -120,7 +120,8 @@ class _AdwConsoleViewState extends State<AdwConsoleView> {
       windowHandle: widget.windowHandle,
       onClose: widget.onClose,
       child: AdwToolbarView(
-        bottomSafeArea: true,
+        topBarStyle: AdwToolbarStyle.raised,
+        bottomSafeArea: false,
         topBar: config.showHeaderBar
             ? (widget.headerBar ??
                 AdwConsoleHeaderBar(

@@ -156,9 +156,11 @@ class _AdwNowPlayingViewState extends State<AdwNowPlayingView> {
                         ))
                 : Center(
                     child: SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 24,
-                        vertical: 20,
+                      padding: EdgeInsets.fromLTRB(
+                        24,
+                        20,
+                        24,
+                        20 + adwBottomSystemInset(context),
                       ),
                       child: AdwClamp(
                         maximumSize: 440,
@@ -233,8 +235,6 @@ class _AdwNowPlayingViewState extends State<AdwNowPlayingView> {
 
             final sidebarCoversHeader =
                 !config.elevatedHeaderBar && config.elevatedQueuePanel;
-            final hideHeaderQueueButton =
-                sidebarCoversHeader && controller.showQueue;
             final topBarStyle = config.elevatedHeaderBar
                 ? AdwToolbarStyle.raised
                 : AdwToolbarStyle.flat;
@@ -262,21 +262,10 @@ class _AdwNowPlayingViewState extends State<AdwNowPlayingView> {
                           children: [
                             ...widget.extraHeaderEndActions,
                             if (config.showQueueButton)
-                              IgnorePointer(
-                                ignoring: hideHeaderQueueButton,
-                                child: AnimatedOpacity(
-                                  opacity: hideHeaderQueueButton ? 0.0 : 1.0,
-                                  duration: AdwCurves.resolve(
-                                    context,
-                                    AdwCurves.normalDuration,
-                                  ),
-                                  curve: AdwCurves.standard,
-                                  child: AdwButton.flat(
-                                    isChecked: controller.showQueue,
-                                    onPressed: controller.toggleQueue,
-                                    child: config.icons.resolveQueue(context),
-                                  ),
-                                ),
+                              AdwButton.flat(
+                                isChecked: controller.showQueue,
+                                onPressed: controller.toggleQueue,
+                                child: config.icons.resolveQueue(context),
                               ),
                             if (config.extraMenuItems.isNotEmpty)
                               Builder(
@@ -319,6 +308,7 @@ class _AdwNowPlayingViewState extends State<AdwNowPlayingView> {
                 collapsed: isMobile,
                 collapsedMode: AdwSplitViewCollapsedMode.bottom,
                 elevatedSidebar: config.elevatedQueuePanel,
+                enableHideGesture: true,
                 autoHideOnCollapse: false,
                 collapsedBottomHeightFraction: config.queueBottomHeightFraction,
                 showSidebar: controller.showQueue,
@@ -341,6 +331,7 @@ class _AdwNowPlayingViewState extends State<AdwNowPlayingView> {
                 collapsed: isMobile,
                 collapsedMode: AdwSplitViewCollapsedMode.bottom,
                 elevatedSidebar: config.elevatedQueuePanel,
+                enableHideGesture: true,
                 autoHideOnCollapse: false,
                 collapsedBottomHeightFraction: config.queueBottomHeightFraction,
                 showSidebar: controller.showQueue,

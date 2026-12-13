@@ -8,7 +8,14 @@ import 'adw_text_editor_scope.dart';
 
 /// Atomic revealable Find & Replace bar for [AdwTextEditorView].
 class AdwTextEditorFindBar extends StatefulWidget {
-  const AdwTextEditorFindBar({super.key});
+  final AdwTextEditorController? controller;
+  final AdwTextEditorConfig? config;
+
+  const AdwTextEditorFindBar({
+    super.key,
+    this.controller,
+    this.config,
+  });
 
   @override
   State<AdwTextEditorFindBar> createState() => _AdwTextEditorFindBarState();
@@ -86,8 +93,11 @@ class _AdwTextEditorFindBarState extends State<AdwTextEditorFindBar>
 
   @override
   Widget build(BuildContext context) {
-    final scope = AdwTextEditorScope.of(context);
-    final activeTab = scope.controller.activeTab;
+    final scope = AdwTextEditorScope.maybeOf(context);
+    final controller = widget.controller ?? scope!.controller;
+    final config =
+        widget.config ?? scope?.config ?? const AdwTextEditorConfig();
+    final activeTab = controller.activeTab;
     if (activeTab == null) return const SizedBox.shrink();
 
     return ListenableBuilder(
@@ -95,7 +105,7 @@ class _AdwTextEditorFindBarState extends State<AdwTextEditorFindBar>
       builder: (context, _) {
         _syncFromTab(activeTab);
         final theme = AdwTheme.of(context);
-        final icons = scope.config.icons;
+        final icons = config.icons;
         final matches = activeTab.searchMatches;
         final matchText = activeTab.searchQuery.isEmpty
             ? ''
@@ -104,7 +114,7 @@ class _AdwTextEditorFindBarState extends State<AdwTextEditorFindBar>
                 : '${activeTab.activeMatchIndex + 1} of ${matches.length}');
 
         final isBottom =
-            scope.config.findBarPosition == AdwFindBarPosition.bottom;
+            config.findBarPosition == AdwFindBarPosition.bottom;
         return ExcludeFocus(
           excluding: !activeTab.findBarVisible,
           child: ExcludeSemantics(
@@ -132,7 +142,7 @@ class _AdwTextEditorFindBarState extends State<AdwTextEditorFindBar>
                     ),
                     decoration: BoxDecoration(
                       color: theme.colors.headerBarBackground,
-                      border: scope.config.findBarPosition ==
+                      border: config.findBarPosition ==
                               AdwFindBarPosition.bottom
                           ? Border(
                               top: BorderSide(
@@ -193,38 +203,24 @@ class _AdwTextEditorFindBarState extends State<AdwTextEditorFindBar>
                               ],
                             ),
                             const SizedBox(width: 6.0),
-                            activeTab.caseSensitive
-                                ? AdwButton.suggested(
-                                    onPressed: () => activeTab
-                                        .setCaseSensitive(!activeTab.caseSensitive),
-                                    child: Text(
-                                      'Aa',
-                                      style: theme.typography.captionHeading.copyWith(
-                                        color: theme.colors.accentForeground,
-                                      ),
-                                    ),
-                                  )
-                                : AdwButton.flat(
-                                    onPressed: () => activeTab
-                                        .setCaseSensitive(!activeTab.caseSensitive),
-                                    child: Text(
-                                      'Aa',
-                                      style: theme.typography.captionHeading.copyWith(
-                                        color: theme.colors.windowForeground,
-                                      ),
-                                    ),
-                                  ),
-                            if (!scope.config.readOnly) ...[
+                            AdwButton.flat(
+                              isChecked: activeTab.caseSensitive,
+                              onPressed: () => activeTab
+                                  .setCaseSensitive(!activeTab.caseSensitive),
+                              child: Text(
+                                'Aa',
+                                style: theme.typography.captionHeading.copyWith(
+                                  color: theme.colors.windowForeground,
+                                ),
+                              ),
+                            ),
+                            if (!config.readOnly) ...[
                               const SizedBox(width: 4.0),
-                              activeTab.replaceVisible
-                                  ? AdwButton.suggested(
-                                      onPressed: activeTab.toggleReplaceVisible,
-                                      child: icons.resolveReplace(context),
-                                    )
-                                  : AdwButton.flat(
-                                      onPressed: activeTab.toggleReplaceVisible,
-                                      child: icons.resolveReplace(context),
-                                    ),
+                              AdwButton.flat(
+                                isChecked: activeTab.replaceVisible,
+                                onPressed: activeTab.toggleReplaceVisible,
+                                child: icons.resolveReplace(context),
+                              ),
                             ],
                             const SizedBox(width: 4.0),
                             AdwButton.flat(
@@ -234,7 +230,7 @@ class _AdwTextEditorFindBarState extends State<AdwTextEditorFindBar>
                           ],
                         ),
                         if (activeTab.replaceVisible &&
-                            !scope.config.readOnly) ...[
+                            !config.readOnly) ...[
                           const SizedBox(height: 6.0),
                           Row(
                             children: [

@@ -14,25 +14,24 @@ class SplitViewsPage extends StatelessWidget {
       title: const Text('Split Views'),
       description: const Text('Widgets that display sidebar and content'),
       child: Center(
-        child: Builder(
-          builder: (innerContext) => IntrinsicWidth(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                AdwButton.pill(
-                  onPressed: () =>
-                      _openNavigationSplitViewDemoDialog(innerContext),
-                  child: const Text('Navigation Split View'),
+        child: IntrinsicWidth(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AdwButton.pill(
+                onPressed: () => _openNavigationSplitViewDemoDialog(context),
+                child: const Text('Navigation Split View'),
+              ),
+              const SizedBox(height: 18),
+              AdwButton.pill(
+                onPressed: () => showAdwDialog<void>(
+                  context: context,
+                  builder: (_) => const _OverlaySplitViewDemoDialog(),
                 ),
-                const SizedBox(height: 18),
-                AdwButton.pill(
-                  onPressed: () =>
-                      _openOverlaySplitViewDemoDialog(innerContext),
-                  child: const Text('Overlay Split View'),
-                ),
-              ],
-            ),
+                child: const Text('Overlay Split View'),
+              ),
+            ],
           ),
         ),
       ),
@@ -82,90 +81,90 @@ class SplitViewsPage extends StatelessWidget {
           ),
           content: const AdwToolbarView(
             topBar: AdwHeaderBar(isFlat: true, showTitle: false),
-            content: AdwStatusPage(
-              title: Text('Content'),
-            ),
+            content: AdwStatusPage(title: Text('Content')),
           ),
         ),
       ),
     );
   }
+}
 
-  void _openOverlaySplitViewDemoDialog(BuildContext context) {
-    bool showSidebar = MediaQuery.sizeOf(context).width >= 450;
-    AdwSplitViewPosition sidebarPosition = AdwSplitViewPosition.start;
+class _OverlaySplitViewDemoDialog extends StatefulWidget {
+  const _OverlaySplitViewDemoDialog();
 
-    showAdwDialog<void>(
-      context: context,
-      builder: (_) => StatefulBuilder(
-        builder: (dialogContext, setDialogState) {
-          final toggleButton = AdwButton.flat(
-            width: 34,
-            height: 34,
-            padding: EdgeInsets.zero,
-            isChecked: showSidebar,
-            onPressed: () =>
-                setDialogState(() => showSidebar = !showSidebar),
-            child: AdwSidebarIcon(
-              size: 16,
-              isEnd: sidebarPosition == AdwSplitViewPosition.end,
-            ),
-          );
+  @override
+  State<_OverlaySplitViewDemoDialog> createState() =>
+      _OverlaySplitViewDemoDialogState();
+}
 
-          return AdwDialog(
-            contentWidth: 640,
-            contentHeight: 480,
-            title: 'Overlay Split View',
-            child: AdwToolbarView(
-              topBarStyle: AdwToolbarStyle.raised,
-              topBar: AdwHeaderBar(
-                title: const Text('Overlay Split View'),
-                start: sidebarPosition == AdwSplitViewPosition.start
-                    ? toggleButton
-                    : null,
-                end: sidebarPosition == AdwSplitViewPosition.end
-                    ? toggleButton
-                    : null,
-              ),
-              content: AdwOverlaySplitView(
-                sidebarWidth: 220,
-                collapseBreakpoint: 451,
-                showSidebar: showSidebar,
-                sidebarPosition: sidebarPosition,
-                onShowSidebarChanged: (visible) =>
-                    setDialogState(() => showSidebar = visible),
-                sidebar: AdwStatusPage(
-                  title: const Text('Sidebar'),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AdwButton.pill(
-                        isChecked:
-                            sidebarPosition == AdwSplitViewPosition.start,
-                        onPressed: () => setDialogState(
-                          () => sidebarPosition = AdwSplitViewPosition.start,
-                        ),
-                        child: const Text('Start'),
-                      ),
-                      const SizedBox(height: 18),
-                      AdwButton.pill(
-                        isChecked:
-                            sidebarPosition == AdwSplitViewPosition.end,
-                        onPressed: () => setDialogState(
-                          () => sidebarPosition = AdwSplitViewPosition.end,
-                        ),
-                        child: const Text('End'),
-                      ),
-                    ],
+class _OverlaySplitViewDemoDialogState
+    extends State<_OverlaySplitViewDemoDialog> {
+  bool _showSidebar = true;
+  AdwSplitViewPosition _sidebarPosition = AdwSplitViewPosition.start;
+
+  @override
+  Widget build(BuildContext context) {
+    final toggleButton = AdwButton.flat(
+      width: 34,
+      height: 34,
+      padding: EdgeInsets.zero,
+      isChecked: _showSidebar,
+      onPressed: () => setState(() => _showSidebar = !_showSidebar),
+      child: Icon(
+        _sidebarPosition == AdwSplitViewPosition.end
+            ? AdwIcons.sidebar_show_right_symbolic
+            : AdwIcons.sidebar_show_symbolic,
+        size: 16,
+      ),
+    );
+
+    return AdwDialog(
+      contentWidth: 640,
+      contentHeight: 480,
+      title: 'Overlay Split View',
+      child: AdwToolbarView(
+        topBarStyle: AdwToolbarStyle.raised,
+        topBar: AdwHeaderBar(
+          title: const Text('Overlay Split View'),
+          start: _sidebarPosition == AdwSplitViewPosition.start
+              ? toggleButton
+              : null,
+          end: _sidebarPosition == AdwSplitViewPosition.end
+              ? toggleButton
+              : null,
+        ),
+        content: AdwOverlaySplitView(
+          sidebarWidth: 220,
+          collapseBreakpoint: 451,
+          showSidebar: _showSidebar,
+          sidebarPosition: _sidebarPosition,
+          onShowSidebarChanged: (visible) =>
+              setState(() => _showSidebar = visible),
+          sidebar: AdwStatusPage(
+            title: const Text('Sidebar'),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AdwButton.pill(
+                  isChecked: _sidebarPosition == AdwSplitViewPosition.start,
+                  onPressed: () => setState(
+                    () => _sidebarPosition = AdwSplitViewPosition.start,
                   ),
+                  child: const Text('Start'),
                 ),
-                content: const AdwStatusPage(
-                  title: Text('Content'),
+                const SizedBox(height: 18),
+                AdwButton.pill(
+                  isChecked: _sidebarPosition == AdwSplitViewPosition.end,
+                  onPressed: () => setState(
+                    () => _sidebarPosition = AdwSplitViewPosition.end,
+                  ),
+                  child: const Text('End'),
                 ),
-              ),
+              ],
             ),
-          );
-        },
+          ),
+          content: const AdwStatusPage(title: Text('Content')),
+        ),
       ),
     );
   }

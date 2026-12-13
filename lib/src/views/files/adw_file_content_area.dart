@@ -17,6 +17,8 @@ import 'adw_file_view_scope.dart';
 /// error/empty states, and floating selection status bar.
 class AdwFileContentArea extends StatelessWidget {
   final AdwFileTabState tab;
+  final AdwFileViewController? controller;
+  final AdwFileViewConfig? config;
   final Widget Function(
     BuildContext context,
     AdwFileTabState tab,
@@ -26,6 +28,8 @@ class AdwFileContentArea extends StatelessWidget {
   const AdwFileContentArea({
     super.key,
     required this.tab,
+    this.controller,
+    this.config,
     this.statusBarBuilder,
   });
 
@@ -100,9 +104,9 @@ class AdwFileContentArea extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scope = AdwFileViewScope.of(context);
-    final controller = scope.controller;
-    final config = scope.config;
+    final scope = AdwFileViewScope.maybeOf(context);
+    final controller = this.controller ?? scope!.controller;
+    final config = this.config ?? scope?.config ?? const AdwFileViewConfig();
     final entries = controller.sortedEntries(tab);
     final isMobilePlatform = !kIsWeb &&
         (defaultTargetPlatform == TargetPlatform.android ||

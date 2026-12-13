@@ -1,6 +1,7 @@
-import 'package:adwaitter_icons/adwaitter_icons.dart';
 import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
+
+import 'accent_color_picker.dart';
 
 class AppearancePage extends StatelessWidget {
   final AdwThemeMode currentThemeMode;
@@ -19,65 +20,37 @@ class AppearancePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = AdwTheme.of(context);
-
     return AdwPreferencesPage(
-      maxWidth: 560,
+      title: const Text('Appearance & Accent'),
+      description: const Text(
+        'Configure color schemes and system accent color.',
+      ),
       children: [
         AdwPreferencesGroup(
-          title: const Text('APPEARANCE & ACCENT COLOR'),
-          description: const Text(
-            'Supports the 9 official GNOME 47 accent colors with seamless dark mode switching.',
-          ),
+          title: const Text('Color Scheme'),
+          description: const Text('Choose light, dark, or follow system'),
           children: [
             AdwComboRow<AdwThemeMode>(
-              prefix: const Icon(AdwIcons.night_light_symbolic, size: 20),
-              title: const Text('Color Scheme'),
-              items: AdwThemeMode.values,
+              title: const Text('Theme Mode'),
               selectedItem: currentThemeMode,
-              itemTitleBuilder: (mode) => mode == AdwThemeMode.system
-                  ? 'Default'
-                  : mode == AdwThemeMode.light
-                      ? 'Light'
-                      : 'Dark',
+              items: AdwThemeMode.values,
+              itemTitleBuilder: (mode) => switch (mode) {
+                AdwThemeMode.system => 'System Default',
+                AdwThemeMode.light => 'Light',
+                AdwThemeMode.dark => 'Dark',
+              },
               onSelected: onThemeModeChanged,
             ),
             Padding(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+              padding: const EdgeInsets.all(16.0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    'Accent Color',
-                    style: theme.typography.body
-                        .copyWith(fontWeight: FontWeight.w500),
-                  ),
+                  Text('Accent Color', style: theme.typography.heading),
                   const SizedBox(height: 12),
-                  Wrap(
-                    spacing: 12,
-                    runSpacing: 12,
-                    children: AdwAccentColor.values.map((accent) {
-                      final effectiveAccent =
-                          currentAccent ?? AdwStyleManager.instance.accentColor;
-                      final isSelected = effectiveAccent == accent;
-                      return GestureDetector(
-                        onTap: () => onAccentChanged(accent),
-                        child: Container(
-                          width: 32,
-                          height: 32,
-                          decoration: BoxDecoration(
-                            color: accent.color,
-                            shape: BoxShape.circle,
-                            border: isSelected
-                                ? Border.all(
-                                    color: theme.colors.foreground,
-                                    width: 3,
-                                  )
-                                : null,
-                          ),
-                        ),
-                      );
-                    }).toList(),
+                  AccentColorPicker(
+                    selectedAccent: currentAccent,
+                    onChanged: onAccentChanged,
                   ),
                 ],
               ),
@@ -88,4 +61,3 @@ class AppearancePage extends StatelessWidget {
     );
   }
 }
-

@@ -8,7 +8,7 @@ import 'adw_media_player_scope.dart';
 import 'adw_media_track.dart';
 
 /// Atomic playback queue panel listing all tracks in [AdwMediaPlayerController].
-class AdwMediaQueuePanel extends StatelessWidget {
+class AdwMediaQueuePanel extends StatefulWidget {
   final AdwMediaPlayerController? controller;
   final AdwMediaPlayerConfig? config;
   final String? title;
@@ -23,13 +23,26 @@ class AdwMediaQueuePanel extends StatelessWidget {
   });
 
   @override
+  State<AdwMediaQueuePanel> createState() => _AdwMediaQueuePanelState();
+}
+
+class _AdwMediaQueuePanelState extends State<AdwMediaQueuePanel> {
+  final ScrollController _scrollController = ScrollController();
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final scope = AdwMediaPlayerScope.maybeOf(context);
-    final effectiveController = controller ?? scope!.controller;
+    final effectiveController = widget.controller ?? scope!.controller;
     final effectiveConfig =
-        config ?? scope?.config ?? const AdwMediaPlayerConfig();
+        widget.config ?? scope?.config ?? const AdwMediaPlayerConfig();
     final theme = AdwTheme.of(context);
-    final effectiveTitle = title ?? effectiveConfig.labels.queueTitle;
+    final effectiveTitle = widget.title ?? effectiveConfig.labels.queueTitle;
 
     return ListenableBuilder(
       listenable: effectiveController,
@@ -49,10 +62,14 @@ class AdwMediaQueuePanel extends StatelessWidget {
           );
         }
 
-        final listContent = SingleChildScrollView(
-          padding: const EdgeInsets.all(12),
-          child: AdwPreferencesGroup(
-            title: showCloseButton ? null : Text(effectiveTitle),
+        final listContent = AdwScrollbar(
+          axisDirection: AxisDirection.down,
+          controller: _scrollController,
+          child: SingleChildScrollView(
+            controller: _scrollController,
+            padding: const EdgeInsets.all(12),
+            child: AdwPreferencesGroup(
+              title: widget.showCloseButton ? null : Text(effectiveTitle),
             children: [
               for (var i = 0; i < tracks.length; i++)
                 AdwActionRow(
@@ -84,36 +101,29 @@ class AdwMediaQueuePanel extends StatelessWidget {
                   ),
                   onPressed: () => effectiveController.selectTrack(i),
                 ),
-            ],
+              ],
+            ),
           ),
         );
 
-        if (!showCloseButton) {
+        if (!widget.showCloseButton) {
           return listContent;
         }
 
-        return Column(
-          children: [
-            SizedBox(
-              height: 46,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(effectiveTitle, style: theme.typography.title4),
-                    ),
-                    AdwButton.flat(
-                      padding: const EdgeInsets.all(6),
-                      onPressed: () => effectiveController.setShowQueue(false),
-                      child: effectiveConfig.icons.resolveClose(context),
-                    ),
-                  ],
-                ),
-              ),
+        return AdwToolbarView(
+          topSafeArea: false,
+          bottomSafeArea: false,
+          topBar: AdwHeaderBar(
+            isFlat: true,
+            showWindowControls: false,
+            title: Text(effectiveTitle),
+            end: AdwButton.flat(
+              padding: const EdgeInsets.all(6),
+              onPressed: () => effectiveController.setShowQueue(false),
+              child: effectiveConfig.icons.resolveClose(context),
             ),
-            Expanded(child: listContent),
-          ],
+          ),
+          content: listContent,
         );
       },
     );

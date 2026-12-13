@@ -4,6 +4,8 @@ import 'package:adwaitter_icons/adwaitter_icons.dart';
 import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
+import 'accent_color_picker.dart';
+
 /// Displays the Theme modal dialog for switching between Light, Dark, and
 /// System themes, choosing an Accent Color, and toggling accessibility options.
 Future<void> showDemoColorsDialog({
@@ -135,11 +137,11 @@ class _DemoColorsDialogState extends State<_DemoColorsDialog> {
                               color: accentColor,
                               shape: BoxShape.circle,
                             ),
-                            child: const Center(
+                            child: Center(
                               child: Icon(
                                 AdwIcons.object_select_symbolic,
                                 size: 14,
-                                color: Color(0xFFFFFFFF),
+                                color: theme.colors.accentForeground,
                               ),
                             ),
                           )
@@ -160,21 +162,14 @@ class _DemoColorsDialogState extends State<_DemoColorsDialog> {
                     horizontal: 16,
                     vertical: 16,
                   ),
-                  child: Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 12,
-                    runSpacing: 12,
-                    children: [
-                      for (final accent in AdwAccentColor.values)
-                        _AccentSwatch(
-                          accent: accent,
-                          selected: kIsWeb
-                              ? (_accent ?? AdwAccentColor.blue) == accent
-                              : _accent == accent,
-                          onTap: () => _selectAccent(accent),
-                        ),
-                    ],
-                  ),
+                    child: AccentColorPicker(
+                      selectedAccent: kIsWeb
+                          ? (_accent ?? AdwAccentColor.blue)
+                          : _accent,
+                      swatchSize: 32,
+                      spacing: 12,
+                      onChanged: _selectAccent,
+                    ),
                 ),
               ],
             ),
@@ -354,8 +349,8 @@ class _ThemeCirclePainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
-    const lightColor = Color(0xFFFFFFFF);
-    const darkColor = Color(0xFF222226);
+    const lightColor = AdwColors.light1;
+    const darkColor = AdwColors.dark4;
 
     switch (mode) {
       case AdwThemeMode.light:

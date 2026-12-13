@@ -3,8 +3,9 @@ import 'package:adwaitter_icons/adwaitter_icons.dart';
 import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
-import '../../app/adwaitter_logo.dart';
-import '../../demo_icons.dart';
+import '../../../app/adwaitter_logo.dart';
+import 'style_classes_dialogs.dart';
+import '../../../demo_icons.dart';
 
 class StyleClassesPage extends StatelessWidget {
   const StyleClassesPage({super.key});
@@ -99,23 +100,17 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
   Color _standaloneErrorColor(AdwThemeData theme) =>
       theme.colors.standaloneErrorColor;
 
-  Color _standaloneAccentColor(AdwThemeData theme) {
-    final c = theme.colors.accentColor;
-    if (!theme.colors.isDark) return c;
-    return Color.lerp(c, const Color(0xFFFFFFFF), 0.35)!;
-  }
-
   void _openStatusPagesDialog(BuildContext context) {
     showAdwDialog<void>(
       context: context,
-      builder: (_) => const _StatusPageDemoDialog(),
+      builder: (_) => const StatusPageDemoDialog(),
     );
   }
 
   void _openSidebarDialog(BuildContext context) {
     showAdwDialog<void>(
       context: context,
-      builder: (_) => const _SidebarDemoDialog(),
+      builder: (_) => const SidebarDemoDialog(),
     );
   }
 
@@ -563,53 +558,15 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
 
     final osdGroup = AdwTooltip(
       message: 'osd',
-      child: Container(
-        height: 34.0,
-        decoration: BoxDecoration(
-          color: const Color(0xCC000000),
-          borderRadius: BorderRadius.circular(9.0),
-        ),
-        padding: const EdgeInsets.all(3.0),
-        child: Row(
-          children: [
-            for (var i = 0; i < 2; i++)
-              Expanded(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => setState(() => _osdToggle = i),
-                  child: AnimatedContainer(
-                    duration: AdwCurves.shortDuration,
-                    curve: AdwCurves.standard,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: _osdToggle == i
-                          ? const Color(0xFFFFFFFF)
-                          : const Color(0x00000000),
-                      borderRadius: BorderRadius.circular(6.0),
-                      boxShadow: _osdToggle == i
-                          ? const [
-                              BoxShadow(
-                                color: Color(0x12000006),
-                                blurRadius: 3.0,
-                                spreadRadius: 1.0,
-                                offset: Offset(0, 1),
-                              ),
-                            ]
-                          : null,
-                    ),
-                    child: Text(
-                      'OSD',
-                      style: theme.typography.heading.copyWith(
-                        color: _osdToggle == i
-                            ? const Color(0xCC000000)
-                            : const Color(0xE6FFFFFF),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        ),
+      child: AdwToggleGroup<int>(
+        style: AdwToggleGroupStyle.osd,
+        homogeneous: true,
+        selectedValue: _osdToggle,
+        items: const [
+          AdwToggleItem(value: 0, label: Text('OSD')),
+          AdwToggleItem(value: 1, label: Text('OSD')),
+        ],
+        onChanged: (value) => setState(() => _osdToggle = value),
       ),
     );
 
@@ -845,7 +802,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
           message: 'accent',
           child: Text(
             'Accent',
-            style: typo.body.copyWith(color: _standaloneAccentColor(theme)),
+            style: typo.body.copyWith(color: theme.colors.standaloneAccentColor),
           ),
         ),
         const SizedBox(height: 12.0),
@@ -1373,7 +1330,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                       'OSD',
                       textAlign: TextAlign.center,
                       style: theme.typography.body.copyWith(
-                        color: const Color(0xE6FFFFFF),
+                        color: theme.colors.osdForeground,
                       ),
                     ),
                   ),
@@ -1425,141 +1382,6 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
           onChanged: (v) => setState(() => _osdProgress = v),
         ),
       ],
-    );
-  }
-}
-
-class _StatusPageDemoDialog extends StatefulWidget {
-  const _StatusPageDemoDialog();
-
-  @override
-  State<_StatusPageDemoDialog> createState() => _StatusPageDemoDialogState();
-}
-
-class _StatusPageDemoDialogState extends State<_StatusPageDemoDialog> {
-  bool _showSidebar = true;
-
-  @override
-  Widget build(BuildContext context) {
-    return AdwDialog(
-      title: 'Status Pages',
-      contentWidth: 640.0,
-      contentHeight: 480.0,
-      child: AdwToolbarView(
-        topBarStyle: AdwToolbarStyle.raised,
-        topBar: AdwHeaderBar(
-          title: const Text('Status Pages'),
-          start: AdwButton.flat(
-            isChecked: _showSidebar,
-            padding: const EdgeInsets.all(6.0),
-            onPressed: () => setState(() => _showSidebar = !_showSidebar),
-            child: const AdwSidebarIcon(size: 16.0),
-          ),
-        ),
-        content: AdwOverlaySplitView(
-          showSidebar: _showSidebar,
-          collapseBreakpoint: 400.0,
-          onShowSidebarChanged: (v) => setState(() => _showSidebar = v),
-          sidebar: const AdwTooltip(
-            message: 'compact',
-            child: AdwStatusPage(
-              icon: AdwaitterSymbolicLogo(size: 96.0),
-              title: Text('Compact'),
-              description: Text(
-                'This status page has the "compact" style class',
-              ),
-              padding: EdgeInsets.symmetric(vertical: 24.0, horizontal: 12.0),
-            ),
-          ),
-          content: const AdwStatusPage(
-            icon: AdwaitterSymbolicLogo(size: 128.0),
-            title: Text('Regular'),
-            description: Text(
-              'This is a regular status page for comparison',
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SidebarDemoDialog extends StatefulWidget {
-  const _SidebarDemoDialog();
-
-  @override
-  State<_SidebarDemoDialog> createState() => _SidebarDemoDialogState();
-}
-
-class _SidebarDemoDialogState extends State<_SidebarDemoDialog> {
-  int _selectedIndex = 0;
-
-  @override
-  Widget build(BuildContext context) {
-    return AdwDialog(
-      title: 'Sidebar',
-      contentWidth: 720.0,
-      contentHeight: 480.0,
-      child: AdwNavigationSplitView(
-        sidebarWidth: 220.0,
-        breakpoint: 400.0,
-        sidebarTitle: 'Sidebar',
-        contentTitle: 'Sidebar',
-        sidebar: AdwToolbarView(
-          topBar: Builder(
-            builder: (ctx) {
-              final isCollapsed =
-                  AdwNavigationSplitViewScope.maybeOf(ctx)?.isCollapsed ??
-                      false;
-              return AdwHeaderBar(
-                isFlat: true,
-                showTitle: false,
-                showWindowControls: isCollapsed,
-              );
-            },
-          ),
-          content: AdwTooltip(
-            message: 'navigation-sidebar',
-            child: AdwSidebarFocusGroup(
-              child: ListView(
-                padding: const EdgeInsets.symmetric(vertical: 6.0),
-                children: [
-                  for (var i = 0; i < 5; i++)
-                    Builder(
-                      builder: (ctx) {
-                        final scope = AdwNavigationSplitViewScope.maybeOf(ctx);
-                        final isCollapsed = scope?.isCollapsed ?? false;
-                        final isSelected = !isCollapsed && _selectedIndex == i;
-                        return AdwSidebarItem(
-                          title: Text('Item ${i + 1}'),
-                          isSelected: isSelected,
-                          onTap: () {
-                            setState(() => _selectedIndex = i);
-                            if (isCollapsed) {
-                              scope?.showContentPage();
-                            }
-                          },
-                        );
-                      },
-                    ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        content: const AdwToolbarView(
-          topBar: AdwHeaderBar(
-            isFlat: true,
-            title: Text('Sidebar'),
-          ),
-          content: AdwStatusPage(
-            title: Text('Sidebar'),
-            description: Text(
-              '"navigation-sidebar" style using AdwSidebarItem inside a ListView',
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

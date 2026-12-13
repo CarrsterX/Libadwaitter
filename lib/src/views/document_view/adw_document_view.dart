@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import '../../adw_portal.dart';
 import 'adw_document_backend.dart';
 import 'adw_document_item.dart';
+import 'adw_document_page_canvas.dart';
 import 'adw_document_search_bar.dart';
 import 'adw_document_sidebar.dart';
 import 'adw_document_view_config.dart';
@@ -29,9 +30,18 @@ class AdwDocumentView extends StatefulWidget {
   final Widget? searchBar;
   final Widget Function(BuildContext context, AdwDocumentItem document)?
       documentBuilder;
+  final Widget Function(BuildContext context, AdwDocumentPage page, int index)?
+      pageBuilder;
   final Widget Function(BuildContext context)? emptyStateBuilder;
   final List<Widget> extraHeaderStartActions;
   final List<Widget> extraHeaderEndActions;
+  final ValueChanged<int>? onSelectPage;
+  final Widget Function(
+    BuildContext context,
+    AdwDocumentPage page,
+    int index,
+    bool selected,
+  )? pageThumbnailBuilder;
 
   const AdwDocumentView({
     super.key,
@@ -48,9 +58,12 @@ class AdwDocumentView extends StatefulWidget {
     this.sidebar,
     this.searchBar,
     this.documentBuilder,
+    this.pageBuilder,
     this.emptyStateBuilder,
     this.extraHeaderStartActions = const [],
     this.extraHeaderEndActions = const [],
+    this.onSelectPage,
+    this.pageThumbnailBuilder,
   });
 
   @override
@@ -60,9 +73,12 @@ class AdwDocumentView extends StatefulWidget {
 class _AdwDocumentViewState extends State<AdwDocumentView> {
   AdwDocumentViewController? _ownedController;
   final ScrollController _scrollController = ScrollController();
+  final GlobalKey _scrollViewportKey = GlobalKey();
   final Map<String, GlobalKey> _headingKeys = <String, GlobalKey>{};
   String? _lastDocId;
   BuildContext? _toastContext;
+  int _programmaticScrollEpoch = 0;
+  bool _isProgrammaticScroll = false;
 
   AdwDocumentViewController get _effectiveController =>
       widget.controller ?? _ownedController!;
@@ -86,6 +102,7 @@ class _AdwDocumentViewState extends State<AdwDocumentView> {
       widget.controller!.updateConfig(widget.config);
     }
     _effectiveController.onToast = _showToast;
+    _scrollController.addListener(_onDocumentScroll);
   }
 
   @override
@@ -116,6 +133,7 @@ class _AdwDocumentViewState extends State<AdwDocumentView> {
       _effectiveController.onToast = null;
     }
     _ownedController?.dispose();
+    _scrollController.removeListener(_onDocumentScroll);
     _scrollController.dispose();
     super.dispose();
   }
@@ -134,16 +152,61 @@ class _AdwDocumentViewState extends State<AdwDocumentView> {
     }
   }
 
+  void _onDocumentScroll() {
+    if (_isProgrammaticScroll || !_scrollController.hasClients || !mounted) {
+      return;
+    }
+    final headings = _effectiveController.headings;
+    if (headings.isEmpty) return;
+
+    if (_scrollController.offset <= 2.0) {
+      _effectiveController.syncFromScroll(headingId: headings.first.id);
+      return;
+    }
+    final maxExtent = _scrollController.position.maxScrollExtent;
+    if (maxExtent > 0 && _scrollController.offset >= maxExtent - 2.0) {
+      _effectiveController.syncFromScroll(headingId: headings.last.id);
+      return;
+    }
+
+    final viewportBox =
+        _scrollViewportKey.currentContext?.findRenderObject() as RenderBox?;
+    if (viewportBox == null || !viewportBox.hasSize) return;
+    final viewportTop = viewportBox.localToGlobal(Offset.zero).dy;
+
+    String? activeId;
+    for (final h in headings) {
+      final box =
+          _headingKeys[h.id]?.currentContext?.findRenderObject() as RenderBox?;
+      if (box == null || !box.hasSize) continue;
+      final dy = box.localToGlobal(Offset.zero).dy - viewportTop;
+      if (dy <= 64.0) {
+        activeId = h.id;
+      } else {
+        break;
+      }
+    }
+    _effectiveController.syncFromScroll(
+      headingId: activeId ?? headings.first.id,
+    );
+  }
+
   void _scrollToHeading(String id) {
     final key = _headingKeys[id];
     final ctx = key?.currentContext;
     if (ctx != null) {
+      final epoch = ++_programmaticScrollEpoch;
+      _isProgrammaticScroll = true;
       Scrollable.ensureVisible(
         ctx,
         duration: AdwCurves.resolve(context, AdwCurves.normalDuration),
         curve: AdwCurves.standard,
         alignment: 0.05,
-      );
+      ).whenComplete(() {
+        if (mounted && _programmaticScrollEpoch == epoch) {
+          _isProgrammaticScroll = false;
+        }
+      });
     }
   }
 
@@ -179,6 +242,8 @@ class _AdwDocumentViewState extends State<AdwDocumentView> {
                 title: widget.config.labels.openFileAction,
               ),
       const SingleActivator(LogicalKeyboardKey.f9): controller.toggleSidebar,
+      const SingleActivator(LogicalKeyboardKey.pageUp): controller.previousPage,
+      const SingleActivator(LogicalKeyboardKey.pageDown): controller.nextPage,
     };
   }
 
@@ -267,27 +332,38 @@ class _AdwDocumentViewState extends State<AdwDocumentView> {
               );
             } else if (widget.documentBuilder != null) {
               documentStage = widget.documentBuilder!(context, doc);
+            } else if (widget.pageBuilder != null || doc.hasVisualPages) {
+              documentStage = AdwDocumentPageCanvas(
+                pageBuilder: widget.pageBuilder,
+              );
             } else {
-              documentStage = SingleChildScrollView(
+              documentStage = AdwScrollbar(
+                axisDirection: AxisDirection.down,
                 controller: _scrollController,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 24,
-                  vertical: 28,
-                ),
-                child: Center(
-                  child: AdwClamp(
-                    maximumSize: config.maxContentWidth,
-                    child: AdwMarkdownView(
-                      data: doc.content,
-                      textScale: controller.textScale,
-                      selectable: config.selectable,
-                      searchQuery: controller.searchQuery,
-                      showCodeCopyButton: config.showCodeCopyButton,
-                      copyIcon: config.icons.copyIcon,
-                      copiedIcon: config.icons.copiedIcon,
-                      headingKeys: _headingKeys,
-                      onTapLink: _handleLinkTap,
-                      onCopyCode: widget.onCopyCode,
+                child: SingleChildScrollView(
+                  key: _scrollViewportKey,
+                  controller: _scrollController,
+                  padding: EdgeInsets.fromLTRB(
+                    24,
+                    28,
+                    24,
+                    28 + adwBottomSystemInset(context),
+                  ),
+                  child: Center(
+                    child: AdwClamp(
+                      maximumSize: config.maxContentWidth,
+                      child: AdwMarkdownView(
+                        data: doc.content,
+                        textScale: controller.textScale,
+                        selectable: config.selectable,
+                        searchQuery: controller.searchQuery,
+                        showCodeCopyButton: config.showCodeCopyButton,
+                        copyIcon: config.icons.copyIcon,
+                        copiedIcon: config.icons.copiedIcon,
+                        headingKeys: _headingKeys,
+                        onTapLink: _handleLinkTap,
+                        onCopyCode: widget.onCopyCode,
+                      ),
                     ),
                   ),
                 ),
@@ -388,11 +464,24 @@ class _AdwDocumentViewState extends State<AdwDocumentView> {
                 widget.sidebar ??
                 AdwDocumentSidebar(
                   showCloseButton: isCollapsed,
+                  pageThumbnailBuilder: widget.pageThumbnailBuilder,
                   onSelectHeading: (id) {
                     if (isCollapsed) {
                       controller.setShowSidebar(false);
                     }
                     _scrollToHeading(id);
+                  },
+                  onSelectPage: (index) {
+                    if (isCollapsed) {
+                      controller.setShowSidebar(false);
+                    }
+                    if (index >= 0 && index < controller.pages.length) {
+                      final headingId = controller.pages[index].headingId;
+                      if (headingId != null) {
+                        _scrollToHeading(headingId);
+                      }
+                    }
+                    widget.onSelectPage?.call(index);
                   },
                 );
 
@@ -408,6 +497,7 @@ class _AdwDocumentViewState extends State<AdwDocumentView> {
               topBarStyle: config.elevatedHeaderBar
                   ? AdwToolbarStyle.raised
                   : AdwToolbarStyle.flat,
+              bottomSafeArea: false,
               topBar: topBar,
               content: AdwOverlaySplitView(
                 sidebarPosition: AdwSplitViewPosition.start,

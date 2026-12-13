@@ -5,10 +5,16 @@ import 'package:flutter/widgets.dart';
 
 import '../../adw_drag_drop.dart';
 import 'adw_file_menus.dart';
+import 'adw_file_view_config.dart';
+import 'adw_file_view_controller.dart';
 import 'adw_file_view_scope.dart';
 
 /// Atomic header bar + inline tab bar + virtual banner for [AdwFileView].
 class AdwFileHeaderBar extends StatefulWidget {
+  final AdwFileViewController? controller;
+  final AdwFileViewConfig? config;
+  final AdwSubWindowHandle? windowHandle;
+  final VoidCallback? onClose;
   final bool isMobileLayout;
   final bool sidebarCollapsed;
   final bool sidebarSideBySide;
@@ -19,6 +25,10 @@ class AdwFileHeaderBar extends StatefulWidget {
 
   const AdwFileHeaderBar({
     super.key,
+    this.controller,
+    this.config,
+    this.windowHandle,
+    this.onClose,
     this.isMobileLayout = false,
     this.sidebarCollapsed = false,
     this.sidebarSideBySide = false,
@@ -36,19 +46,26 @@ class _AdwFileHeaderBarState extends State<AdwFileHeaderBar> {
   final GlobalKey _pathMenuButtonKey = GlobalKey();
   final GlobalKey _menuButtonKey = GlobalKey();
 
-  void _showPrimaryMenu(BuildContext context, AdwFileViewScope scope) {
+  void _showPrimaryMenu(
+    BuildContext context,
+    AdwFileViewController controller,
+    AdwFileViewConfig config,
+  ) {
     showAdwFilePrimaryMenu(
       context,
       anchorKey: _menuButtonKey,
-      controller: scope.controller,
-      config: scope.config,
+      controller: controller,
+      config: config,
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final scope = AdwFileViewScope.of(context);
-    final controller = scope.controller;
+    final scope = AdwFileViewScope.maybeOf(context);
+    final controller = widget.controller ?? scope!.controller;
+    final config = widget.config ?? scope?.config ?? const AdwFileViewConfig();
+    final windowHandle = widget.windowHandle ?? scope?.windowHandle;
+    final onClose = widget.onClose ?? scope?.onClose;
     final splitScope = AdwNavigationSplitViewScope.maybeOf(context);
     final bool isCollapsed = splitScope?.isCollapsed ?? false;
     final bool isMobilePlatform = !kIsWeb &&
@@ -60,7 +77,10 @@ class _AdwFileHeaderBarState extends State<AdwFileHeaderBar> {
         listenable: activeTab,
         builder: (context, _) => _buildHeader(
           context,
-          scope: scope,
+          controller: controller,
+          config: config,
+          windowHandle: windowHandle,
+          onClose: onClose,
           splitScope: splitScope,
           isCollapsed: isCollapsed,
           isMobilePlatform: isMobilePlatform,
@@ -69,7 +89,10 @@ class _AdwFileHeaderBarState extends State<AdwFileHeaderBar> {
     }
     return _buildHeader(
       context,
-      scope: scope,
+      controller: controller,
+      config: config,
+      windowHandle: windowHandle,
+      onClose: onClose,
       splitScope: splitScope,
       isCollapsed: isCollapsed,
       isMobilePlatform: isMobilePlatform,
@@ -78,13 +101,14 @@ class _AdwFileHeaderBarState extends State<AdwFileHeaderBar> {
 
   Widget _buildHeader(
     BuildContext context, {
-    required AdwFileViewScope scope,
+    required AdwFileViewController controller,
+    required AdwFileViewConfig config,
+    required AdwSubWindowHandle? windowHandle,
+    required VoidCallback? onClose,
     required AdwNavigationSplitViewScope? splitScope,
     required bool isCollapsed,
     required bool isMobilePlatform,
   }) {
-    final controller = scope.controller;
-    final config = scope.config;
     final activeTab = controller.activeTab;
     final currentPath = activeTab?.currentPath ?? controller.backend.homePath;
 
@@ -222,11 +246,11 @@ class _AdwFileHeaderBarState extends State<AdwFileHeaderBar> {
     );
 
     final bool hasSubWindow =
-        scope.windowHandle != null || scope.onClose != null;
+        windowHandle != null || onClose != null;
     final bool isNativeSubWindow =
-        scope.windowHandle?.windowController != null;
+        windowHandle?.windowController != null;
     final VoidCallback? closeAction =
-        scope.onClose ?? scope.windowHandle?.close;
+        onClose ?? windowHandle?.close;
     final bool showWindowControls =
         config.showWindowControls ?? (hasSubWindow ? isNativeSubWindow : true);
     final bool showStartWindowControls = widget.sidebarSideBySide
@@ -262,14 +286,11 @@ class _AdwFileHeaderBarState extends State<AdwFileHeaderBar> {
         ),
     ];
 
-    return SafeArea(
-      top: hasSubWindow && !showWindowControls,
-      bottom: false,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          AdwHeaderBar(
-            isFlat: config.isHeaderFlat,
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        AdwHeaderBar(
+          isFlat: true,
             showWindowControls: showWindowControls,
             showStartWindowControls: showStartWindowControls,
             showEndWindowControls: showEndWindowControls,
@@ -351,7 +372,8 @@ class _AdwFileHeaderBarState extends State<AdwFileHeaderBar> {
                           width: 34,
                           height: 34,
                           padding: EdgeInsets.zero,
-                          onPressed: () => _showPrimaryMenu(context, scope),
+                          onPressed: () =>
+                              _showPrimaryMenu(context, controller, config),
                           child: config.icons.resolveMenu(context),
                         ),
                       ],
@@ -373,8 +395,7 @@ class _AdwFileHeaderBarState extends State<AdwFileHeaderBar> {
               ),
               revealed: true,
             ),
-        ],
-      ),
+      ],
     );
   }
 }

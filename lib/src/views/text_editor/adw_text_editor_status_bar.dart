@@ -1,18 +1,28 @@
 import 'package:adwaitter/adwaitter.dart';
 import 'package:flutter/widgets.dart';
 
+import 'adw_text_editor_config.dart';
+import 'adw_text_editor_controller.dart';
 import 'adw_text_editor_scope.dart';
 
 /// Atomic compact bottom status bar for [AdwTextEditorView].
 class AdwTextEditorStatusBar extends StatelessWidget {
-  const AdwTextEditorStatusBar({super.key});
+  final AdwTextEditorController? controller;
+  final AdwTextEditorConfig? config;
+
+  const AdwTextEditorStatusBar({
+    super.key,
+    this.controller,
+    this.config,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final scope = AdwTextEditorScope.of(context);
-    final controller = scope.controller;
-    final config = scope.config;
-    final activeTab = controller.activeTab;
+    final scope = AdwTextEditorScope.maybeOf(context);
+    final effectiveController = controller ?? scope!.controller;
+    final effectiveConfig =
+        config ?? scope?.config ?? const AdwTextEditorConfig();
+    final activeTab = effectiveController.activeTab;
     if (activeTab == null) return const SizedBox.shrink();
 
     return ListenableBuilder(
@@ -20,9 +30,9 @@ class AdwTextEditorStatusBar extends StatelessWidget {
       builder: (context, _) {
         final theme = AdwTheme.of(context);
         final pos = activeTab.cursorPosition;
-        final indentLabel = config.insertSpacesInsteadOfTabs
-            ? 'Spaces: ${config.tabWidth}'
-            : 'Tabs: ${config.tabWidth}';
+        final indentLabel = effectiveConfig.insertSpacesInsteadOfTabs
+            ? 'Spaces: ${effectiveConfig.tabWidth}'
+            : 'Tabs: ${effectiveConfig.tabWidth}';
 
         return Container(
           height: 28.0,

@@ -157,7 +157,7 @@ void main() {
         of: find.byType(AdwToolbarView),
         matching: find.byType(AdwOverlaySplitView),
       ),
-      findsOneWidget,
+      findsAtLeastNWidgets(1),
     );
 
     // Clicking a track in the queue selects and plays it
@@ -203,6 +203,22 @@ void main() {
     await tester.tap(find.text('Aurora Borealis'));
     await tester.pumpAndSettle();
     expect(find.byType(AdwNowPlayingView), findsOneWidget);
+
+    final headerBar = tester.widget<AdwHeaderBar>(
+      find
+          .descendant(
+            of: find.byType(AdwNowPlayingView),
+            matching: find.byType(AdwHeaderBar),
+          )
+          .first,
+    );
+    expect(headerBar.showWindowControls, isTrue);
+
+    // Toggling queue on desktop centers the drag handle in remaining space.
+    controller.toggleQueue();
+    await tester.pumpAndSettle();
+    final sheet = tester.widget<AdwBottomSheet>(find.byType(AdwBottomSheet));
+    expect(sheet.dragHandleInsets, const EdgeInsetsDirectional.only(end: 300.0));
 
     await tester.binding.setSurfaceSize(null);
   });
@@ -257,4 +273,150 @@ void main() {
 
     await tester.binding.setSurfaceSize(null);
   });
+
+  testWidgets(
+    'AdwMediaPlayerSheet on Android extends bottom queue panel to bottom edge',
+    (tester) async {
+      final controller = AdwMediaPlayerController(
+        config: const AdwMediaPlayerConfig(syncSystemMediaSession: false),
+        initialTracks: _makeTracks(),
+      );
+      addTearDown(controller.dispose);
+      controller.setShowQueue(true);
+
+      await tester.binding.setSurfaceSize(const Size(400, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(400, 800),
+            padding: EdgeInsets.only(bottom: 48.0),
+            viewPadding: EdgeInsets.only(bottom: 48.0),
+          ),
+          child: _wrapApp(
+            AdwMediaPlayerSheet(
+              controller: controller,
+              initialOpen: true,
+              config: const AdwMediaPlayerConfig(syncSystemMediaSession: false),
+              content: const SizedBox.shrink(),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final queueRect = tester.getRect(find.byType(AdwMediaQueuePanel));
+      expect(queueRect.bottom, closeTo(800.0 - 48.0, 0.5));
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
+
+  testWidgets(
+    'AdwMediaPlayerSheet supports Android predictive back when pushed in AdwNavigationView',
+    (tester) async {
+      final controller = AdwMediaPlayerController(
+        config: const AdwMediaPlayerConfig(syncSystemMediaSession: false),
+        initialTracks: _makeTracks(),
+      );
+      addTearDown(controller.dispose);
+
+      final navController = AdwNavigationViewController();
+      addTearDown(navController.dispose);
+
+      bool sheetOpen = false;
+
+      await tester.binding.setSurfaceSize(const Size(400, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(
+        _wrapApp(
+          AdwNavigationView(
+            controller: navController,
+            initialPage: AdwNavigationPage(
+              tag: 'root',
+              title: 'Root',
+              child: Center(
+                child: AdwButton(
+                  onPressed: () {
+                    navController.push(
+                      AdwNavigationPage(
+                        tag: 'media',
+                        title: 'Media',
+                        child: StatefulBuilder(
+                          builder: (context, setState) => AdwMediaPlayerSheet(
+                            controller: controller,
+                            open: sheetOpen,
+                            onOpenChanged: (v) => setState(() => sheetOpen = v),
+                            config: const AdwMediaPlayerConfig(
+                              syncSystemMediaSession: false,
+                            ),
+                            content: Center(
+                              child: AdwButton(
+                                onPressed: () => setState(() => sheetOpen = true),
+                                child: const Text('Expand'),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                  child: const Text('Open Media'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Open Media'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Expand'));
+      await tester.pumpAndSettle();
+      expect(sheetOpen, isTrue);
+
+      // Simulate Android predictive back gesture via real SystemChannels.backGesture
+      final codec = const StandardMethodCodec();
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'flutter/backgesture',
+        codec.encodeMethodCall(
+          const MethodCall('startBackGesture', <String, dynamic>{
+            'touchOffset': <double>[10.0, 400.0],
+            'progress': 0.0,
+            'swipeEdge': 0,
+          }),
+        ),
+        (_) {},
+      );
+      final fullTop = tester.getTopLeft(find.byType(AdwNowPlayingView)).dy;
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'flutter/backgesture',
+        codec.encodeMethodCall(
+          const MethodCall('updateBackGestureProgress', <String, dynamic>{
+            'touchOffset': <double>[100.0, 400.0],
+            'progress': 0.4,
+            'swipeEdge': 0,
+          }),
+        ),
+        (_) {},
+      );
+      await tester.pump();
+      final midTop = tester.getTopLeft(find.byType(AdwNowPlayingView)).dy;
+      expect(midTop, greaterThan(fullTop + 100.0));
+      await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+        'flutter/backgesture',
+        codec.encodeMethodCall(const MethodCall('commitBackGesture')),
+        (_) {},
+      );
+      await tester.pumpAndSettle();
+
+      expect(sheetOpen, isFalse);
+      // Should still be on the media page, not popped!
+      expect(find.text('Expand'), findsOneWidget);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
 }

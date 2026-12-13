@@ -5,7 +5,6 @@ import 'dart:ui' as ui;
 import 'package:adwaitter_icons/adwaitter_icons.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
@@ -98,37 +97,23 @@ class _AvatarPageState extends State<AvatarPage> {
     super.dispose();
   }
 
-  static const MethodChannel _portalChannel =
-      MethodChannel('libadwaitter/portal');
-
   Future<void> _pickAvatarFile() async {
-    String? path;
-    if (!kIsWeb && Platform.isAndroid) {
-      final raw = await _portalChannel.invokeMethod<List<dynamic>>(
-        'openFiles',
-        const {'title': 'Select an Avatar', 'multiple': false},
-      );
-      if (raw != null && raw.isNotEmpty && raw.first is String) {
-        path = raw.first as String;
-      }
-    } else {
-      final result = await AdwPortal.openFiles(
-        title: 'Select an Avatar',
-        multiple: false,
-      );
-      if (result.status == AdwPortalStatus.granted &&
-          result.value != null &&
-          result.value!.isNotEmpty) {
-        path = result.value!.first;
-      }
-    }
+    final result = await AdwPortal.openFiles(
+      title: 'Select an Avatar',
+      multiple: false,
+    );
+    final path = (result.isGranted &&
+            result.value != null &&
+            result.value!.isNotEmpty)
+        ? result.value!.first
+        : null;
     if (!mounted || path == null || path.isEmpty) return;
 
     if (kIsWeb) {
       setState(() {
         _customImageFile = null;
         _customImageWebUrl = path;
-        _customImageWebName = AdwPortal.webFileNameFor(path!) ?? 'avatar';
+        _customImageWebName = AdwPortal.displayFileName(path);
       });
       return;
     }
@@ -143,19 +128,20 @@ class _AvatarPageState extends State<AvatarPage> {
     }
     setState(() {
       _customImageWebUrl = null;
-      _customImageFile = File(path!);
+      _customImageFile = File(path);
     });
   }
 
   Future<void> _exportAvatarToFile() async {
+    final boundary =
+        _avatarKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
+    if (boundary == null) return;
+    final image = await boundary.toImage(pixelRatio: 2.0);
+    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+    if (byteData == null || !mounted) return;
+    final bytes = byteData.buffer.asUint8List();
+
     if (kIsWeb) {
-      final boundary = _avatarKey.currentContext?.findRenderObject()
-          as RenderRepaintBoundary?;
-      if (boundary == null) return;
-      final image = await boundary.toImage(pixelRatio: 2.0);
-      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-      if (byteData == null || !mounted) return;
-      final bytes = byteData.buffer.asUint8List();
       final res = await AdwPortal.saveFileBytes(
         fileName: 'avatar.png',
         bytes: bytes,
@@ -170,49 +156,29 @@ class _AvatarPageState extends State<AvatarPage> {
       return;
     }
 
-    String? targetPath;
-    if (!kIsWeb && Platform.isAndroid) {
-      targetPath = await _portalChannel.invokeMethod<String>(
-        'saveFile',
-        const {'title': 'Save Avatar', 'currentName': 'avatar.png'},
-      );
-    } else {
-      final result = await AdwPortal.saveFile(
-        title: 'Save Avatar',
-        currentName: 'avatar.png',
-      );
-      if (result.status == AdwPortalStatus.granted) {
-        targetPath = result.value;
-      }
-    }
+    final result = await AdwPortal.saveFile(
+      title: 'Save Avatar',
+      currentName: 'avatar.png',
+    );
+    final targetPath = result.isGranted ? result.value : null;
     if (!mounted || targetPath == null || targetPath.isEmpty) {
       return;
     }
 
-    final boundary =
-        _avatarKey.currentContext?.findRenderObject() as RenderRepaintBoundary?;
-    if (boundary == null) return;
-
-    final image = await boundary.toImage(pixelRatio: 2.0);
-    final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
-    if (byteData == null) return;
-
-    final bytes = byteData.buffer.asUint8List();
     if (targetPath.startsWith('content://')) {
-      final ok = await _portalChannel.invokeMethod<bool>(
-        'writeUriBytes',
-        {'uri': targetPath, 'bytes': bytes},
+      final writeRes = await AdwPortal.writeUriBytes(
+        uri: targetPath,
+        bytes: bytes,
       );
-      if (ok != true || !mounted) return;
+      if (!writeRes.isGranted || writeRes.value != true || !mounted) return;
     } else {
-      final file = File(targetPath);
-      await file.writeAsBytes(bytes);
+      await File(targetPath).writeAsBytes(bytes);
       if (!mounted) return;
     }
 
     final fileName = targetPath.startsWith('content://')
         ? 'avatar.png'
-        : targetPath.split('/').last;
+        : AdwPortal.displayFileName(targetPath);
     AdwToastOverlay.of(context).addToast(
       AdwToast(title: Text('Exported to $fileName')),
     );
@@ -221,8 +187,7 @@ class _AvatarPageState extends State<AvatarPage> {
   @override
   Widget build(BuildContext context) {
     final theme = AdwTheme.of(context);
-    final double bottomInset =
-        MediaQuery.maybePaddingOf(context)?.bottom ?? 0.0;
+    final double bottomInset = adwBottomSystemInset(context);
 
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(16, 32, 16, 32 + bottomInset),
@@ -298,13 +263,9 @@ class _AvatarPageState extends State<AvatarPage> {
                                       _customImageWebName != null
                                           ? _customImageWebName!
                                           : (_customImageFile != null
-                                              ? _customImageFile!.path
-                                                  .split('/')
-                                                  .last
-                                                  .replaceFirst(
-                                                    RegExp(r'^adw_portal_\d+_'),
-                                                    '',
-                                                  )
+                                              ? AdwPortal.displayFileName(
+                                                  _customImageFile!.path,
+                                                )
                                               : '(None)'),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,

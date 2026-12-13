@@ -257,6 +257,7 @@ class _AdwImageViewerState extends State<AdwImageViewer> {
 
             return AdwToolbarView(
               topBarStyle: AdwToolbarStyle.raised,
+              bottomSafeArea: false,
               topBar: config.showHeaderBar
                   ? (widget.headerBar ??
                         AdwImageViewerHeaderBar(

@@ -1,13 +1,26 @@
 import 'package:adwaitter/adwaitter.dart';
 import 'package:flutter/widgets.dart';
 
+import 'adw_console_config.dart';
+import 'adw_console_controller.dart';
 import 'adw_console_options_dialog.dart';
 import 'adw_console_scope.dart';
 import 'adw_console_zoom_controls.dart';
 
 /// Atomic primary menu button for [AdwConsoleView].
 class AdwConsoleMenuButton extends StatefulWidget {
-  const AdwConsoleMenuButton({super.key});
+  final AdwConsoleController? controller;
+  final AdwConsoleConfig? config;
+  final AdwSubWindowHandle? windowHandle;
+  final VoidCallback? onClose;
+
+  const AdwConsoleMenuButton({
+    super.key,
+    this.controller,
+    this.config,
+    this.windowHandle,
+    this.onClose,
+  });
 
   @override
   State<AdwConsoleMenuButton> createState() => _AdwConsoleMenuButtonState();
@@ -17,9 +30,11 @@ class _AdwConsoleMenuButtonState extends State<AdwConsoleMenuButton> {
   final GlobalKey _buttonKey = GlobalKey();
 
   void _showMenu() {
-    final scope = AdwConsoleScope.of(context);
-    final controller = scope.controller;
-    final config = scope.config;
+    final scope = AdwConsoleScope.maybeOf(context);
+    final controller = widget.controller ?? scope!.controller;
+    final config = widget.config ?? scope?.config ?? const AdwConsoleConfig();
+    final windowHandle = widget.windowHandle ?? scope?.windowHandle;
+    final onClose = widget.onClose ?? scope?.onClose;
     final box = _buttonKey.currentContext?.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return;
     final anchorRect = box.localToGlobal(Offset.zero) & box.size;
@@ -36,8 +51,8 @@ class _AdwConsoleMenuButtonState extends State<AdwConsoleMenuButton> {
       builder: (popoverContext, handle) => AdwConsoleScope(
         controller: controller,
         config: config,
-        windowHandle: scope.windowHandle,
-        onClose: scope.onClose,
+        windowHandle: windowHandle,
+        onClose: onClose,
         child: AdwPopoverSurface(
           arrowSide: AdwPopoverArrowSide.top,
           child: Padding(
@@ -103,7 +118,10 @@ class _AdwConsoleMenuButtonState extends State<AdwConsoleMenuButton> {
 
   @override
   Widget build(BuildContext context) {
-    final config = AdwConsoleScope.of(context).config;
+    final config =
+        widget.config ??
+        AdwConsoleScope.maybeOf(context)?.config ??
+        const AdwConsoleConfig();
     return AdwButton.flat(
       key: _buttonKey,
       width: 34,

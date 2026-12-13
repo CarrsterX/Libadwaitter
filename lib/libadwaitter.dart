@@ -14,8 +14,9 @@
 ///   (Linux StatusNotifierItem / AppIndicator, Windows Shell_NotifyIconW)
 ///   and background-mode window support.
 /// * **PTY, Storage & Universal Views** ([AdwPty], [AdwStorage], [AdwConsoleView],
-///   [AdwFileView], [AdwTextEditorView], [AdwImageViewer]): Ready-to-use,
-///   atomically composed GNOME views built over `adwaitter` primitives.
+///   [AdwFileView], [AdwTextEditorView], [AdwImageViewer],
+///   [AdwMediaPlayerSheet], [AdwDocumentView]): Ready-to-use, atomically
+///   composed GNOME views built over `adwaitter` primitives.
 ///
 /// ## Quick Start
 ///

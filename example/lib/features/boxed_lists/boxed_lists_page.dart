@@ -18,6 +18,10 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
   String _selectedEnumComboOption = 'unknown';
   int _selectedPrefixOption = 0;
 
+  void _showToast(BuildContext context, String message) {
+    AdwToastOverlay.of(context).addToast(AdwToast(title: Text(message)));
+  }
+
   @override
   Widget build(BuildContext context) {
     return AdwPreferencesPage(
@@ -229,26 +233,14 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
         AdwPreferencesGroup(
           title: const Text('Groups With Suffix'),
           headerSuffix: AdwButton.flat(
-            borderRadius: BorderRadius.circular(8.0),
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-            onPressed: () {
-              AdwToastOverlay.of(context).addToast(
-                const AdwToast(title: Text('Group suffix clicked')),
-              );
-            },
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Icon(AdwIcons.list_add_symbolic, size: 16),
-                SizedBox(width: 6),
-                Text('Suffix'),
-              ],
+            onPressed: () => _showToast(context, 'Group suffix clicked'),
+            child: const AdwButtonContent(
+              icon: Icon(AdwIcons.list_add_symbolic, size: 16),
+              label: 'Suffix',
             ),
           ),
           children: const [
             AdwActionRow(
-              minHeight: 53.0,
               title: Text('Groups Can Have a Header Suffix'),
             ),
           ],

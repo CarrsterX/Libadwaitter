@@ -395,31 +395,10 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
               onContextMenu: (_, page, pos) =>
                   _showContextMenu(context, page, pos),
               child: AdwToolbarView(
-                topBar: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: theme.colors.headerBarBackground,
-                    boxShadow: [
-                      BoxShadow(
-                        color: theme.colors.isDark
-                            ? const Color(0x4D000000)
-                            : const Color(0x1F000006),
-                        blurRadius: 0,
-                        spreadRadius: 0,
-                        offset: const Offset(0, 1),
-                      ),
-                    ],
-                    border: theme.colors.isHighContrast
-                        ? Border(
-                            bottom: BorderSide(
-                              color: theme.colors.borderColor,
-                              width: 1.0,
-                            ),
-                          )
-                        : null,
-                  ),
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
+                topBarStyle: AdwToolbarStyle.raised,
+                topBar: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                       AdwHeaderBar(
                         isFlat: true,
                         windowControls: const AdwWindowControls(
@@ -482,8 +461,7 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
                           onContextMenu: (_, page, pos) =>
                               _showContextMenu(context, page, pos),
                         ),
-                    ],
-                  ),
+                  ],
                 ),
                 bottomSafeArea: !isNarrow,
                 bottomBar: isNarrow

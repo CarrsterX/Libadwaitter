@@ -1,15 +1,25 @@
 import 'package:adwaitter/adwaitter.dart';
 import 'package:flutter/widgets.dart';
 
+import 'adw_image_viewer_config.dart';
+import 'adw_image_viewer_controller.dart';
 import 'adw_image_viewer_scope.dart';
 
 /// Atomic floating header bar for [AdwImageViewer].
 class AdwImageViewerHeaderBar extends StatefulWidget {
+  final AdwImageViewerController? controller;
+  final AdwImageViewerConfig? config;
+  final AdwSubWindowHandle? windowHandle;
+  final VoidCallback? onClose;
   final List<Widget> extraStartActions;
   final List<Widget> extraEndActions;
 
   const AdwImageViewerHeaderBar({
     super.key,
+    this.controller,
+    this.config,
+    this.windowHandle,
+    this.onClose,
     this.extraStartActions = const [],
     this.extraEndActions = const [],
   });
@@ -22,14 +32,15 @@ class AdwImageViewerHeaderBar extends StatefulWidget {
 class _AdwImageViewerHeaderBarState extends State<AdwImageViewerHeaderBar> {
   final GlobalKey _menuButtonKey = GlobalKey();
 
-  void _showPrimaryMenu(AdwImageViewerScope scope) {
+  void _showPrimaryMenu(
+    AdwImageViewerController controller,
+    AdwImageViewerConfig config,
+  ) {
     final anchorContext = _menuButtonKey.currentContext;
     if (anchorContext == null) return;
     final box = anchorContext.findRenderObject() as RenderBox?;
     if (box == null || !box.hasSize) return;
     final anchorRect = box.localToGlobal(Offset.zero) & box.size;
-    final controller = scope.controller;
-    final config = scope.config;
 
     showAdwPopover(
       context: anchorContext,
@@ -58,7 +69,7 @@ class _AdwImageViewerHeaderBarState extends State<AdwImageViewerHeaderBar> {
                       controller.openImagesFromPortal();
                     },
                   ),
-                  Container(height: 1, color: theme.colors.borderColor),
+                  const AdwPopoverDivider(),
                 ],
                 AdwPopoverMenuItem(
                   label: 'Rotate Left',
@@ -80,7 +91,7 @@ class _AdwImageViewerHeaderBarState extends State<AdwImageViewerHeaderBar> {
                           controller.rotateClockwise();
                         },
                 ),
-                Container(height: 1, color: theme.colors.borderColor),
+                const AdwPopoverDivider(),
                 AdwPopoverMenuItem(
                   label: 'Zoom In',
                   trailing: Text('+', style: shortcutStyle),
@@ -111,7 +122,7 @@ class _AdwImageViewerHeaderBarState extends State<AdwImageViewerHeaderBar> {
                           controller.resetZoom();
                         },
                 ),
-                Container(height: 1, color: theme.colors.borderColor),
+                const AdwPopoverDivider(),
                 AdwPopoverMenuItem(
                   label: 'Image Properties',
                   trailing: Text('I', style: shortcutStyle),
@@ -133,7 +144,7 @@ class _AdwImageViewerHeaderBarState extends State<AdwImageViewerHeaderBar> {
                   },
                 ),
                 if (config.extraMenuItems.isNotEmpty) ...[
-                  Container(height: 1, color: theme.colors.borderColor),
+                  const AdwPopoverDivider(),
                   ...config.extraMenuItems,
                 ],
               ],
@@ -146,9 +157,12 @@ class _AdwImageViewerHeaderBarState extends State<AdwImageViewerHeaderBar> {
 
   @override
   Widget build(BuildContext context) {
-    final scope = AdwImageViewerScope.of(context);
-    final controller = scope.controller;
-    final config = scope.config;
+    final scope = AdwImageViewerScope.maybeOf(context);
+    final controller = widget.controller ?? scope!.controller;
+    final config =
+        widget.config ?? scope?.config ?? const AdwImageViewerConfig();
+    final windowHandle = widget.windowHandle ?? scope?.windowHandle;
+    final onClose = widget.onClose ?? scope?.onClose;
     final icons = config.icons;
     final current = controller.currentImage;
     final isVisible =
@@ -157,10 +171,10 @@ class _AdwImageViewerHeaderBarState extends State<AdwImageViewerHeaderBar> {
         controller.showProperties;
 
     final hasNativeWindowControls =
-        scope.windowHandle?.isNativeWindow ?? false;
+        windowHandle?.isNativeWindow ?? false;
     final canClose =
-        scope.onClose != null ||
-        scope.windowHandle != null ||
+        onClose != null ||
+        windowHandle != null ||
         (Navigator.maybeOf(context)?.canPop() ?? false);
 
     return IgnorePointer(
@@ -178,10 +192,10 @@ class _AdwImageViewerHeaderBarState extends State<AdwImageViewerHeaderBar> {
               if (!hasNativeWindowControls && canClose)
                 AdwButton.flat(
                   onPressed: () {
-                    if (scope.onClose != null) {
-                      scope.onClose!();
-                    } else if (scope.windowHandle != null) {
-                      scope.windowHandle!.close();
+                    if (onClose != null) {
+                      onClose();
+                    } else if (windowHandle != null) {
+                      windowHandle.close();
                     } else {
                       Navigator.maybeOf(context)?.maybePop();
                     }
@@ -212,7 +226,7 @@ class _AdwImageViewerHeaderBarState extends State<AdwImageViewerHeaderBar> {
                 ),
               AdwButton.flat(
                 key: _menuButtonKey,
-                onPressed: () => _showPrimaryMenu(scope),
+                onPressed: () => _showPrimaryMenu(controller, config),
                 child: icons.resolveMenu(context),
               ),
             ],

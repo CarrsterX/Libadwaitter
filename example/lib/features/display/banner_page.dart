@@ -38,9 +38,22 @@ class _BannerPageState extends State<BannerPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Stack(
+    return Column(
       children: [
-        Positioned.fill(
+        AdwBanner(
+          revealed: _showBanner,
+          useSuggestedStyle: _suggestedStyle,
+          title: Text(_titleController.text),
+          buttonLabel: _showButton && _buttonController.text.isNotEmpty
+              ? _buttonController.text
+              : null,
+          onButtonPressed: () {
+            AdwToastOverlay.of(context).addToast(
+              const AdwToast(title: Text('Banner button activated')),
+            );
+          },
+        ),
+        Expanded(
           child: AdwStatusPage(
             icon: const DemoWidgetIcon(DemoIconType.banner, size: 128),
             title: const Text('Banner'),
@@ -81,24 +94,6 @@ class _BannerPageState extends State<BannerPage> {
                 ],
               ),
             ),
-          ),
-        ),
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          child: AdwBanner(
-            revealed: _showBanner,
-            useSuggestedStyle: _suggestedStyle,
-            title: Text(_titleController.text),
-            buttonLabel: _showButton && _buttonController.text.isNotEmpty
-                ? _buttonController.text
-                : null,
-            onButtonPressed: () {
-              AdwToastOverlay.of(context).addToast(
-                const AdwToast(title: Text('Banner button activated')),
-              );
-            },
           ),
         ),
       ],

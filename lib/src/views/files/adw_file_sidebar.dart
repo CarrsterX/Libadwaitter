@@ -6,10 +6,13 @@ import 'adw_file_entry.dart';
 import 'adw_file_menus.dart';
 import 'adw_file_storage_widgets.dart';
 import 'adw_file_view_config.dart';
+import 'adw_file_view_controller.dart';
 import 'adw_file_view_scope.dart';
 
 /// Atomic GNOME Files sidebar showing quick-access Places and Storage Devices.
 class AdwFileSidebar extends StatefulWidget {
+  final AdwFileViewController? controller;
+  final AdwFileViewConfig? config;
   final bool showWindowControls;
   final bool isOverlay;
   final List<Widget> extraSections;
@@ -18,6 +21,8 @@ class AdwFileSidebar extends StatefulWidget {
 
   const AdwFileSidebar({
     super.key,
+    this.controller,
+    this.config,
     this.showWindowControls = false,
     this.isOverlay = false,
     this.extraSections = const [],
@@ -54,22 +59,17 @@ class _AdwFileSidebarState extends State<AdwFileSidebar> {
 
   @override
   Widget build(BuildContext context) {
-    final scope = AdwFileViewScope.of(context);
-    final controller = scope.controller;
-    final config = scope.config;
+    final scope = AdwFileViewScope.maybeOf(context);
+    final controller = widget.controller ?? scope!.controller;
+    final config = widget.config ?? scope?.config ?? const AdwFileViewConfig();
     final theme = AdwTheme.of(context);
     final activePath = controller.activeTab?.currentPath ?? '';
     final places = controller.backend.getQuickPlaces();
 
-    final bool hasSubWindow =
-        scope.windowHandle != null || scope.onClose != null;
-
     return AdwToolbarView(
+      topSafeArea: false,
       bottomSafeArea: false,
-      topBar: SafeArea(
-        top: hasSubWindow && !widget.showWindowControls,
-        bottom: false,
-        child: AdwHeaderBar(
+      topBar: AdwHeaderBar(
         isFlat: true,
         showWindowControls: widget.showWindowControls,
         showStartWindowControls: widget.showWindowControls,
@@ -99,23 +99,12 @@ class _AdwFileSidebarState extends State<AdwFileSidebar> {
                 child: config.icons.resolveMenu(context),
               )
             : null,
-        ),
       ),
-      content: AdwSidebarFocusGroup(
-        child: SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-            0,
-            4,
-            0,
-            8 + adwBottomSystemInset(context),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-                child: Text('Places', style: theme.typography.sectionTitle),
-              ),
+      content: AdwSidebar(
+        sections: [
+          AdwSidebarSection(
+            title: 'Places',
+            items: [
               for (final place in places)
                 AdwSidebarItem(
                   icon: _resolvePlaceIcon(context, place, config),
@@ -132,76 +121,68 @@ class _AdwFileSidebarState extends State<AdwFileSidebar> {
                     }
                   },
                 ),
-              if (config.enableStorageVolumes) ...[
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 6,
-                  ),
-                  child: Container(
-                    height: 1,
-                    color: theme.colors.dividerColor,
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-                  child: Text('Devices', style: theme.typography.sectionTitle),
-                ),
-                if (controller.volumes.isEmpty)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 8,
-                    ),
-                    child: Text(
-                      controller.loadingVolumes
-                          ? 'Scanning drives…'
-                          : 'No drives detected',
-                      style: theme.typography.caption.copyWith(
-                        color: theme.colors.secondaryForeground,
-                      ),
-                    ),
-                  )
-                else
-                  for (final volume in controller.volumes)
-                    widget.volumeTileBuilder != null
-                        ? widget.volumeTileBuilder!(context, volume)
-                        : AdwStorageVolumeTile(
-                            volume: volume,
-                            selected: volume.mountPoint != null &&
-                                activePath == volume.mountPoint,
-                            showCapacity: config.showVolumeCapacity,
-                            showSpaceBar: config.showVolumeSpaceBar,
-                            onTap: () {
-                              controller.mountAndOpenVolume(volume);
-                              if (widget.isOverlay) {
-                                controller.setSidebarVisible(
-                                  false,
-                                  collapsed: true,
-                                );
-                              }
-                            },
-                            onMount: () {
-                              controller.mountAndOpenVolume(volume);
-                              if (widget.isOverlay) {
-                                controller.setSidebarVisible(
-                                  false,
-                                  collapsed: true,
-                                );
-                              }
-                            },
-                            onUnmount: volume.canUnmount
-                                ? () => controller.unmountVolume(volume)
-                                : null,
-                            onEject: volume.canEject
-                                ? () => controller.ejectVolume(volume)
-                                : null,
-                          ),
-              ],
-              ...widget.extraSections,
             ],
           ),
-        ),
+          if (config.enableStorageVolumes)
+            AdwSidebarSection(
+              title: 'Devices',
+              items: controller.volumes.isEmpty
+                  ? [
+                      Padding(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 18,
+                          vertical: 8,
+                        ),
+                        child: Text(
+                          controller.loadingVolumes
+                              ? 'Scanning drives…'
+                              : 'No drives detected',
+                          style: theme.typography.caption.copyWith(
+                            color: theme.colors.secondaryForeground,
+                          ),
+                        ),
+                      ),
+                    ]
+                  : [
+                      for (final volume in controller.volumes)
+                        widget.volumeTileBuilder != null
+                            ? widget.volumeTileBuilder!(context, volume)
+                            : AdwStorageVolumeTile(
+                                volume: volume,
+                                selected: volume.mountPoint != null &&
+                                    activePath == volume.mountPoint,
+                                showCapacity: config.showVolumeCapacity,
+                                showSpaceBar: config.showVolumeSpaceBar,
+                                onTap: () {
+                                  controller.mountAndOpenVolume(volume);
+                                  if (widget.isOverlay) {
+                                    controller.setSidebarVisible(
+                                      false,
+                                      collapsed: true,
+                                    );
+                                  }
+                                },
+                                onMount: () {
+                                  controller.mountAndOpenVolume(volume);
+                                  if (widget.isOverlay) {
+                                    controller.setSidebarVisible(
+                                      false,
+                                      collapsed: true,
+                                    );
+                                  }
+                                },
+                                onUnmount: volume.canUnmount
+                                    ? () => controller.unmountVolume(volume)
+                                    : null,
+                                onEject: volume.canEject
+                                    ? () => controller.ejectVolume(volume)
+                                    : null,
+                              ),
+                    ],
+            ),
+          if (widget.extraSections.isNotEmpty)
+            AdwSidebarSection(items: widget.extraSections),
+        ],
       ),
     );
   }

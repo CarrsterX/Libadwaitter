@@ -169,4 +169,275 @@ void main() {
     await tester.pump();
     expect(find.text('Only Markdown (.md) files are supported'), findsOneWidget);
   });
+
+  testWidgets('AdwDocumentSidebar switches between Contents and Pages modes', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(1000, 700));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+
+    int? tappedPageIndex;
+    final controller = AdwDocumentViewController(
+      initialDocuments: const [
+        AdwDocumentItem(
+          id: 'guide',
+          title: 'Guide',
+          content: '# Intro\n\n## Setup\n\nDetails',
+          pages: [
+            AdwDocumentPage(pageNumber: 1, label: 'Cover'),
+            AdwDocumentPage(pageNumber: 2, label: 'Setup', headingId: 'setup'),
+          ],
+        ),
+      ],
+    );
+
+    await tester.pumpWidget(
+      _wrapApp(
+        AdwDocumentView(
+          controller: controller,
+          onSelectPage: (index) => tappedPageIndex = index,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(controller.sidebarMode, AdwDocumentSidebarMode.contents);
+    expect(find.text('Contents'), findsOneWidget);
+    expect(find.text('Pages'), findsOneWidget);
+
+    await tester.tap(find.text('Pages'));
+    await tester.pumpAndSettle();
+
+    expect(controller.sidebarMode, AdwDocumentSidebarMode.pages);
+    expect(find.text('1. Cover'), findsOneWidget);
+    expect(find.text('2. Setup'), findsOneWidget);
+
+    await tester.tap(find.text('2. Setup'));
+    await tester.pumpAndSettle();
+
+    expect(controller.currentPageIndex, 1);
+    expect(tappedPageIndex, 1);
+  });
+
+  testWidgets(
+    'AdwDocumentView renders paginated visual documents with AdwDocumentPageCanvas and external outline',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1000, 700));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final controller = AdwDocumentViewController(
+        initialDocuments: const [
+          AdwDocumentItem(
+            id: 'manual.pdf',
+            title: 'User Manual',
+            outline: [
+              AdwMarkdownHeading(
+                id: 'intro',
+                title: 'Introduction',
+                level: 1,
+                blockIndex: 0,
+              ),
+            ],
+            pages: [
+              AdwDocumentPage(
+                pageNumber: 1,
+                label: 'Cover',
+                content: Center(child: Text('PDF Page 1 Content')),
+              ),
+              AdwDocumentPage(
+                pageNumber: 2,
+                label: 'Chapter 1',
+                content: Center(child: Text('PDF Page 2 Content')),
+              ),
+            ],
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(_wrapApp(AdwDocumentView(controller: controller)));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AdwDocumentPageCanvas), findsOneWidget);
+      expect(find.byType(AdwZoomView), findsOneWidget);
+      expect(find.text('PDF Page 1 Content'), findsOneWidget);
+      expect(find.text('Introduction'), findsOneWidget);
+
+      controller.nextPage();
+      await tester.pumpAndSettle();
+      expect(find.text('PDF Page 2 Content'), findsOneWidget);
+
+      controller.previousPage();
+      await tester.pumpAndSettle();
+      expect(find.text('PDF Page 1 Content'), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'AdwDocumentView synchronizes activeHeadingId and currentPageIndex on scroll',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(1000, 600));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final filler = List.filled(20, 'Paragraph line for scrolling.').join('\n\n');
+      final controller = AdwDocumentViewController(
+        initialDocuments: [
+          AdwDocumentItem(
+            id: 'scroll-doc',
+            title: 'Scroll Doc',
+            content: '# Intro\n\n$filler\n\n## Middle\n\n$filler\n\n## End\n\n$filler',
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(_wrapApp(AdwDocumentView(controller: controller)));
+      await tester.pumpAndSettle();
+
+      expect(controller.activeHeadingId, 'intro');
+      expect(controller.currentPageIndex, 0);
+
+      final scrollable = find.descendant(
+        of: find.byType(AdwDocumentView),
+        matching: find.byType(SingleChildScrollView),
+      );
+      await tester.drag(scrollable.last, const Offset(0, -1200));
+      await tester.pumpAndSettle();
+
+      expect(controller.activeHeadingId, isNot('intro'));
+      expect(controller.currentPageIndex, greaterThan(0));
+
+      await tester.drag(scrollable.last, const Offset(0, 2000));
+      await tester.pumpAndSettle();
+
+      expect(controller.activeHeadingId, 'intro');
+      expect(controller.currentPageIndex, 0);
+    },
+  );
+
+  testWidgets(
+    'AdwDocumentSidebar autoScrollSidebarToActive aligns active item into view when enabled',
+    (tester) async {
+      final manyHeadings = List.generate(
+        30,
+        (i) => AdwMarkdownHeading(
+          id: 'h-$i',
+          title: 'Section $i',
+          level: 2,
+          blockIndex: i,
+        ),
+      );
+      final manyPages = List.generate(
+        20,
+        (i) => AdwDocumentPage(pageNumber: i + 1, label: 'Page ${i + 1}'),
+      );
+      final controller = AdwDocumentViewController(
+        initialDocuments: [
+          AdwDocumentItem(
+            id: 'long-doc',
+            title: 'Long Doc',
+            outline: manyHeadings,
+            pages: manyPages,
+          ),
+        ],
+      );
+      addTearDown(controller.dispose);
+
+      // Enabled (default): scrolling to a far heading scrolls the sidebar.
+      await tester.pumpWidget(
+        _wrapApp(
+          SizedBox(
+            width: 260,
+            height: 240,
+            child: AdwDocumentSidebar(
+              controller: controller,
+              config: const AdwDocumentViewConfig(
+                autoScrollSidebarToActive: true,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      controller.setActiveHeading('h-25');
+      await tester.pumpAndSettle();
+
+      final listView = tester.widget<ListView>(find.byType(ListView));
+      expect(listView.controller!.offset, greaterThan(0.0));
+
+      // Disabled: changing active heading leaves sidebar scroll at 0.0.
+      final controller2 = AdwDocumentViewController(
+        initialDocuments: [
+          AdwDocumentItem(
+            id: 'long-doc-2',
+            title: 'Long Doc 2',
+            outline: manyHeadings,
+            pages: manyPages,
+          ),
+        ],
+      );
+      addTearDown(controller2.dispose);
+
+      await tester.pumpWidget(
+        _wrapApp(
+          SizedBox(
+            width: 260,
+            height: 240,
+            child: AdwDocumentSidebar(
+              key: const ValueKey('disabled'),
+              controller: controller2,
+              config: const AdwDocumentViewConfig(
+                autoScrollSidebarToActive: false,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      controller2.setActiveHeading('h-25');
+      await tester.pumpAndSettle();
+
+      final listView2 = tester.widget<ListView>(find.byType(ListView));
+      expect(listView2.controller!.offset, 0.0);
+    },
+  );
+
+  testWidgets(
+    'AdwDocumentView mobile sidebar header toggle buttons respond to taps on Android',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      final controller = AdwDocumentViewController(
+        initialDocuments: [
+          AdwDocumentItem(
+            id: 'mobile-doc',
+            title: 'Mobile Doc',
+            content: '# Section A\n\nHello\n\n## Section B\n\nWorld',
+            pages: const [
+              AdwDocumentPage(pageNumber: 1, label: 'Page 1'),
+              AdwDocumentPage(pageNumber: 2, label: 'Page 2'),
+            ],
+          ),
+        ],
+      );
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(_wrapApp(AdwDocumentView(controller: controller)));
+      await tester.pumpAndSettle();
+
+      controller.setShowSidebar(true);
+      await tester.pumpAndSettle();
+
+      expect(controller.sidebarMode, AdwDocumentSidebarMode.contents);
+      await tester.tap(find.text('Pages'));
+      await tester.pumpAndSettle();
+      expect(controller.sidebarMode, AdwDocumentSidebarMode.pages);
+
+      await tester.tap(find.text('Contents'));
+      await tester.pumpAndSettle();
+      expect(controller.sidebarMode, AdwDocumentSidebarMode.contents);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.android),
+  );
 }

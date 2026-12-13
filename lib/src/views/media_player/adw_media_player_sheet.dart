@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:adwaitter/adwaitter.dart';
 import 'package:flutter/widgets.dart';
 
@@ -30,6 +32,7 @@ class AdwMediaPlayerSheet extends StatefulWidget {
   final bool fullWidth;
   final double? maxWidth;
   final bool revealBottomBar;
+  final bool showCloseButton;
   final Widget? bottomBar;
   final Widget? sheet;
   final Widget? headerBar;
@@ -59,6 +62,7 @@ class AdwMediaPlayerSheet extends StatefulWidget {
     this.fullWidth = true,
     this.maxWidth,
     this.revealBottomBar = true,
+    this.showCloseButton = true,
     this.bottomBar,
     this.sheet,
     this.headerBar,
@@ -129,38 +133,64 @@ class _AdwMediaPlayerSheetState extends State<AdwMediaPlayerSheet> {
     return AdwMediaPlayerScope(
       controller: controller,
       config: config,
-      child: AdwBottomSheet(
-        open: widget.open,
-        initialOpen: widget.initialOpen,
-        onOpenChanged: widget.onOpenChanged,
-        bottomBarHeight: widget.bottomBarHeight,
-        showDragHandle: widget.showDragHandle,
-        fullWidth: widget.fullWidth,
-        maxWidth: widget.maxWidth,
-        revealBottomBar: widget.revealBottomBar,
-        content: widget.content,
-        bottomBar:
-            widget.bottomBar ??
-            AdwMediaPlayerBar(
-              controller: controller,
-              config: config,
-              embeddedInBottomSheet: true,
-            ),
-        sheet:
-            widget.sheet ??
-            AdwNowPlayingView(
-              controller: controller,
-              config: config.copyWith(showWindowControls: false),
-              headerBar: widget.headerBar,
-              queuePanel: widget.queuePanel,
-              seekBar: widget.seekBar,
-              transportControls: widget.transportControls,
-              volumeButton: widget.volumeButton,
-              artworkBuilder: widget.artworkBuilder,
-              emptyStateBuilder: widget.emptyStateBuilder,
-              extraHeaderStartActions: widget.extraHeaderStartActions,
-              extraHeaderEndActions: widget.extraHeaderEndActions,
-            ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final effectiveSheetWidth = (!widget.fullWidth &&
+                  widget.maxWidth != null)
+              ? math.min(constraints.maxWidth, widget.maxWidth!)
+              : constraints.maxWidth;
+          final sidebarCoversHeader =
+              !config.elevatedHeaderBar && config.elevatedQueuePanel;
+
+          return ListenableBuilder(
+            listenable: controller,
+            builder: (context, _) {
+              final insetEnd = (sidebarCoversHeader &&
+                      controller.showQueue &&
+                      effectiveSheetWidth >= config.queueCollapseBreakpoint)
+                  ? config.queuePanelWidth
+                  : 0.0;
+
+              return AdwBottomSheet(
+                open: widget.open,
+                initialOpen: widget.initialOpen,
+                onOpenChanged: widget.onOpenChanged,
+                bottomBarHeight: widget.bottomBarHeight,
+                showDragHandle: widget.showDragHandle,
+                dragHandleInsets: EdgeInsetsDirectional.only(end: insetEnd),
+                fullWidth: widget.fullWidth,
+                maxWidth: widget.maxWidth,
+                revealBottomBar: widget.revealBottomBar,
+                content: widget.content,
+                bottomBar:
+                    widget.bottomBar ??
+                    AdwMediaPlayerBar(
+                      controller: controller,
+                      config: config,
+                      embeddedInBottomSheet: true,
+                    ),
+                sheet:
+                    widget.sheet ??
+                    AdwNowPlayingView(
+                      controller: controller,
+                      config: config.copyWith(
+                        showWindowControls:
+                            widget.showCloseButton && config.showWindowControls,
+                      ),
+                      headerBar: widget.headerBar,
+                      queuePanel: widget.queuePanel,
+                      seekBar: widget.seekBar,
+                      transportControls: widget.transportControls,
+                      volumeButton: widget.volumeButton,
+                      artworkBuilder: widget.artworkBuilder,
+                      emptyStateBuilder: widget.emptyStateBuilder,
+                      extraHeaderStartActions: widget.extraHeaderStartActions,
+                      extraHeaderEndActions: widget.extraHeaderEndActions,
+                    ),
+              );
+            },
+          );
+        },
       ),
     );
   }
