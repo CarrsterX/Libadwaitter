@@ -53,7 +53,7 @@ class _ToggleGroupsPageState extends State<ToggleGroupsPage> {
                 items: const [
                   AdwToggleItem(
                     value: 'grid',
-                    icon: Icon(AdwIcons.view_grid_symbolic),
+                    icon: AdwViewGridIcon(size: 16),
                     tooltip: 'Grid View',
                   ),
                   AdwToggleItem(
@@ -63,7 +63,7 @@ class _ToggleGroupsPageState extends State<ToggleGroupsPage> {
                   ),
                   AdwToggleItem(
                     value: 'columns',
-                    icon: _DualViewIcon(),
+                    icon: AdwViewDualIcon(size: 16),
                     tooltip: 'Dual View',
                   ),
                 ],
@@ -122,82 +122,5 @@ class _ToggleGroupsPageState extends State<ToggleGroupsPage> {
         ],
       ),
     );
-  }
-}
-
-class _DualViewIcon extends StatelessWidget {
-  const _DualViewIcon();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = AdwTheme.of(context);
-    final fg = theme.colors.isDark
-        ? (IconTheme.of(context).color ?? theme.colors.foreground)
-        : const Color(0xFF2F2F34);
-    final lineColor = theme.colors.isDark
-        ? const Color(0xFF838386)
-        : const Color(0xFFAEAEB0);
-
-    return CustomPaint(
-      size: const Size(16, 16),
-      painter: _DualViewIconPainter(
-        foreground: fg,
-        innerLineColor: lineColor,
-      ),
-    );
-  }
-}
-
-class _DualViewIconPainter extends CustomPainter {
-  final Color foreground;
-  final Color innerLineColor;
-
-  const _DualViewIconPainter({
-    required this.foreground,
-    required this.innerLineColor,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final outerPath = Path()
-      ..fillType = PathFillType.evenOdd
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          const Rect.fromLTRB(0, 1, 16, 15),
-          const Radius.circular(3.0),
-        ),
-      )
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          const Rect.fromLTRB(2, 3, 7, 13),
-          const Radius.circular(1.0),
-        ),
-      )
-      ..addRRect(
-        RRect.fromRectAndRadius(
-          const Rect.fromLTRB(9, 3, 14, 13),
-          const Radius.circular(1.0),
-        ),
-      );
-    canvas.drawPath(outerPath, Paint()..color = foreground);
-
-    final innerPaint = Paint()..color = innerLineColor;
-    for (final rect in const [
-      Rect.fromLTWH(3, 5, 3, 2),
-      Rect.fromLTWH(10, 5, 3, 2),
-      Rect.fromLTWH(3, 8, 3, 2),
-      Rect.fromLTWH(10, 8, 3, 2),
-    ]) {
-      canvas.drawRRect(
-        RRect.fromRectAndRadius(rect, const Radius.circular(0.5)),
-        innerPaint,
-      );
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _DualViewIconPainter oldDelegate) {
-    return foreground != oldDelegate.foreground ||
-        innerLineColor != oldDelegate.innerLineColor;
   }
 }

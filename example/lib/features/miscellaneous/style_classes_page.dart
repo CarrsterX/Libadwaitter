@@ -674,7 +674,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                         isChecked: _linkedViewToggle == 0,
                         borderRadius: BorderRadius.zero,
                         onPressed: () => setState(() => _linkedViewToggle = 0),
-                        child: const Icon(AdwIcons.view_grid_symbolic, size: 16.0),
+                        child: const AdwViewGridIcon(size: 16.0),
                       ),
                       AdwButton(
                         width: 34.0,
@@ -1219,7 +1219,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                       height: 34.0,
                       padding: EdgeInsets.zero,
                       onPressed: () {},
-                      child: const Icon(AdwIcons.tab_new_symbolic, size: 16.0),
+                      child: const AdwTabNewIcon(size: 16.0),
                     ),
                     const Spacer(),
                     AdwButton.flat(
@@ -1453,7 +1453,7 @@ class _StatusPageDemoDialogState extends State<_StatusPageDemoDialog> {
             isChecked: _showSidebar,
             padding: const EdgeInsets.all(6.0),
             onPressed: () => setState(() => _showSidebar = !_showSidebar),
-            child: const Icon(AdwIcons.sidebar_show_symbolic, size: 16.0),
+            child: const AdwSidebarIcon(size: 16.0),
           ),
         ),
         content: AdwOverlaySplitView(

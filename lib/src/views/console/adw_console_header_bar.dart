@@ -7,7 +7,16 @@ import 'adw_console_scope.dart';
 /// Atomic header bar for [AdwConsoleView] showing back/close navigation,
 /// dynamic terminal title/subtitle, restart action on exit, and primary menu.
 class AdwConsoleHeaderBar extends StatelessWidget {
-  const AdwConsoleHeaderBar({super.key});
+  final Widget? title;
+  final List<Widget> extraStartActions;
+  final List<Widget> extraEndActions;
+
+  const AdwConsoleHeaderBar({
+    super.key,
+    this.title,
+    this.extraStartActions = const [],
+    this.extraEndActions = const [],
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -19,6 +28,18 @@ class AdwConsoleHeaderBar extends StatelessWidget {
     final VoidCallback? closeAction =
         scope.onClose ?? scope.windowHandle?.close;
 
+    final startItems = <Widget>[
+      if (!isNativeWindow && closeAction != null)
+        AdwButton.flat(
+          width: 34,
+          height: 34,
+          padding: EdgeInsets.zero,
+          onPressed: closeAction,
+          child: config.icons.resolveBack(context),
+        ),
+      ...extraStartActions,
+    ];
+
     return SafeArea(
       top: !isNativeWindow,
       bottom: false,
@@ -27,25 +48,22 @@ class AdwConsoleHeaderBar extends StatelessWidget {
         showWindowControls: isNativeWindow,
         showStartWindowControls: isNativeWindow,
         showEndWindowControls: isNativeWindow,
-        start: (!isNativeWindow && closeAction != null)
-            ? AdwButton.flat(
-                width: 34,
-                height: 34,
-                padding: EdgeInsets.zero,
-                onPressed: closeAction,
-                child: config.icons.resolveBack(context),
-              )
-            : null,
-        title: ListenableBuilder(
-          listenable: Listenable.merge([
-            controller,
-            controller.terminalController,
-          ]),
-          builder: (context, _) => AdwWindowTitle(
-            title: controller.title,
-            subtitle: controller.subtitle,
-          ),
-        ),
+        start: startItems.isEmpty
+            ? null
+            : (startItems.length == 1
+                ? startItems.first
+                : Row(mainAxisSize: MainAxisSize.min, children: startItems)),
+        title: title ??
+            ListenableBuilder(
+              listenable: Listenable.merge([
+                controller,
+                controller.terminalController,
+              ]),
+              builder: (context, _) => AdwWindowTitle(
+                title: controller.title,
+                subtitle: controller.subtitle,
+              ),
+            ),
         end: ListenableBuilder(
           listenable: controller,
           builder: (context, _) => Row(
@@ -59,6 +77,7 @@ class AdwConsoleHeaderBar extends StatelessWidget {
                   onPressed: controller.restartSession,
                   child: config.icons.resolveRestart(context),
                 ),
+              ...extraEndActions,
               const AdwConsoleMenuButton(),
             ],
           ),

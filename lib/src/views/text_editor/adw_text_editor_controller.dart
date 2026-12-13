@@ -459,7 +459,7 @@ class AdwTextEditorController extends ChangeNotifier {
       tab.dispose();
     });
 
-    if (_tabs.isEmpty) {
+    if (_tabs.isEmpty && tabController.onEmpty == null) {
       newDocument();
     } else {
       notifyListeners();

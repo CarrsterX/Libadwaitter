@@ -179,31 +179,39 @@ class AdwLocalFileBackend implements AdwFileBackend {
       ),
     ];
 
-    final candidates = Platform.isAndroid
-        ? <(String, String, AdwFilePlaceKind)>[
-            ('Documents', 'Documents', AdwFilePlaceKind.documents),
-            ('Downloads', 'Download', AdwFilePlaceKind.downloads),
-            ('Music', 'Music', AdwFilePlaceKind.music),
-            ('Pictures', 'Pictures', AdwFilePlaceKind.pictures),
-            ('DCIM', 'DCIM', AdwFilePlaceKind.pictures),
-            ('Movies', 'Movies', AdwFilePlaceKind.videos),
-          ]
-        : <(String, String, AdwFilePlaceKind)>[
-            ('Desktop', 'Desktop', AdwFilePlaceKind.desktop),
-            ('Documents', 'Documents', AdwFilePlaceKind.documents),
-            ('Downloads', 'Downloads', AdwFilePlaceKind.downloads),
-            ('Music', 'Music', AdwFilePlaceKind.music),
-            ('Pictures', 'Pictures', AdwFilePlaceKind.pictures),
-            ('Videos', 'Videos', AdwFilePlaceKind.videos),
-          ];
-
-    for (final (label, sub, kind) in candidates) {
-      final candidatePath = '$home$sep$sub';
-      if (Directory(candidatePath).existsSync()) {
-        places.add(
-          AdwFilePlace(label: label, path: candidatePath, kind: kind),
-        );
+    if (Platform.isLinux) {
+      final xdgPlaces = _readLinuxXdgUserDirs(home);
+      if (xdgPlaces.isNotEmpty) {
+        places.addAll(xdgPlaces);
+      } else {
+        _addCandidatePlaces(places, home, sep, const [
+          ('Desktop', 'Desktop', AdwFilePlaceKind.desktop),
+          ('Documents', 'Documents', AdwFilePlaceKind.documents),
+          ('Downloads', 'Downloads', AdwFilePlaceKind.downloads),
+          ('Music', 'Music', AdwFilePlaceKind.music),
+          ('Pictures', 'Pictures', AdwFilePlaceKind.pictures),
+          ('Videos', 'Videos', AdwFilePlaceKind.videos),
+        ]);
       }
+    } else {
+      final candidates = Platform.isAndroid
+          ? <(String, String, AdwFilePlaceKind)>[
+              ('Documents', 'Documents', AdwFilePlaceKind.documents),
+              ('Downloads', 'Download', AdwFilePlaceKind.downloads),
+              ('Music', 'Music', AdwFilePlaceKind.music),
+              ('Pictures', 'Pictures', AdwFilePlaceKind.pictures),
+              ('DCIM', 'DCIM', AdwFilePlaceKind.pictures),
+              ('Movies', 'Movies', AdwFilePlaceKind.videos),
+            ]
+          : <(String, String, AdwFilePlaceKind)>[
+              ('Desktop', 'Desktop', AdwFilePlaceKind.desktop),
+              ('Documents', 'Documents', AdwFilePlaceKind.documents),
+              ('Downloads', 'Downloads', AdwFilePlaceKind.downloads),
+              ('Music', 'Music', AdwFilePlaceKind.music),
+              ('Pictures', 'Pictures', AdwFilePlaceKind.pictures),
+              ('Videos', 'Videos', AdwFilePlaceKind.videos),
+            ];
+      _addCandidatePlaces(places, home, sep, candidates);
     }
 
     if (!Platform.isAndroid && !Platform.isWindows) {
@@ -225,6 +233,73 @@ class AdwLocalFileBackend implements AdwFileBackend {
       );
     }
     return places;
+  }
+
+  void _addCandidatePlaces(
+    List<AdwFilePlace> places,
+    String home,
+    String sep,
+    List<(String, String, AdwFilePlaceKind)> candidates,
+  ) {
+    for (final (label, sub, kind) in candidates) {
+      final candidatePath = '$home$sep$sub';
+      if (Directory(candidatePath).existsSync()) {
+        places.add(
+          AdwFilePlace(label: label, path: candidatePath, kind: kind),
+        );
+      }
+    }
+  }
+
+  List<AdwFilePlace> _readLinuxXdgUserDirs(String home) {
+    final configHome =
+        Platform.environment['XDG_CONFIG_HOME'] ?? '$home/.config';
+    final file = File('$configHome/user-dirs.dirs');
+    if (!file.existsSync()) return const [];
+    try {
+      const mapping = <String, AdwFilePlaceKind>{
+        'XDG_DESKTOP_DIR': AdwFilePlaceKind.desktop,
+        'XDG_DOCUMENTS_DIR': AdwFilePlaceKind.documents,
+        'XDG_DOWNLOAD_DIR': AdwFilePlaceKind.downloads,
+        'XDG_MUSIC_DIR': AdwFilePlaceKind.music,
+        'XDG_PICTURES_DIR': AdwFilePlaceKind.pictures,
+        'XDG_VIDEOS_DIR': AdwFilePlaceKind.videos,
+      };
+      final result = <AdwFilePlace>[];
+      final seen = <String>{};
+      for (final rawLine in file.readAsLinesSync()) {
+        final line = rawLine.trim();
+        if (line.isEmpty || line.startsWith('#')) continue;
+        final eq = line.indexOf('=');
+        if (eq <= 0) continue;
+        final key = line.substring(0, eq).trim();
+        final kind = mapping[key];
+        if (kind == null) continue;
+        var val = line.substring(eq + 1).trim();
+        if (val.length >= 2 &&
+            ((val.startsWith('"') && val.endsWith('"')) ||
+                (val.startsWith("'") && val.endsWith("'")))) {
+          val = val.substring(1, val.length - 1);
+        }
+        val = val.replaceFirst(r'$HOME', home);
+        final normalized = _normalize(val);
+        if (normalized == home ||
+            !seen.add(normalized) ||
+            !Directory(normalized).existsSync()) {
+          continue;
+        }
+        result.add(
+          AdwFilePlace(
+            label: _baseName(normalized),
+            path: normalized,
+            kind: kind,
+          ),
+        );
+      }
+      return result;
+    } catch (_) {
+      return const [];
+    }
   }
 
   @override

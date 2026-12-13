@@ -26,6 +26,16 @@ class AdwTextEditorView extends StatefulWidget {
   final AdwSubWindowHandle? windowHandle;
   final VoidCallback? onClose;
   final Widget? headerBar;
+  final Widget? findBar;
+  final Widget? statusBar;
+  final Widget? bottomBar;
+  final Widget Function(
+    BuildContext context,
+    AdwTextDocumentTab tab,
+    Widget defaultEditor,
+  )? editorBuilder;
+  final List<Widget> extraHeaderStartActions;
+  final List<Widget> extraHeaderEndActions;
 
   const AdwTextEditorView({
     super.key,
@@ -38,6 +48,12 @@ class AdwTextEditorView extends StatefulWidget {
     this.windowHandle,
     this.onClose,
     this.headerBar,
+    this.findBar,
+    this.statusBar,
+    this.bottomBar,
+    this.editorBuilder,
+    this.extraHeaderStartActions = const [],
+    this.extraHeaderEndActions = const [],
   });
 
   @override
@@ -105,6 +121,21 @@ class _AdwTextEditorViewState extends State<AdwTextEditorView> {
       _requestCloseTab(tab);
       return false;
     };
+    controller.tabController.onEmpty = () {
+      if (!mounted) return;
+      controller.setOverviewOpen(false);
+      final closeAction = widget.onClose ?? widget.windowHandle?.close;
+      if (closeAction != null) {
+        closeAction();
+      } else {
+        final nav = Navigator.maybeOf(context);
+        if (nav != null && nav.canPop()) {
+          nav.pop();
+        } else {
+          controller.newDocument();
+        }
+      }
+    };
     controller.onToast = (message) {
       if (!mounted) return;
       AdwToastOverlay.maybeOf(context)?.addToast(
@@ -116,7 +147,7 @@ class _AdwTextEditorViewState extends State<AdwTextEditorView> {
   Widget _buildTabEditor(AdwTextDocumentTab tab) {
     final controller = _effectiveController;
     final config = widget.config;
-    return ValueListenableBuilder<int>(
+    final defaultEditor = ValueListenableBuilder<int>(
       valueListenable: controller.zoomPercent,
       builder: (context, zoom, _) => AdwSourceView(
         controller: tab.textController,
@@ -136,6 +167,12 @@ class _AdwTextEditorViewState extends State<AdwTextEditorView> {
         autofocus: config.autofocus,
         onCursorPositionChanged: tab.updateCursorPosition,
       ),
+    );
+    if (widget.editorBuilder == null) {
+      return defaultEditor;
+    }
+    return Builder(
+      builder: (context) => widget.editorBuilder!(context, tab, defaultEditor),
     );
   }
 
@@ -268,25 +305,30 @@ class _AdwTextEditorViewState extends State<AdwTextEditorView> {
                       )?.isCollapsed ??
                       false;
 
-                  final Widget? bottomBar = (isMobileLayout &&
-                          config.enableMultipleTabs)
-                      ? Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (config.showStatusBar)
-                              const AdwTextEditorStatusBar(),
-                            AdwTabBottomBar(
-                              controller: controller.tabController,
-                              onOverviewPressed: controller.showAllTabs,
-                              showNewTabButton: true,
-                              onNewTabPressed: () => controller.newDocument(),
-                              respectBottomSafeArea: false,
-                            ),
-                          ],
-                        )
-                      : (config.showStatusBar
-                          ? const AdwTextEditorStatusBar()
-                          : null);
+                  final Widget? resolvedStatusBar = config.showStatusBar
+                      ? (widget.statusBar ?? const AdwTextEditorStatusBar())
+                      : null;
+                  final Widget? resolvedFindBar = config.enableFindReplace
+                      ? (widget.findBar ?? const AdwTextEditorFindBar())
+                      : null;
+
+                  final Widget? bottomBar = widget.bottomBar ??
+                      ((isMobileLayout && config.enableMultipleTabs)
+                          ? Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (resolvedStatusBar != null) resolvedStatusBar,
+                                AdwTabBottomBar(
+                                  controller: controller.tabController,
+                                  onOverviewPressed: controller.showAllTabs,
+                                  showNewTabButton: true,
+                                  onNewTabPressed: () =>
+                                      controller.newDocument(),
+                                  respectBottomSafeArea: false,
+                                ),
+                              ],
+                            )
+                          : resolvedStatusBar);
 
                   final toolbarView = AdwToolbarView(
                     bottomSafeArea: true,
@@ -294,14 +336,16 @@ class _AdwTextEditorViewState extends State<AdwTextEditorView> {
                         ? (widget.headerBar ??
                             AdwTextEditorHeaderBar(
                               isMobileLayout: isMobileLayout,
+                              extraStartActions: widget.extraHeaderStartActions,
+                              extraEndActions: widget.extraHeaderEndActions,
                             ))
                         : null,
                     bottomBar: bottomBar,
                     content: Column(
                       children: [
-                        if (config.enableFindReplace &&
+                        if (resolvedFindBar != null &&
                             config.findBarPosition == AdwFindBarPosition.top)
-                          const AdwTextEditorFindBar(),
+                          resolvedFindBar,
                         Expanded(
                           child: activeTab == null
                               ? const SizedBox.shrink()
@@ -311,9 +355,9 @@ class _AdwTextEditorViewState extends State<AdwTextEditorView> {
                                     )
                                   : _buildTabEditor(activeTab)),
                         ),
-                        if (config.enableFindReplace &&
+                        if (resolvedFindBar != null &&
                             config.findBarPosition == AdwFindBarPosition.bottom)
-                          const AdwTextEditorFindBar(),
+                          resolvedFindBar,
                       ],
                     ),
                   );
@@ -321,6 +365,14 @@ class _AdwTextEditorViewState extends State<AdwTextEditorView> {
                   if (widget.controller != null) {
                     return toolbarView;
                   }
+
+                  final bool hasSubWindow =
+                      widget.windowHandle != null || widget.onClose != null;
+                  final bool isNativeSubWindow =
+                      widget.windowHandle?.windowController != null;
+                  final bool showOverviewWindowControls =
+                      config.showWindowControls ??
+                          (hasSubWindow ? isNativeSubWindow : true);
 
                   return ValueListenableBuilder<bool>(
                     valueListenable: controller.overviewOpen,
@@ -331,8 +383,9 @@ class _AdwTextEditorViewState extends State<AdwTextEditorView> {
                       enableNewTab: true,
                       onCreateTab: () => controller.newDocument(),
                       showThumbnailIcons: false,
-                      showStartWindowControls: isCollapsed,
-                      showEndWindowControls: true,
+                      showStartWindowControls:
+                          hasSubWindow ? showOverviewWindowControls : isCollapsed,
+                      showEndWindowControls: showOverviewWindowControls,
                       child: toolbarView,
                     ),
                   );

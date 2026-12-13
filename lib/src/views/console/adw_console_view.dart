@@ -16,6 +16,14 @@ class AdwConsoleView extends StatefulWidget {
   final AdwSubWindowHandle? windowHandle;
   final VoidCallback? onClose;
   final Widget? headerBar;
+  final Widget? bottomBar;
+  final Widget Function(
+    BuildContext context,
+    AdwConsoleController controller,
+    Widget defaultTerminal,
+  )? terminalBuilder;
+  final List<Widget> extraHeaderStartActions;
+  final List<Widget> extraHeaderEndActions;
 
   const AdwConsoleView({
     super.key,
@@ -24,6 +32,10 @@ class AdwConsoleView extends StatefulWidget {
     this.windowHandle,
     this.onClose,
     this.headerBar,
+    this.bottomBar,
+    this.terminalBuilder,
+    this.extraHeaderStartActions = const [],
+    this.extraHeaderEndActions = const [],
   });
 
   @override
@@ -86,6 +98,22 @@ class _AdwConsoleViewState extends State<AdwConsoleView> {
     final controller = _effectiveController;
     final config = widget.config;
 
+    final defaultTerminal = ValueListenableBuilder<int>(
+      valueListenable: controller.zoomNotifier,
+      builder: (context, zoom, _) => AdwTerminalView(
+        controller: controller.terminalController,
+        fontSize: config.baseFontSize * zoom / 100.0,
+        readOnly: config.readOnly,
+        autofocus: config.autofocus,
+        padding: config.terminalPadding,
+        onInput: controller.sendInput,
+        onResize: controller.resize,
+        onOpenInFileManager:
+            config.enableOpenInFileManager ? _handleOpenInFileManager : null,
+        contextMenuBuilder: config.terminalContextMenuBuilder,
+      ),
+    );
+
     return AdwConsoleScope(
       controller: controller,
       config: config,
@@ -94,24 +122,19 @@ class _AdwConsoleViewState extends State<AdwConsoleView> {
       child: AdwToolbarView(
         bottomSafeArea: true,
         topBar: config.showHeaderBar
-            ? (widget.headerBar ?? const AdwConsoleHeaderBar())
+            ? (widget.headerBar ??
+                AdwConsoleHeaderBar(
+                  extraStartActions: widget.extraHeaderStartActions,
+                  extraEndActions: widget.extraHeaderEndActions,
+                ))
             : null,
-        content: ValueListenableBuilder<int>(
-          valueListenable: controller.zoomNotifier,
-          builder: (context, zoom, _) => AdwTerminalView(
-            controller: controller.terminalController,
-            fontSize: config.baseFontSize * zoom / 100.0,
-            readOnly: config.readOnly,
-            autofocus: config.autofocus,
-            padding: config.terminalPadding,
-            onInput: controller.sendInput,
-            onResize: controller.resize,
-            onOpenInFileManager: config.enableOpenInFileManager
-                ? _handleOpenInFileManager
-                : null,
-            contextMenuBuilder: config.terminalContextMenuBuilder,
-          ),
-        ),
+        bottomBar: widget.bottomBar,
+        content: widget.terminalBuilder != null
+            ? Builder(
+                builder: (ctx) =>
+                    widget.terminalBuilder!(ctx, controller, defaultTerminal),
+              )
+            : defaultTerminal,
       ),
     );
   }

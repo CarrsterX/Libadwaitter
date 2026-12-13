@@ -178,6 +178,61 @@ static void on_window_active_changed(GObject *object, GParamSpec *pspec,
                                   nullptr, nullptr, nullptr);
 }
 
+static gboolean on_touchpad_pinch_event(GtkWidget *widget, GdkEvent *event,
+                                        gpointer user_data) {
+  if (event == nullptr || event->type != GDK_TOUCHPAD_PINCH) {
+    return FALSE;
+  }
+  FlMethodChannel *channel = FL_METHOD_CHANNEL(user_data);
+  if (channel == nullptr) {
+    return FALSE;
+  }
+  const GdkEventTouchpadPinch *pinch = &event->touchpad_pinch;
+  const gchar *phase_str = nullptr;
+  switch (pinch->phase) {
+    case GDK_TOUCHPAD_GESTURE_PHASE_BEGIN:
+      phase_str = "start";
+      break;
+    case GDK_TOUCHPAD_GESTURE_PHASE_UPDATE:
+      phase_str = "update";
+      break;
+    case GDK_TOUCHPAD_GESTURE_PHASE_END:
+    case GDK_TOUCHPAD_GESTURE_PHASE_CANCEL:
+      phase_str = "end";
+      break;
+    default:
+      return FALSE;
+  }
+
+  gint view_id = 0;
+  GtkWidget *toplevel = gtk_widget_get_toplevel(widget);
+  if (GTK_IS_WINDOW(toplevel)) {
+    view_id = GPOINTER_TO_INT(
+        g_object_get_data(G_OBJECT(toplevel), "libadwaitter-view-id"));
+  }
+
+  g_autoptr(FlValue) args = fl_value_new_map();
+  fl_value_set_string_take(args, "viewId", fl_value_new_int(view_id));
+  fl_value_set_string_take(args, "phase", fl_value_new_string(phase_str));
+  fl_value_set_string_take(args, "scale", fl_value_new_float(pinch->scale));
+  fl_value_set_string_take(args, "x", fl_value_new_float(pinch->x));
+  fl_value_set_string_take(args, "y", fl_value_new_float(pinch->y));
+  fl_method_channel_invoke_method(channel, "onTouchpadPinch", args, nullptr,
+                                  nullptr, nullptr);
+  return FALSE;
+}
+
+static void attach_touchpad_pinch(GtkWindow *window, GtkWidget *view,
+                                  FlMethodChannel *channel) {
+  if (window == nullptr || view == nullptr || channel == nullptr) {
+    return;
+  }
+  gtk_widget_add_events(GTK_WIDGET(window), GDK_TOUCHPAD_GESTURE_MASK);
+  gtk_widget_add_events(view, GDK_TOUCHPAD_GESTURE_MASK);
+  g_signal_connect(view, "event", G_CALLBACK(on_touchpad_pinch_event),
+                   channel);
+}
+
 static gboolean on_window_post_drag_event(GtkWidget *widget, GdkEvent *event,
                                           gpointer user_data) {
   gboolean is_dragging =
@@ -386,6 +441,7 @@ static void window_method_call_handler(FlMethodChannel *channel,
                          G_CALLBACK(on_capture_pointer_event), sub_win);
         g_signal_connect(sub_view, "motion-notify-event",
                          G_CALLBACK(on_capture_pointer_event), sub_win);
+        attach_touchpad_pinch(sub_win, GTK_WIDGET(sub_view), channel);
         g_signal_connect(sub_win, "enter-notify-event",
                          G_CALLBACK(on_window_post_drag_event), channel);
         g_signal_connect(sub_win, "button-release-event",
@@ -859,6 +915,7 @@ void RegisterWindowBridge(FlPluginRegistrar* registrar, FlView* view,
                    G_CALLBACK(on_capture_pointer_event), window);
   g_signal_connect(view, "motion-notify-event",
                    G_CALLBACK(on_capture_pointer_event), window);
+  attach_touchpad_pinch(window, GTK_WIDGET(view), window_channel);
   g_signal_connect(window, "enter-notify-event",
                    G_CALLBACK(on_window_post_drag_event), window_channel);
   g_signal_connect(window, "button-release-event",

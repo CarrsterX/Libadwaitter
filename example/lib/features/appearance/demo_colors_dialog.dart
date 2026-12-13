@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
+import 'package:adwaitter_icons/adwaitter_icons.dart';
 import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
@@ -134,10 +135,11 @@ class _DemoColorsDialogState extends State<_DemoColorsDialog> {
                               color: accentColor,
                               shape: BoxShape.circle,
                             ),
-                            child: const CustomPaint(
-                              painter: _CheckPainter(
+                            child: const Center(
+                              child: Icon(
+                                AdwIcons.object_select_symbolic,
+                                size: 14,
                                 color: Color(0xFFFFFFFF),
-                                strokeWidth: 2.0,
                               ),
                             ),
                           )
@@ -313,10 +315,11 @@ class _ThemeSwatchState extends State<_ThemeSwatch> {
                             color: widget.accentColor,
                             shape: BoxShape.circle,
                           ),
-                          child: const CustomPaint(
-                            painter: _CheckPainter(
+                          child: const Center(
+                            child: Icon(
+                              AdwIcons.object_select_symbolic,
+                              size: 14,
                               color: Color(0xFFFFFFFF),
-                              strokeWidth: 2.2,
                             ),
                           ),
                         ),
@@ -459,10 +462,11 @@ class _AccentSwatchState extends State<_AccentSwatch> {
                     shape: BoxShape.circle,
                   ),
                   child: widget.selected
-                      ? const CustomPaint(
-                          painter: _CheckPainter(
+                      ? const Center(
+                          child: Icon(
+                            AdwIcons.object_select_symbolic,
+                            size: 14,
                             color: Color(0xFFFFFFFF),
-                            strokeWidth: 2.0,
                           ),
                         )
                       : null,
@@ -473,37 +477,5 @@ class _AccentSwatchState extends State<_AccentSwatch> {
         ),
       ),
     );
-  }
-}
-
-class _CheckPainter extends CustomPainter {
-  const _CheckPainter({
-    required this.color,
-    this.strokeWidth = 2.0,
-  });
-
-  final Color color;
-  final double strokeWidth;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    final path = Path()
-      ..moveTo(size.width * 0.27, size.height * 0.52)
-      ..lineTo(size.width * 0.44, size.height * 0.69)
-      ..lineTo(size.width * 0.75, size.height * 0.34);
-
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _CheckPainter oldDelegate) {
-    return color != oldDelegate.color || strokeWidth != oldDelegate.strokeWidth;
   }
 }

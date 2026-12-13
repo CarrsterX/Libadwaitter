@@ -106,9 +106,9 @@ class SplitViewsPage extends StatelessWidget {
             isChecked: showSidebar,
             onPressed: () =>
                 setDialogState(() => showSidebar = !showSidebar),
-            child: const Icon(
-              AdwIcons.sidebar_show_symbolic,
+            child: AdwSidebarIcon(
               size: 16,
+              isEnd: sidebarPosition == AdwSplitViewPosition.end,
             ),
           );
 

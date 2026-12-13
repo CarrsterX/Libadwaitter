@@ -2,11 +2,14 @@ import 'package:adwaitter/adwaitter.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../adw_storage.dart';
 import 'adw_file_backend.dart';
 import 'adw_file_content_area.dart';
 import 'adw_file_dialogs.dart';
+import 'adw_file_entry.dart';
 import 'adw_file_header_bar.dart';
 import 'adw_file_menus.dart';
+import 'adw_file_sidebar.dart';
 import 'adw_file_view_config.dart';
 import 'adw_file_view_controller.dart';
 import 'adw_file_view_scope.dart';
@@ -19,20 +22,45 @@ class AdwFileView extends StatefulWidget {
   final AdwFileViewController? controller;
   final AdwFileViewConfig config;
   final AdwFileBackend? backend;
+  final AdwStorageProvider? storageProvider;
   final String? initialPath;
   final AdwSubWindowHandle? windowHandle;
   final VoidCallback? onClose;
   final Widget? headerBar;
+  final Widget? bottomBar;
+  final Widget? sidebar;
+  final Widget Function(
+    BuildContext context,
+    AdwFileTabState tab,
+    Widget defaultContent,
+  )? contentBuilder;
+  final Widget Function(
+    BuildContext context,
+    AdwFileTabState tab,
+    List<AdwFileEntry> entries,
+  )? statusBarBuilder;
+  final Widget Function(BuildContext context, AdwStorageVolume volume)?
+      volumeTileBuilder;
+  final List<Widget> extraHeaderStartActions;
+  final List<Widget> extraHeaderEndActions;
 
   const AdwFileView({
     super.key,
     this.controller,
     this.config = const AdwFileViewConfig(),
     this.backend,
+    this.storageProvider,
     this.initialPath,
     this.windowHandle,
     this.onClose,
     this.headerBar,
+    this.bottomBar,
+    this.sidebar,
+    this.contentBuilder,
+    this.statusBarBuilder,
+    this.volumeTileBuilder,
+    this.extraHeaderStartActions = const [],
+    this.extraHeaderEndActions = const [],
   });
 
   @override
@@ -51,6 +79,7 @@ class _AdwFileViewState extends State<AdwFileView> {
     if (widget.controller == null) {
       _ownedController = AdwFileViewController(
         backend: widget.backend,
+        storageProvider: widget.storageProvider,
         config: widget.config,
         initialPath: widget.initialPath,
       );
@@ -66,7 +95,13 @@ class _AdwFileViewState extends State<AdwFileView> {
 
   void _wireController(AdwFileViewController controller) {
     controller.tabBodyBuilder = (context, tab) {
-      final content = AdwFileContentArea(tab: tab);
+      final defaultContent = AdwFileContentArea(
+        tab: tab,
+        statusBarBuilder: widget.statusBarBuilder,
+      );
+      final content = widget.contentBuilder != null
+          ? widget.contentBuilder!(context, tab, defaultContent)
+          : defaultContent;
       if (AdwFileViewScope.maybeOf(context) != null) {
         return content;
       }
@@ -77,6 +112,20 @@ class _AdwFileViewState extends State<AdwFileView> {
         onClose: widget.onClose,
         child: content,
       );
+    };
+    controller.tabController.onEmpty = () {
+      if (!mounted) return;
+      controller.setOverviewOpen(false);
+      controller.setSidebarVisible(false, collapsed: true);
+      final closeAction = widget.onClose ?? widget.windowHandle?.close;
+      if (closeAction != null) {
+        closeAction();
+      } else {
+        final nav = Navigator.maybeOf(context);
+        if (nav != null && nav.canPop()) {
+          nav.pop();
+        }
+      }
     };
     controller.onToast = (message) {
       if (!mounted) return;
@@ -93,6 +142,7 @@ class _AdwFileViewState extends State<AdwFileView> {
       if (widget.controller == null && _ownedController == null) {
         _ownedController = AdwFileViewController(
           backend: widget.backend,
+          storageProvider: widget.storageProvider,
           config: widget.config,
           initialPath: widget.initialPath,
         );
@@ -143,6 +193,7 @@ class _AdwFileViewState extends State<AdwFileView> {
       builder: (context, _) {
         final bool interceptBack =
             controller.overviewOpen.value ||
+            controller.overlaySidebarOpen ||
             (controller.activeTab?.canGoBack ?? false);
         return PopScope(
           canPop: !interceptBack,
@@ -150,6 +201,8 @@ class _AdwFileViewState extends State<AdwFileView> {
             if (didPop) return;
             if (controller.overviewOpen.value) {
               controller.setOverviewOpen(false);
+            } else if (controller.overlaySidebarOpen) {
+              controller.setSidebarVisible(false, collapsed: true);
             } else if (controller.activeTab?.canGoBack ?? false) {
               controller.goBack();
             }
@@ -202,7 +255,9 @@ class _AdwFileViewState extends State<AdwFileView> {
           },
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final isMobileLayout = constraints.maxWidth <= 600.0;
+              final bool sidebarCollapsed =
+                  constraints.maxWidth < config.sidebarCollapseBreakpoint;
+              final bool isMobileLayout = sidebarCollapsed;
               final activeTab = controller.activeTab;
               final isCollapsed =
                   AdwNavigationSplitViewScope.maybeOf(context)?.isCollapsed ??
@@ -223,17 +278,36 @@ class _AdwFileViewState extends State<AdwFileView> {
                 ),
               );
 
+              final bool hasSubWindow =
+                  widget.windowHandle != null || widget.onClose != null;
+              final bool isNativeSubWindow =
+                  widget.windowHandle?.windowController != null;
+              final bool showOverviewWindowControls =
+                  config.showWindowControls ??
+                      (hasSubWindow ? isNativeSubWindow : true);
+              final bool effectiveShowSidebar =
+                  controller.isSidebarOpen(collapsed: sidebarCollapsed);
+              final bool sidebarSideBySide =
+                  config.showSidebar &&
+                  effectiveShowSidebar &&
+                  !sidebarCollapsed;
+
               final toolbarView = AdwToolbarView(
                 bottomSafeArea: !isMobileLayout,
                 topBar: config.showHeaderBar
                     ? (widget.headerBar ??
                         AdwFileHeaderBar(
                           isMobileLayout: isMobileLayout,
+                          sidebarCollapsed: sidebarCollapsed,
+                          sidebarSideBySide: sidebarSideBySide,
                           viewSplitButton: viewSplitButton,
+                          extraStartActions: widget.extraHeaderStartActions,
+                          extraEndActions: widget.extraHeaderEndActions,
                         ))
                     : null,
-                bottomBar: (isMobileLayout && config.enableTabs)
-                    ? AdwTabBottomBar(
+                bottomBar: widget.bottomBar ??
+                    ((isMobileLayout && config.enableTabs)
+                        ? AdwTabBottomBar(
                         controller: controller.tabController,
                         onOverviewPressed: controller.showAllTabs,
                         startActions: [
@@ -260,15 +334,38 @@ class _AdwFileViewState extends State<AdwFileView> {
                           viewSplitButton,
                         ],
                       )
-                    : null,
+                    : null),
                 content: AdwTabView(
                   controller: controller.tabController,
                   onNewTabShortcut: controller.openNewTab,
                 ),
               );
 
+              final Widget mainContent = config.showSidebar
+                  ? AdwOverlaySplitView(
+                      showSidebar: effectiveShowSidebar,
+                      collapsed: sidebarCollapsed,
+                      collapseBreakpoint: config.sidebarCollapseBreakpoint,
+                      sidebarWidth: config.sidebarWidth,
+                      onShowSidebarChanged: (open) => controller.setSidebarVisible(
+                        open,
+                        collapsed: sidebarCollapsed,
+                      ),
+                      sidebar: widget.sidebar ??
+                          AdwFileSidebar(
+                            showWindowControls: !sidebarCollapsed &&
+                                (hasSubWindow
+                                    ? showOverviewWindowControls
+                                    : isCollapsed),
+                            isOverlay: sidebarCollapsed,
+                            volumeTileBuilder: widget.volumeTileBuilder,
+                          ),
+                      content: toolbarView,
+                    )
+                  : toolbarView;
+
               if (widget.controller != null) {
-                return toolbarView;
+                return mainContent;
               }
 
               return ValueListenableBuilder<bool>(
@@ -280,9 +377,10 @@ class _AdwFileViewState extends State<AdwFileView> {
                   enableNewTab: true,
                   onCreateTab: controller.openNewTab,
                   showThumbnailIcons: false,
-                  showStartWindowControls: isCollapsed,
-                  showEndWindowControls: true,
-                  child: toolbarView,
+                  showStartWindowControls:
+                      hasSubWindow ? showOverviewWindowControls : isCollapsed,
+                  showEndWindowControls: showOverviewWindowControls,
+                  child: mainContent,
                 ),
               );
             },

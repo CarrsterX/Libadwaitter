@@ -12,7 +12,7 @@ Future<void> showAdwDemoPreferencesDialog(BuildContext context) {
     pages: [
       AdwPreferencesDialogPage(
         title: 'Layout',
-        icon: const _PreferencesLayoutIcon(),
+        icon: const AdwPreferencesLayoutIcon(size: 16),
         description: const Text('Preferences pages can have a description'),
         banner: const AdwBanner(
           title: Text('Preferences pages can have a banner'),
@@ -196,77 +196,4 @@ void _pushSubpage2(BuildContext context) {
       ),
     ),
   );
-}
-
-class _PreferencesLayoutIcon extends StatelessWidget {
-  const _PreferencesLayoutIcon();
-
-  @override
-  Widget build(BuildContext context) {
-    final color =
-        IconTheme.of(context).color ?? AdwTheme.of(context).colors.foreground;
-    return CustomPaint(
-      size: const Size(16, 16),
-      painter: _PreferencesLayoutPainter(color: color),
-    );
-  }
-}
-
-class _PreferencesLayoutPainter extends CustomPainter {
-  const _PreferencesLayoutPainter({required this.color});
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final sx = size.width / 16.0;
-    final sy = size.height / 16.0;
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.0 * sx
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    // Matches libadwaita/demo/icons/preferences-window-layout.svg (16x16)
-    canvas.drawRRect(
-      RRect.fromLTRBR(1 * sx, 1 * sy, 8 * sx, 6 * sy, Radius.circular(2 * sx)),
-      paint,
-    );
-    canvas.drawRRect(
-      RRect.fromLTRBR(
-        11 * sx,
-        1 * sy,
-        15 * sx,
-        6 * sy,
-        Radius.circular(1.5 * sx),
-      ),
-      paint,
-    );
-    canvas.drawRRect(
-      RRect.fromLTRBR(
-        1 * sx,
-        9 * sy,
-        5 * sx,
-        15 * sy,
-        Radius.circular(1.5 * sx),
-      ),
-      paint,
-    );
-    canvas.drawRRect(
-      RRect.fromLTRBR(
-        8 * sx,
-        9 * sy,
-        15 * sx,
-        15 * sy,
-        Radius.circular(2.0885 * sx),
-      ),
-      paint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _PreferencesLayoutPainter oldDelegate) {
-    return color != oldDelegate.color;
-  }
 }

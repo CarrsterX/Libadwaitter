@@ -312,4 +312,39 @@ void main() {
     expect(ptyList.first.killed, isTrue);
     expect(controller.isExited, isFalse);
   });
+
+  testWidgets('AdwConsoleView supports parent-to-atom customization',
+      (WidgetTester tester) async {
+    final config = const AdwConsoleConfig(
+      forceEmulated: true,
+      autofocus: false,
+    ).copyWith(
+      icons: const AdwConsoleIcons().copyWith(
+        menuIcon: const Text('C_MENU'),
+      ),
+    );
+    await tester.pumpWidget(
+      AdwApplication(
+        home: AdwWindow(
+          child: AdwConsoleView(
+            config: config,
+            extraHeaderEndActions: const [Text('C_EXTRA')],
+            bottomBar: const Text('C_BOTTOM'),
+            terminalBuilder: (context, controller, defaultTerminal) => Column(
+              children: [
+                const Text('C_TERM_WRAP'),
+                Expanded(child: defaultTerminal),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('C_MENU'), findsOneWidget);
+    expect(find.text('C_EXTRA'), findsOneWidget);
+    expect(find.text('C_BOTTOM'), findsOneWidget);
+    expect(find.text('C_TERM_WRAP'), findsOneWidget);
+  });
 }

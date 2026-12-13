@@ -1,0 +1,128 @@
+import 'package:adwaitter/adwaitter.dart';
+import 'package:flutter/widgets.dart';
+
+import 'adw_image_viewer_scope.dart';
+
+/// Atomic properties inspector panel for [AdwImageViewer].
+class AdwImagePropertiesPanel extends StatelessWidget {
+  const AdwImagePropertiesPanel({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final scope = AdwImageViewerScope.of(context);
+    final controller = scope.controller;
+    final theme = AdwTheme.of(context);
+    final item = controller.currentImage;
+
+    final resolvedSize = controller.resolvedImageSize;
+    final width = item?.width ?? resolvedSize?.width.round();
+    final height = item?.height ?? resolvedSize?.height.round();
+    final format = item?.mimeType ??
+        (item != null && item.fileExtension.isNotEmpty
+            ? item.fileExtension.toUpperCase()
+            : null);
+
+    return item == null
+        ? Center(
+            child: Text(
+              'No image selected',
+              style: theme.typography.body.copyWith(
+                color: theme.colors.secondaryForeground,
+              ),
+            ),
+          )
+        : ListView(
+            padding: const EdgeInsets.all(16.0),
+            children: [
+              if (item.path != null && item.path!.isNotEmpty) ...[
+                AdwPreferencesGroup(
+                  children: [
+                    _PropertyRow(
+                      label: 'Folder',
+                      value: _folderName(item.path!),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16.0),
+              ],
+              AdwPreferencesGroup(
+                children: [
+                  _PropertyRow(label: 'Name', value: item.title),
+                  if (width != null && height != null)
+                    _PropertyRow(
+                      label: 'Image Size',
+                      value: '$width × $height',
+                    ),
+                  if (format != null)
+                    _PropertyRow(label: 'Image Format', value: format),
+                  if (item.formattedFileSize != null)
+                    _PropertyRow(
+                      label: 'File Size',
+                      value: item.formattedFileSize!,
+                    ),
+                  _PropertyRow(
+                    label: 'Rotation',
+                    value: '${controller.rotationDegrees}°',
+                  ),
+                ],
+              ),
+              if (item.metadata.isNotEmpty) ...[
+                const SizedBox(height: 16.0),
+                AdwPreferencesGroup(
+                  children: [
+                    for (final entry in item.metadata.entries)
+                      _PropertyRow(label: entry.key, value: entry.value),
+                  ],
+                ),
+              ],
+            ],
+          );
+  }
+
+  static String _folderName(String path) {
+    final normalized = path.replaceAll('\\', '/');
+    final idx = normalized.lastIndexOf('/');
+    if (idx <= 0) return normalized;
+    final parent = normalized.substring(0, idx);
+    final parentIdx = parent.lastIndexOf('/');
+    return parentIdx >= 0 ? parent.substring(parentIdx + 1) : parent;
+  }
+}
+
+class _PropertyRow extends StatelessWidget {
+  final String label;
+  final String value;
+
+  const _PropertyRow({
+    required this.label,
+    required this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = AdwTheme.of(context);
+    return SizedBox(
+      width: double.infinity,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14.0, vertical: 10.0),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              label,
+              style: theme.typography.caption.copyWith(
+                color: theme.colors.secondaryForeground,
+              ),
+            ),
+            const SizedBox(height: 2.0),
+            Text(
+              value,
+              style: theme.typography.body,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

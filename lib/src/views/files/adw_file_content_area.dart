@@ -17,10 +17,16 @@ import 'adw_file_view_scope.dart';
 /// error/empty states, and floating selection status bar.
 class AdwFileContentArea extends StatelessWidget {
   final AdwFileTabState tab;
+  final Widget Function(
+    BuildContext context,
+    AdwFileTabState tab,
+    List<AdwFileEntry> entries,
+  )? statusBarBuilder;
 
   const AdwFileContentArea({
     super.key,
     required this.tab,
+    this.statusBarBuilder,
   });
 
   void _openEntry(
@@ -239,10 +245,12 @@ class AdwFileContentArea extends StatelessWidget {
             right: 0,
             bottom: 0,
             child: IgnorePointer(
-              child: AdwFileSelectionStatusBar(
-                tab: tab,
-                entries: entries,
-              ),
+              child: statusBarBuilder != null
+                  ? statusBarBuilder!(context, tab, entries)
+                  : AdwFileSelectionStatusBar(
+                      tab: tab,
+                      entries: entries,
+                    ),
             ),
           ),
       ],

@@ -13,6 +13,9 @@
 /// * **System Tray** ([AdwSystemTray]): Desktop system tray icon
 ///   (Linux StatusNotifierItem / AppIndicator, Windows Shell_NotifyIconW)
 ///   and background-mode window support.
+/// * **PTY, Storage & Universal Views** ([AdwPty], [AdwStorage], [AdwConsoleView],
+///   [AdwFileView], [AdwTextEditorView], [AdwImageViewer]): Ready-to-use,
+///   atomically composed GNOME views built over `adwaitter` primitives.
 ///
 /// ## Quick Start
 ///
@@ -41,9 +44,11 @@ export 'src/adw_drag_drop.dart';
 export 'src/adw_media_session.dart';
 export 'src/adw_portal.dart';
 export 'src/adw_pty.dart';
+export 'src/adw_storage.dart';
 export 'src/adw_system_tray.dart';
 export 'src/views/console/adw_console.dart';
 export 'src/views/files/adw_files.dart';
+export 'src/views/image_viewer/adw_image_viewer.dart';
 export 'src/views/text_editor/adw_text_editor.dart';
 
 /// No-op Dart plugin registration for Android, Linux, Web, and Windows.

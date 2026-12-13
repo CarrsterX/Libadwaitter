@@ -133,12 +133,10 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
           )
         : null;
     if (meta.hasIndicator) {
-      page.indicatorIcon = CustomPaint(
-        size: const Size(16, 16),
-        painter: _TabAudioIndicatorPainter(
-          isMuted: meta.isMuted,
-          color: isDark ? const Color(0xFFFFFFFF) : const Color(0xFF1E1E1E),
-        ),
+      page.indicatorIcon = AdwAudioIndicatorIcon(
+        isMuted: meta.isMuted,
+        size: 16,
+        color: isDark ? const Color(0xFFFFFFFF) : const Color(0xFF1E1E1E),
       );
       page.indicatorTooltip = meta.isMuted ? 'Unmute Tab' : 'Mute Tab';
     } else {
@@ -450,10 +448,7 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
                                 onPressed: () => widget.onOpenNewWindow(
                                   createInitialTab: true,
                                 ),
-                                child: CustomPaint(
-                                  size: const Size(16, 16),
-                                  painter: _WindowNewSymbolicPainter(color: fg),
-                                ),
+                                child: AdwWindowNewIcon(size: 16, color: fg),
                               ),
                         end: isNarrow
                             ? null
@@ -465,11 +460,7 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
                                     height: 34,
                                     padding: EdgeInsets.zero,
                                     onPressed: _addNewTab,
-                                    child: CustomPaint(
-                                      size: const Size(16, 16),
-                                      painter:
-                                          _TabNewSymbolicPainter(color: fg),
-                                    ),
+                                    child: AdwTabNewIcon(size: 16, color: fg),
                                   ),
                                   const SizedBox(width: 6),
                                   AdwButton.flat(
@@ -478,11 +469,7 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
                                     padding: EdgeInsets.zero,
                                     onPressed: () =>
                                         setState(() => _overviewOpen = true),
-                                    child: CustomPaint(
-                                      size: const Size(16, 16),
-                                      painter:
-                                          _ViewGridSymbolicPainter(color: fg),
-                                    ),
+                                    child: AdwViewGridIcon(size: 16, color: fg),
                                   ),
                                 ],
                               ),
@@ -696,191 +683,5 @@ class _TabViewDemoPageBodyState extends State<_TabViewDemoPageBody> {
       ),
     );
   }
-}
-
-class _WindowNewSymbolicPainter extends CustomPainter {
-  final Color color;
-
-  const _WindowNewSymbolicPainter({required this.color});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final u = size.width / 16.0;
-    canvas.save();
-    canvas.scale(u, u);
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
-
-    // Exact geometry from Adwaita `window-new-symbolic.svg` (16x16):
-    // Outer frame with solid 4px top headerbar strip and bottom-right cutout.
-    final frame = Path()
-      ..moveTo(3, 0)
-      ..cubicTo(1.355469, 0, 0, 1.355469, 0, 3)
-      ..lineTo(0, 11)
-      ..cubicTo(0, 12.644531, 1.355469, 14, 3, 14)
-      ..lineTo(6, 14)
-      ..cubicTo(6.550781, 14, 7, 13.550781, 7, 13)
-      ..cubicTo(7, 12.449219, 6.550781, 12, 6, 12)
-      ..lineTo(3, 12)
-      ..cubicTo(2.429688, 12, 2, 11.570312, 2, 11)
-      ..lineTo(2, 5)
-      ..cubicTo(2, 4.445312, 2.445312, 4, 3, 4)
-      ..lineTo(13, 4)
-      ..cubicTo(13.554688, 4, 14, 4.445312, 14, 5)
-      ..lineTo(14, 8)
-      ..cubicTo(14, 8.550781, 14.449219, 9, 15, 9)
-      ..cubicTo(15.550781, 9, 16, 8.550781, 16, 8)
-      ..lineTo(16, 3)
-      ..cubicTo(16, 1.355469, 14.644531, 0, 13, 0)
-      ..close();
-    canvas.drawPath(frame, paint);
-
-    // Bottom-right '+' glyph
-    final plus = Path()
-      ..moveTo(11, 8)
-      ..lineTo(11, 11)
-      ..lineTo(8, 11)
-      ..lineTo(8, 13)
-      ..lineTo(11, 13)
-      ..lineTo(11, 16)
-      ..lineTo(13, 16)
-      ..lineTo(13, 13)
-      ..lineTo(16, 13)
-      ..lineTo(16, 11)
-      ..lineTo(13, 11)
-      ..lineTo(13, 8)
-      ..close();
-    canvas.drawPath(plus, paint);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _WindowNewSymbolicPainter oldDelegate) =>
-      oldDelegate.color != color;
-}
-
-class _ViewGridSymbolicPainter extends CustomPainter {
-  final Color color;
-
-  const _ViewGridSymbolicPainter({required this.color});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final u = size.width / 16.0;
-    canvas.save();
-    canvas.scale(u, u);
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
-    // Exact geometry from Adwaita `view-grid-symbolic.svg` (4 filled 6x6 squares)
-    const r = Radius.circular(1.0);
-    canvas.drawRRect(
-        RRect.fromRectAndRadius(const Rect.fromLTWH(1, 1, 6, 6), r), paint);
-    canvas.drawRRect(
-        RRect.fromRectAndRadius(const Rect.fromLTWH(9, 1, 6, 6), r), paint);
-    canvas.drawRRect(
-        RRect.fromRectAndRadius(const Rect.fromLTWH(1, 9, 6, 6), r), paint);
-    canvas.drawRRect(
-        RRect.fromRectAndRadius(const Rect.fromLTWH(9, 9, 6, 6), r), paint);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _ViewGridSymbolicPainter oldDelegate) =>
-      oldDelegate.color != color;
-}
-
-class _TabNewSymbolicPainter extends CustomPainter {
-  final Color color;
-
-  const _TabNewSymbolicPainter({required this.color});
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final u = size.width / 16.0;
-    canvas.save();
-    canvas.scale(u, u);
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.fill;
-
-    // Exact geometry from Adwaita `tab-new-symbolic.svg` (16x16):
-    final frame = Path()
-      ..fillType = PathFillType.evenOdd
-      ..addRRect(RRect.fromRectAndRadius(
-          const Rect.fromLTWH(0, 0, 16, 16), const Radius.circular(3.0)))
-      ..addRRect(RRect.fromRectAndRadius(
-          const Rect.fromLTWH(2, 2, 12, 12), const Radius.circular(1.0)));
-    canvas.drawPath(frame, paint);
-
-    final plus = Path()
-      ..moveTo(7, 4)
-      ..lineTo(7, 7)
-      ..lineTo(4, 7)
-      ..lineTo(4, 9)
-      ..lineTo(7, 9)
-      ..lineTo(7, 12)
-      ..lineTo(9, 12)
-      ..lineTo(9, 9)
-      ..lineTo(12, 9)
-      ..lineTo(12, 7)
-      ..lineTo(9, 7)
-      ..lineTo(9, 4)
-      ..close();
-    canvas.drawPath(plus, paint);
-    canvas.restore();
-  }
-
-  @override
-  bool shouldRepaint(covariant _TabNewSymbolicPainter oldDelegate) =>
-      oldDelegate.color != color;
-}
-
-class _TabAudioIndicatorPainter extends CustomPainter {
-  final bool isMuted;
-  final Color color;
-
-  const _TabAudioIndicatorPainter({
-    required this.isMuted,
-    required this.color,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final u = size.width / 16.0;
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.7 * u
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    final speaker = Path()
-      ..moveTo(2.0 * u, 6.2 * u)
-      ..lineTo(4.5 * u, 6.2 * u)
-      ..lineTo(8.0 * u, 3.0 * u)
-      ..lineTo(8.0 * u, 13.0 * u)
-      ..lineTo(4.5 * u, 9.8 * u)
-      ..lineTo(2.0 * u, 9.8 * u)
-      ..close();
-    canvas.drawPath(speaker, paint);
-    if (isMuted) {
-      canvas.drawLine(
-          Offset(10.5 * u, 6.0 * u), Offset(14.0 * u, 10.0 * u), paint);
-      canvas.drawLine(
-          Offset(14.0 * u, 6.0 * u), Offset(10.5 * u, 10.0 * u), paint);
-    } else {
-      canvas.drawLine(
-          Offset(11.0 * u, 8.0 * u), Offset(14.2 * u, 8.0 * u), paint);
-      canvas.drawLine(
-          Offset(11.0 * u, 4.5 * u), Offset(13.5 * u, 3.2 * u), paint);
-      canvas.drawLine(
-          Offset(11.0 * u, 11.5 * u), Offset(13.5 * u, 12.8 * u), paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _TabAudioIndicatorPainter oldDelegate) =>
-      oldDelegate.isMuted != isMuted || oldDelegate.color != color;
 }
 

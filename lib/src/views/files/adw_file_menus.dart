@@ -7,6 +7,73 @@ import 'adw_file_entry.dart';
 import 'adw_file_view_config.dart';
 import 'adw_file_view_controller.dart';
 
+/// Shows the primary 3-line menu popover anchored to [anchorKey].
+void showAdwFilePrimaryMenu(
+  BuildContext context, {
+  required GlobalKey anchorKey,
+  required AdwFileViewController controller,
+  required AdwFileViewConfig config,
+}) {
+  final box = anchorKey.currentContext?.findRenderObject() as RenderBox?;
+  if (box == null || !box.hasSize) return;
+  final anchorRect = box.localToGlobal(Offset.zero) & box.size;
+
+  showAdwPopover(
+    context: context,
+    anchorRect: anchorRect,
+    owner: anchorKey,
+    parentAnchor: AdwPopoverAnchor.bottom,
+    childAnchor: AdwPopoverAnchor.top,
+    offset: const Offset(0, 4),
+    constraints: const BoxConstraints(minWidth: 220, maxWidth: 250),
+    builder: (popoverContext, handle) {
+      final theme = AdwTheme.of(popoverContext);
+      final shortcutStyle = theme.typography.body.copyWith(
+        color: theme.colors.secondaryForeground,
+        fontSize: 13.0,
+      );
+      return AdwPopoverSurface(
+        arrowSide: AdwPopoverArrowSide.top,
+        child: SizedBox(
+          width: 220,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (config.enableTabs) ...[
+                AdwPopoverMenuItem(
+                  label: 'New Tab',
+                  trailing: Text('Ctrl+T', style: shortcutStyle),
+                  onTap: () {
+                    handle.dismiss();
+                    controller.openNewTab();
+                  },
+                ),
+                AdwPopoverMenuItem(
+                  label: 'Show All Tabs',
+                  trailing: Text('Shift+Ctrl+O', style: shortcutStyle),
+                  onTap: () {
+                    handle.dismiss();
+                    controller.showAllTabs();
+                  },
+                ),
+              ],
+              if (config.extraMenuItems != null) ...[
+                if (config.enableTabs) const AdwPopoverDivider(),
+                ...config.extraMenuItems!(
+                  popoverContext,
+                  controller,
+                  handle,
+                ),
+              ],
+            ],
+          ),
+        ),
+      );
+    },
+  );
+}
+
 /// Shows the folder actions popover anchored to [anchorKey].
 void showAdwFileFolderMenu(
   BuildContext context, {
@@ -200,7 +267,7 @@ Widget buildAdwFileViewOptionsMenu(
               (AdwFileSortColumn.size, false, 'Size'),
               (AdwFileSortColumn.type, true, 'Type'),
             ])
-              _AdwFilePopoverRadioItem(
+              AdwPopoverRadioItem(
                 label: label,
                 selected: isSortSelected(col, asc),
                 onTap: () {
@@ -231,70 +298,6 @@ Widget buildAdwFileViewOptionsMenu(
       ),
     ),
   );
-}
-
-class _AdwFilePopoverRadioItem extends StatefulWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  const _AdwFilePopoverRadioItem({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  @override
-  State<_AdwFilePopoverRadioItem> createState() =>
-      _AdwFilePopoverRadioItemState();
-}
-
-class _AdwFilePopoverRadioItemState extends State<_AdwFilePopoverRadioItem> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = AdwTheme.of(context);
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
-        child: Container(
-          height: 32,
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-            color: _hovered ? theme.colors.hoverColor : const Color(0x00000000),
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 14,
-                height: 14,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: widget.selected
-                        ? theme.colors.accentColor
-                        : theme.colors.secondaryForeground
-                            .withValues(alpha: 0.6),
-                    width: widget.selected ? 4.5 : 1.5,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(widget.label, style: theme.typography.body),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 /// Builds context menu items for a right-clicked / long-pressed [entry].

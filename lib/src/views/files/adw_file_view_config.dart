@@ -2,6 +2,7 @@ import 'package:adwaitter/adwaitter.dart';
 import 'package:flutter/widgets.dart';
 
 import 'adw_file_entry.dart';
+import 'adw_file_view_controller.dart';
 
 /// Sort column for [AdwFileView].
 enum AdwFileSortColumn {
@@ -38,6 +39,11 @@ class AdwFileViewIcons {
   final Widget? sidebarIcon;
   final Widget? zoomInIcon;
   final Widget? zoomOutIcon;
+  final Widget? usbIcon;
+  final Widget? ejectIcon;
+  final Widget? opticalIcon;
+  final Widget? networkIcon;
+  final Widget? refreshIcon;
 
   /// Optional builder for file/folder icons in the grid, list, and properties.
   final Widget Function(BuildContext context, AdwFileEntry entry, double size)?
@@ -64,8 +70,72 @@ class AdwFileViewIcons {
     this.sidebarIcon,
     this.zoomInIcon,
     this.zoomOutIcon,
+    this.usbIcon,
+    this.ejectIcon,
+    this.opticalIcon,
+    this.networkIcon,
+    this.refreshIcon,
     this.entryIconBuilder,
   });
+
+  AdwFileViewIcons copyWith({
+    Widget? backIcon,
+    Widget? forwardIcon,
+    Widget? menuIcon,
+    Widget? moreIcon,
+    Widget? searchIcon,
+    Widget? viewGridIcon,
+    Widget? viewListIcon,
+    Widget? folderIcon,
+    Widget? documentIcon,
+    Widget? homeIcon,
+    Widget? phoneIcon,
+    Widget? driveIcon,
+    Widget? checkIcon,
+    Widget? warningIcon,
+    Widget? newTabIcon,
+    Widget? tabsIcon,
+    Widget? closeIcon,
+    Widget? sidebarIcon,
+    Widget? zoomInIcon,
+    Widget? zoomOutIcon,
+    Widget? usbIcon,
+    Widget? ejectIcon,
+    Widget? opticalIcon,
+    Widget? networkIcon,
+    Widget? refreshIcon,
+    Widget Function(BuildContext context, AdwFileEntry entry, double size)?
+        entryIconBuilder,
+  }) {
+    return AdwFileViewIcons(
+      backIcon: backIcon ?? this.backIcon,
+      forwardIcon: forwardIcon ?? this.forwardIcon,
+      menuIcon: menuIcon ?? this.menuIcon,
+      moreIcon: moreIcon ?? this.moreIcon,
+      searchIcon: searchIcon ?? this.searchIcon,
+      viewGridIcon: viewGridIcon ?? this.viewGridIcon,
+      viewListIcon: viewListIcon ?? this.viewListIcon,
+      folderIcon: folderIcon ?? this.folderIcon,
+      documentIcon: documentIcon ?? this.documentIcon,
+      homeIcon: homeIcon ?? this.homeIcon,
+      phoneIcon: phoneIcon ?? this.phoneIcon,
+      driveIcon: driveIcon ?? this.driveIcon,
+      checkIcon: checkIcon ?? this.checkIcon,
+      warningIcon: warningIcon ?? this.warningIcon,
+      newTabIcon: newTabIcon ?? this.newTabIcon,
+      tabsIcon: tabsIcon ?? this.tabsIcon,
+      closeIcon: closeIcon ?? this.closeIcon,
+      sidebarIcon: sidebarIcon ?? this.sidebarIcon,
+      zoomInIcon: zoomInIcon ?? this.zoomInIcon,
+      zoomOutIcon: zoomOutIcon ?? this.zoomOutIcon,
+      usbIcon: usbIcon ?? this.usbIcon,
+      ejectIcon: ejectIcon ?? this.ejectIcon,
+      opticalIcon: opticalIcon ?? this.opticalIcon,
+      networkIcon: networkIcon ?? this.networkIcon,
+      refreshIcon: refreshIcon ?? this.refreshIcon,
+      entryIconBuilder: entryIconBuilder ?? this.entryIconBuilder,
+    );
+  }
 
   Widget resolveBack(BuildContext context) =>
       backIcon ?? _fallback(context, _FileIconKind.back, 16);
@@ -87,7 +157,7 @@ class AdwFileViewIcons {
       );
 
   Widget resolveSidebar(BuildContext context) =>
-      sidebarIcon ?? _fallback(context, _FileIconKind.list, 16);
+      sidebarIcon ?? _fallback(context, _FileIconKind.sidebar, 16);
 
   Widget resolveZoomIn(BuildContext context) =>
       zoomInIcon ?? _fallback(context, _FileIconKind.plus, 15);
@@ -130,6 +200,21 @@ class AdwFileViewIcons {
 
   Widget resolveClose(BuildContext context) =>
       closeIcon ?? _fallback(context, _FileIconKind.close, 16);
+
+  Widget resolveUsb(BuildContext context, {double size = 15}) =>
+      usbIcon ?? _fallback(context, _FileIconKind.usb, size);
+
+  Widget resolveEject(BuildContext context, {double size = 14}) =>
+      ejectIcon ?? _fallback(context, _FileIconKind.eject, size);
+
+  Widget resolveOptical(BuildContext context, {double size = 15}) =>
+      opticalIcon ?? _fallback(context, _FileIconKind.optical, size);
+
+  Widget resolveNetwork(BuildContext context, {double size = 15}) =>
+      networkIcon ?? _fallback(context, _FileIconKind.network, size);
+
+  Widget resolveRefresh(BuildContext context, {double size = 15}) =>
+      refreshIcon ?? _fallback(context, _FileIconKind.refresh, size);
 
   Widget resolveEntryIcon(
     BuildContext context,
@@ -179,6 +264,12 @@ enum _FileIconKind {
   minus,
   tabs,
   close,
+  sidebar,
+  usb,
+  eject,
+  optical,
+  network,
+  refresh,
 }
 
 class _FileFallbackIconPainter extends CustomPainter {
@@ -333,6 +424,71 @@ class _FileFallbackIconPainter extends CustomPainter {
       case _FileIconKind.close:
         canvas.drawLine(Offset(w * 0.25, h * 0.25), Offset(w * 0.75, h * 0.75), paint);
         canvas.drawLine(Offset(w * 0.75, h * 0.25), Offset(w * 0.25, h * 0.75), paint);
+      case _FileIconKind.sidebar:
+        canvas.drawRRect(
+          RRect.fromRectAndCorners(
+            Rect.fromLTWH(w * 0.1, h * 0.14, w * 0.34, h * 0.72),
+            topLeft: Radius.circular(w * 0.1),
+            bottomLeft: Radius.circular(w * 0.1),
+          ),
+          Paint()..color = color.withValues(alpha: 0.25),
+        );
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(w * 0.1, h * 0.14, w * 0.8, h * 0.72),
+            Radius.circular(w * 0.1),
+          ),
+          paint,
+        );
+        canvas.drawLine(Offset(w * 0.44, h * 0.14), Offset(w * 0.44, h * 0.86), paint);
+      case _FileIconKind.usb:
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(w * 0.28, h * 0.34, w * 0.44, h * 0.5),
+            Radius.circular(w * 0.08),
+          ),
+          paint,
+        );
+        canvas.drawRect(
+          Rect.fromLTWH(w * 0.36, h * 0.14, w * 0.28, h * 0.2),
+          paint,
+        );
+      case _FileIconKind.eject:
+        canvas.drawPath(
+          Path()
+            ..moveTo(w * 0.2, h * 0.56)
+            ..lineTo(w * 0.5, h * 0.22)
+            ..lineTo(w * 0.8, h * 0.56)
+            ..close(),
+          paint,
+        );
+        canvas.drawLine(
+          Offset(w * 0.2, h * 0.76),
+          Offset(w * 0.8, h * 0.76),
+          paint,
+        );
+      case _FileIconKind.optical:
+        canvas.drawCircle(Offset(w * 0.5, h * 0.5), w * 0.34, paint);
+        canvas.drawCircle(Offset(w * 0.5, h * 0.5), w * 0.1, paint);
+      case _FileIconKind.network:
+        canvas.drawCircle(Offset(w * 0.5, h * 0.5), w * 0.34, paint);
+        canvas.drawLine(Offset(w * 0.16, h * 0.5), Offset(w * 0.84, h * 0.5), paint);
+        canvas.drawLine(Offset(w * 0.5, h * 0.16), Offset(w * 0.5, h * 0.84), paint);
+      case _FileIconKind.refresh:
+        canvas.drawArc(
+          Rect.fromLTWH(w * 0.18, h * 0.18, w * 0.64, h * 0.64),
+          -0.4,
+          4.7,
+          false,
+          paint,
+        );
+        canvas.drawPath(
+          Path()
+            ..moveTo(w * 0.74, h * 0.14)
+            ..lineTo(w * 0.82, h * 0.36)
+            ..lineTo(w * 0.58, h * 0.36),
+          paint,
+        );
     }
   }
 
@@ -416,6 +572,12 @@ class AdwFileViewConfig {
   final bool showStatusBar;
   final bool showVirtualModeBanner;
   final bool? showWindowControls;
+  final bool showSidebar;
+  final bool enableStorageVolumes;
+  final bool showVolumeCapacity;
+  final bool showVolumeSpaceBar;
+  final double sidebarWidth;
+  final double sidebarCollapseBreakpoint;
   final bool enableTabs;
   final bool enableDragAndDrop;
   final bool enableDirectoryWatcher;
@@ -444,6 +606,11 @@ class AdwFileViewConfig {
     BuildContext context,
     AdwPopoverHandle handle,
   )? extraFolderMenuItems;
+  final List<Widget> Function(
+    BuildContext context,
+    AdwFileViewController controller,
+    AdwPopoverHandle handle,
+  )? extraMenuItems;
 
   const AdwFileViewConfig({
     this.initialMode = AdwItemViewMode.grid,
@@ -456,6 +623,12 @@ class AdwFileViewConfig {
     this.showStatusBar = true,
     this.showVirtualModeBanner = true,
     this.showWindowControls,
+    this.showSidebar = true,
+    this.enableStorageVolumes = true,
+    this.showVolumeCapacity = false,
+    this.showVolumeSpaceBar = false,
+    this.sidebarWidth = 240.0,
+    this.sidebarCollapseBreakpoint = 600.0,
     this.enableTabs = true,
     this.enableDragAndDrop = true,
     this.enableDirectoryWatcher = true,
@@ -474,6 +647,7 @@ class AdwFileViewConfig {
     this.extraItemMenuItems,
     this.extraBackgroundMenuItems,
     this.extraFolderMenuItems,
+    this.extraMenuItems,
   });
 
   AdwFileViewConfig copyWith({
@@ -487,6 +661,12 @@ class AdwFileViewConfig {
     bool? showStatusBar,
     bool? showVirtualModeBanner,
     bool? showWindowControls,
+    bool? showSidebar,
+    bool? enableStorageVolumes,
+    bool? showVolumeCapacity,
+    bool? showVolumeSpaceBar,
+    double? sidebarWidth,
+    double? sidebarCollapseBreakpoint,
     bool? enableTabs,
     bool? enableDragAndDrop,
     bool? enableDirectoryWatcher,
@@ -515,6 +695,11 @@ class AdwFileViewConfig {
       BuildContext context,
       AdwPopoverHandle handle,
     )? extraFolderMenuItems,
+    List<Widget> Function(
+      BuildContext context,
+      AdwFileViewController controller,
+      AdwPopoverHandle handle,
+    )? extraMenuItems,
   }) {
     return AdwFileViewConfig(
       initialMode: initialMode ?? this.initialMode,
@@ -528,6 +713,13 @@ class AdwFileViewConfig {
       showVirtualModeBanner:
           showVirtualModeBanner ?? this.showVirtualModeBanner,
       showWindowControls: showWindowControls ?? this.showWindowControls,
+      showSidebar: showSidebar ?? this.showSidebar,
+      enableStorageVolumes: enableStorageVolumes ?? this.enableStorageVolumes,
+      showVolumeCapacity: showVolumeCapacity ?? this.showVolumeCapacity,
+      showVolumeSpaceBar: showVolumeSpaceBar ?? this.showVolumeSpaceBar,
+      sidebarWidth: sidebarWidth ?? this.sidebarWidth,
+      sidebarCollapseBreakpoint:
+          sidebarCollapseBreakpoint ?? this.sidebarCollapseBreakpoint,
       enableTabs: enableTabs ?? this.enableTabs,
       enableDragAndDrop: enableDragAndDrop ?? this.enableDragAndDrop,
       enableDirectoryWatcher:
@@ -549,6 +741,7 @@ class AdwFileViewConfig {
       extraBackgroundMenuItems:
           extraBackgroundMenuItems ?? this.extraBackgroundMenuItems,
       extraFolderMenuItems: extraFolderMenuItems ?? this.extraFolderMenuItems,
+      extraMenuItems: extraMenuItems ?? this.extraMenuItems,
     );
   }
 }

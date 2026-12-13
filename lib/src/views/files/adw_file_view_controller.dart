@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../adw_drag_drop.dart';
 import '../../adw_portal.dart';
+import '../../adw_storage.dart';
 import 'adw_file_backend.dart';
 import 'adw_file_entry.dart';
 import 'adw_file_view_config.dart';
@@ -63,6 +64,8 @@ class AdwFileTabState extends ChangeNotifier {
 /// directory watching, drag-and-drop, and file operations.
 class AdwFileViewController extends ChangeNotifier {
   AdwFileBackend _backend;
+  final AdwStorageProvider _storageProvider;
+  final bool _ownsStorageProvider;
   final AdwFileViewConfig config;
 
   final AdwTabViewController tabController = AdwTabViewController();
@@ -75,6 +78,12 @@ class AdwFileViewController extends ChangeNotifier {
   late AdwFileSortColumn _sortColumn;
   late bool _sortAscending;
   late bool _showHidden;
+  late bool _sidebarVisible;
+  bool _overlaySidebarOpen = false;
+
+  List<AdwStorageVolume> _volumes = const <AdwStorageVolume>[];
+  bool _loadingVolumes = false;
+  StreamSubscription<List<AdwStorageVolume>>? _volumesSub;
 
   Set<String> activeDraggedPaths = const <String>{};
   bool gridDraggingOver = false;
@@ -90,28 +99,43 @@ class AdwFileViewController extends ChangeNotifier {
 
   AdwFileViewController({
     AdwFileBackend? backend,
+    AdwStorageProvider? storageProvider,
     this.config = const AdwFileViewConfig(),
     String? initialPath,
-  }) : _backend = backend ?? createAdwPlatformFileBackend() {
+  })  : _backend = backend ?? createAdwPlatformFileBackend(),
+        _ownsStorageProvider = storageProvider == null,
+        _storageProvider = storageProvider ??
+            ((backend?.isVirtual ?? false)
+                ? AdwMemoryStorageProvider.demo()
+                : AdwStorage.createPlatformProvider()) {
     _viewMode = config.initialMode;
     _zoomLevel = config.initialZoomLevel;
     _sortColumn = config.initialSortColumn;
     _sortAscending = config.initialSortAscending;
     _showHidden = config.initialShowHidden;
+    _sidebarVisible = config.showSidebar;
 
     tabController.addListener(_onTabControllerChanged);
     if (initialPath != null) {
       openNewTab(initialPath);
       _initialized = true;
+      _startVolumeWatch();
     }
   }
 
   AdwFileBackend get backend => _backend;
+  AdwStorageProvider get storageProvider => _storageProvider;
   AdwItemViewMode get viewMode => _viewMode;
   AdwItemZoomLevel get zoomLevel => _zoomLevel;
   AdwFileSortColumn get sortColumn => _sortColumn;
   bool get sortAscending => _sortAscending;
   bool get showHidden => _showHidden;
+  bool get sidebarVisible => _sidebarVisible;
+  bool get overlaySidebarOpen => _overlaySidebarOpen;
+  bool isSidebarOpen({required bool collapsed}) =>
+      collapsed ? _overlaySidebarOpen : _sidebarVisible;
+  List<AdwStorageVolume> get volumes => _volumes;
+  bool get loadingVolumes => _loadingVolumes;
 
   AdwFileTabState? get activeTab =>
       tabController.selectedPage?.userData as AdwFileTabState?;
@@ -124,6 +148,7 @@ class AdwFileViewController extends ChangeNotifier {
     if (tabController.pages.isEmpty) {
       openNewTab(initialPath);
     }
+    _startVolumeWatch();
   }
 
   void _onTabControllerChanged() {
@@ -585,9 +610,124 @@ class AdwFileViewController extends ChangeNotifier {
     }
   }
 
+  void _startVolumeWatch() {
+    if (!config.enableStorageVolumes || _volumesSub != null) return;
+    _volumesSub = _storageProvider.watchVolumes().listen((next) {
+      if (_disposed) return;
+      _volumes = next;
+      _loadingVolumes = false;
+      notifyListeners();
+    });
+  }
+
+  void toggleSidebar({bool collapsed = false}) {
+    setSidebarVisible(
+      !isSidebarOpen(collapsed: collapsed),
+      collapsed: collapsed,
+    );
+  }
+
+  void setSidebarVisible(bool visible, {bool collapsed = false}) {
+    if (collapsed) {
+      if (_overlaySidebarOpen == visible) return;
+      _overlaySidebarOpen = visible;
+    } else {
+      if (_sidebarVisible == visible) return;
+      _sidebarVisible = visible;
+    }
+    notifyListeners();
+  }
+
+  Future<void> refreshVolumes() async {
+    if (!config.enableStorageVolumes || _disposed) return;
+    _loadingVolumes = true;
+    notifyListeners();
+    try {
+      final next = await _storageProvider.listVolumes();
+      if (!_disposed) {
+        _volumes = next;
+      }
+    } finally {
+      if (!_disposed) {
+        _loadingVolumes = false;
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<bool> mountAndOpenVolume(AdwStorageVolume volume) async {
+    String? targetMount = volume.mountPoint;
+    if (!volume.isMounted) {
+      final res = await _storageProvider.mountVolume(volume);
+      if (!res.success) {
+        showToast(res.message ?? 'Could not mount ${volume.name}');
+        return false;
+      }
+      targetMount = res.mountPoint;
+      await refreshVolumes();
+      targetMount ??= _volumes
+          .where((v) => v.id == volume.id)
+          .firstOrNull
+          ?.mountPoint;
+    }
+    if (targetMount == null || targetMount.isEmpty) {
+      showToast('${volume.name} has no mount point');
+      return false;
+    }
+    final page = tabController.selectedPage;
+    final tab = activeTab;
+    if (page != null && tab != null) {
+      await navigateTabTo(page, tab, targetMount);
+    } else {
+      openNewTab(targetMount);
+    }
+    return true;
+  }
+
+  Future<void> _leaveVolumeMountPoint(String? mountPoint) async {
+    if (mountPoint == null || mountPoint.isEmpty) return;
+    for (final page in tabController.pages) {
+      final tab = page.userData;
+      if (tab is AdwFileTabState &&
+          (tab.currentPath == mountPoint ||
+              tab.currentPath.startsWith('$mountPoint/'))) {
+        await navigateTabTo(page, tab, _backend.homePath);
+      }
+    }
+  }
+
+  Future<bool> unmountVolume(AdwStorageVolume volume) async {
+    await _leaveVolumeMountPoint(volume.mountPoint);
+    final res = await _storageProvider.unmountVolume(volume);
+    if (!res.success) {
+      showToast(res.message ?? 'Could not unmount ${volume.name}');
+      return false;
+    }
+    await refreshVolumes();
+    showToast(res.message ?? 'Unmounted ${volume.name}');
+    return true;
+  }
+
+  Future<bool> ejectVolume(AdwStorageVolume volume) async {
+    await _leaveVolumeMountPoint(volume.mountPoint);
+    final res = await _storageProvider.ejectVolume(volume);
+    if (!res.success) {
+      showToast(res.message ?? 'Could not eject ${volume.name}');
+      return false;
+    }
+    await refreshVolumes();
+    showToast(res.message ?? 'Ejected ${volume.name}');
+    return true;
+  }
+
   @override
   void dispose() {
     _disposed = true;
+    _volumesSub?.cancel();
+    _volumesSub = null;
+    if (_ownsStorageProvider && _storageProvider is AdwMemoryStorageProvider) {
+      (_storageProvider as AdwMemoryStorageProvider).dispose();
+    }
     tabController.removeListener(_onTabControllerChanged);
     for (final page in tabController.pages) {
       (page.userData as AdwFileTabState?)?.dispose();

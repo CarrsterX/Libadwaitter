@@ -236,4 +236,63 @@ void main() {
     expect(controller.tabs.length, 2);
     expect(controller.activeTab!.title, 'opened.txt');
   });
+
+  testWidgets('AdwTextEditorView supports parent-to-atom customization',
+      (WidgetTester tester) async {
+    final config = const AdwTextEditorConfig().copyWith(
+      icons: const AdwTextEditorIcons().copyWith(
+        menuIcon: const Text('E_MENU'),
+      ),
+    );
+    await tester.pumpWidget(
+      _wrapApp(
+        AdwTextEditorView(
+          backend: AdwMemoryTextEditorBackend(),
+          config: config,
+          extraHeaderEndActions: const [Text('E_EXTRA')],
+          statusBar: const Text('E_STATUS'),
+          editorBuilder: (context, tab, defaultEditor) => Column(
+            children: [
+              const Text('E_EDITOR_WRAP'),
+              Expanded(child: defaultEditor),
+            ],
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('E_MENU'), findsOneWidget);
+    expect(find.text('E_EXTRA'), findsOneWidget);
+    expect(find.text('E_STATUS'), findsOneWidget);
+    expect(find.text('E_EDITOR_WRAP'), findsOneWidget);
+  });
+
+  testWidgets(
+    'Closing the last tab in AdwTextEditorView invokes onClose instead of recreating a tab',
+    (WidgetTester tester) async {
+      final controller = AdwTextEditorController(
+        backend: AdwMemoryTextEditorBackend(),
+      );
+      addTearDown(controller.dispose);
+      bool closed = false;
+
+      await tester.pumpWidget(
+        _wrapApp(
+          AdwTextEditorView(
+            controller: controller,
+            onClose: () => closed = true,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(controller.tabs, hasLength(1));
+      controller.tabController.closePage(controller.tabController.pages.first);
+      await tester.pumpAndSettle();
+
+      expect(closed, isTrue);
+      expect(controller.tabs, isEmpty);
+    },
+  );
 }
