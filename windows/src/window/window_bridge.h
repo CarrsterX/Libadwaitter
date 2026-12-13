@@ -55,6 +55,7 @@ class WindowBridge {
     bool last_active = true;
     bool view_subclass_attached = false;
     bool hover_monitor_timer_active = false;
+    HWND hover_monitor_hwnd = nullptr;
     bool has_maximize_button_rect = false;
     RECT maximize_button_rect{};
     bool maximize_button_hovered = false;
@@ -101,6 +102,7 @@ class WindowBridge {
   void ReleasePointerForNativeDrag(const WindowEntry& entry) const;
   void NotifyWindowStateChanged(WindowEntry& entry, bool is_hidden);
   void NotifyWindowActiveChanged(WindowEntry& entry, bool is_active);
+  HWND ResolveViewHwnd(WindowEntry& entry);
   void EnsureViewSubclass(WindowEntry& entry);
   bool IsPointInMaximizeButton(const WindowEntry& entry,
                                LPARAM screen_lparam) const;
