@@ -1,3 +1,8 @@
+## 1.0.0-alpha.22
+
+* **Dialogs Demo**: Restored `AlertDialogPage` (`Navigator.of(context, rootNavigator: true).pop()`, original button sizing, icons, and response toasts) and `AboutDialogPage` (original icon, `Run Demo` button, and full `showAdwAboutDialog` content).
+* Bumped `adwaitter` dependency to `^1.0.0-alpha.22`.
+
 ## 1.0.0-alpha.21
 
 * **Universal Views & FDD Architecture**: Completed and atomized `AdwImageViewer` (dynamic zoom-to-carousel handoff), `AdwMediaPlayerSheet` / `AdwNowPlayingView` (bottom-sheet queue drawer with vertical drag-to-hide and volume popover), and `AdwDocumentView` (TOC/Pages sidebar with mobile header toggle fix, auto-scroll to active item, and Markdown-only fallback toast).

@@ -1,58 +1,88 @@
 import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
-class AlertDialogPage extends StatelessWidget {
+import '../../demo_icons.dart';
+
+class AlertDialogPage extends StatefulWidget {
   const AlertDialogPage({super.key});
+
+  @override
+  State<AlertDialogPage> createState() => _AlertDialogPageState();
+}
+
+class _AlertDialogPageState extends State<AlertDialogPage> {
+  AdwToast? _lastToast;
+
+  void _showResponseToast(String response) {
+    final overlay = AdwToastOverlay.of(context);
+    if (_lastToast != null) {
+      overlay.dismissToast(_lastToast!);
+    }
+    final toast = AdwToast(title: Text('Dialog response: $response'));
+    _lastToast = toast;
+    overlay.addToast(toast);
+  }
 
   @override
   Widget build(BuildContext context) {
     return AdwStatusPage(
+      icon: const DemoWidgetIcon(DemoIconType.alertDialog, size: 134),
       title: const Text('Alert Dialog'),
-      description: const Text(
-        'A dialog presenting a message or question, with one or more responses.',
-      ),
+      description: const Text('Adaptive alert dialog'),
       child: Center(
         child: AdwButton.pill(
-          onPressed: () => _showDemoAlertDialog(context),
-          child: const Text('Open Alert Dialog'),
-        ),
-      ),
-    );
-  }
-
-  void _showDemoAlertDialog(BuildContext context) {
-    showAdwAlertDialog<String>(
-      context: context,
-      heading: const Text('Save Changes?'),
-      body: const Text(
-        'Open document contains unsaved changes. Changes which are not saved will be permanently lost.',
-      ),
-      actions: [
-        AdwButton(
           onPressed: () {
-            Navigator.of(context).pop('cancel');
-          },
-          child: const Text('Cancel'),
-        ),
-        AdwButton.destructive(
-          onPressed: () {
-            Navigator.of(context).pop('discard');
-            AdwToastOverlay.of(context).addToast(
-              const AdwToast(title: Text('Changes discarded')),
+            showAdwAlertDialog(
+              context: context,
+              barrierDismissible: false,
+              heading: const Text('Save Changes?'),
+              body: const Text(
+                'Open document contains unsaved changes. '
+                'Changes which are not saved will be permanently lost.',
+              ),
+              actions: [
+                AdwButton(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 10.5,
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                  onPressed: () {
+                    Navigator.of(context, rootNavigator: true).pop();
+                    _showResponseToast('cancel');
+                  },
+                  child: const Text('Cancel'),
+                ),
+                AdwButton.destructive(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 10.5,
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                  onPressed: () {
+                    Navigator.of(context, rootNavigator: true).pop();
+                    _showResponseToast('discard');
+                  },
+                  child: const Text('Discard'),
+                ),
+                AdwButton.suggested(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 20,
+                    vertical: 10.5,
+                  ),
+                  borderRadius: BorderRadius.circular(12),
+                  onPressed: () {
+                    Navigator.of(context, rootNavigator: true).pop();
+                    _showResponseToast('save');
+                  },
+                  child: const Text('Save'),
+                ),
+              ],
             );
           },
-          child: const Text('Discard'),
+          child: const Text('Alert Dialog'),
         ),
-        AdwButton.suggested(
-          onPressed: () {
-            Navigator.of(context).pop('save');
-            AdwToastOverlay.of(context).addToast(
-              const AdwToast(title: Text('Changes saved')),
-            );
-          },
-          child: const Text('Save'),
-        ),
-      ],
+      ),
     );
   }
 }
