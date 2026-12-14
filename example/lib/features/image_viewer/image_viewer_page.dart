@@ -60,14 +60,33 @@ class _ImageViewerWindowContent extends StatelessWidget {
   Widget build(BuildContext context) {
     return AdwImageViewer(
       windowHandle: windowHandle,
-      initialImages: _buildSampleImages(),
+      initialImages: _buildSampleImages(l10n),
       config: AdwImageViewerConfig(
         labels: AdwImageViewerLabels(
           defaultTitle: l10n.pageImageViewer,
           openLabel: l10n.editorOpen,
+          openImageLabel: l10n.imageViewerOpenImage,
           propertiesLabel: l10n.filesProperties,
+          imagePropertiesLabel: l10n.imageViewerImageProperties,
           rotateLeftLabel: l10n.imageRotateLeft,
           rotateRightLabel: l10n.imageRotateRight,
+          zoomInLabel: l10n.imageViewerZoomIn,
+          zoomOutLabel: l10n.imageViewerZoomOut,
+          resetZoomLabel: l10n.imageViewerResetZoom,
+          fullscreenLabel: l10n.imageViewerFullscreen,
+          exitFullscreenLabel: l10n.imageViewerExitFullscreen,
+          noImageSelectedLabel: l10n.imageViewerNoImageSelected,
+          folderLabel: l10n.imageViewerFolder,
+          nameLabel: l10n.imageViewerName,
+          imageSizeLabel: l10n.imageViewerImageSize,
+          imageFormatLabel: l10n.imageViewerImageFormat,
+          fileSizeLabel: l10n.imageViewerFileSize,
+          rotationLabel: l10n.imageViewerRotation,
+          viewImagesTitle: l10n.imageViewerViewImagesTitle,
+          viewImagesDescription: l10n.imageViewerViewImagesDesc,
+          openFilesLabel: l10n.imageViewerOpenFiles,
+          unableToDisplayImageTitle: l10n.imageViewerUnableToDisplay,
+          bestFitLabel: l10n.imageViewerBestFit,
         ),
         icons: const AdwImageViewerIcons(
           backIcon: Icon(AdwIcons.go_previous_symbolic, size: 16),
@@ -97,7 +116,7 @@ class _ImageViewerWindowContent extends StatelessWidget {
   }
 }
 
-List<AdwImageItem> _buildSampleImages() {
+List<AdwImageItem> _buildSampleImages(AppLocalizations l10n) {
   final gradientBytes = _generateBmp(
     width: 320,
     height: 200,
@@ -150,9 +169,9 @@ List<AdwImageItem> _buildSampleImages() {
       mimeType: 'image/bmp',
       width: 320,
       height: 200,
-      metadata: const {
-        'Color Space': 'sRGB',
-        'Source': 'Built-in Demo Sample',
+      metadata: {
+        l10n.imageViewerColorSpace: 'sRGB',
+        l10n.imageViewerSource: l10n.imageViewerDemoSample,
       },
     ),
     AdwImageItem(
@@ -163,9 +182,9 @@ List<AdwImageItem> _buildSampleImages() {
       mimeType: 'image/bmp',
       width: 280,
       height: 280,
-      metadata: const {
-        'Color Space': 'sRGB',
-        'Source': 'Built-in Demo Sample',
+      metadata: {
+        l10n.imageViewerColorSpace: 'sRGB',
+        l10n.imageViewerSource: l10n.imageViewerDemoSample,
       },
     ),
     AdwImageItem(
@@ -176,9 +195,9 @@ List<AdwImageItem> _buildSampleImages() {
       mimeType: 'image/bmp',
       width: 320,
       height: 200,
-      metadata: const {
-        'Color Space': 'sRGB',
-        'Source': 'Built-in Demo Sample',
+      metadata: {
+        l10n.imageViewerColorSpace: 'sRGB',
+        l10n.imageViewerSource: l10n.imageViewerDemoSample,
       },
     ),
   ];

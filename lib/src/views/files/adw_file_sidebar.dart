@@ -103,7 +103,10 @@ class _AdwFileSidebarState extends State<AdwFileSidebar> {
       content: AdwSidebar(
         sections: [
           AdwSidebarSection(
-            title: 'Places',
+            title: (AdwFileViewScope.maybeOf(context)?.config ??
+                    const AdwFileViewConfig())
+                .labels
+                .placesLabel,
             items: [
               for (final place in places)
                 AdwSidebarItem(

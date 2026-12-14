@@ -42,7 +42,7 @@ void showAdwFilePrimaryMenu(
             children: [
               if (config.enableTabs) ...[
                 AdwPopoverMenuItem(
-                  label: 'New Tab',
+                  label: config.labels.newTabLabel,
                   trailing: Text('Ctrl+T', style: shortcutStyle),
                   onTap: () {
                     handle.dismiss();
@@ -50,7 +50,7 @@ void showAdwFilePrimaryMenu(
                   },
                 ),
                 AdwPopoverMenuItem(
-                  label: 'Show All Tabs',
+                  label: config.labels.showAllTabsLabel,
                   trailing: Text('Shift+Ctrl+O', style: shortcutStyle),
                   onTap: () {
                     handle.dismiss();
@@ -135,7 +135,7 @@ void showAdwFileFolderMenu(
                 ),
               if (config.enableImportExport) ...[
                 AdwPopoverMenuItem(
-                  label: 'Import Files…',
+                  label: config.labels.importFilesLabel,
                   onTap: () {
                     handle.dismiss();
                     controller.importFilesWithPicker();
@@ -143,7 +143,7 @@ void showAdwFileFolderMenu(
                 ),
                 if (!controller.backend.isVirtual)
                   AdwPopoverMenuItem(
-                    label: 'Open Folder…',
+                    label: config.labels.openFolderLabel,
                     onTap: () {
                       handle.dismiss();
                       controller.openFolderWithPicker();
@@ -152,7 +152,7 @@ void showAdwFileFolderMenu(
               ],
               if (!controller.backend.isVirtual)
                 AdwPopoverMenuItem(
-                  label: 'Open With…',
+                  label: config.labels.openWithLabel,
                   onTap: () {
                     handle.dismiss();
                     AdwPortal.share(
@@ -165,7 +165,7 @@ void showAdwFileFolderMenu(
                 ...config.extraFolderMenuItems!(popoverContext, handle),
               const AdwPopoverDivider(),
               AdwPopoverMenuItem(
-                label: 'Reload',
+                label: config.labels.reloadLabel,
                 trailing: Text('F5', style: shortcutStyle),
                 onTap: () {
                   handle.dismiss();
@@ -259,13 +259,13 @@ Widget buildAdwFileViewOptionsMenu(
                 ),
               ),
             ),
-            for (final (col, asc, label) in const [
+            for (final (col, asc, label) in [
               (AdwFileSortColumn.name, true, 'A-Z'),
               (AdwFileSortColumn.name, false, 'Z-A'),
-              (AdwFileSortColumn.modified, false, 'Last Modified'),
-              (AdwFileSortColumn.modified, true, 'First Modified'),
-              (AdwFileSortColumn.size, false, 'Size'),
-              (AdwFileSortColumn.type, true, 'Type'),
+              (AdwFileSortColumn.modified, false, config.labels.lastModifiedLabel),
+              (AdwFileSortColumn.modified, true, config.labels.firstModifiedLabel),
+              (AdwFileSortColumn.size, false, config.labels.sizeLabel),
+              (AdwFileSortColumn.type, true, config.labels.typeLabel),
             ])
               AdwPopoverRadioItem(
                 label: label,

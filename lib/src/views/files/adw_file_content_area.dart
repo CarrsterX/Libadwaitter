@@ -136,14 +136,20 @@ class AdwFileContentArea extends StatelessWidget {
           : null,
       columns: [
         AdwItemViewColumn<AdwFileEntry>(
-          label: 'Size',
+          label: (AdwFileViewScope.maybeOf(context)?.config ??
+                  const AdwFileViewConfig())
+              .labels
+              .sizeLabel,
           width: 96,
           cellBuilder: (context, entry) => Text(
             entry.isDirectory ? '—' : formatAdwFileSize(entry.sizeBytes),
           ),
         ),
         AdwItemViewColumn<AdwFileEntry>(
-          label: 'Modified',
+          label: (AdwFileViewScope.maybeOf(context)?.config ??
+                  const AdwFileViewConfig())
+              .labels
+              .modifiedLabel,
           width: 140,
           minViewportWidth: 460,
           cellBuilder: (context, entry) => Text(
@@ -223,7 +229,7 @@ class AdwFileContentArea extends StatelessWidget {
           Center(
             child: AdwStatusPage(
               icon: config.icons.resolveWarning(context, size: 72),
-              title: const Text('Unable to Open Folder'),
+              title: Text(config.labels.unableToOpenFolderTitle),
               description: Text(tab.errorMessage!),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -231,12 +237,12 @@ class AdwFileContentArea extends StatelessWidget {
                   AdwButton.pill(
                     style: AdwButtonStyle.suggested,
                     onPressed: controller.refresh,
-                    child: const Text('Retry'),
+                    child: Text(config.labels.retryLabel),
                   ),
                   const SizedBox(width: 12),
                   AdwButton.pill(
                     onPressed: controller.switchToVirtualFallback,
-                    child: const Text('Browse Virtual Folder'),
+                    child: Text(config.labels.browseVirtualFolderLabel),
                   ),
                 ],
               ),

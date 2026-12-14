@@ -58,7 +58,7 @@ class _DocumentViewerWindowContent extends StatelessWidget {
   Widget build(BuildContext context) {
     return AdwDocumentView(
       windowHandle: windowHandle,
-      initialDocuments: _sampleDocuments,
+      initialDocuments: _buildSampleDocuments(l10n),
       config: AdwDocumentViewConfig(
         labels: AdwDocumentViewLabels(
           defaultTitle: l10n.pageDocumentViewer,
@@ -101,11 +101,11 @@ class _DocumentViewerWindowContent extends StatelessWidget {
   }
 }
 
-const List<AdwDocumentItem> _sampleDocuments = [
+List<AdwDocumentItem> _buildSampleDocuments(AppLocalizations l10n) => [
   AdwDocumentItem(
     id: 'libadwaitter-guide',
     title: 'Libadwaitter Guide',
-    subtitle: 'Documentation & Markdown Showcase',
+    subtitle: l10n.docViewDemoSubtitle,
     content: '''
 # Libadwaitter Guide
 

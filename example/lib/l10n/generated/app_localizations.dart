@@ -2431,6 +2431,384 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, =1{1 tab} other{{count} tabs}}'**
   String tabViewCount(int count);
+
+  /// No description provided for @docViewDemoSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Documentation & Markdown Showcase'**
+  String get docViewDemoSubtitle;
+
+  /// No description provided for @imageViewerOpenImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Image…'**
+  String get imageViewerOpenImage;
+
+  /// No description provided for @imageViewerZoomIn.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom In'**
+  String get imageViewerZoomIn;
+
+  /// No description provided for @imageViewerZoomOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom Out'**
+  String get imageViewerZoomOut;
+
+  /// No description provided for @imageViewerResetZoom.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset Zoom'**
+  String get imageViewerResetZoom;
+
+  /// No description provided for @imageViewerImageProperties.
+  ///
+  /// In en, this message translates to:
+  /// **'Image Properties'**
+  String get imageViewerImageProperties;
+
+  /// No description provided for @imageViewerFullscreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Fullscreen'**
+  String get imageViewerFullscreen;
+
+  /// No description provided for @imageViewerExitFullscreen.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit Fullscreen'**
+  String get imageViewerExitFullscreen;
+
+  /// No description provided for @imageViewerNoImageSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'No image selected'**
+  String get imageViewerNoImageSelected;
+
+  /// No description provided for @imageViewerFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder'**
+  String get imageViewerFolder;
+
+  /// No description provided for @imageViewerName.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get imageViewerName;
+
+  /// No description provided for @imageViewerImageSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Image Size'**
+  String get imageViewerImageSize;
+
+  /// No description provided for @imageViewerImageFormat.
+  ///
+  /// In en, this message translates to:
+  /// **'Image Format'**
+  String get imageViewerImageFormat;
+
+  /// No description provided for @imageViewerFileSize.
+  ///
+  /// In en, this message translates to:
+  /// **'File Size'**
+  String get imageViewerFileSize;
+
+  /// No description provided for @imageViewerRotation.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotation'**
+  String get imageViewerRotation;
+
+  /// No description provided for @consoleClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get consoleClear;
+
+  /// No description provided for @consoleTerminalOptionsMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminal Options…'**
+  String get consoleTerminalOptionsMenu;
+
+  /// No description provided for @consoleTerminalOptionsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Terminal Options'**
+  String get consoleTerminalOptionsTitle;
+
+  /// No description provided for @consoleAppearanceGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance'**
+  String get consoleAppearanceGroup;
+
+  /// No description provided for @consoleTextSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Text Size (%)'**
+  String get consoleTextSize;
+
+  /// No description provided for @consoleShellEnvironmentGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'Shell & Environment'**
+  String get consoleShellEnvironmentGroup;
+
+  /// No description provided for @consoleEmulatedShell.
+  ///
+  /// In en, this message translates to:
+  /// **'Emulated Shell'**
+  String get consoleEmulatedShell;
+
+  /// No description provided for @textEditorShowAllTabs.
+  ///
+  /// In en, this message translates to:
+  /// **'Show All Tabs'**
+  String get textEditorShowAllTabs;
+
+  /// No description provided for @textEditorSaveAs.
+  ///
+  /// In en, this message translates to:
+  /// **'Save As…'**
+  String get textEditorSaveAs;
+
+  /// No description provided for @textEditorDisplayLineNumbers.
+  ///
+  /// In en, this message translates to:
+  /// **'Display Line Numbers'**
+  String get textEditorDisplayLineNumbers;
+
+  /// No description provided for @textEditorTextWrapping.
+  ///
+  /// In en, this message translates to:
+  /// **'Text Wrapping'**
+  String get textEditorTextWrapping;
+
+  /// No description provided for @textEditorHighlightCurrentLine.
+  ///
+  /// In en, this message translates to:
+  /// **'Highlight Current Line'**
+  String get textEditorHighlightCurrentLine;
+
+  /// No description provided for @textEditorDisplayRightMargin.
+  ///
+  /// In en, this message translates to:
+  /// **'Display Right Margin'**
+  String get textEditorDisplayRightMargin;
+
+  /// No description provided for @textEditorFindPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Find'**
+  String get textEditorFindPlaceholder;
+
+  /// No description provided for @textEditorReplacePlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace with'**
+  String get textEditorReplacePlaceholder;
+
+  /// No description provided for @textEditorReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace'**
+  String get textEditorReplace;
+
+  /// No description provided for @textEditorReplaceAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace All'**
+  String get textEditorReplaceAll;
+
+  /// No description provided for @textEditorSaveChangesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Changes?'**
+  String get textEditorSaveChangesTitle;
+
+  /// No description provided for @textEditorCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get textEditorCancel;
+
+  /// No description provided for @textEditorDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get textEditorDiscard;
+
+  /// No description provided for @filesPlaces.
+  ///
+  /// In en, this message translates to:
+  /// **'Places'**
+  String get filesPlaces;
+
+  /// No description provided for @filesSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get filesSize;
+
+  /// No description provided for @filesModified.
+  ///
+  /// In en, this message translates to:
+  /// **'Modified'**
+  String get filesModified;
+
+  /// No description provided for @filesNewFolderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'New Folder'**
+  String get filesNewFolderTitle;
+
+  /// No description provided for @filesRenameTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get filesRenameTitle;
+
+  /// No description provided for @imageViewerViewImagesTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'View Images'**
+  String get imageViewerViewImagesTitle;
+
+  /// No description provided for @imageViewerViewImagesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag and drop images here or open files'**
+  String get imageViewerViewImagesDesc;
+
+  /// No description provided for @imageViewerOpenFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Files…'**
+  String get imageViewerOpenFiles;
+
+  /// No description provided for @imageViewerUnableToDisplay.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to Display Image'**
+  String get imageViewerUnableToDisplay;
+
+  /// No description provided for @imageViewerBestFit.
+  ///
+  /// In en, this message translates to:
+  /// **'Best Fit'**
+  String get imageViewerBestFit;
+
+  /// No description provided for @filesUnableToOpenFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to Open Folder'**
+  String get filesUnableToOpenFolder;
+
+  /// No description provided for @filesRetry.
+  ///
+  /// In en, this message translates to:
+  /// **'Retry'**
+  String get filesRetry;
+
+  /// No description provided for @filesBrowseVirtualFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Browse Virtual Folder'**
+  String get filesBrowseVirtualFolder;
+
+  /// No description provided for @filesFolderName.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder Name'**
+  String get filesFolderName;
+
+  /// No description provided for @filesType.
+  ///
+  /// In en, this message translates to:
+  /// **'Type'**
+  String get filesType;
+
+  /// No description provided for @filesContents.
+  ///
+  /// In en, this message translates to:
+  /// **'Contents'**
+  String get filesContents;
+
+  /// No description provided for @filesParentFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Parent Folder'**
+  String get filesParentFolder;
+
+  /// No description provided for @filesNewTab.
+  ///
+  /// In en, this message translates to:
+  /// **'New Tab'**
+  String get filesNewTab;
+
+  /// No description provided for @filesShowAllTabs.
+  ///
+  /// In en, this message translates to:
+  /// **'Show All Tabs'**
+  String get filesShowAllTabs;
+
+  /// No description provided for @filesImportFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Import Files…'**
+  String get filesImportFiles;
+
+  /// No description provided for @filesOpenFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Folder…'**
+  String get filesOpenFolder;
+
+  /// No description provided for @filesOpenWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Open With…'**
+  String get filesOpenWith;
+
+  /// No description provided for @filesReload.
+  ///
+  /// In en, this message translates to:
+  /// **'Reload'**
+  String get filesReload;
+
+  /// No description provided for @filesLastModified.
+  ///
+  /// In en, this message translates to:
+  /// **'Last Modified'**
+  String get filesLastModified;
+
+  /// No description provided for @filesFirstModified.
+  ///
+  /// In en, this message translates to:
+  /// **'First Modified'**
+  String get filesFirstModified;
+
+  /// No description provided for @imageViewerColorSpace.
+  ///
+  /// In en, this message translates to:
+  /// **'Color Space'**
+  String get imageViewerColorSpace;
+
+  /// No description provided for @imageViewerSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Source'**
+  String get imageViewerSource;
+
+  /// No description provided for @imageViewerDemoSample.
+  ///
+  /// In en, this message translates to:
+  /// **'Built-in Demo Sample'**
+  String get imageViewerDemoSample;
 }
 
 class _AppLocalizationsDelegate

@@ -62,7 +62,7 @@ class _AdwImageViewerHeaderBarState extends State<AdwImageViewerHeaderBar> {
               children: [
                 if (config.enablePortalOpen) ...[
                   AdwPopoverMenuItem(
-                    label: 'Open Image…',
+                    label: config.labels.openImageLabel,
                     trailing: Text('Ctrl+O', style: shortcutStyle),
                     onTap: () {
                       handle.dismiss();
@@ -93,7 +93,7 @@ class _AdwImageViewerHeaderBarState extends State<AdwImageViewerHeaderBar> {
                 ),
                 const AdwPopoverDivider(),
                 AdwPopoverMenuItem(
-                  label: 'Zoom In',
+                  label: config.labels.zoomInLabel,
                   trailing: Text('+', style: shortcutStyle),
                   onTap: controller.isEmpty
                       ? null
@@ -103,7 +103,7 @@ class _AdwImageViewerHeaderBarState extends State<AdwImageViewerHeaderBar> {
                         },
                 ),
                 AdwPopoverMenuItem(
-                  label: 'Zoom Out',
+                  label: config.labels.zoomOutLabel,
                   trailing: Text('−', style: shortcutStyle),
                   onTap: controller.isEmpty
                       ? null
@@ -113,7 +113,7 @@ class _AdwImageViewerHeaderBarState extends State<AdwImageViewerHeaderBar> {
                         },
                 ),
                 AdwPopoverMenuItem(
-                  label: 'Reset Zoom',
+                  label: config.labels.resetZoomLabel,
                   trailing: Text('0', style: shortcutStyle),
                   onTap: controller.isEmpty
                       ? null
@@ -124,7 +124,7 @@ class _AdwImageViewerHeaderBarState extends State<AdwImageViewerHeaderBar> {
                 ),
                 const AdwPopoverDivider(),
                 AdwPopoverMenuItem(
-                  label: 'Image Properties',
+                  label: config.labels.imagePropertiesLabel,
                   trailing: Text('I', style: shortcutStyle),
                   onTap: controller.isEmpty
                       ? null
@@ -135,8 +135,8 @@ class _AdwImageViewerHeaderBarState extends State<AdwImageViewerHeaderBar> {
                 ),
                 AdwPopoverMenuItem(
                   label: controller.isFullscreen
-                      ? 'Exit Fullscreen'
-                      : 'Fullscreen',
+                      ? config.labels.exitFullscreenLabel
+                      : config.labels.fullscreenLabel,
                   trailing: Text('F11', style: shortcutStyle),
                   onTap: () {
                     handle.dismiss();

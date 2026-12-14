@@ -189,6 +189,13 @@ class AdwConsoleLabels {
   final String newTabLabel;
   final String copyLabel;
   final String pasteLabel;
+  final String clearLabel;
+  final String terminalOptionsMenuLabel;
+  final String terminalOptionsTitle;
+  final String appearanceGroupLabel;
+  final String textSizeLabel;
+  final String shellEnvironmentGroupLabel;
+  final String emulatedShellLabel;
   final String openInFileManagerLabel;
 
   const AdwConsoleLabels({
@@ -196,6 +203,13 @@ class AdwConsoleLabels {
     this.newTabLabel = 'New Tab',
     this.copyLabel = 'Copy',
     this.pasteLabel = 'Paste',
+    this.clearLabel = 'Clear',
+    this.terminalOptionsMenuLabel = 'Terminal Options…',
+    this.terminalOptionsTitle = 'Terminal Options',
+    this.appearanceGroupLabel = 'Appearance',
+    this.textSizeLabel = 'Text Size (%)',
+    this.shellEnvironmentGroupLabel = 'Shell & Environment',
+    this.emulatedShellLabel = 'Emulated Shell',
     this.openInFileManagerLabel = 'Open in File Manager',
   });
 }

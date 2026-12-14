@@ -307,17 +307,43 @@ enum AdwFindBarPosition { top, bottom }
 class AdwTextEditorLabels {
   final String defaultTitle;
   final String newTabLabel;
+  final String showAllTabsLabel;
   final String openLabel;
   final String saveLabel;
+  final String saveAsLabel;
   final String findReplaceLabel;
+  final String displayLineNumbersLabel;
+  final String textWrappingLabel;
+  final String highlightCurrentLineLabel;
+  final String displayRightMarginLabel;
+  final String findPlaceholder;
+  final String replacePlaceholder;
+  final String replaceLabel;
+  final String replaceAllLabel;
+  final String saveChangesTitle;
+  final String cancelLabel;
+  final String discardLabel;
   final String modifiedLabel;
 
   const AdwTextEditorLabels({
     this.defaultTitle = 'Text Editor',
     this.newTabLabel = 'New Tab',
+    this.showAllTabsLabel = 'Show All Tabs',
     this.openLabel = 'Open…',
     this.saveLabel = 'Save',
+    this.saveAsLabel = 'Save As…',
     this.findReplaceLabel = 'Find & Replace',
+    this.displayLineNumbersLabel = 'Display Line Numbers',
+    this.textWrappingLabel = 'Text Wrapping',
+    this.highlightCurrentLineLabel = 'Highlight Current Line',
+    this.displayRightMarginLabel = 'Display Right Margin',
+    this.findPlaceholder = 'Find',
+    this.replacePlaceholder = 'Replace with',
+    this.replaceLabel = 'Replace',
+    this.replaceAllLabel = 'Replace All',
+    this.saveChangesTitle = 'Save Changes?',
+    this.cancelLabel = 'Cancel',
+    this.discardLabel = 'Discard',
     this.modifiedLabel = 'Modified',
   });
 }

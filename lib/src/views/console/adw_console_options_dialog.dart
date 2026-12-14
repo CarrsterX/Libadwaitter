@@ -76,8 +76,8 @@ class _AdwConsoleOptionsDialogState extends State<AdwConsoleOptionsDialog> {
       contentWidth: 420,
       contentHeight: 440,
       child: AdwToolbarView(
-        topBar: const AdwHeaderBar(
-          title: Text('Terminal Options'),
+        topBar: AdwHeaderBar(
+          title: Text(config.labels.terminalOptionsTitle),
         ),
         content: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
@@ -85,12 +85,12 @@ class _AdwConsoleOptionsDialogState extends State<AdwConsoleOptionsDialog> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               AdwPreferencesGroup(
-                title: const Text('Appearance'),
+                title: Text(config.labels.appearanceGroupLabel),
                 children: [
                   ValueListenableBuilder<int>(
                     valueListenable: controller.zoomNotifier,
                     builder: (context, zoom, _) => AdwSpinRow(
-                      title: const Text('Text Size (%)'),
+                      title: Text(config.labels.textSizeLabel),
                       subtitle: Text(
                         'Zoom scale in ${config.zoomStepPercent}% increments '
                         '(${config.minZoomPercent}–${config.maxZoomPercent}%)',
@@ -112,7 +112,7 @@ class _AdwConsoleOptionsDialogState extends State<AdwConsoleOptionsDialog> {
                   final profiles =
                       snapshot.data ?? const <AdwShellProfile>[];
                   return AdwPreferencesGroup(
-                    title: const Text('Shell & Environment'),
+                    title: Text(config.labels.shellEnvironmentGroupLabel),
                     children: [
                       for (final profile in profiles)
                         AdwActionRow(
@@ -132,7 +132,7 @@ class _AdwConsoleOptionsDialogState extends State<AdwConsoleOptionsDialog> {
                         ),
                       if (config.useEmulatedFallback || config.forceEmulated)
                         AdwActionRow(
-                          title: const Text('Emulated Shell'),
+                          title: Text(config.labels.emulatedShellLabel),
                           suffix: controller.isEmulated
                               ? config.icons.resolveSelectedCheck(context)
                               : null,

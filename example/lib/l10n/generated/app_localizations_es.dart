@@ -1245,4 +1245,194 @@ class AppLocalizationsEs extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get docViewDemoSubtitle => 'Demostración de documentación y Markdown';
+
+  @override
+  String get imageViewerOpenImage => 'Abrir imagen…';
+
+  @override
+  String get imageViewerZoomIn => 'Acercar';
+
+  @override
+  String get imageViewerZoomOut => 'Alejar';
+
+  @override
+  String get imageViewerResetZoom => 'Restablecer zoom';
+
+  @override
+  String get imageViewerImageProperties => 'Propiedades de la imagen';
+
+  @override
+  String get imageViewerFullscreen => 'Pantalla completa';
+
+  @override
+  String get imageViewerExitFullscreen => 'Salir de pantalla completa';
+
+  @override
+  String get imageViewerNoImageSelected => 'Ninguna imagen seleccionada';
+
+  @override
+  String get imageViewerFolder => 'Carpeta';
+
+  @override
+  String get imageViewerName => 'Nombre';
+
+  @override
+  String get imageViewerImageSize => 'Tamaño de imagen';
+
+  @override
+  String get imageViewerImageFormat => 'Formato de imagen';
+
+  @override
+  String get imageViewerFileSize => 'Tamaño de archivo';
+
+  @override
+  String get imageViewerRotation => 'Rotación';
+
+  @override
+  String get consoleClear => 'Limpiar';
+
+  @override
+  String get consoleTerminalOptionsMenu => 'Opciones de terminal…';
+
+  @override
+  String get consoleTerminalOptionsTitle => 'Opciones de terminal';
+
+  @override
+  String get consoleAppearanceGroup => 'Apariencia';
+
+  @override
+  String get consoleTextSize => 'Tamaño de texto (%)';
+
+  @override
+  String get consoleShellEnvironmentGroup => 'Shell y entorno';
+
+  @override
+  String get consoleEmulatedShell => 'Shell emulada';
+
+  @override
+  String get textEditorShowAllTabs => 'Mostrar todas las pestañas';
+
+  @override
+  String get textEditorSaveAs => 'Guardar como…';
+
+  @override
+  String get textEditorDisplayLineNumbers => 'Mostrar números de línea';
+
+  @override
+  String get textEditorTextWrapping => 'Ajuste de texto';
+
+  @override
+  String get textEditorHighlightCurrentLine => 'Resaltar línea actual';
+
+  @override
+  String get textEditorDisplayRightMargin => 'Mostrar margen derecho';
+
+  @override
+  String get textEditorFindPlaceholder => 'Buscar';
+
+  @override
+  String get textEditorReplacePlaceholder => 'Reemplazar con';
+
+  @override
+  String get textEditorReplace => 'Reemplazar';
+
+  @override
+  String get textEditorReplaceAll => 'Reemplazar todo';
+
+  @override
+  String get textEditorSaveChangesTitle => '¿Guardar cambios?';
+
+  @override
+  String get textEditorCancel => 'Cancelar';
+
+  @override
+  String get textEditorDiscard => 'Descartar';
+
+  @override
+  String get filesPlaces => 'Lugares';
+
+  @override
+  String get filesSize => 'Tamaño';
+
+  @override
+  String get filesModified => 'Modificado';
+
+  @override
+  String get filesNewFolderTitle => 'Nueva carpeta';
+
+  @override
+  String get filesRenameTitle => 'Renombrar';
+
+  @override
+  String get imageViewerViewImagesTitle => 'Ver imágenes';
+
+  @override
+  String get imageViewerViewImagesDesc =>
+      'Arrastra y suelta imágenes aquí o abre archivos';
+
+  @override
+  String get imageViewerOpenFiles => 'Abrir archivos…';
+
+  @override
+  String get imageViewerUnableToDisplay => 'No se puede mostrar la imagen';
+
+  @override
+  String get imageViewerBestFit => 'Ajuste óptimo';
+
+  @override
+  String get filesUnableToOpenFolder => 'No se puede abrir la carpeta';
+
+  @override
+  String get filesRetry => 'Reintentar';
+
+  @override
+  String get filesBrowseVirtualFolder => 'Explorar carpeta virtual';
+
+  @override
+  String get filesFolderName => 'Nombre de la carpeta';
+
+  @override
+  String get filesType => 'Tipo';
+
+  @override
+  String get filesContents => 'Contenido';
+
+  @override
+  String get filesParentFolder => 'Carpeta contenedora';
+
+  @override
+  String get filesNewTab => 'Nueva pestaña';
+
+  @override
+  String get filesShowAllTabs => 'Mostrar todas las pestañas';
+
+  @override
+  String get filesImportFiles => 'Importar archivos…';
+
+  @override
+  String get filesOpenFolder => 'Abrir carpeta…';
+
+  @override
+  String get filesOpenWith => 'Abrir con…';
+
+  @override
+  String get filesReload => 'Recargar';
+
+  @override
+  String get filesLastModified => 'Última modificación';
+
+  @override
+  String get filesFirstModified => 'Primera modificación';
+
+  @override
+  String get imageViewerColorSpace => 'Espacio de color';
+
+  @override
+  String get imageViewerSource => 'Origen';
+
+  @override
+  String get imageViewerDemoSample => 'Muestra de demostración integrada';
 }

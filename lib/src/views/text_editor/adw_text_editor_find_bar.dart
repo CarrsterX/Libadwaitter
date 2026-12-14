@@ -166,7 +166,11 @@ class _AdwTextEditorFindBarState extends State<AdwTextEditorFindBar>
                               child: AdwEntry(
                                 controller: _findController,
                                 focusNode: _findFocusNode,
-                                placeholder: 'Find',
+                                placeholder: (AdwTextEditorScope.maybeOf(context)
+                                            ?.config ??
+                                        const AdwTextEditorConfig())
+                                    .labels
+                                    .findPlaceholder,
                                 prefix: icons.resolveSearch(context),
                                 suffix: matchText.isEmpty
                                     ? null
@@ -237,7 +241,12 @@ class _AdwTextEditorFindBarState extends State<AdwTextEditorFindBar>
                               Expanded(
                                 child: AdwEntry(
                                   controller: _replaceController,
-                                  placeholder: 'Replace with',
+                                  placeholder:
+                                      (AdwTextEditorScope.maybeOf(context)
+                                                  ?.config ??
+                                              const AdwTextEditorConfig())
+                                          .labels
+                                          .replacePlaceholder,
                                   onChanged: activeTab.setReplaceQuery,
                                   onSubmitted: (_) => activeTab.replaceCurrent(),
                                 ),
@@ -247,14 +256,26 @@ class _AdwTextEditorFindBarState extends State<AdwTextEditorFindBar>
                                 onPressed: matches.isEmpty
                                     ? null
                                     : activeTab.replaceCurrent,
-                                child: const Text('Replace'),
+                                child: Text(
+                                  (AdwTextEditorScope.maybeOf(context)
+                                              ?.config ??
+                                          const AdwTextEditorConfig())
+                                      .labels
+                                      .replaceLabel,
+                                ),
                               ),
                               const SizedBox(width: 4.0),
                               AdwButton.flat(
                                 onPressed: matches.isEmpty
                                     ? null
                                     : activeTab.replaceAll,
-                                child: const Text('Replace All'),
+                                child: Text(
+                                  (AdwTextEditorScope.maybeOf(context)
+                                              ?.config ??
+                                          const AdwTextEditorConfig())
+                                      .labels
+                                      .replaceAllLabel,
+                                ),
                               ),
                             ],
                           ),

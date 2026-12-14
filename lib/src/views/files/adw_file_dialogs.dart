@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 import 'adw_file_backend.dart';
 import 'adw_file_entry.dart';
 import 'adw_file_view_config.dart';
+import 'adw_file_view_scope.dart';
 
 /// Opens the GNOME-style "New Folder" dialog and returns the entered folder name.
 Future<String?> showAdwNewFolderDialog(
@@ -63,17 +64,25 @@ class _AdwNewFolderDialogState extends State<_AdwNewFolderDialog> {
 
     return AdwDialog(
       contentWidth: 420.0,
-      title: 'New Folder',
+      title: (AdwFileViewScope.maybeOf(context)?.config ??
+              const AdwFileViewConfig())
+          .labels
+          .newFolderTitle,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const AdwHeaderBar(
+          AdwHeaderBar(
             isFlat: true,
             showWindowControls: true,
             showStartWindowControls: false,
             showEndWindowControls: true,
-            titleWidget: AdwWindowTitle(title: 'New Folder'),
+            titleWidget: AdwWindowTitle(
+              title: (AdwFileViewScope.maybeOf(context)?.config ??
+                      const AdwFileViewConfig())
+                  .labels
+                  .newFolderTitle,
+            ),
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
@@ -84,7 +93,12 @@ class _AdwNewFolderDialogState extends State<_AdwNewFolderDialog> {
                 AdwPreferencesGroup(
                   children: [
                     AdwEntryRow(
-                      title: const Text('Folder Name'),
+                      title: Text(
+                        (AdwFileViewScope.maybeOf(context)?.config ??
+                                const AdwFileViewConfig())
+                            .labels
+                            .folderNameLabel,
+                      ),
                       controller: _controller,
                       showEditIcon: true,
                       onChanged: (_) => setState(() {}),
@@ -106,7 +120,12 @@ class _AdwNewFolderDialogState extends State<_AdwNewFolderDialog> {
                   child: AdwButton.pill(
                     style: AdwButtonStyle.suggested,
                     onPressed: _canSubmit ? _submit : null,
-                    child: const Text('Create'),
+                    child: Text(
+                      (AdwFileViewScope.maybeOf(context)?.config ??
+                              const AdwFileViewConfig())
+                          .labels
+                          .createLabel,
+                    ),
                   ),
                 ),
               ],
@@ -245,7 +264,12 @@ class _AdwRenamePopoverContentState extends State<_AdwRenamePopoverContent> {
               AdwButton(
                 style: AdwButtonStyle.suggested,
                 onPressed: _canSubmit ? _submit : null,
-                child: const Text('Rename'),
+                child: Text(
+                  (AdwFileViewScope.maybeOf(context)?.config ??
+                          const AdwFileViewConfig())
+                      .labels
+                      .renameTitle,
+                ),
               ),
             ],
           ),
@@ -281,12 +305,22 @@ Future<bool?> showAdwDeleteConfirmationDialog(
       AdwButton(
         onPressed: () =>
             Navigator.of(context, rootNavigator: true).pop(false),
-        child: const Text('Cancel'),
+        child: Text(
+          (AdwFileViewScope.maybeOf(context)?.config ??
+                  const AdwFileViewConfig())
+              .labels
+              .cancelLabel,
+        ),
       ),
       AdwButton.destructive(
         onPressed: () =>
             Navigator.of(context, rootNavigator: true).pop(true),
-        child: const Text('Delete'),
+        child: Text(
+          (AdwFileViewScope.maybeOf(context)?.config ??
+                  const AdwFileViewConfig())
+              .labels
+              .deleteLabel,
+        ),
       ),
     ],
   );
@@ -308,18 +342,21 @@ Future<void> showAdwFilePropertiesDialog(
   final parent = backend.parentPath(entry.path) ?? '—';
   final modified = entry.modified;
 
+  final labels = (AdwFileViewScope.maybeOf(context)?.config ??
+          const AdwFileViewConfig())
+      .labels;
   await showAdwDialog<void>(
     context: context,
     builder: (_) => AdwDialog(
       contentWidth: 400.0,
-      title: '${entry.name} Properties',
+      title: '${entry.name} ${labels.propertiesLabel}',
       child: AdwToolbarView(
-        topBar: const AdwHeaderBar(
+        topBar: AdwHeaderBar(
           isFlat: true,
           showWindowControls: true,
           showStartWindowControls: false,
           showEndWindowControls: true,
-          titleWidget: AdwWindowTitle(title: 'Properties'),
+          titleWidget: AdwWindowTitle(title: labels.propertiesLabel),
         ),
         content: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
@@ -341,12 +378,12 @@ Future<void> showAdwFilePropertiesDialog(
               AdwPreferencesGroup(
                 children: [
                   AdwActionRow(
-                    title: const Text('Type'),
+                    title: Text(labels.typeLabel),
                     subtitle: Text(entry.isDirectory ? 'Folder' : 'File'),
                   ),
                   if (entry.isDirectory)
                     AdwActionRow(
-                      title: const Text('Contents'),
+                      title: Text(labels.contentsLabel),
                       subtitle: Text(
                         itemCount == null
                             ? 'Unknown'
@@ -355,18 +392,18 @@ Future<void> showAdwFilePropertiesDialog(
                     )
                   else
                     AdwActionRow(
-                      title: const Text('Size'),
+                      title: Text(labels.sizeLabel),
                       subtitle: Text(
                         '${formatAdwFileSize(entry.sizeBytes)} (${entry.sizeBytes} bytes)',
                       ),
                     ),
                   AdwActionRow(
-                    title: const Text('Parent Folder'),
+                    title: Text(labels.parentFolderLabel),
                     subtitle: Text(parent),
                   ),
                   if (modified != null)
                     AdwActionRow(
-                      title: const Text('Modified'),
+                      title: Text(labels.modifiedLabel),
                       subtitle: Text(
                         '${formatAdwModifiedDate(modified)} '
                         '(${formatAdwRelativeModified(modified)})',

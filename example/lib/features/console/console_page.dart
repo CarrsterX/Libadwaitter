@@ -77,6 +77,13 @@ class _ConsoleWindowContentState extends State<_ConsoleWindowContent> {
           newTabLabel: widget.l10n.shortcutsNewTab,
           copyLabel: widget.l10n.consoleCopy,
           pasteLabel: widget.l10n.consolePaste,
+          clearLabel: widget.l10n.consoleClear,
+          terminalOptionsMenuLabel: widget.l10n.consoleTerminalOptionsMenu,
+          terminalOptionsTitle: widget.l10n.consoleTerminalOptionsTitle,
+          appearanceGroupLabel: widget.l10n.consoleAppearanceGroup,
+          textSizeLabel: widget.l10n.consoleTextSize,
+          shellEnvironmentGroupLabel: widget.l10n.consoleShellEnvironmentGroup,
+          emulatedShellLabel: widget.l10n.consoleEmulatedShell,
           openInFileManagerLabel: widget.l10n.consoleOpenInFiles,
         ),
         icons: const AdwConsoleIcons(

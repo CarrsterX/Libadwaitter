@@ -182,16 +182,54 @@ class AdwImageViewerIcons {
 class AdwImageViewerLabels {
   final String defaultTitle;
   final String openLabel;
+  final String openImageLabel;
   final String propertiesLabel;
+  final String imagePropertiesLabel;
   final String rotateLeftLabel;
   final String rotateRightLabel;
+  final String zoomInLabel;
+  final String zoomOutLabel;
+  final String resetZoomLabel;
+  final String fullscreenLabel;
+  final String exitFullscreenLabel;
+  final String noImageSelectedLabel;
+  final String folderLabel;
+  final String nameLabel;
+  final String imageSizeLabel;
+  final String imageFormatLabel;
+  final String fileSizeLabel;
+  final String rotationLabel;
+  final String viewImagesTitle;
+  final String viewImagesDescription;
+  final String openFilesLabel;
+  final String unableToDisplayImageTitle;
+  final String bestFitLabel;
 
   const AdwImageViewerLabels({
     this.defaultTitle = 'Image Viewer',
     this.openLabel = 'Open…',
+    this.openImageLabel = 'Open Image…',
     this.propertiesLabel = 'Properties',
+    this.imagePropertiesLabel = 'Image Properties',
     this.rotateLeftLabel = 'Rotate Left',
     this.rotateRightLabel = 'Rotate Right',
+    this.zoomInLabel = 'Zoom In',
+    this.zoomOutLabel = 'Zoom Out',
+    this.resetZoomLabel = 'Reset Zoom',
+    this.fullscreenLabel = 'Fullscreen',
+    this.exitFullscreenLabel = 'Exit Fullscreen',
+    this.noImageSelectedLabel = 'No image selected',
+    this.folderLabel = 'Folder',
+    this.nameLabel = 'Name',
+    this.imageSizeLabel = 'Image Size',
+    this.imageFormatLabel = 'Image Format',
+    this.fileSizeLabel = 'File Size',
+    this.rotationLabel = 'Rotation',
+    this.viewImagesTitle = 'View Images',
+    this.viewImagesDescription = 'Drag and drop images here or open files',
+    this.openFilesLabel = 'Open Files…',
+    this.unableToDisplayImageTitle = 'Unable to Display Image',
+    this.bestFitLabel = 'Best Fit',
   });
 }
 

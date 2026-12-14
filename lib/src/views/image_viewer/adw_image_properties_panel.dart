@@ -26,8 +26,9 @@ class _AdwImagePropertiesPanelState extends State<AdwImagePropertiesPanel> {
 
   @override
   Widget build(BuildContext context) {
-    final effectiveController =
-        widget.controller ?? AdwImageViewerScope.of(context).controller;
+    final scope = AdwImageViewerScope.of(context);
+    final effectiveController = widget.controller ?? scope.controller;
+    final labels = scope.config.labels;
     final theme = AdwTheme.of(context);
     final item = effectiveController.currentImage;
 
@@ -42,7 +43,7 @@ class _AdwImagePropertiesPanelState extends State<AdwImagePropertiesPanel> {
     return item == null
         ? Center(
             child: Text(
-              'No image selected',
+              labels.noImageSelectedLabel,
               style: theme.typography.body.copyWith(
                 color: theme.colors.secondaryForeground,
               ),
@@ -59,7 +60,7 @@ class _AdwImagePropertiesPanelState extends State<AdwImagePropertiesPanel> {
                 AdwPreferencesGroup(
                   children: [
                     _PropertyRow(
-                      label: 'Folder',
+                      label: labels.folderLabel,
                       value: _folderName(item.path!),
                     ),
                   ],
@@ -68,21 +69,21 @@ class _AdwImagePropertiesPanelState extends State<AdwImagePropertiesPanel> {
               ],
               AdwPreferencesGroup(
                 children: [
-                  _PropertyRow(label: 'Name', value: item.title),
+                  _PropertyRow(label: labels.nameLabel, value: item.title),
                   if (width != null && height != null)
                     _PropertyRow(
-                      label: 'Image Size',
+                      label: labels.imageSizeLabel,
                       value: '$width × $height',
                     ),
                   if (format != null)
-                    _PropertyRow(label: 'Image Format', value: format),
+                    _PropertyRow(label: labels.imageFormatLabel, value: format),
                   if (item.formattedFileSize != null)
                     _PropertyRow(
-                      label: 'File Size',
+                      label: labels.fileSizeLabel,
                       value: item.formattedFileSize!,
                     ),
                   _PropertyRow(
-                    label: 'Rotation',
+                    label: labels.rotationLabel,
                     value: '${effectiveController.rotationDegrees}°',
                   ),
                 ],

@@ -88,7 +88,7 @@ class _AdwConsoleMenuButtonState extends State<AdwConsoleMenuButton> {
                   },
                 ),
                 AdwPopoverMenuItem(
-                  label: 'Clear',
+                  label: config.labels.clearLabel,
                   onTap: () {
                     handle.dismiss();
                     controller.clear();
@@ -97,7 +97,7 @@ class _AdwConsoleMenuButtonState extends State<AdwConsoleMenuButton> {
                 if (config.showOptionsAction) ...[
                   const AdwPopoverDivider(),
                   AdwPopoverMenuItem(
-                    label: 'Terminal Options…',
+                    label: config.labels.terminalOptionsMenuLabel,
                     onTap: () {
                       handle.dismiss();
                       showAdwConsoleOptionsDialog(

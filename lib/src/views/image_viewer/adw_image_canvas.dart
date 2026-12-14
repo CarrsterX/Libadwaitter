@@ -207,13 +207,13 @@ class _AdwImageCanvasState extends State<AdwImageCanvas> {
       return Center(
         child: AdwStatusPage(
           icon: config.icons.resolveImagePlaceholder(context),
-          title: const Text('View Images'),
-          description: const Text('Drag and drop images here or open files'),
+          title: Text(config.labels.viewImagesTitle),
+          description: Text(config.labels.viewImagesDescription),
           child: config.enablePortalOpen
               ? Center(
                   child: AdwButton.pill(
                     onPressed: controller.openImagesFromPortal,
-                    child: const Text('Open Files…'),
+                    child: Text(config.labels.openFilesLabel),
                   ),
                 )
               : null,
@@ -225,7 +225,7 @@ class _AdwImageCanvasState extends State<AdwImageCanvas> {
       return Center(
         child: AdwStatusPage(
           icon: config.icons.resolveError(context),
-          title: const Text('Unable to Display Image'),
+          title: Text(config.labels.unableToDisplayImageTitle),
           description: Text(controller.currentImage?.title ?? ''),
         ),
       );
@@ -263,7 +263,7 @@ class _AdwImageCanvasState extends State<AdwImageCanvas> {
               return Center(
                 child: AdwStatusPage(
                   icon: config.icons.resolveError(context),
-                  title: const Text('Unable to Display Image'),
+                  title: Text(config.labels.unableToDisplayImageTitle),
                   description: Text(item.title),
                 ),
               );

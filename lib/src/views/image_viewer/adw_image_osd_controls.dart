@@ -62,7 +62,11 @@ class _AdwImageOsdControlsState extends State<AdwImageOsdControls> {
                 ),
                 const AdwPopoverDivider(),
                 AdwPopoverMenuItem(
-                  label: 'Best Fit',
+                  label: (widget.config ??
+                          AdwImageViewerScope.maybeOf(context)?.config ??
+                          const AdwImageViewerConfig())
+                      .labels
+                      .bestFitLabel,
                   trailing: Text('0', style: shortcutStyle),
                   onTap: () {
                     handle.dismiss();

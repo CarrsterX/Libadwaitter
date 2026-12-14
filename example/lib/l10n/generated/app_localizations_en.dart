@@ -1240,4 +1240,194 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
+
+  @override
+  String get docViewDemoSubtitle => 'Documentation & Markdown Showcase';
+
+  @override
+  String get imageViewerOpenImage => 'Open Image…';
+
+  @override
+  String get imageViewerZoomIn => 'Zoom In';
+
+  @override
+  String get imageViewerZoomOut => 'Zoom Out';
+
+  @override
+  String get imageViewerResetZoom => 'Reset Zoom';
+
+  @override
+  String get imageViewerImageProperties => 'Image Properties';
+
+  @override
+  String get imageViewerFullscreen => 'Fullscreen';
+
+  @override
+  String get imageViewerExitFullscreen => 'Exit Fullscreen';
+
+  @override
+  String get imageViewerNoImageSelected => 'No image selected';
+
+  @override
+  String get imageViewerFolder => 'Folder';
+
+  @override
+  String get imageViewerName => 'Name';
+
+  @override
+  String get imageViewerImageSize => 'Image Size';
+
+  @override
+  String get imageViewerImageFormat => 'Image Format';
+
+  @override
+  String get imageViewerFileSize => 'File Size';
+
+  @override
+  String get imageViewerRotation => 'Rotation';
+
+  @override
+  String get consoleClear => 'Clear';
+
+  @override
+  String get consoleTerminalOptionsMenu => 'Terminal Options…';
+
+  @override
+  String get consoleTerminalOptionsTitle => 'Terminal Options';
+
+  @override
+  String get consoleAppearanceGroup => 'Appearance';
+
+  @override
+  String get consoleTextSize => 'Text Size (%)';
+
+  @override
+  String get consoleShellEnvironmentGroup => 'Shell & Environment';
+
+  @override
+  String get consoleEmulatedShell => 'Emulated Shell';
+
+  @override
+  String get textEditorShowAllTabs => 'Show All Tabs';
+
+  @override
+  String get textEditorSaveAs => 'Save As…';
+
+  @override
+  String get textEditorDisplayLineNumbers => 'Display Line Numbers';
+
+  @override
+  String get textEditorTextWrapping => 'Text Wrapping';
+
+  @override
+  String get textEditorHighlightCurrentLine => 'Highlight Current Line';
+
+  @override
+  String get textEditorDisplayRightMargin => 'Display Right Margin';
+
+  @override
+  String get textEditorFindPlaceholder => 'Find';
+
+  @override
+  String get textEditorReplacePlaceholder => 'Replace with';
+
+  @override
+  String get textEditorReplace => 'Replace';
+
+  @override
+  String get textEditorReplaceAll => 'Replace All';
+
+  @override
+  String get textEditorSaveChangesTitle => 'Save Changes?';
+
+  @override
+  String get textEditorCancel => 'Cancel';
+
+  @override
+  String get textEditorDiscard => 'Discard';
+
+  @override
+  String get filesPlaces => 'Places';
+
+  @override
+  String get filesSize => 'Size';
+
+  @override
+  String get filesModified => 'Modified';
+
+  @override
+  String get filesNewFolderTitle => 'New Folder';
+
+  @override
+  String get filesRenameTitle => 'Rename';
+
+  @override
+  String get imageViewerViewImagesTitle => 'View Images';
+
+  @override
+  String get imageViewerViewImagesDesc =>
+      'Drag and drop images here or open files';
+
+  @override
+  String get imageViewerOpenFiles => 'Open Files…';
+
+  @override
+  String get imageViewerUnableToDisplay => 'Unable to Display Image';
+
+  @override
+  String get imageViewerBestFit => 'Best Fit';
+
+  @override
+  String get filesUnableToOpenFolder => 'Unable to Open Folder';
+
+  @override
+  String get filesRetry => 'Retry';
+
+  @override
+  String get filesBrowseVirtualFolder => 'Browse Virtual Folder';
+
+  @override
+  String get filesFolderName => 'Folder Name';
+
+  @override
+  String get filesType => 'Type';
+
+  @override
+  String get filesContents => 'Contents';
+
+  @override
+  String get filesParentFolder => 'Parent Folder';
+
+  @override
+  String get filesNewTab => 'New Tab';
+
+  @override
+  String get filesShowAllTabs => 'Show All Tabs';
+
+  @override
+  String get filesImportFiles => 'Import Files…';
+
+  @override
+  String get filesOpenFolder => 'Open Folder…';
+
+  @override
+  String get filesOpenWith => 'Open With…';
+
+  @override
+  String get filesReload => 'Reload';
+
+  @override
+  String get filesLastModified => 'Last Modified';
+
+  @override
+  String get filesFirstModified => 'First Modified';
+
+  @override
+  String get imageViewerColorSpace => 'Color Space';
+
+  @override
+  String get imageViewerSource => 'Source';
+
+  @override
+  String get imageViewerDemoSample => 'Built-in Demo Sample';
 }

@@ -113,7 +113,7 @@ class _AdwTextEditorHeaderBarState extends State<AdwTextEditorHeaderBar> {
                         },
                       ),
                       AdwPopoverMenuItem(
-                        label: 'Show All Tabs',
+                        label: config.labels.showAllTabsLabel,
                         trailing: Text('Shift+Ctrl+O', style: shortcutStyle),
                         onTap: () {
                           handle.dismiss();
@@ -124,7 +124,7 @@ class _AdwTextEditorHeaderBarState extends State<AdwTextEditorHeaderBar> {
                     ],
                     if (!config.readOnly && config.enablePortalOpenSave)
                       AdwPopoverMenuItem(
-                        label: 'Save As…',
+                        label: config.labels.saveAsLabel,
                         trailing: Text('Ctrl+Shift+S', style: shortcutStyle),
                         onTap: () {
                           handle.dismiss();
@@ -145,28 +145,28 @@ class _AdwTextEditorHeaderBarState extends State<AdwTextEditorHeaderBar> {
                     const AdwPopoverDivider(),
                     _buildToggleMenuItem(
                       context,
-                      label: 'Display Line Numbers',
+                      label: config.labels.displayLineNumbersLabel,
                       checked: controller.showLineNumbers,
                       checkIcon: icons.resolveCheck(context),
                       onTap: controller.toggleLineNumbers,
                     ),
                     _buildToggleMenuItem(
                       context,
-                      label: 'Text Wrapping',
+                      label: config.labels.textWrappingLabel,
                       checked: controller.wordWrap,
                       checkIcon: icons.resolveCheck(context),
                       onTap: controller.toggleWordWrap,
                     ),
                     _buildToggleMenuItem(
                       context,
-                      label: 'Highlight Current Line',
+                      label: config.labels.highlightCurrentLineLabel,
                       checked: controller.highlightCurrentLine,
                       checkIcon: icons.resolveCheck(context),
                       onTap: controller.toggleHighlightCurrentLine,
                     ),
                     _buildToggleMenuItem(
                       context,
-                      label: 'Display Right Margin',
+                      label: config.labels.displayRightMarginLabel,
                       checked: controller.showRightMargin,
                       checkIcon: icons.resolveCheck(context),
                       onTap: controller.toggleRightMargin,

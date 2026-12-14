@@ -576,6 +576,26 @@ class AdwFileViewLabels {
   final String cancelLabel;
   final String createLabel;
   final String saveLabel;
+  final String placesLabel;
+  final String sizeLabel;
+  final String modifiedLabel;
+  final String newFolderTitle;
+  final String renameTitle;
+  final String unableToOpenFolderTitle;
+  final String retryLabel;
+  final String browseVirtualFolderLabel;
+  final String folderNameLabel;
+  final String typeLabel;
+  final String contentsLabel;
+  final String parentFolderLabel;
+  final String newTabLabel;
+  final String showAllTabsLabel;
+  final String importFilesLabel;
+  final String openFolderLabel;
+  final String openWithLabel;
+  final String reloadLabel;
+  final String lastModifiedLabel;
+  final String firstModifiedLabel;
 
   const AdwFileViewLabels({
     this.defaultTitle = 'Files',
@@ -592,6 +612,26 @@ class AdwFileViewLabels {
     this.cancelLabel = 'Cancel',
     this.createLabel = 'Create',
     this.saveLabel = 'Save',
+    this.placesLabel = 'Places',
+    this.sizeLabel = 'Size',
+    this.modifiedLabel = 'Modified',
+    this.newFolderTitle = 'New Folder',
+    this.renameTitle = 'Rename',
+    this.unableToOpenFolderTitle = 'Unable to Open Folder',
+    this.retryLabel = 'Retry',
+    this.browseVirtualFolderLabel = 'Browse Virtual Folder',
+    this.folderNameLabel = 'Folder Name',
+    this.typeLabel = 'Type',
+    this.contentsLabel = 'Contents',
+    this.parentFolderLabel = 'Parent Folder',
+    this.newTabLabel = 'New Tab',
+    this.showAllTabsLabel = 'Show All Tabs',
+    this.importFilesLabel = 'Import Files…',
+    this.openFolderLabel = 'Open Folder…',
+    this.openWithLabel = 'Open With…',
+    this.reloadLabel = 'Reload',
+    this.lastModifiedLabel = 'Last Modified',
+    this.firstModifiedLabel = 'First Modified',
   });
 }
 
