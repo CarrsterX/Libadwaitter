@@ -9,7 +9,17 @@ import 'adw_console_scope.dart';
 /// Universal ready-to-use GNOME Console view built from atomic widgets.
 ///
 /// Composes [AdwConsoleScope], [AdwToolbarView], [AdwConsoleHeaderBar], and
-/// [AdwTerminalView] wired to [AdwConsoleController].
+/// [AdwTerminalView] wired to [AdwConsoleController] and [AdwPty].
+///
+/// **Use cases:** Drop-in terminal emulator tabs, developer consoles, SSH/CLI
+/// frontends, or as a starting point you can customize by replacing
+/// [headerBar], [bottomBar], or individual sub-widgets.
+///
+/// ```dart
+/// const AdwConsoleView()
+/// ```
+///
+/// {@category Universal Views}
 class AdwConsoleView extends StatefulWidget {
   final AdwConsoleController? controller;
   final AdwConsoleConfig config;

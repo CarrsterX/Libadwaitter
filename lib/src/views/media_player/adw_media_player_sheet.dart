@@ -17,6 +17,18 @@ import 'adw_now_playing_view.dart';
 ///
 /// Swiping up or tapping the bottom bar expands the full [AdwNowPlayingView];
 /// swiping down or pressing close collapses it back to [AdwMediaPlayerBar].
+///
+/// **Use cases:** Music, podcast, or audiobook apps that need a persistent
+/// mini-player bar over their main content with a smooth expandable now-playing
+/// sheet.
+///
+/// ```dart
+/// AdwMediaPlayerSheet(
+///   content: MyLibraryPage(),
+/// )
+/// ```
+///
+/// {@category Universal Views}
 class AdwMediaPlayerSheet extends StatefulWidget {
   final Widget content;
   final AdwMediaPlayerController? controller;

@@ -13,8 +13,19 @@ import 'adw_document_view_controller.dart';
 import 'adw_document_view_scope.dart';
 
 /// Universal ready-to-use GNOME Document / Help Viewer built from atomic
-/// widgets ([AdwMarkdownView], [AdwDocumentSidebar], [AdwDocumentSearchBar],
-/// [AdwOverlaySplitView], and [AdwToolbarView]).
+/// widgets ([AdwMarkdownView], [AdwZoomView], [AdwDocumentPageCanvas],
+/// [AdwDocumentSidebar], [AdwDocumentSearchBar], [AdwOverlaySplitView], and
+/// [AdwToolbarView]).
+///
+/// **Use cases:** Markdown/PDF/document readers, in-app user manuals, knowledge
+/// bases, or paginated report viewers with outline/thumbnail navigation and
+/// search.
+///
+/// ```dart
+/// const AdwDocumentView()
+/// ```
+///
+/// {@category Universal Views}
 class AdwDocumentView extends StatefulWidget {
   final AdwDocumentViewController? controller;
   final AdwDocumentViewConfig config;

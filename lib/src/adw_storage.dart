@@ -6,6 +6,12 @@ export 'adw_storage_types.dart';
 
 /// Cross-platform storage & removable-drive bridge for Linux, Windows, macOS,
 /// Android, and Web.
+///
+/// Provides volume discovery (`listVolumes`), mount/unmount/eject actions, and
+/// free/total space inspection via [AdwStorageProvider]. Powers [AdwFileView]
+/// and can be used directly in custom file or backup utilities.
+///
+/// {@category PTY & Storage}
 class AdwStorage {
   const AdwStorage._();
 

@@ -17,7 +17,18 @@ import 'adw_file_view_scope.dart';
 /// Universal ready-to-use GNOME Files (`Nautilus`) view built from atomic widgets.
 ///
 /// Composes [AdwFileViewScope], [AdwToolbarView], [AdwFileHeaderBar],
-/// [AdwTabView], and [AdwFileContentArea] wired to [AdwFileViewController].
+/// [AdwFileSidebar], [AdwPathBar], [AdwTabView], and [AdwFileContentArea]
+/// (`AdwItemView` in list, grid, or column mode) wired to
+/// [AdwFileViewController], [AdwFileBackend], and [AdwStorage].
+///
+/// **Use cases:** Local file browsers, cloud/remote storage explorers (via a
+/// custom [AdwFileBackend]), asset pickers, or workspace managers.
+///
+/// ```dart
+/// const AdwFileView()
+/// ```
+///
+/// {@category Universal Views}
 class AdwFileView extends StatefulWidget {
   final AdwFileViewController? controller;
   final AdwFileViewConfig config;

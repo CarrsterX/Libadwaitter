@@ -1,5 +1,11 @@
 dartdoc:
   categories:
+    "Universal Views":
+      markdown: doc/universal_views.md
+      name: Universal Views
+    "PTY & Storage":
+      markdown: doc/pty_and_storage.md
+      name: PTY & Storage
     "Desktop Portals":
       markdown: doc/portals.md
       name: Desktop Portals
@@ -10,7 +16,9 @@ dartdoc:
       markdown: doc/media_and_tray.md
       name: Media & System Tray
   categoryOrder:
+    - "Universal Views"
     - "Desktop Portals"
     - "Drag & Drop"
     - "Media & System Tray"
+    - "PTY & Storage"
   showUndocumentedCategories: true

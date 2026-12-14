@@ -4,6 +4,27 @@ version: 1.0.0-alpha.22
 homepage: https://github.com/CarrsterX/Libadwaitter
 repository: https://github.com/CarrsterX/Libadwaitter
 issue_tracker: https://github.com/CarrsterX/Libadwaitter/issues
+funding:
+  - https://ko-fi.com/carrster
+topics:
+  - gnome
+  - libadwaita
+  - adwaita
+  - ui
+  - linux
+screenshots:
+  - description: Native multi-window support with GTK3 CSD and subwindows.
+    path: doc/screenshots/libadwaitter_multi_window.gif
+  - description: Native desktop notifications via XDG Portals, Windows Toast, and Android.
+    path: doc/screenshots/libadwaitter_notifications.gif
+  - description: Native system tray integration with context menus and hide-to-tray.
+    path: doc/screenshots/libadwaitter_system_tray.gif
+  - description: Native MPRIS2, Windows SMTC, and Android MediaSession integration.
+    path: doc/screenshots/libadwaitter_media_player.gif
+  - description: Native bidirectional Drag & Drop and system Emoji Picker.
+    path: doc/screenshots/libadwaitter_dnd_and_emoji.gif
+  - description: Native Polkit and Windows UAC privilege elevation dialog.
+    path: doc/screenshots/libadwaitter_polkit.gif
 
 environment:
   sdk: '>=3.0.0 <4.0.0'

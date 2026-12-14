@@ -17,7 +17,17 @@ import 'adw_media_volume_button.dart';
 ///
 /// Composes [AdwMediaPlayerScope], [AdwToolbarView], [AdwOverlaySplitView]
 /// (for the collapsible [AdwMediaQueuePanel]), [AdwMediaArtwork],
-/// [AdwMediaSeekBar], and [AdwMediaTransportControls] wired to
+/// [AdwMediaSeekBar], [AdwMediaTransportControls], and [AdwMediaVolumeButton]
+/// wired to [AdwMediaPlayerController] and [AdwMediaSession].
+///
+/// **Use cases:** Standalone full-screen audio/media players, desktop music
+/// windows, or as the expanded sheet inside [AdwMediaPlayerSheet].
+///
+/// ```dart
+/// const AdwNowPlayingView()
+/// ```
+///
+/// {@category Universal Views}
 /// [AdwMediaPlayerController] and [AdwMediaSession].
 class AdwNowPlayingView extends StatefulWidget {
   final AdwMediaPlayerController? controller;

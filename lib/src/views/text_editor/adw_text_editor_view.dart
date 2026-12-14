@@ -15,7 +15,17 @@ import 'adw_text_editor_status_bar.dart';
 ///
 /// Composes [AdwTextEditorScope], [AdwToolbarView], [AdwTextEditorHeaderBar],
 /// [AdwTextEditorFindBar], [AdwTabView], [AdwSourceView], and
-/// [AdwTextEditorStatusBar] wired to [AdwTextEditorController].
+/// [AdwTextEditorStatusBar] wired to [AdwTextEditorController] and
+/// [AdwTextEditorBackend].
+///
+/// **Use cases:** Multi-tab code/text editors, configuration editors, scratchpad
+/// notes, or in-app script editors.
+///
+/// ```dart
+/// const AdwTextEditorView()
+/// ```
+///
+/// {@category Universal Views}
 class AdwTextEditorView extends StatefulWidget {
   final AdwTextEditorController? controller;
   final AdwTextEditorConfig config;

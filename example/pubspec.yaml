@@ -10,6 +10,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
   libadwaitter:
     path: ../
   adwaitter_icons:
@@ -22,6 +24,7 @@ dev_dependencies:
 
 flutter:
   uses-material-design: false
+  generate: true
   assets:
     - assets/example.txt
     - assets/icons/libadwaitter-symbolic.png

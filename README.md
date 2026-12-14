@@ -204,9 +204,27 @@ All pure-Flutter UI widgets from `adwaitter` work cross-platform on macOS and iO
 ### Component Highlights
 
 * **Layout & Windows**: `AdwApplication`, `AdwWindow`, `AdwHeaderBar`, `AdwToolbarView`, `AdwWindowControls` (minimize, maximize, fullscreen, close), `AdwClamp`, `AdwClampScrollable`, `AdwWrapBox`, `AdwBreakpointBin`, `AdwMultiLayoutView`.
-* **Navigation**: `AdwNavigationView`, `AdwNavigationSplitView`, `AdwOverlaySplitView`, `AdwSidebar` / `AdwSidebarItem`, `AdwTabView` / `AdwTabBar` / `AdwTabOverview`, `AdwViewSwitcher`, `AdwCarousel`.
+* **Navigation**: `AdwNavigationView`, `AdwNavigationSplitView`, `AdwOverlaySplitView`, `AdwSidebar` / `AdwSidebarItem`, `AdwTabView` / `AdwTabBar` / `AdwTabOverview`, `AdwViewSwitcher`, `AdwPathBar`, `AdwCarousel`.
 * **Controls & Containers**: `AdwButton` (`standard`, `flat`, `suggested`, `destructive`, `pill`, `circular`, `osd`), `AdwButtonContent`, `AdwSplitButton`, `AdwToggleGroup`, `AdwEntry`, `AdwSearchBar`, `AdwDropdown`, `AdwSlider`, `AdwSwitch`, `AdwCheckbox` (`selectionMode`), `AdwRadio`, `AdwCard`, `AdwLinkedBox`, `AdwOsdSurface`, `AdwPreferencesPage`, `AdwPreferencesGroup`, `AdwActionRow`, `AdwExpanderRow`, `AdwEntryRow` / `AdwPasswordEntryRow`, `AdwComboRow`, `AdwSpinRow`, `AdwSwitchRow`, `AdwButtonRow`, `AdwStatusPage`.
-* **Display & Overlays**: `AdwAvatar`, `AdwEmblem`, `AdwSpinner`, `AdwProgressBar`, `AdwLevelBar`, `AdwDialog`, `AdwAlertDialog`, `AdwAboutDialog`, `AdwPreferencesDialog`, `AdwShortcutsDialog`, `AdwBottomSheet`, `AdwBanner`, `AdwToastOverlay`, `AdwPopoverSurface`, `AdwContextMenu`, `AdwTooltip`.
+* **Display & Specialized Views**: `AdwAvatar`, `AdwEmblem`, `AdwSpinner`, `AdwProgressBar`, `AdwLevelBar`, `AdwItemView`, `AdwTerminalView`, `AdwSourceView`, `AdwMarkdownView`, `AdwWaveform`, `AdwZoomView`.
+* **Overlays & Dialogs**: `AdwDialog`, `AdwAlertDialog`, `AdwAboutDialog`, `AdwPreferencesDialog`, `AdwShortcutsDialog`, `AdwBottomSheet`, `AdwBanner`, `AdwToastOverlay`, `AdwPopoverSurface`, `AdwContextMenu`, `AdwTooltip`.
+
+---
+
+## 🧩 Pre-built Universal GNOME Views
+
+In addition to individual UI atoms, `libadwaitter` ships **6 complete, ready-to-use GNOME views** built with atomic composition over `adwaitter` primitives. Each view exposes its own controller, `Scope`, customizable `Config`, swappable `Backend` (local I/O on desktop/mobile and in-memory fallback on Web), and reusable sub-widgets.
+
+**Designed for full composability:** While these views work out of the box, the core philosophy of the ecosystem is that **you are never locked into a monolithic screen** — you can mix, match, or replace any sub-widget, or assemble completely new custom views from scratch using the underlying `adwaitter` atoms (`AdwTerminalView`, `AdwSourceView`, `AdwItemView`, `AdwPathBar`, `AdwZoomView`, `AdwMarkdownView`, `AdwWaveform`, etc.).
+
+* **`AdwConsoleView`** *(GNOME Console)*: Tabbed terminal emulator built on `AdwTerminalView` and `AdwPty`, with header bar, tab overview, zoom controls, and options dialog.
+* **`AdwFileView`** *(GNOME Files / Nautilus)*: Full file manager built on `AdwNavigationSplitView`, `AdwPathBar`, `AdwItemView` (list, grid, and column modes), `AdwSearchBar`, `AdwTabView`, context menus, and `AdwStorage` volume discovery.
+* **`AdwTextEditorView`** *(GNOME Text Editor)*: Multi-tab code and text editor built on `AdwSourceView` with line numbers, find & replace bar, status bar, and unsaved-changes dialogs.
+* **`AdwImageViewer`** *(GNOME Loupe)*: Interactive image viewer built on `AdwZoomView` with pinch/wheel zoom, rotation, floating `AdwOsdSurface` controls, and a collapsible properties sidebar.
+* **`AdwMediaPlayerSheet` & `AdwNowPlayingView`** *(GNOME Music / Amberol)*: Adaptive mini-player bar and expandable `AdwBottomSheet` / now-playing view with `AdwWaveform`, `AdwSlider` seek bar, transport controls, queue panel, and `AdwMediaSession` integration.
+* **`AdwDocumentView`** *(GNOME Papers / Evince)*: Document reader built on `AdwOverlaySplitView`, `AdwZoomView`, and `AdwMarkdownView`, with thumbnail/outline sidebar and in-document search.
+
+> **Try them live:** All 6 pre-built views — alongside the full `adwaita-1-demo` widget gallery and native platform integration demos — are available to explore and test in this repository's [`example/`](https://github.com/CarrsterX/Libadwaitter/tree/alpha/example) app (**Adwaitter Demo**).
 
 ### Basic Example
 
@@ -277,6 +295,14 @@ class _SettingsPageState extends State<SettingsPage> {
 
 * **Mobile Web — Browser Edge Back/Forward Gestures (Won't Fix / Browser Sandbox Limitation):** On mobile web browsers (especially Chromium/Brave/Chrome on Android 14+ and Safari on iOS), swiping from the physical left or right screen edges is reserved by the browser/OS for its own Back/Forward history transitions (including Chromium's static tab-snapshot preview and History Manipulation Intervention). Web APIs do not allow JS/CSS/WASM applications to disable, intercept, or override these browser edge gestures or receive native predictive-back progress events.
   * **Mitigation:** On touch Web, `AdwNavigationView` reserves a `72px` safe zone on both screen edges so Adwaita's swipe-back never collides with the browser's edge gesture; in-app swipe-back works smoothly when dragging from the inner area of the view, alongside the `AdwHeaderBar` back button. Native Android APK builds are unaffected and support full Android 14+ Predictive Back natively.
+
+---
+
+## ❤️ Support the Project
+
+Libadwaitter is built out of passion for Linux, GNOME, and helping the Flutter community create native-feeling desktop and cross-platform apps. While this project is free and open source, any support goes a long way toward keeping development active, maintaining all platforms, and bringing native macOS & iOS support to life.
+
+[![Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20the%20project-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/carrster)
 
 ---
 

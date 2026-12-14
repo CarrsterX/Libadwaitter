@@ -18,6 +18,19 @@ import 'adw_image_viewer_scope.dart';
 /// widgets.
 ///
 /// Composes [AdwImageViewerScope], [AdwOverlaySplitView] (for the collapsible
+/// [AdwImagePropertiesPanel]), [AdwImageViewerHeaderBar], [AdwImageCanvas]
+/// (backed by [AdwZoomView]), and [AdwImageOsdControls] wired to
+/// [AdwImageViewerController] and [AdwImageViewerBackend].
+///
+/// **Use cases:** Photo galleries, media inspection screens, attachment
+/// previews, or full-screen lightboxes with zoom, pan, rotation, and EXIF/file
+/// properties.
+///
+/// ```dart
+/// const AdwImageViewer()
+/// ```
+///
+/// {@category Universal Views}
 /// [AdwImagePropertiesPanel]), [AdwImageCanvas], [AdwImageViewerHeaderBar], and
 /// [AdwImageOsdControls] wired to [AdwImageViewerController].
 class AdwImageViewer extends StatefulWidget {

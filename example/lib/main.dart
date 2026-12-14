@@ -1,7 +1,10 @@
 import 'package:flutter/widgets.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:libadwaitter/libadwaitter.dart';
 
 import 'app/demo_window.dart';
+import 'l10n/generated/app_localizations.dart';
 
 void main() {
   runApp(const AdwaitaDemoApplication());
@@ -34,6 +37,11 @@ class _AdwaitaDemoApplicationState extends State<AdwaitaDemoApplication> {
   Widget build(BuildContext context) {
     return AdwApplication(
       title: 'Adwaitter Demo',
+      localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
+        AppLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
       themeMode: _themeMode,
       accentColor: _accentColor,
       home: AdwToastOverlay(
