@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
+import '../../l10n/generated/app_localizations.dart';
+
 class SystemTrayPage extends StatefulWidget {
   const SystemTrayPage({super.key});
 
@@ -138,33 +140,33 @@ class _SystemTrayPageState extends State<SystemTrayPage> {
       children: [
         AdwStatusPage(
           icon: const Icon(AdwIcons.applications_system_symbolic, size: 128),
-          title: const Text('System Tray'),
-          description: Text(
-            isWindows
-                ? 'Windows background mode and native notification area icon via Shell_NotifyIconW and Win32 context menus.'
-                : 'Linux background mode and interactive StatusNotifierItem / AppIndicator tray icon via pure GDBus (zero external dependencies).',
-          ),
+          title: Text(AppLocalizations.of(context)!.pageSystemTray),
+          description: Text(AppLocalizations.of(context)!.systemTrayDesc),
         ),
         const SizedBox(height: 16),
         AdwPreferencesGroup(
-          title: const Text('Detection'),
+          title: Text(AppLocalizations.of(context)!.trayDetection),
           children: [
             AdwActionRow(
-              title: Text(isWindows ? 'Notification Area' : 'StatusNotifier Host'),
+              title: Text(
+                isWindows
+                    ? AppLocalizations.of(context)!.trayNotificationArea
+                    : AppLocalizations.of(context)!.trayStatusNotifierHost,
+              ),
               subtitle: Text(statusText),
               trailing: AdwButton(
                 onPressed: _checkAvailability,
-                child: const Text('Refresh'),
+                child: Text(AppLocalizations.of(context)!.commonRefresh),
               ),
             ),
           ],
         ),
         const SizedBox(height: 16),
         AdwPreferencesGroup(
-          title: const Text('Background & Tray Controls'),
+          title: Text(AppLocalizations.of(context)!.trayControls),
           children: [
             AdwActionRow(
-              title: const Text('Show Tray Icon'),
+              title: Text(AppLocalizations.of(context)!.trayShowIcon),
               subtitle: Text(
                 isWindows
                     ? 'Registers a Shell_NotifyIconW tray icon and Win32 popup menu'
@@ -177,10 +179,8 @@ class _SystemTrayPageState extends State<SystemTrayPage> {
               onPressed: () => _toggleTray(!_trayActive),
             ),
             AdwActionRow(
-              title: const Text('Hide to Background on Close'),
-              subtitle: const Text(
-                'Closing the window hides it to the tray instead of exiting',
-              ),
+              title: Text(AppLocalizations.of(context)!.trayHideOnClose),
+              subtitle: Text(AppLocalizations.of(context)!.trayHideOnCloseDesc),
               trailing: AdwSwitch(
                 value: _hideOnClose,
                 onChanged: _trayActive ? _toggleHideOnClose : null,
@@ -198,24 +198,24 @@ class _SystemTrayPageState extends State<SystemTrayPage> {
               isPill: true,
               padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
               onPressed: _trayActive ? () => AdwSystemTray.hideWindow() : null,
-              child: const Text('Hide Window to Tray'),
+              child: Text(AppLocalizations.of(context)!.trayHideWindow),
             ),
           ],
         ),
         const SizedBox(height: 24),
         AdwPreferencesGroup(
-          title: const Text('Tray Events'),
+          title: Text(AppLocalizations.of(context)!.trayEvents),
           headerSuffix: _eventLog.isNotEmpty
               ? AdwButton.flat(
                   onPressed: () => setState(_eventLog.clear),
-                  child: const Text('Clear'),
+                  child: Text(AppLocalizations.of(context)!.commonClear),
                 )
               : null,
           children: _eventLog.isEmpty
               ? [
                   AdwActionRow(
                     title: Text(
-                      'No tray events received yet',
+                      AppLocalizations.of(context)!.trayNoEvents,
                       style: theme.typography.body.copyWith(
                         color: theme.colors.windowForeground
                             .withValues(alpha: 0.6),

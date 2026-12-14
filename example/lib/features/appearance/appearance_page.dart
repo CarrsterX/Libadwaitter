@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
+import '../../l10n/generated/app_localizations.dart';
 import 'accent_color_picker.dart';
 
 class AppearancePage extends StatelessWidget {
@@ -19,25 +20,24 @@ class AppearancePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final theme = AdwTheme.of(context);
     return AdwPreferencesPage(
-      title: const Text('Appearance & Accent'),
-      description: const Text(
-        'Configure color schemes and system accent color.',
-      ),
+      title: Text(l10n.appearanceTitle),
+      description: Text(l10n.appearanceDesc),
       children: [
         AdwPreferencesGroup(
-          title: const Text('Color Scheme'),
-          description: const Text('Choose light, dark, or follow system'),
+          title: Text(l10n.colorSchemeTitle),
+          description: Text(l10n.colorSchemeDesc),
           children: [
             AdwComboRow<AdwThemeMode>(
-              title: const Text('Theme Mode'),
+              title: Text(l10n.themeModeTitle),
               selectedItem: currentThemeMode,
               items: AdwThemeMode.values,
               itemTitleBuilder: (mode) => switch (mode) {
-                AdwThemeMode.system => 'System Default',
-                AdwThemeMode.light => 'Light',
-                AdwThemeMode.dark => 'Dark',
+                AdwThemeMode.system => l10n.themeModeSystemDefault,
+                AdwThemeMode.light => l10n.themeModeLight,
+                AdwThemeMode.dark => l10n.themeModeDark,
               },
               onSelected: onThemeModeChanged,
             ),
@@ -46,7 +46,7 @@ class AppearancePage extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Accent Color', style: theme.typography.heading),
+                  Text(l10n.accentColorTitle, style: theme.typography.heading),
                   const SizedBox(height: 12),
                   AccentColorPicker(
                     selectedAccent: currentAccent,

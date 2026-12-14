@@ -1,50 +1,52 @@
 import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
+import '../l10n/generated/app_localizations.dart';
 import 'adwaitter_logo.dart';
 
 void showDemoShortcutsDialog(BuildContext dialogContext) {
+  final l10n = AppLocalizations.of(dialogContext)!;
   showAdwShortcutsDialog(
     context: dialogContext,
-    sections: const [
+    sections: [
       AdwShortcutsSection(
-        title: 'General',
+        title: l10n.shortcutsSectionGeneral,
         items: [
           AdwShortcutsItem(
-            title: 'Open Menu',
+            title: l10n.shortcutsOpenMenu,
             accelerator: 'F10',
           ),
           AdwShortcutsItem(
-            title: 'Preferences',
+            title: l10n.shortcutsPreferences,
             accelerator: '<Control>comma',
           ),
           AdwShortcutsItem(
-            title: 'Keyboard Shortcuts',
+            title: l10n.shortcutsKeyboardShortcuts,
             accelerator: '<Control>question',
           ),
           AdwShortcutsItem(
-            title: 'Close Current Window',
+            title: l10n.shortcutsCloseWindow,
             accelerator: '<Control>W',
           ),
           AdwShortcutsItem(
-            title: 'Quit',
+            title: l10n.shortcutsQuit,
             accelerator: '<Control>Q',
           ),
         ],
       ),
       AdwShortcutsSection(
-        title: 'Tab View',
+        title: l10n.shortcutsSectionTabView,
         items: [
           AdwShortcutsItem(
-            title: 'New Tab',
+            title: l10n.shortcutsNewTab,
             accelerator: '<Control>T',
           ),
           AdwShortcutsItem(
-            title: 'New Window',
+            title: l10n.shortcutsNewWindow,
             accelerator: '<Control>N',
           ),
           AdwShortcutsItem(
-            title: 'Close Tab',
+            title: l10n.shortcutsCloseTab,
             accelerator: '<Control>W',
           ),
         ],
@@ -52,19 +54,19 @@ void showDemoShortcutsDialog(BuildContext dialogContext) {
       AdwShortcutsSection(
         items: [
           AdwShortcutsItem(
-            title: 'Previous Tab',
+            title: l10n.shortcutsPreviousTab,
             accelerator: '<Shift><Ctrl>Tab <Ctrl>Page_Up',
           ),
           AdwShortcutsItem(
-            title: 'Next Tab',
+            title: l10n.shortcutsNextTab,
             accelerator: '<Ctrl>Tab <Ctrl>Page_Down',
           ),
           AdwShortcutsItem(
-            title: 'First Tab',
+            title: l10n.shortcutsFirstTab,
             accelerator: '<Ctrl>Home',
           ),
           AdwShortcutsItem(
-            title: 'Last Tab',
+            title: l10n.shortcutsLastTab,
             accelerator: '<Ctrl>End',
           ),
         ],
@@ -72,22 +74,22 @@ void showDemoShortcutsDialog(BuildContext dialogContext) {
       AdwShortcutsSection(
         items: [
           AdwShortcutsItem(
-            title: 'Move Tab Left',
+            title: l10n.shortcutsMoveTabLeft,
             accelerator: '<Shift><Ctrl>Page_Up',
             direction: TextDirection.ltr,
           ),
           AdwShortcutsItem(
-            title: 'Move Tab Right',
+            title: l10n.shortcutsMoveTabRight,
             accelerator: '<Shift><Ctrl>Page_Down',
             direction: TextDirection.ltr,
           ),
           AdwShortcutsItem(
-            title: 'Move Tab Right',
+            title: l10n.shortcutsMoveTabRight,
             accelerator: '<Shift><Ctrl>Page_Up',
             direction: TextDirection.rtl,
           ),
           AdwShortcutsItem(
-            title: 'Move Tab Left',
+            title: l10n.shortcutsMoveTabLeft,
             accelerator: '<Shift><Ctrl>Page_Down',
             direction: TextDirection.rtl,
           ),
@@ -96,11 +98,11 @@ void showDemoShortcutsDialog(BuildContext dialogContext) {
       AdwShortcutsSection(
         items: [
           AdwShortcutsItem(
-            title: 'Switch to Tab 1–9',
+            title: l10n.shortcutsSwitchTab1to9,
             accelerator: '<Alt>1...9',
           ),
           AdwShortcutsItem(
-            title: 'Switch to Tab 10',
+            title: l10n.shortcutsSwitchTab10,
             accelerator: '<Alt>0',
           ),
         ],
@@ -110,43 +112,44 @@ void showDemoShortcutsDialog(BuildContext dialogContext) {
 }
 
 void showDemoAboutAppDialog(BuildContext dialogContext) {
+  final l10n = AppLocalizations.of(dialogContext)!;
   showAdwAboutDialog(
     context: dialogContext,
     applicationIcon: const AdwaitterAppLogo(size: 140),
-    applicationName: 'Adwaitter Demo',
+    applicationName: l10n.appTitle,
     developerName: 'Claudio Carrasco',
     version: const String.fromEnvironment(
       'APP_VERSION',
       defaultValue: '1.0.0-alpha',
     ),
-    comments: 'Tour of the features in Adwaitter.',
+    comments: l10n.aboutComments,
     website: 'https://github.com/CarrsterX/Libadwaitter',
     issueUrl: 'https://github.com/CarrsterX/Libadwaitter/issues',
     copyright: '© 2026 Claudio Carrasco',
     license: 'BSD 3-Clause License',
     developers: const ['Claudio Carrasco'],
     artists: const ['GNOME Design Team'],
-    acknowledgements: const [
+    acknowledgements: [
       AdwAboutAcknowledgement(
-        title: 'Special thanks to',
-        people: ['Flutter Team', 'Dart Team'],
+        title: l10n.aboutSpecialThanks,
+        people: const ['Flutter Team', 'Dart Team'],
       ),
     ],
-    otherAppsTitle: 'Inspired by',
+    otherAppsTitle: l10n.aboutInspiredBy,
     onOpenUrl: (url) => AdwPortal.openUri(url),
-    otherApps: const [
+    otherApps: [
       AdwAboutOtherApp(
         appId: 'dev.flutter.Flutter',
         name: 'Flutter',
-        summary: 'Build apps for any screen',
-        icon: FlutterLogo(size: 32),
+        summary: l10n.aboutFlutterSummary,
+        icon: const FlutterLogo(size: 32),
         url: 'https://flutter.dev',
       ),
       AdwAboutOtherApp(
         appId: 'org.gnome.Adwaita1.Demo',
         name: 'Libadwaita',
-        summary: 'Building blocks for modern GNOME apps',
-        icon: LibadwaitaAppLogo(size: 32),
+        summary: l10n.aboutLibadwaitaSummary,
+        icon: const LibadwaitaAppLogo(size: 32),
         url: 'https://gnome.pages.gitlab.gnome.org/libadwaita/',
       ),
     ],

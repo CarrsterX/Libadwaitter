@@ -85,7 +85,11 @@ class _AdwImageOsdControlsState extends State<AdwImageOsdControls> {
                 ),
                 const AdwPopoverDivider(),
                 AdwPopoverMenuItem(
-                  label: 'Rotate Left',
+                  label: (widget.config ??
+                          AdwImageViewerScope.maybeOf(context)?.config ??
+                          const AdwImageViewerConfig())
+                      .labels
+                      .rotateLeftLabel,
                   trailing: Text('Shift+R', style: shortcutStyle),
                   onTap: () {
                     handle.dismiss();
@@ -93,7 +97,11 @@ class _AdwImageOsdControlsState extends State<AdwImageOsdControls> {
                   },
                 ),
                 AdwPopoverMenuItem(
-                  label: 'Rotate Right',
+                  label: (widget.config ??
+                          AdwImageViewerScope.maybeOf(context)?.config ??
+                          const AdwImageViewerConfig())
+                      .labels
+                      .rotateRightLabel,
                   trailing: Text('R', style: shortcutStyle),
                   onTap: () {
                     handle.dismiss();

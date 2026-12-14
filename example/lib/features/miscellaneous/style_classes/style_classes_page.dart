@@ -4,23 +4,25 @@ import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
 import '../../../app/adwaitter_logo.dart';
-import 'style_classes_dialogs.dart';
 import '../../../demo_icons.dart';
+import '../../../l10n/generated/app_localizations.dart';
+import 'style_classes_dialogs.dart';
 
 class StyleClassesPage extends StatelessWidget {
   const StyleClassesPage({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return AdwStatusPage(
       icon: const DemoWidgetIcon(DemoIconType.styleClasses, size: 128),
-      title: const Text('Style Classes'),
-      description: const Text('Various widget styles available for use'),
+      title: Text(l10n.pageStyleClasses),
+      description: Text(l10n.styleClassesDesc),
       child: Center(
         child: Builder(
           builder: (innerContext) => AdwButton.pill(
             onPressed: () => _openStyleDemoDialog(innerContext),
-            child: const Text('Run the Demo'),
+            child: Text(l10n.commonRunDemo),
           ),
         ),
       ),

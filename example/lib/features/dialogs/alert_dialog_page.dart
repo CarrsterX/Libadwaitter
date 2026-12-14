@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
 import '../../demo_icons.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 class AlertDialogPage extends StatefulWidget {
   const AlertDialogPage({super.key});
@@ -18,28 +19,28 @@ class _AlertDialogPageState extends State<AlertDialogPage> {
     if (_lastToast != null) {
       overlay.dismissToast(_lastToast!);
     }
-    final toast = AdwToast(title: Text('Dialog response: $response'));
+    final toast = AdwToast(
+      title: Text(AppLocalizations.of(context)!.alertDialogResponse(response)),
+    );
     _lastToast = toast;
     overlay.addToast(toast);
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return AdwStatusPage(
       icon: const DemoWidgetIcon(DemoIconType.alertDialog, size: 134),
-      title: const Text('Alert Dialog'),
-      description: const Text('Adaptive alert dialog'),
+      title: Text(l10n.pageAlertDialog),
+      description: Text(l10n.alertDialogDesc),
       child: Center(
         child: AdwButton.pill(
           onPressed: () {
             showAdwAlertDialog(
               context: context,
               barrierDismissible: false,
-              heading: const Text('Save Changes?'),
-              body: const Text(
-                'Open document contains unsaved changes. '
-                'Changes which are not saved will be permanently lost.',
-              ),
+              heading: Text(l10n.alertDialogHeading),
+              body: Text(l10n.alertDialogBody),
               actions: [
                 AdwButton(
                   padding: const EdgeInsets.symmetric(
@@ -49,9 +50,9 @@ class _AlertDialogPageState extends State<AlertDialogPage> {
                   borderRadius: BorderRadius.circular(12),
                   onPressed: () {
                     Navigator.of(context, rootNavigator: true).pop();
-                    _showResponseToast('cancel');
+                    _showResponseToast(l10n.alertDialogCancel.toLowerCase());
                   },
-                  child: const Text('Cancel'),
+                  child: Text(l10n.alertDialogCancel),
                 ),
                 AdwButton.destructive(
                   padding: const EdgeInsets.symmetric(
@@ -61,9 +62,9 @@ class _AlertDialogPageState extends State<AlertDialogPage> {
                   borderRadius: BorderRadius.circular(12),
                   onPressed: () {
                     Navigator.of(context, rootNavigator: true).pop();
-                    _showResponseToast('discard');
+                    _showResponseToast(l10n.alertDialogDiscard.toLowerCase());
                   },
-                  child: const Text('Discard'),
+                  child: Text(l10n.alertDialogDiscard),
                 ),
                 AdwButton.suggested(
                   padding: const EdgeInsets.symmetric(
@@ -73,14 +74,14 @@ class _AlertDialogPageState extends State<AlertDialogPage> {
                   borderRadius: BorderRadius.circular(12),
                   onPressed: () {
                     Navigator.of(context, rootNavigator: true).pop();
-                    _showResponseToast('save');
+                    _showResponseToast(l10n.alertDialogSave.toLowerCase());
                   },
-                  child: const Text('Save'),
+                  child: Text(l10n.alertDialogSave),
                 ),
               ],
             );
           },
-          child: const Text('Alert Dialog'),
+          child: Text(l10n.pageAlertDialog),
         ),
       ),
     );

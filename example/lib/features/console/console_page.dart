@@ -4,14 +4,20 @@ import 'package:adwaitter_icons/adwaitter_icons.dart';
 import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
+import '../../l10n/generated/app_localizations.dart';
+
 /// Opens a single-terminal GNOME Console window on desktop OSes (Linux/Windows/macOS)
 /// or pushes a full-screen console route on mobile/Web.
-AdwSubWindowHandle openConsoleDemoWindow() {
+AdwSubWindowHandle openConsoleDemoWindow(BuildContext context) {
+  final l10n = AppLocalizations.of(context)!;
   return AdwSubWindowManager.instance.openWindow(
     size: const Size(760, 500),
-    title: 'Console',
+    title: l10n.pageConsole,
     delegateSafeAreaToChild: true,
-    builder: (context, handle) => _ConsoleWindowContent(windowHandle: handle),
+    builder: (context, handle) => _ConsoleWindowContent(
+      windowHandle: handle,
+      l10n: l10n,
+    ),
   );
 }
 
@@ -21,6 +27,7 @@ class ConsolePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final theme = AdwTheme.of(context);
     return AdwStatusPage(
       icon: Icon(
@@ -28,14 +35,12 @@ class ConsolePage extends StatelessWidget {
         size: 128,
         color: theme.colors.statusIconColor,
       ),
-      title: const Text('Console'),
-      description: const Text(
-        'Single-terminal view with native PTY, WSL, and inline Flutter graphics',
-      ),
+      title: Text(l10n.pageConsole),
+      description: Text(l10n.consoleDesc),
       child: Center(
         child: AdwButton.pill(
-          onPressed: openConsoleDemoWindow,
-          child: const Text('Open Console'),
+          onPressed: () => openConsoleDemoWindow(context),
+          child: Text(l10n.consoleOpen),
         ),
       ),
     );
@@ -46,8 +51,12 @@ final ValueNotifier<int> _savedConsoleZoomPercent = ValueNotifier<int>(100);
 
 class _ConsoleWindowContent extends StatefulWidget {
   final AdwSubWindowHandle windowHandle;
+  final AppLocalizations l10n;
 
-  const _ConsoleWindowContent({required this.windowHandle});
+  const _ConsoleWindowContent({
+    required this.windowHandle,
+    required this.l10n,
+  });
 
   @override
   State<_ConsoleWindowContent> createState() => _ConsoleWindowContentState();
@@ -63,6 +72,13 @@ class _ConsoleWindowContentState extends State<_ConsoleWindowContent> {
     _controller = AdwConsoleController(
       zoomNotifier: _savedConsoleZoomPercent,
       config: AdwConsoleConfig(
+        labels: AdwConsoleLabels(
+          defaultTitle: widget.l10n.pageConsole,
+          newTabLabel: widget.l10n.shortcutsNewTab,
+          copyLabel: widget.l10n.consoleCopy,
+          pasteLabel: widget.l10n.consolePaste,
+          openInFileManagerLabel: widget.l10n.consoleOpenInFiles,
+        ),
         icons: const AdwConsoleIcons(
           backIcon: Icon(AdwIcons.go_previous_symbolic, size: 16),
           restartIcon: Icon(AdwIcons.view_refresh_symbolic, size: 16),

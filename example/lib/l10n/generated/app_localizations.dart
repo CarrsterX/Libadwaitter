@@ -6,6 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:intl/intl.dart' as intl;
 
 import 'app_localizations_en.dart';
+import 'app_localizations_es.dart';
 
 // ignore_for_file: type=lint
 
@@ -92,13 +93,2344 @@ abstract class AppLocalizations {
   ];
 
   /// A list of this localizations delegate's supported locales.
-  static const List<Locale> supportedLocales = <Locale>[Locale('en')];
+  static const List<Locale> supportedLocales = <Locale>[
+    Locale('en'),
+    Locale('es')
+  ];
 
   /// Application title shown in the OS task switcher and header bar.
   ///
   /// In en, this message translates to:
   /// **'Adwaitter Demo'**
   String get appTitle;
+
+  /// No description provided for @welcomeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome to Adwaitter Demo'**
+  String get welcomeTitle;
+
+  /// No description provided for @welcomeDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'This is a tour of the features the library has to offer'**
+  String get welcomeDescription;
+
+  /// No description provided for @menuInspector.
+  ///
+  /// In en, this message translates to:
+  /// **'Inspector'**
+  String get menuInspector;
+
+  /// No description provided for @menuInspectorToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Resize or use Flutter DevTools to inspect'**
+  String get menuInspectorToast;
+
+  /// No description provided for @menuAdaptivePreview.
+  ///
+  /// In en, this message translates to:
+  /// **'Adaptive Preview'**
+  String get menuAdaptivePreview;
+
+  /// No description provided for @menuAdaptivePreviewToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Resize the window to preview adaptive layouts'**
+  String get menuAdaptivePreviewToast;
+
+  /// No description provided for @menuTheme.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme'**
+  String get menuTheme;
+
+  /// No description provided for @menuPreferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferences'**
+  String get menuPreferences;
+
+  /// No description provided for @menuKeyboardShortcuts.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyboard Shortcuts'**
+  String get menuKeyboardShortcuts;
+
+  /// No description provided for @menuAboutApp.
+  ///
+  /// In en, this message translates to:
+  /// **'About Adwaitter Demo'**
+  String get menuAboutApp;
+
+  /// No description provided for @searchFindPages.
+  ///
+  /// In en, this message translates to:
+  /// **'Find pages'**
+  String get searchFindPages;
+
+  /// No description provided for @searchNoResultsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No Results Found'**
+  String get searchNoResultsTitle;
+
+  /// No description provided for @searchNoResultsDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Try a different search'**
+  String get searchNoResultsDescription;
+
+  /// No description provided for @sectionNavigation.
+  ///
+  /// In en, this message translates to:
+  /// **'Navigation'**
+  String get sectionNavigation;
+
+  /// No description provided for @sectionControls.
+  ///
+  /// In en, this message translates to:
+  /// **'Controls'**
+  String get sectionControls;
+
+  /// No description provided for @sectionDisplay.
+  ///
+  /// In en, this message translates to:
+  /// **'Display'**
+  String get sectionDisplay;
+
+  /// No description provided for @sectionDialogs.
+  ///
+  /// In en, this message translates to:
+  /// **'Dialogs'**
+  String get sectionDialogs;
+
+  /// No description provided for @sectionLayout.
+  ///
+  /// In en, this message translates to:
+  /// **'Layout'**
+  String get sectionLayout;
+
+  /// No description provided for @sectionMiscellaneous.
+  ///
+  /// In en, this message translates to:
+  /// **'Miscellaneous'**
+  String get sectionMiscellaneous;
+
+  /// No description provided for @sectionSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get sectionSystem;
+
+  /// No description provided for @pageWelcome.
+  ///
+  /// In en, this message translates to:
+  /// **'Welcome'**
+  String get pageWelcome;
+
+  /// No description provided for @pageNavigationView.
+  ///
+  /// In en, this message translates to:
+  /// **'Navigation View'**
+  String get pageNavigationView;
+
+  /// No description provided for @pageSplitViews.
+  ///
+  /// In en, this message translates to:
+  /// **'Split Views'**
+  String get pageSplitViews;
+
+  /// No description provided for @pageViewSwitcher.
+  ///
+  /// In en, this message translates to:
+  /// **'View Switcher'**
+  String get pageViewSwitcher;
+
+  /// No description provided for @pageTabView.
+  ///
+  /// In en, this message translates to:
+  /// **'Tab View'**
+  String get pageTabView;
+
+  /// No description provided for @pageBottomSheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Bottom Sheet'**
+  String get pageBottomSheet;
+
+  /// No description provided for @pageCarousel.
+  ///
+  /// In en, this message translates to:
+  /// **'Carousel'**
+  String get pageCarousel;
+
+  /// No description provided for @pageBoxedLists.
+  ///
+  /// In en, this message translates to:
+  /// **'Boxed Lists'**
+  String get pageBoxedLists;
+
+  /// No description provided for @pageToggleGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggle Groups'**
+  String get pageToggleGroups;
+
+  /// No description provided for @pageButtons.
+  ///
+  /// In en, this message translates to:
+  /// **'Buttons'**
+  String get pageButtons;
+
+  /// No description provided for @pageBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Banner'**
+  String get pageBanner;
+
+  /// No description provided for @pageToasts.
+  ///
+  /// In en, this message translates to:
+  /// **'Toasts'**
+  String get pageToasts;
+
+  /// No description provided for @pageSpinner.
+  ///
+  /// In en, this message translates to:
+  /// **'Spinner'**
+  String get pageSpinner;
+
+  /// No description provided for @pageAvatar.
+  ///
+  /// In en, this message translates to:
+  /// **'Avatar'**
+  String get pageAvatar;
+
+  /// No description provided for @pageAlertDialog.
+  ///
+  /// In en, this message translates to:
+  /// **'Alert Dialog'**
+  String get pageAlertDialog;
+
+  /// No description provided for @pageAboutDialog.
+  ///
+  /// In en, this message translates to:
+  /// **'About Dialog'**
+  String get pageAboutDialog;
+
+  /// No description provided for @pageClamp.
+  ///
+  /// In en, this message translates to:
+  /// **'Clamp'**
+  String get pageClamp;
+
+  /// No description provided for @pageWrapBox.
+  ///
+  /// In en, this message translates to:
+  /// **'Wrap Box'**
+  String get pageWrapBox;
+
+  /// No description provided for @pageMultiLayoutView.
+  ///
+  /// In en, this message translates to:
+  /// **'Multi-Layout View'**
+  String get pageMultiLayoutView;
+
+  /// No description provided for @pageStyleClasses.
+  ///
+  /// In en, this message translates to:
+  /// **'Style Classes'**
+  String get pageStyleClasses;
+
+  /// No description provided for @pageAnimations.
+  ///
+  /// In en, this message translates to:
+  /// **'Animations'**
+  String get pageAnimations;
+
+  /// No description provided for @pageNotifications.
+  ///
+  /// In en, this message translates to:
+  /// **'Notifications'**
+  String get pageNotifications;
+
+  /// No description provided for @pageMediaPlayer.
+  ///
+  /// In en, this message translates to:
+  /// **'Media Player'**
+  String get pageMediaPlayer;
+
+  /// No description provided for @pageSystemTray.
+  ///
+  /// In en, this message translates to:
+  /// **'System Tray'**
+  String get pageSystemTray;
+
+  /// No description provided for @pageDragDrop.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag & Drop'**
+  String get pageDragDrop;
+
+  /// No description provided for @pageFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Files'**
+  String get pageFiles;
+
+  /// No description provided for @pageConsole.
+  ///
+  /// In en, this message translates to:
+  /// **'Console'**
+  String get pageConsole;
+
+  /// No description provided for @pageTextEditor.
+  ///
+  /// In en, this message translates to:
+  /// **'Text Editor'**
+  String get pageTextEditor;
+
+  /// No description provided for @pageImageViewer.
+  ///
+  /// In en, this message translates to:
+  /// **'Image Viewer'**
+  String get pageImageViewer;
+
+  /// No description provided for @pageDocumentViewer.
+  ///
+  /// In en, this message translates to:
+  /// **'Document Viewer'**
+  String get pageDocumentViewer;
+
+  /// No description provided for @pageAdminUac.
+  ///
+  /// In en, this message translates to:
+  /// **'Administrator (UAC)'**
+  String get pageAdminUac;
+
+  /// No description provided for @pagePolkit.
+  ///
+  /// In en, this message translates to:
+  /// **'Polkit (Superuser)'**
+  String get pagePolkit;
+
+  /// No description provided for @shortcutsSectionGeneral.
+  ///
+  /// In en, this message translates to:
+  /// **'General'**
+  String get shortcutsSectionGeneral;
+
+  /// No description provided for @shortcutsOpenMenu.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Menu'**
+  String get shortcutsOpenMenu;
+
+  /// No description provided for @shortcutsPreferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferences'**
+  String get shortcutsPreferences;
+
+  /// No description provided for @shortcutsKeyboardShortcuts.
+  ///
+  /// In en, this message translates to:
+  /// **'Keyboard Shortcuts'**
+  String get shortcutsKeyboardShortcuts;
+
+  /// No description provided for @shortcutsCloseWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'Close Current Window'**
+  String get shortcutsCloseWindow;
+
+  /// No description provided for @shortcutsQuit.
+  ///
+  /// In en, this message translates to:
+  /// **'Quit'**
+  String get shortcutsQuit;
+
+  /// No description provided for @shortcutsSectionTabView.
+  ///
+  /// In en, this message translates to:
+  /// **'Tab View'**
+  String get shortcutsSectionTabView;
+
+  /// No description provided for @shortcutsNewTab.
+  ///
+  /// In en, this message translates to:
+  /// **'New Tab'**
+  String get shortcutsNewTab;
+
+  /// No description provided for @shortcutsNewWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'New Window'**
+  String get shortcutsNewWindow;
+
+  /// No description provided for @shortcutsCloseTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Close Tab'**
+  String get shortcutsCloseTab;
+
+  /// No description provided for @shortcutsPreviousTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Previous Tab'**
+  String get shortcutsPreviousTab;
+
+  /// No description provided for @shortcutsNextTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Next Tab'**
+  String get shortcutsNextTab;
+
+  /// No description provided for @shortcutsFirstTab.
+  ///
+  /// In en, this message translates to:
+  /// **'First Tab'**
+  String get shortcutsFirstTab;
+
+  /// No description provided for @shortcutsLastTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Last Tab'**
+  String get shortcutsLastTab;
+
+  /// No description provided for @shortcutsMoveTabLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Move Tab Left'**
+  String get shortcutsMoveTabLeft;
+
+  /// No description provided for @shortcutsMoveTabRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Move Tab Right'**
+  String get shortcutsMoveTabRight;
+
+  /// No description provided for @shortcutsSwitchTab1to9.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to Tab 1–9'**
+  String get shortcutsSwitchTab1to9;
+
+  /// No description provided for @shortcutsSwitchTab10.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch to Tab 10'**
+  String get shortcutsSwitchTab10;
+
+  /// No description provided for @aboutComments.
+  ///
+  /// In en, this message translates to:
+  /// **'Tour of the features in Adwaitter.'**
+  String get aboutComments;
+
+  /// No description provided for @aboutSpecialThanks.
+  ///
+  /// In en, this message translates to:
+  /// **'Special thanks to'**
+  String get aboutSpecialThanks;
+
+  /// No description provided for @aboutInspiredBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Inspired by'**
+  String get aboutInspiredBy;
+
+  /// No description provided for @aboutFlutterSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Build apps for any screen'**
+  String get aboutFlutterSummary;
+
+  /// No description provided for @aboutLibadwaitaSummary.
+  ///
+  /// In en, this message translates to:
+  /// **'Building blocks for modern GNOME apps'**
+  String get aboutLibadwaitaSummary;
+
+  /// No description provided for @prefsPageLayout.
+  ///
+  /// In en, this message translates to:
+  /// **'Layout'**
+  String get prefsPageLayout;
+
+  /// No description provided for @prefsPageLayoutDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferences pages can have a description'**
+  String get prefsPageLayoutDesc;
+
+  /// No description provided for @prefsPageLayoutBanner.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferences pages can have a banner'**
+  String get prefsPageLayoutBanner;
+
+  /// No description provided for @prefsGroupPages.
+  ///
+  /// In en, this message translates to:
+  /// **'Pages'**
+  String get prefsGroupPages;
+
+  /// No description provided for @prefsGroupPagesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferences are organized in pages, this example has the following pages:'**
+  String get prefsGroupPagesDesc;
+
+  /// No description provided for @prefsPageSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get prefsPageSearch;
+
+  /// No description provided for @prefsGroupGroups.
+  ///
+  /// In en, this message translates to:
+  /// **'Groups'**
+  String get prefsGroupGroups;
+
+  /// No description provided for @prefsGroupGroupsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferences are grouped together, a group can have a title and a description. Descriptions will be wrapped if they are too long. This page has the following groups:'**
+  String get prefsGroupGroupsDesc;
+
+  /// No description provided for @prefsUntitledGroup.
+  ///
+  /// In en, this message translates to:
+  /// **'An Untitled Group'**
+  String get prefsUntitledGroup;
+
+  /// No description provided for @prefsGroupPreferences.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferences'**
+  String get prefsGroupPreferences;
+
+  /// No description provided for @prefsRowAppended.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferences rows are appended to the list box'**
+  String get prefsRowAppended;
+
+  /// No description provided for @prefsOtherWidgets.
+  ///
+  /// In en, this message translates to:
+  /// **'Other widgets are appended after the list box'**
+  String get prefsOtherWidgets;
+
+  /// No description provided for @prefsGroupToasts.
+  ///
+  /// In en, this message translates to:
+  /// **'Toasts'**
+  String get prefsGroupToasts;
+
+  /// No description provided for @prefsShowToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Show a Toast'**
+  String get prefsShowToast;
+
+  /// No description provided for @prefsExampleToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Example Toast'**
+  String get prefsExampleToast;
+
+  /// No description provided for @prefsShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show'**
+  String get prefsShow;
+
+  /// No description provided for @prefsGroupSubpages.
+  ///
+  /// In en, this message translates to:
+  /// **'Subpages'**
+  String get prefsGroupSubpages;
+
+  /// No description provided for @prefsGroupSubpagesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferences dialogs can have subpages'**
+  String get prefsGroupSubpagesDesc;
+
+  /// No description provided for @prefsOpenSubpage.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Subpage'**
+  String get prefsOpenSubpage;
+
+  /// No description provided for @prefsOpenAnotherSubpage.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Another Subpage'**
+  String get prefsOpenAnotherSubpage;
+
+  /// No description provided for @prefsGroupSearching.
+  ///
+  /// In en, this message translates to:
+  /// **'Searching'**
+  String get prefsGroupSearching;
+
+  /// No description provided for @prefsGroupSearchingDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Preferences can be searched, do so using one of the following ways:'**
+  String get prefsGroupSearchingDesc;
+
+  /// No description provided for @prefsSearchActivateButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Activate the Search Button'**
+  String get prefsSearchActivateButton;
+
+  /// No description provided for @prefsSearchTypeDirectly.
+  ///
+  /// In en, this message translates to:
+  /// **'Directly Type Your Search'**
+  String get prefsSearchTypeDirectly;
+
+  /// No description provided for @prefsSubpageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Subpage'**
+  String get prefsSubpageTitle;
+
+  /// No description provided for @prefsThisIsSubpage.
+  ///
+  /// In en, this message translates to:
+  /// **'This Is a Subpage'**
+  String get prefsThisIsSubpage;
+
+  /// No description provided for @prefsAnotherSubpageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Another Subpage'**
+  String get prefsAnotherSubpageTitle;
+
+  /// No description provided for @prefsThisIsAnotherSubpage.
+  ///
+  /// In en, this message translates to:
+  /// **'This Is Another Subpage'**
+  String get prefsThisIsAnotherSubpage;
+
+  /// No description provided for @appearanceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Appearance & Accent'**
+  String get appearanceTitle;
+
+  /// No description provided for @appearanceDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Configure color schemes and system accent color.'**
+  String get appearanceDesc;
+
+  /// No description provided for @colorSchemeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Color Scheme'**
+  String get colorSchemeTitle;
+
+  /// No description provided for @colorSchemeDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose light, dark, or follow system'**
+  String get colorSchemeDesc;
+
+  /// No description provided for @themeModeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Theme Mode'**
+  String get themeModeTitle;
+
+  /// No description provided for @themeModeSystemDefault.
+  ///
+  /// In en, this message translates to:
+  /// **'System Default'**
+  String get themeModeSystemDefault;
+
+  /// No description provided for @themeModeSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System'**
+  String get themeModeSystem;
+
+  /// No description provided for @themeModeLight.
+  ///
+  /// In en, this message translates to:
+  /// **'Light'**
+  String get themeModeLight;
+
+  /// No description provided for @themeModeDark.
+  ///
+  /// In en, this message translates to:
+  /// **'Dark'**
+  String get themeModeDark;
+
+  /// No description provided for @accentColorTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Accent Color'**
+  String get accentColorTitle;
+
+  /// No description provided for @accentColorDescWeb.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a highlight color for the application.'**
+  String get accentColorDescWeb;
+
+  /// No description provided for @accentColorDescNative.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose a highlight color or use the adaptive system accent color.'**
+  String get accentColorDescNative;
+
+  /// No description provided for @adaptiveSystemColor.
+  ///
+  /// In en, this message translates to:
+  /// **'Adaptive System Color'**
+  String get adaptiveSystemColor;
+
+  /// No description provided for @adaptiveSystemColorDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatically follows your system accent color'**
+  String get adaptiveSystemColorDesc;
+
+  /// No description provided for @accessibilityTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Accessibility'**
+  String get accessibilityTitle;
+
+  /// No description provided for @switchStatusShapes.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch Status Shapes'**
+  String get switchStatusShapes;
+
+  /// No description provided for @switchStatusShapesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Show I/O state indicators inside toggle switches'**
+  String get switchStatusShapesDesc;
+
+  /// No description provided for @commonRunDemo.
+  ///
+  /// In en, this message translates to:
+  /// **'Run the Demo'**
+  String get commonRunDemo;
+
+  /// No description provided for @navViewDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'A page-based navigation container'**
+  String get navViewDesc;
+
+  /// No description provided for @navViewPageTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Page {number}'**
+  String navViewPageTitle(int number);
+
+  /// No description provided for @navViewThisIsPage3.
+  ///
+  /// In en, this message translates to:
+  /// **'This is Page 3'**
+  String get navViewThisIsPage3;
+
+  /// No description provided for @navViewOpenPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Page {number}'**
+  String navViewOpenPage(int number);
+
+  /// No description provided for @splitViewsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Widgets that display sidebar and content'**
+  String get splitViewsDesc;
+
+  /// No description provided for @splitViewNavigation.
+  ///
+  /// In en, this message translates to:
+  /// **'Navigation Split View'**
+  String get splitViewNavigation;
+
+  /// No description provided for @splitViewOverlay.
+  ///
+  /// In en, this message translates to:
+  /// **'Overlay Split View'**
+  String get splitViewOverlay;
+
+  /// No description provided for @splitViewSidebar.
+  ///
+  /// In en, this message translates to:
+  /// **'Sidebar'**
+  String get splitViewSidebar;
+
+  /// No description provided for @splitViewContent.
+  ///
+  /// In en, this message translates to:
+  /// **'Content'**
+  String get splitViewContent;
+
+  /// No description provided for @splitViewOpenContent.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Content'**
+  String get splitViewOpenContent;
+
+  /// No description provided for @splitViewStart.
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get splitViewStart;
+
+  /// No description provided for @splitViewEnd.
+  ///
+  /// In en, this message translates to:
+  /// **'End'**
+  String get splitViewEnd;
+
+  /// No description provided for @viewSwitcherDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Widgets to switch the window\'s view'**
+  String get viewSwitcherDesc;
+
+  /// No description provided for @viewSwitcherDemoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'AdwViewSwitcher Demo'**
+  String get viewSwitcherDemoTitle;
+
+  /// No description provided for @viewSwitcherWorld.
+  ///
+  /// In en, this message translates to:
+  /// **'World'**
+  String get viewSwitcherWorld;
+
+  /// No description provided for @viewSwitcherWorldDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'World clocks view'**
+  String get viewSwitcherWorldDesc;
+
+  /// No description provided for @viewSwitcherAlarm.
+  ///
+  /// In en, this message translates to:
+  /// **'Alarm'**
+  String get viewSwitcherAlarm;
+
+  /// No description provided for @viewSwitcherAlarmDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Alarms view'**
+  String get viewSwitcherAlarmDesc;
+
+  /// No description provided for @viewSwitcherStopwatch.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopwatch'**
+  String get viewSwitcherStopwatch;
+
+  /// No description provided for @viewSwitcherStopwatchDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'3 active laps'**
+  String get viewSwitcherStopwatchDesc;
+
+  /// No description provided for @viewSwitcherTimer.
+  ///
+  /// In en, this message translates to:
+  /// **'Timer'**
+  String get viewSwitcherTimer;
+
+  /// No description provided for @viewSwitcherTimerDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Timer needs attention'**
+  String get viewSwitcherTimerDesc;
+
+  /// No description provided for @tabViewDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'A modern tab widget'**
+  String get tabViewDesc;
+
+  /// No description provided for @bottomSheetDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'A bottom sheet with an optional bottom bar'**
+  String get bottomSheetDesc;
+
+  /// No description provided for @bottomSheetPullUp.
+  ///
+  /// In en, this message translates to:
+  /// **'Pull Up Here'**
+  String get bottomSheetPullUp;
+
+  /// No description provided for @carouselDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'A widget for paginated scrolling'**
+  String get carouselDesc;
+
+  /// No description provided for @carouselAnotherPage.
+  ///
+  /// In en, this message translates to:
+  /// **'Another Page'**
+  String get carouselAnotherPage;
+
+  /// No description provided for @carouselReturnFirst.
+  ///
+  /// In en, this message translates to:
+  /// **'Return to the First Page'**
+  String get carouselReturnFirst;
+
+  /// No description provided for @carouselOrientation.
+  ///
+  /// In en, this message translates to:
+  /// **'Orientation'**
+  String get carouselOrientation;
+
+  /// No description provided for @carouselHorizontal.
+  ///
+  /// In en, this message translates to:
+  /// **'Horizontal'**
+  String get carouselHorizontal;
+
+  /// No description provided for @carouselVertical.
+  ///
+  /// In en, this message translates to:
+  /// **'Vertical'**
+  String get carouselVertical;
+
+  /// No description provided for @carouselPageIndicators.
+  ///
+  /// In en, this message translates to:
+  /// **'Page Indicators'**
+  String get carouselPageIndicators;
+
+  /// No description provided for @carouselDots.
+  ///
+  /// In en, this message translates to:
+  /// **'Dots'**
+  String get carouselDots;
+
+  /// No description provided for @carouselLines.
+  ///
+  /// In en, this message translates to:
+  /// **'Lines'**
+  String get carouselLines;
+
+  /// No description provided for @carouselScrollWheel.
+  ///
+  /// In en, this message translates to:
+  /// **'Scroll Wheel'**
+  String get carouselScrollWheel;
+
+  /// No description provided for @carouselLongSwipes.
+  ///
+  /// In en, this message translates to:
+  /// **'Long Swipes'**
+  String get carouselLongSwipes;
+
+  /// No description provided for @bannerDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'A bar with contextual information'**
+  String get bannerDesc;
+
+  /// No description provided for @bannerButtonActivated.
+  ///
+  /// In en, this message translates to:
+  /// **'Banner button activated'**
+  String get bannerButtonActivated;
+
+  /// No description provided for @bannerShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Banner'**
+  String get bannerShow;
+
+  /// No description provided for @bannerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get bannerTitle;
+
+  /// No description provided for @bannerButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Button'**
+  String get bannerButton;
+
+  /// No description provided for @bannerSuggestedStyle.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested Style'**
+  String get bannerSuggestedStyle;
+
+  /// No description provided for @toastsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Transient in-app notifications'**
+  String get toastsDesc;
+
+  /// No description provided for @toastsSimple.
+  ///
+  /// In en, this message translates to:
+  /// **'Simple Toast'**
+  String get toastsSimple;
+
+  /// No description provided for @toastsWithAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Toast With an Action'**
+  String get toastsWithAction;
+
+  /// No description provided for @toastsUndo.
+  ///
+  /// In en, this message translates to:
+  /// **'Undo'**
+  String get toastsUndo;
+
+  /// No description provided for @toastsLongTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Toast With a Long Title'**
+  String get toastsLongTitle;
+
+  /// No description provided for @spinnerDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'A modern spinner widget'**
+  String get spinnerDesc;
+
+  /// No description provided for @alertDialogDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Adaptive alert dialog'**
+  String get alertDialogDesc;
+
+  /// No description provided for @alertDialogResponse.
+  ///
+  /// In en, this message translates to:
+  /// **'Dialog response: {response}'**
+  String alertDialogResponse(String response);
+
+  /// No description provided for @alertDialogHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Changes?'**
+  String get alertDialogHeading;
+
+  /// No description provided for @alertDialogBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Open document contains unsaved changes. Changes which are not saved will be permanently lost.'**
+  String get alertDialogBody;
+
+  /// No description provided for @alertDialogCancel.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancel'**
+  String get alertDialogCancel;
+
+  /// No description provided for @alertDialogDiscard.
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get alertDialogDiscard;
+
+  /// No description provided for @alertDialogSave.
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get alertDialogSave;
+
+  /// No description provided for @aboutDialogDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'An about dialog'**
+  String get aboutDialogDesc;
+
+  /// No description provided for @clampDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'This page is clamped to smoothly grow up to a maximum width'**
+  String get clampDesc;
+
+  /// No description provided for @clampMaxWidth.
+  ///
+  /// In en, this message translates to:
+  /// **'Maximum Width'**
+  String get clampMaxWidth;
+
+  /// No description provided for @clampTighteningThreshold.
+  ///
+  /// In en, this message translates to:
+  /// **'Tightening Threshold'**
+  String get clampTighteningThreshold;
+
+  /// No description provided for @clampUnit.
+  ///
+  /// In en, this message translates to:
+  /// **'Unit'**
+  String get clampUnit;
+
+  /// No description provided for @wrapBoxDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'A box-like widget that can wrap into multiple lines.'**
+  String get wrapBoxDesc;
+
+  /// No description provided for @multiLayoutDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'A widget for switching between different layouts'**
+  String get multiLayoutDesc;
+
+  /// No description provided for @buttonsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Various button styles and split buttons'**
+  String get buttonsDesc;
+
+  /// No description provided for @buttonsOpenClicked.
+  ///
+  /// In en, this message translates to:
+  /// **'Open clicked'**
+  String get buttonsOpenClicked;
+
+  /// No description provided for @toggleGroupsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'A group of toggle buttons'**
+  String get toggleGroupsDesc;
+
+  /// No description provided for @boxedListsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Rows for the boxed list pattern'**
+  String get boxedListsDesc;
+
+  /// No description provided for @styleClassesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Various widget styles available for use'**
+  String get styleClassesDesc;
+
+  /// No description provided for @consoleDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Single-terminal view with native PTY, WSL, and inline Flutter graphics'**
+  String get consoleDesc;
+
+  /// No description provided for @consoleOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Console'**
+  String get consoleOpen;
+
+  /// No description provided for @textEditorDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'GNOME Text Editor with multi-tab editing, line numbers, and find & replace'**
+  String get textEditorDesc;
+
+  /// No description provided for @textEditorOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Text Editor'**
+  String get textEditorOpen;
+
+  /// No description provided for @imageViewerDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'GNOME Image Viewer with pinch/wheel zoom, rotation, OSD controls, and properties inspector'**
+  String get imageViewerDesc;
+
+  /// No description provided for @imageViewerOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Image Viewer'**
+  String get imageViewerOpen;
+
+  /// No description provided for @documentViewerDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Universal AdwDocumentView (AdwMarkdownView + AdwDocumentSidebar + AdwDocumentSearchBar) integrated with AdwTheme'**
+  String get documentViewerDesc;
+
+  /// No description provided for @documentViewerOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Document Viewer'**
+  String get documentViewerOpen;
+
+  /// No description provided for @avatarDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'A user or entity avatar with initials or custom image'**
+  String get avatarDesc;
+
+  /// No description provided for @notificationsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Native desktop & mobile notifications via AdwPortal'**
+  String get notificationsDesc;
+
+  /// No description provided for @mediaPlayerDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Native MPRIS2, SMTC, and MediaSession controls'**
+  String get mediaPlayerDesc;
+
+  /// No description provided for @systemTrayDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Native desktop System Tray icon and context menu'**
+  String get systemTrayDesc;
+
+  /// No description provided for @dragDropDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Native bidirectional Drag & Drop, Share, and Emoji Picker'**
+  String get dragDropDesc;
+
+  /// No description provided for @polkitDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Privilege elevation via Polkit or Windows UAC'**
+  String get polkitDesc;
+
+  /// No description provided for @bannerDefaultTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Metered connection — updates paused'**
+  String get bannerDefaultTitle;
+
+  /// No description provided for @bannerDefaultButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Network Settings'**
+  String get bannerDefaultButton;
+
+  /// No description provided for @buttonsItemLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Item {number}'**
+  String buttonsItemLabel(int number);
+
+  /// No description provided for @buttonsItemSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'{item} selected'**
+  String buttonsItemSelected(String item);
+
+  /// No description provided for @toggleGroupWithLabels.
+  ///
+  /// In en, this message translates to:
+  /// **'Group with Labels'**
+  String get toggleGroupWithLabels;
+
+  /// No description provided for @toggleGroup24Hour.
+  ///
+  /// In en, this message translates to:
+  /// **'24-hour'**
+  String get toggleGroup24Hour;
+
+  /// No description provided for @toggleGroupAmPm.
+  ///
+  /// In en, this message translates to:
+  /// **'AM / PM'**
+  String get toggleGroupAmPm;
+
+  /// No description provided for @aboutDialogReleaseNotes.
+  ///
+  /// In en, this message translates to:
+  /// **'This release adds the following features:\n\n• Added a way to export fonts.\n• Better support for monospace fonts.\n• Added a way to preview italic text.\n• Bug fixes and performance improvements.\n• Translation updates.'**
+  String get aboutDialogReleaseNotes;
+
+  /// No description provided for @aboutDialogComments.
+  ///
+  /// In en, this message translates to:
+  /// **'Typeset is an app that doesn’t exist and is used as an example content for this about dialog.'**
+  String get aboutDialogComments;
+
+  /// No description provided for @aboutDialogDocs.
+  ///
+  /// In en, this message translates to:
+  /// **'Documentation'**
+  String get aboutDialogDocs;
+
+  /// No description provided for @aboutDialogFonts.
+  ///
+  /// In en, this message translates to:
+  /// **'Fonts'**
+  String get aboutDialogFonts;
+
+  /// No description provided for @aboutDialogFontsLicense.
+  ///
+  /// In en, this message translates to:
+  /// **'This application uses font data from <a href=\'https://example.org\'>somewhere</a>.'**
+  String get aboutDialogFontsLicense;
+
+  /// No description provided for @aboutDialogMyCat.
+  ///
+  /// In en, this message translates to:
+  /// **'My cat'**
+  String get aboutDialogMyCat;
+
+  /// No description provided for @boxedRowSuffixTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rows Can Have Suffix Widgets'**
+  String get boxedRowSuffixTitle;
+
+  /// No description provided for @boxedRowAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Action'**
+  String get boxedRowAction;
+
+  /// No description provided for @boxedRowActionClicked.
+  ///
+  /// In en, this message translates to:
+  /// **'Action clicked'**
+  String get boxedRowActionClicked;
+
+  /// No description provided for @boxedRowPrefixTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rows Can Have Prefix Widgets'**
+  String get boxedRowPrefixTitle;
+
+  /// No description provided for @boxedEntryRows.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry Rows'**
+  String get boxedEntryRows;
+
+  /// No description provided for @boxedEntryRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry Row'**
+  String get boxedEntryRow;
+
+  /// No description provided for @boxedEntryConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry With Confirmation'**
+  String get boxedEntryConfirm;
+
+  /// No description provided for @boxedEntryApplied.
+  ///
+  /// In en, this message translates to:
+  /// **'Applied: \"{value}\"'**
+  String boxedEntryApplied(String value);
+
+  /// No description provided for @boxedEntrySuffix.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry With Suffix'**
+  String get boxedEntrySuffix;
+
+  /// No description provided for @boxedEntrySuffixTriggered.
+  ///
+  /// In en, this message translates to:
+  /// **'Suffix action triggered'**
+  String get boxedEntrySuffixTriggered;
+
+  /// No description provided for @boxedPasswordEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Password Entry'**
+  String get boxedPasswordEntry;
+
+  /// No description provided for @boxedSpinRows.
+  ///
+  /// In en, this message translates to:
+  /// **'Spin Rows'**
+  String get boxedSpinRows;
+
+  /// No description provided for @boxedSpinRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Spin Row'**
+  String get boxedSpinRow;
+
+  /// No description provided for @boxedSwitchRows.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch Rows'**
+  String get boxedSwitchRows;
+
+  /// No description provided for @boxedSwitchRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Switch Row'**
+  String get boxedSwitchRow;
+
+  /// No description provided for @boxedComboRows.
+  ///
+  /// In en, this message translates to:
+  /// **'Combo Rows'**
+  String get boxedComboRows;
+
+  /// No description provided for @boxedComboRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Combo Row'**
+  String get boxedComboRow;
+
+  /// No description provided for @boxedEnumComboRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Enumeration Combo Row'**
+  String get boxedEnumComboRow;
+
+  /// No description provided for @boxedEnumComboSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'This combo row was created from an enumeration'**
+  String get boxedEnumComboSubtitle;
+
+  /// No description provided for @avatarSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'A user avatar with generated fallback'**
+  String get avatarSubtitle;
+
+  /// No description provided for @avatarText.
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get avatarText;
+
+  /// No description provided for @avatarShowInitials.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Initials'**
+  String get avatarShowInitials;
+
+  /// No description provided for @avatarFile.
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
+  String get avatarFile;
+
+  /// No description provided for @avatarNone.
+  ///
+  /// In en, this message translates to:
+  /// **'(None)'**
+  String get avatarNone;
+
+  /// No description provided for @avatarSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Size'**
+  String get avatarSize;
+
+  /// No description provided for @avatarExportToFile.
+  ///
+  /// In en, this message translates to:
+  /// **'Export to File'**
+  String get avatarExportToFile;
+
+  /// No description provided for @animationsSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Simple transitions'**
+  String get animationsSubtitle;
+
+  /// No description provided for @animationsTimed.
+  ///
+  /// In en, this message translates to:
+  /// **'Timed'**
+  String get animationsTimed;
+
+  /// No description provided for @animationsSpring.
+  ///
+  /// In en, this message translates to:
+  /// **'Spring'**
+  String get animationsSpring;
+
+  /// No description provided for @animationsEasing.
+  ///
+  /// In en, this message translates to:
+  /// **'Easing'**
+  String get animationsEasing;
+
+  /// No description provided for @animationsDuration.
+  ///
+  /// In en, this message translates to:
+  /// **'Duration'**
+  String get animationsDuration;
+
+  /// No description provided for @animationsRepeatCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Repeat Count'**
+  String get animationsRepeatCount;
+
+  /// No description provided for @animationsReverse.
+  ///
+  /// In en, this message translates to:
+  /// **'Reverse'**
+  String get animationsReverse;
+
+  /// No description provided for @animationsAlternate.
+  ///
+  /// In en, this message translates to:
+  /// **'Alternate'**
+  String get animationsAlternate;
+
+  /// No description provided for @animationsInitialVelocity.
+  ///
+  /// In en, this message translates to:
+  /// **'Initial Velocity'**
+  String get animationsInitialVelocity;
+
+  /// No description provided for @animationsDamping.
+  ///
+  /// In en, this message translates to:
+  /// **'Damping'**
+  String get animationsDamping;
+
+  /// No description provided for @animationsMass.
+  ///
+  /// In en, this message translates to:
+  /// **'Mass'**
+  String get animationsMass;
+
+  /// No description provided for @animationsStiffness.
+  ///
+  /// In en, this message translates to:
+  /// **'Stiffness'**
+  String get animationsStiffness;
+
+  /// No description provided for @animationsEpsilon.
+  ///
+  /// In en, this message translates to:
+  /// **'Epsilon'**
+  String get animationsEpsilon;
+
+  /// No description provided for @animationsClamp.
+  ///
+  /// In en, this message translates to:
+  /// **'Clamp'**
+  String get animationsClamp;
+
+  /// No description provided for @polkitAuthUac.
+  ///
+  /// In en, this message translates to:
+  /// **'UAC Authorization'**
+  String get polkitAuthUac;
+
+  /// No description provided for @polkitAuthPolkit.
+  ///
+  /// In en, this message translates to:
+  /// **'Polkit Authorization'**
+  String get polkitAuthPolkit;
+
+  /// No description provided for @polkitAuthDescWin.
+  ///
+  /// In en, this message translates to:
+  /// **'Checks token elevation or prompts with the Windows User Account Control dialog.'**
+  String get polkitAuthDescWin;
+
+  /// No description provided for @polkitAuthDescLinux.
+  ///
+  /// In en, this message translates to:
+  /// **'Calls org.freedesktop.PolicyKit1.Authority.CheckAuthorization on the system D-Bus.'**
+  String get polkitAuthDescLinux;
+
+  /// No description provided for @polkitAdminAuth.
+  ///
+  /// In en, this message translates to:
+  /// **'Administrator Authorization'**
+  String get polkitAdminAuth;
+
+  /// No description provided for @polkitCheck.
+  ///
+  /// In en, this message translates to:
+  /// **'Check'**
+  String get polkitCheck;
+
+  /// No description provided for @polkitPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'Prompt'**
+  String get polkitPrompt;
+
+  /// No description provided for @polkitQuickTests.
+  ///
+  /// In en, this message translates to:
+  /// **'Quick Tests (Unprivileged & Elevated)'**
+  String get polkitQuickTests;
+
+  /// No description provided for @polkitQuickTestsDescWin.
+  ///
+  /// In en, this message translates to:
+  /// **'Safe read-only commands to verify both normal (CreateProcessW) and elevated (UAC) execution.'**
+  String get polkitQuickTestsDescWin;
+
+  /// No description provided for @polkitQuickTestsDescLinux.
+  ///
+  /// In en, this message translates to:
+  /// **'Safe read-only commands to verify both normal (GSubprocess) and elevated (pkexec) execution.'**
+  String get polkitQuickTestsDescLinux;
+
+  /// No description provided for @polkitCurrentUser.
+  ///
+  /// In en, this message translates to:
+  /// **'Current User (Normal)'**
+  String get polkitCurrentUser;
+
+  /// No description provided for @polkitWinVersion.
+  ///
+  /// In en, this message translates to:
+  /// **'Windows Version (Normal)'**
+  String get polkitWinVersion;
+
+  /// No description provided for @polkitElevatedUac.
+  ///
+  /// In en, this message translates to:
+  /// **'Elevated Privileges (UAC)'**
+  String get polkitElevatedUac;
+
+  /// No description provided for @polkitKernelInfo.
+  ///
+  /// In en, this message translates to:
+  /// **'Kernel Info (Normal)'**
+  String get polkitKernelInfo;
+
+  /// No description provided for @polkitEffectiveUser.
+  ///
+  /// In en, this message translates to:
+  /// **'Effective User (pkexec)'**
+  String get polkitEffectiveUser;
+
+  /// No description provided for @polkitRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Run'**
+  String get polkitRun;
+
+  /// No description provided for @polkitRunAsAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Run as Admin'**
+  String get polkitRunAsAdmin;
+
+  /// No description provided for @polkitCustomCommand.
+  ///
+  /// In en, this message translates to:
+  /// **'Custom Command'**
+  String get polkitCustomCommand;
+
+  /// No description provided for @polkitExecutable.
+  ///
+  /// In en, this message translates to:
+  /// **'Executable'**
+  String get polkitExecutable;
+
+  /// No description provided for @polkitArguments.
+  ///
+  /// In en, this message translates to:
+  /// **'Arguments (space-separated)'**
+  String get polkitArguments;
+
+  /// No description provided for @polkitExecute.
+  ///
+  /// In en, this message translates to:
+  /// **'Execute'**
+  String get polkitExecute;
+
+  /// No description provided for @polkitNormal.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get polkitNormal;
+
+  /// No description provided for @polkitDetached.
+  ///
+  /// In en, this message translates to:
+  /// **'Detached'**
+  String get polkitDetached;
+
+  /// No description provided for @polkitLastOutput.
+  ///
+  /// In en, this message translates to:
+  /// **'Last Output'**
+  String get polkitLastOutput;
+
+  /// No description provided for @commonClear.
+  ///
+  /// In en, this message translates to:
+  /// **'Clear'**
+  String get commonClear;
+
+  /// No description provided for @commonRefresh.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get commonRefresh;
+
+  /// No description provided for @notifPermission.
+  ///
+  /// In en, this message translates to:
+  /// **'Permission'**
+  String get notifPermission;
+
+  /// No description provided for @notifPermissionTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification Permission'**
+  String get notifPermissionTitle;
+
+  /// No description provided for @notifRequest.
+  ///
+  /// In en, this message translates to:
+  /// **'Request'**
+  String get notifRequest;
+
+  /// No description provided for @notifCompose.
+  ///
+  /// In en, this message translates to:
+  /// **'Compose'**
+  String get notifCompose;
+
+  /// No description provided for @notifTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Title'**
+  String get notifTitle;
+
+  /// No description provided for @notifBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Body'**
+  String get notifBody;
+
+  /// No description provided for @notifPriority.
+  ///
+  /// In en, this message translates to:
+  /// **'Priority'**
+  String get notifPriority;
+
+  /// No description provided for @notifIncludeActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Include Action Buttons'**
+  String get notifIncludeActions;
+
+  /// No description provided for @notifIncludeActionsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Adds \"Open\" and \"Acknowledge\" buttons'**
+  String get notifIncludeActionsDesc;
+
+  /// No description provided for @notifSend.
+  ///
+  /// In en, this message translates to:
+  /// **'Send Notification'**
+  String get notifSend;
+
+  /// No description provided for @notifWithdraw.
+  ///
+  /// In en, this message translates to:
+  /// **'Withdraw'**
+  String get notifWithdraw;
+
+  /// No description provided for @notifReceivedEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Received Events'**
+  String get notifReceivedEvents;
+
+  /// No description provided for @notifReceivedEventsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Click the notification body or one of its action buttons to verify native callbacks.'**
+  String get notifReceivedEventsDesc;
+
+  /// No description provided for @notifNoEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'No events received yet'**
+  String get notifNoEvents;
+
+  /// No description provided for @mediaExpandNowPlaying.
+  ///
+  /// In en, this message translates to:
+  /// **'Expand Now Playing'**
+  String get mediaExpandNowPlaying;
+
+  /// No description provided for @mediaSystemBridge.
+  ///
+  /// In en, this message translates to:
+  /// **'System Media Bridge'**
+  String get mediaSystemBridge;
+
+  /// No description provided for @mediaPlaybackStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Playback Status'**
+  String get mediaPlaybackStatus;
+
+  /// No description provided for @mediaPlaying.
+  ///
+  /// In en, this message translates to:
+  /// **'Playing'**
+  String get mediaPlaying;
+
+  /// No description provided for @mediaPaused.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get mediaPaused;
+
+  /// No description provided for @mediaStopped.
+  ///
+  /// In en, this message translates to:
+  /// **'Stopped'**
+  String get mediaStopped;
+
+  /// No description provided for @mediaActiveTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'Active Track'**
+  String get mediaActiveTrack;
+
+  /// No description provided for @mediaNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get mediaNone;
+
+  /// No description provided for @mediaLoopShuffle.
+  ///
+  /// In en, this message translates to:
+  /// **'Loop / Shuffle'**
+  String get mediaLoopShuffle;
+
+  /// No description provided for @mediaReceivedCommands.
+  ///
+  /// In en, this message translates to:
+  /// **'Received System Commands'**
+  String get mediaReceivedCommands;
+
+  /// No description provided for @mediaReceivedCommandsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Use GNOME Shell media controls, hardware keys, or Android media shade to control playback.'**
+  String get mediaReceivedCommandsDesc;
+
+  /// No description provided for @mediaNoCommands.
+  ///
+  /// In en, this message translates to:
+  /// **'No system commands received yet'**
+  String get mediaNoCommands;
+
+  /// No description provided for @trayDetection.
+  ///
+  /// In en, this message translates to:
+  /// **'Detection'**
+  String get trayDetection;
+
+  /// No description provided for @trayNotificationArea.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification Area'**
+  String get trayNotificationArea;
+
+  /// No description provided for @trayStatusNotifierHost.
+  ///
+  /// In en, this message translates to:
+  /// **'StatusNotifier Host'**
+  String get trayStatusNotifierHost;
+
+  /// No description provided for @trayControls.
+  ///
+  /// In en, this message translates to:
+  /// **'Background & Tray Controls'**
+  String get trayControls;
+
+  /// No description provided for @trayShowIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Tray Icon'**
+  String get trayShowIcon;
+
+  /// No description provided for @trayHideOnClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide to Background on Close'**
+  String get trayHideOnClose;
+
+  /// No description provided for @trayHideOnCloseDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Closing the window hides it to the tray instead of exiting'**
+  String get trayHideOnCloseDesc;
+
+  /// No description provided for @trayHideWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'Hide Window to Tray'**
+  String get trayHideWindow;
+
+  /// No description provided for @trayEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'Tray Events'**
+  String get trayEvents;
+
+  /// No description provided for @trayNoEvents.
+  ///
+  /// In en, this message translates to:
+  /// **'No tray events received yet'**
+  String get trayNoEvents;
+
+  /// No description provided for @dndShareSheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Native Share Sheet'**
+  String get dndShareSheet;
+
+  /// No description provided for @dndShareSampleText.
+  ///
+  /// In en, this message translates to:
+  /// **'Share Sample Text'**
+  String get dndShareSampleText;
+
+  /// No description provided for @dndShareSampleDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Opens the native Share Sheet on Windows/Android or copies to clipboard on Linux'**
+  String get dndShareSampleDesc;
+
+  /// No description provided for @dndShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get dndShare;
+
+  /// No description provided for @dndShareDroppedFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Share Dropped Files'**
+  String get dndShareDroppedFiles;
+
+  /// No description provided for @dndShareDroppedEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop a file below first to enable sharing'**
+  String get dndShareDroppedEmpty;
+
+  /// No description provided for @dndShareFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Share Files'**
+  String get dndShareFiles;
+
+  /// No description provided for @dndEmojiChooser.
+  ///
+  /// In en, this message translates to:
+  /// **'Native Emoji Chooser'**
+  String get dndEmojiChooser;
+
+  /// No description provided for @dndDragOut.
+  ///
+  /// In en, this message translates to:
+  /// **'Drag Out'**
+  String get dndDragOut;
+
+  /// No description provided for @dndDragOutDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Grab the file below and drag it into your file manager, a text editor, or another app.'**
+  String get dndDragOutDesc;
+
+  /// No description provided for @filesDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'GNOME Files browser with tabs, path bar, grid/list views, and drag & drop'**
+  String get filesDesc;
+
+  /// No description provided for @filesOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open Files'**
+  String get filesOpen;
+
+  /// No description provided for @docDocumentsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Documents'**
+  String get docDocumentsTitle;
+
+  /// No description provided for @docOutlineTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'On This Page'**
+  String get docOutlineTitle;
+
+  /// No description provided for @docEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No Document Open'**
+  String get docEmptyTitle;
+
+  /// No description provided for @docEmptyDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Open a Markdown document or select one from the sidebar'**
+  String get docEmptyDescription;
+
+  /// No description provided for @docSearchPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Search in document…'**
+  String get docSearchPlaceholder;
+
+  /// No description provided for @docNoOutline.
+  ///
+  /// In en, this message translates to:
+  /// **'No headings in this document'**
+  String get docNoOutline;
+
+  /// No description provided for @docOpenFileAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Open File…'**
+  String get docOpenFileAction;
+
+  /// No description provided for @docResetZoomAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Reset Zoom'**
+  String get docResetZoomAction;
+
+  /// No description provided for @docMatchesLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'matches'**
+  String get docMatchesLabel;
+
+  /// No description provided for @docUnsupportedBinaryTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsupported File Format'**
+  String get docUnsupportedBinaryTitle;
+
+  /// No description provided for @docUnsupportedBinaryDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'This file is not a UTF-8 Markdown or plain text document.'**
+  String get docUnsupportedBinaryDescription;
+
+  /// No description provided for @docOpenExternalAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Open with System App'**
+  String get docOpenExternalAction;
+
+  /// No description provided for @docMarkdownOnlyMessage.
+  ///
+  /// In en, this message translates to:
+  /// **'Only Markdown (.md) files are supported'**
+  String get docMarkdownOnlyMessage;
+
+  /// No description provided for @docContentsTabLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Contents'**
+  String get docContentsTabLabel;
+
+  /// No description provided for @docPagesTabLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Pages'**
+  String get docPagesTabLabel;
+
+  /// No description provided for @docNoPages.
+  ///
+  /// In en, this message translates to:
+  /// **'No pages available'**
+  String get docNoPages;
+
+  /// No description provided for @docPageLabelPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'Page'**
+  String get docPageLabelPrefix;
+
+  /// No description provided for @mpNoTrackPlaying.
+  ///
+  /// In en, this message translates to:
+  /// **'No Track Playing'**
+  String get mpNoTrackPlaying;
+
+  /// No description provided for @mpEmptyTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'No Media Loaded'**
+  String get mpEmptyTitle;
+
+  /// No description provided for @mpEmptyDescription.
+  ///
+  /// In en, this message translates to:
+  /// **'Add tracks to the queue to start playback'**
+  String get mpEmptyDescription;
+
+  /// No description provided for @mpQueueTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Up Next'**
+  String get mpQueueTitle;
+
+  /// No description provided for @mpQueueEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Queue is empty'**
+  String get mpQueueEmpty;
+
+  /// No description provided for @filesSearchPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Search current folder…'**
+  String get filesSearchPlaceholder;
+
+  /// No description provided for @filesUntitledDoc.
+  ///
+  /// In en, this message translates to:
+  /// **'Untitled Document'**
+  String get filesUntitledDoc;
+
+  /// No description provided for @filesEmptyFolderTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder is Empty'**
+  String get filesEmptyFolderTitle;
+
+  /// No description provided for @filesEmptyFolderDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'There are no items in this folder'**
+  String get filesEmptyFolderDesc;
+
+  /// No description provided for @filesNewFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'New Folder…'**
+  String get filesNewFolder;
+
+  /// No description provided for @filesNewDocument.
+  ///
+  /// In en, this message translates to:
+  /// **'New Document'**
+  String get filesNewDocument;
+
+  /// No description provided for @filesRename.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename…'**
+  String get filesRename;
+
+  /// No description provided for @filesDelete.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete'**
+  String get filesDelete;
+
+  /// No description provided for @filesProperties.
+  ///
+  /// In en, this message translates to:
+  /// **'Properties'**
+  String get filesProperties;
+
+  /// No description provided for @filesShowHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Hidden Files'**
+  String get filesShowHidden;
+
+  /// No description provided for @filesCreate.
+  ///
+  /// In en, this message translates to:
+  /// **'Create'**
+  String get filesCreate;
+
+  /// No description provided for @consoleCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get consoleCopy;
+
+  /// No description provided for @consolePaste.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste'**
+  String get consolePaste;
+
+  /// No description provided for @consoleOpenInFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in File Manager'**
+  String get consoleOpenInFiles;
+
+  /// No description provided for @editorOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open…'**
+  String get editorOpen;
+
+  /// No description provided for @editorFindReplace.
+  ///
+  /// In en, this message translates to:
+  /// **'Find & Replace'**
+  String get editorFindReplace;
+
+  /// No description provided for @editorModified.
+  ///
+  /// In en, this message translates to:
+  /// **'Modified'**
+  String get editorModified;
+
+  /// No description provided for @imageRotateLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate Left'**
+  String get imageRotateLeft;
+
+  /// No description provided for @imageRotateRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Rotate Right'**
+  String get imageRotateRight;
+
+  /// No description provided for @tabViewDemoTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Tab View Demo'**
+  String get tabViewDemoTitle;
+
+  /// No description provided for @tabViewTabLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Tab {number}'**
+  String tabViewTabLabel(int number);
+
+  /// No description provided for @tabViewMoveToNewWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'Move to New Window'**
+  String get tabViewMoveToNewWindow;
+
+  /// No description provided for @tabViewDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'Duplicate'**
+  String get tabViewDuplicate;
+
+  /// No description provided for @tabViewPinTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Pin Tab'**
+  String get tabViewPinTab;
+
+  /// No description provided for @tabViewUnpinTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Unpin Tab'**
+  String get tabViewUnpinTab;
+
+  /// No description provided for @tabViewIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Icon'**
+  String get tabViewIcon;
+
+  /// No description provided for @tabViewRefreshIcon.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh Icon'**
+  String get tabViewRefreshIcon;
+
+  /// No description provided for @tabViewLoading.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading'**
+  String get tabViewLoading;
+
+  /// No description provided for @tabViewNeedsAttention.
+  ///
+  /// In en, this message translates to:
+  /// **'Needs Attention'**
+  String get tabViewNeedsAttention;
+
+  /// No description provided for @tabViewIndicator.
+  ///
+  /// In en, this message translates to:
+  /// **'Indicator'**
+  String get tabViewIndicator;
+
+  /// No description provided for @tabViewCloseOtherTabs.
+  ///
+  /// In en, this message translates to:
+  /// **'Close Other Tabs'**
+  String get tabViewCloseOtherTabs;
+
+  /// No description provided for @tabViewCloseLeft.
+  ///
+  /// In en, this message translates to:
+  /// **'Close Tabs to the Left'**
+  String get tabViewCloseLeft;
+
+  /// No description provided for @tabViewCloseRight.
+  ///
+  /// In en, this message translates to:
+  /// **'Close Tabs to the Right'**
+  String get tabViewCloseRight;
+
+  /// No description provided for @tabViewClose.
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get tabViewClose;
+
+  /// No description provided for @tabViewMuteTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Mute Tab'**
+  String get tabViewMuteTab;
+
+  /// No description provided for @tabViewUnmuteTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmute Tab'**
+  String get tabViewUnmuteTab;
+
+  /// No description provided for @tabViewCount.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 tab} other{{count} tabs}}'**
+  String tabViewCount(int count);
 }
 
 class _AppLocalizationsDelegate
@@ -112,7 +2444,7 @@ class _AppLocalizationsDelegate
 
   @override
   bool isSupported(Locale locale) =>
-      <String>['en'].contains(locale.languageCode);
+      <String>['en', 'es'].contains(locale.languageCode);
 
   @override
   bool shouldReload(_AppLocalizationsDelegate old) => false;
@@ -123,6 +2455,8 @@ AppLocalizations lookupAppLocalizations(Locale locale) {
   switch (locale.languageCode) {
     case 'en':
       return AppLocalizationsEn();
+    case 'es':
+      return AppLocalizationsEs();
   }
 
   throw FlutterError(

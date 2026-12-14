@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
+import '../../l10n/generated/app_localizations.dart';
+
 class NotificationsPage extends StatefulWidget {
   const NotificationsPage({super.key});
 
@@ -135,49 +137,48 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final theme = AdwTheme.of(context);
 
     return Builder(
       builder: (toastContext) => AdwPreferencesPage(
           children: [
-            const AdwStatusPage(
-              icon: Icon(
+            AdwStatusPage(
+              icon: const Icon(
                 AdwIcons.preferences_system_notifications_symbolic,
                 size: 128,
               ),
-              title: Text('Notifications'),
-              description: Text(
-                'Send interactive system notifications on Linux (GNotification / XDG Portal), Windows (Toast Notifications), and Android (NotificationManager).',
-              ),
+              title: Text(l10n.pageNotifications),
+              description: Text(l10n.notificationsDesc),
             ),
             const SizedBox(height: 16),
             AdwPreferencesGroup(
-              title: const Text('Permission'),
+              title: Text(l10n.notifPermission),
               children: [
                 AdwActionRow(
-                  title: const Text('Notification Permission'),
+                  title: Text(l10n.notifPermissionTitle),
                   subtitle: Text('Status: $_permissionStatus'),
                   trailing: AdwButton(
                     onPressed: () => _requestPermission(toastContext),
-                    child: const Text('Request'),
+                    child: Text(l10n.notifRequest),
                   ),
                 ),
               ],
             ),
             const SizedBox(height: 16),
             AdwPreferencesGroup(
-              title: const Text('Compose'),
+              title: Text(l10n.notifCompose),
               children: [
                 AdwEntryRow(
-                  title: const Text('Title'),
+                  title: Text(l10n.notifTitle),
                   controller: _titleController,
                 ),
                 AdwEntryRow(
-                  title: const Text('Body'),
+                  title: Text(l10n.notifBody),
                   controller: _bodyController,
                 ),
                 AdwComboRow<String>(
-                  title: const Text('Priority'),
+                  title: Text(l10n.notifPriority),
                   items: _priorityLabels,
                   selectedItem: _priorityLabels[_priorityIndex],
                   onSelected: (value) {
@@ -187,8 +188,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 ),
                 if (!kIsWeb)
                   AdwActionRow(
-                    title: const Text('Include Action Buttons'),
-                    subtitle: const Text('Adds "Open" and "Acknowledge" buttons'),
+                    title: Text(l10n.notifIncludeActions),
+                    subtitle: Text(l10n.notifIncludeActionsDesc),
                     trailing: AdwSwitch(
                       value: _includeActions,
                       onChanged: (v) => setState(() => _includeActions = v),
@@ -207,7 +208,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
                   onPressed: () => _sendNotification(toastContext),
-                  child: const Text('Send Notification'),
+                  child: Text(l10n.notifSend),
                 ),
                 const SizedBox(width: 12),
                 AdwButton(
@@ -215,28 +216,26 @@ class _NotificationsPageState extends State<NotificationsPage> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                   onPressed: () => _withdrawNotification(toastContext),
-                  child: const Text('Withdraw'),
+                  child: Text(l10n.notifWithdraw),
                 ),
               ],
             ),
             if (!kIsWeb) ...[
               const SizedBox(height: 24),
               AdwPreferencesGroup(
-                title: const Text('Received Events'),
-                description: const Text(
-                  'Click the notification body or one of its action buttons to verify native callbacks.',
-                ),
+                title: Text(l10n.notifReceivedEvents),
+                description: Text(l10n.notifReceivedEventsDesc),
                 headerSuffix: _eventLog.isNotEmpty
                     ? AdwButton.flat(
                         onPressed: () => setState(_eventLog.clear),
-                        child: const Text('Clear'),
+                        child: Text(l10n.commonClear),
                       )
                     : null,
                 children: _eventLog.isEmpty
                     ? [
                         AdwActionRow(
                           title: Text(
-                            'No events received yet',
+                            l10n.notifNoEvents,
                             style: theme.typography.body.copyWith(
                               color: theme.colors.windowForeground
                                   .withValues(alpha: 0.6),

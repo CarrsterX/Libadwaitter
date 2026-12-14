@@ -4,15 +4,20 @@ import 'package:adwaitter_icons/adwaitter_icons.dart';
 import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
+import '../../l10n/generated/app_localizations.dart';
+
 /// Opens a GNOME Image Viewer (`Loupe`) window on desktop OSes
 /// or pushes a full-screen Image Viewer route on mobile/Web.
-AdwSubWindowHandle openImageViewerDemoWindow() {
+AdwSubWindowHandle openImageViewerDemoWindow(BuildContext context) {
+  final l10n = AppLocalizations.of(context)!;
   return AdwSubWindowManager.instance.openWindow(
     size: const Size(920, 640),
-    title: 'Image Viewer',
+    title: l10n.pageImageViewer,
     delegateSafeAreaToChild: true,
-    builder: (context, handle) =>
-        _ImageViewerWindowContent(windowHandle: handle),
+    builder: (context, handle) => _ImageViewerWindowContent(
+      windowHandle: handle,
+      l10n: l10n,
+    ),
   );
 }
 
@@ -22,6 +27,7 @@ class ImageViewerPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final theme = AdwTheme.of(context);
     return AdwStatusPage(
       icon: Icon(
@@ -29,14 +35,12 @@ class ImageViewerPage extends StatelessWidget {
         size: 128,
         color: theme.colors.statusIconColor,
       ),
-      title: const Text('Image Viewer'),
-      description: const Text(
-        'GNOME Image Viewer with pinch/wheel zoom, rotation, OSD controls, and properties inspector',
-      ),
+      title: Text(l10n.pageImageViewer),
+      description: Text(l10n.imageViewerDesc),
       child: Center(
         child: AdwButton.pill(
-          onPressed: openImageViewerDemoWindow,
-          child: const Text('Open Image Viewer'),
+          onPressed: () => openImageViewerDemoWindow(context),
+          child: Text(l10n.imageViewerOpen),
         ),
       ),
     );
@@ -45,16 +49,27 @@ class ImageViewerPage extends StatelessWidget {
 
 class _ImageViewerWindowContent extends StatelessWidget {
   final AdwSubWindowHandle windowHandle;
+  final AppLocalizations l10n;
 
-  const _ImageViewerWindowContent({required this.windowHandle});
+  const _ImageViewerWindowContent({
+    required this.windowHandle,
+    required this.l10n,
+  });
 
   @override
   Widget build(BuildContext context) {
     return AdwImageViewer(
       windowHandle: windowHandle,
       initialImages: _buildSampleImages(),
-      config: const AdwImageViewerConfig(
-        icons: AdwImageViewerIcons(
+      config: AdwImageViewerConfig(
+        labels: AdwImageViewerLabels(
+          defaultTitle: l10n.pageImageViewer,
+          openLabel: l10n.editorOpen,
+          propertiesLabel: l10n.filesProperties,
+          rotateLeftLabel: l10n.imageRotateLeft,
+          rotateRightLabel: l10n.imageRotateRight,
+        ),
+        icons: const AdwImageViewerIcons(
           backIcon: Icon(AdwIcons.go_previous_symbolic, size: 16),
           openIcon: Icon(AdwIcons.document_open_symbolic, size: 16),
           previousIcon: Icon(AdwIcons.go_previous_symbolic, size: 16),

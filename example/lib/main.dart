@@ -42,6 +42,15 @@ class _AdwaitaDemoApplicationState extends State<AdwaitaDemoApplication> {
         GlobalWidgetsLocalizations.delegate,
       ],
       supportedLocales: AppLocalizations.supportedLocales,
+      localeListResolutionCallback: (locales, supportedLocales) {
+        if (locales != null) {
+          for (final locale in locales) {
+            if (locale.languageCode == 'es') return const Locale('es');
+            if (locale.languageCode == 'en') return const Locale('en');
+          }
+        }
+        return const Locale('en');
+      },
       themeMode: _themeMode,
       accentColor: _accentColor,
       home: AdwToastOverlay(

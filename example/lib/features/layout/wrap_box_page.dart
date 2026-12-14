@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
 import '../../demo_icons.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 class WrapBoxPage extends StatefulWidget {
   const WrapBoxPage({super.key});
@@ -56,14 +57,13 @@ class _WrapBoxPageState extends State<WrapBoxPage> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final theme = AdwTheme.of(context);
 
     return AdwStatusPage(
       icon: const DemoWidgetIcon(DemoIconType.wrapBox, size: 128),
-      title: const Text('Wrap Box'),
-      description: const Text(
-        'A box-like widget that can wrap into multiple lines.',
-      ),
+      title: Text(l10n.pageWrapBox),
+      description: Text(l10n.wrapBoxDesc),
       maxWidth: 400.0,
       padding: const EdgeInsets.symmetric(vertical: 36.0, horizontal: 12.0),
       clampChild: false,

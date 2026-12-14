@@ -37,6 +37,7 @@ import '../features/text_editor/text_editor_page.dart';
 import '../features/toggle_groups/toggle_groups_page.dart';
 import '../features/view_switcher/view_switcher_page.dart';
 import '../features/welcome/welcome_page.dart';
+import '../l10n/generated/app_localizations.dart';
 import 'demo_catalog.dart';
 import 'demo_dialogs.dart';
 import 'demo_page.dart';
@@ -176,6 +177,7 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
         maxHeight: 440,
       ),
       builder: (popoverContext, handle) {
+        final l10n = AppLocalizations.of(popoverContext)!;
         final theme = AdwTheme.of(popoverContext);
         final shortcutStyle = theme.typography.body.copyWith(
           color: theme.colors.secondaryForeground,
@@ -191,22 +193,22 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 AdwPopoverMenuItem(
-                  label: 'Inspector',
+                  label: l10n.menuInspector,
                   onTap: () {
                     handle.dismiss();
-                    _showToast('Resize or use Flutter DevTools to inspect');
+                    _showToast(l10n.menuInspectorToast);
                   },
                 ),
                 AdwPopoverMenuItem(
-                  label: 'Adaptive Preview',
+                  label: l10n.menuAdaptivePreview,
                   onTap: () {
                     handle.dismiss();
-                    _showToast('Resize the window to preview adaptive layouts');
+                    _showToast(l10n.menuAdaptivePreviewToast);
                   },
                 ),
                 const AdwPopoverDivider(),
                 AdwPopoverMenuItem(
-                  label: 'Theme',
+                  label: l10n.menuTheme,
                   onTap: () {
                     handle.dismiss();
                     showDemoColorsDialog(
@@ -219,7 +221,7 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
                   },
                 ),
                 AdwPopoverMenuItem(
-                  label: 'Preferences',
+                  label: l10n.menuPreferences,
                   trailing: Text('Ctrl+,', style: shortcutStyle),
                   onTap: () {
                     handle.dismiss();
@@ -227,7 +229,7 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
                   },
                 ),
                 AdwPopoverMenuItem(
-                  label: 'Keyboard Shortcuts',
+                  label: l10n.menuKeyboardShortcuts,
                   trailing: Text('Ctrl+?', style: shortcutStyle),
                   onTap: () {
                     handle.dismiss();
@@ -235,7 +237,7 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
                   },
                 ),
                 AdwPopoverMenuItem(
-                  label: 'About Adwaitter Demo',
+                  label: l10n.menuAboutApp,
                   onTap: () {
                     handle.dismiss();
                     showDemoAboutAppDialog(dialogContext);
@@ -256,6 +258,8 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
   }
 
   Widget _buildSidebar() {
+    final l10n = AppLocalizations.of(context)!;
+    final catalogSections = buildDemoCatalogSections(l10n);
     final topBar = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -280,7 +284,7 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
                 onPressed: _toggleSidebarSearch,
                 child: const Icon(AdwIcons.edit_find_symbolic, size: 16),
               ),
-              title: const Text('Adwaitter Demo'),
+              title: Text(l10n.appTitle),
               end: AdwButton.flat(
                 key: _menuButtonKey,
                 width: 34,
@@ -296,7 +300,7 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
           revealed: _searchBarVisible,
           controller: _searchController,
           focusNode: _searchFocusNode,
-          placeholder: 'Find pages',
+          placeholder: l10n.searchFindPages,
           padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
           onChanged: (val) => setState(() => _searchFilter = val.toLowerCase()),
           onClose: _toggleSidebarSearch,
@@ -314,12 +318,12 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
                       ?.isCollapsed ??
                   false;
           if (_searchFilter.isNotEmpty &&
-              !hasDemoCatalogResults(_searchFilter)) {
-            return const AdwStatusPage(
+              !hasDemoCatalogResults(catalogSections, _searchFilter)) {
+            return AdwStatusPage(
               compact: true,
-              icon: Icon(AdwIcons.edit_find_symbolic),
-              title: Text('No Results Found'),
-              description: Text('Try a different search'),
+              icon: const Icon(AdwIcons.edit_find_symbolic),
+              title: Text(l10n.searchNoResultsTitle),
+              description: Text(l10n.searchNoResultsDescription),
             );
           }
 
@@ -336,7 +340,7 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    for (final section in demoCatalogSections)
+                    for (final section in catalogSections)
                       if (section.visibleEntries(_searchFilter).isNotEmpty)
                         AdwPreferencesGroup(
                           margin: const EdgeInsets.only(bottom: 28),
@@ -375,7 +379,7 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
             valueListenable: _selectedPage,
             builder: (context, selected, _) {
               final sections = <AdwSidebarSection>[];
-              for (final section in demoCatalogSections) {
+              for (final section in catalogSections) {
                 final entries = section.visibleEntries(_searchFilter);
                 if (entries.isEmpty) continue;
                 sections.add(

@@ -72,7 +72,7 @@ class _AdwImageViewerHeaderBarState extends State<AdwImageViewerHeaderBar> {
                   const AdwPopoverDivider(),
                 ],
                 AdwPopoverMenuItem(
-                  label: 'Rotate Left',
+                  label: config.labels.rotateLeftLabel,
                   trailing: Text('Shift+R', style: shortcutStyle),
                   onTap: controller.isEmpty
                       ? null
@@ -82,7 +82,7 @@ class _AdwImageViewerHeaderBarState extends State<AdwImageViewerHeaderBar> {
                         },
                 ),
                 AdwPopoverMenuItem(
-                  label: 'Rotate Right',
+                  label: config.labels.rotateRightLabel,
                   trailing: Text('R', style: shortcutStyle),
                   onTap: controller.isEmpty
                       ? null
@@ -212,7 +212,7 @@ class _AdwImageViewerHeaderBarState extends State<AdwImageViewerHeaderBar> {
             ],
           ),
           titleWidget: AdwWindowTitle(
-            title: current?.title ?? 'Image Viewer',
+            title: current?.title ?? config.labels.defaultTitle,
           ),
           end: Row(
             mainAxisSize: MainAxisSize.min,

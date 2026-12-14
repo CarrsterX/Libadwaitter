@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/widgets.dart';
 
 import '../demo_icons.dart';
+import '../l10n/generated/app_localizations.dart';
 import 'adwaitter_logo.dart';
 import 'demo_page.dart';
 
@@ -55,200 +56,200 @@ bool _isDesktopLinuxOrWindows() =>
     (defaultTargetPlatform == TargetPlatform.linux ||
         defaultTargetPlatform == TargetPlatform.windows);
 
-final List<DemoCatalogSection> demoCatalogSections = [
-  const DemoCatalogSection(
+List<DemoCatalogSection> buildDemoCatalogSections(AppLocalizations l10n) => [
+  DemoCatalogSection(
     entries: [
       DemoCatalogEntry(
         page: DemoPage.welcome,
-        title: 'Welcome',
-        iconWidget: AdwaitterSymbolicLogo(size: 16),
-      ),
-    ],
-  ),
-  const DemoCatalogSection(
-    title: 'Navigation',
-    entries: [
-      DemoCatalogEntry(
-        page: DemoPage.navigationView,
-        title: 'Navigation View',
-        iconWidget: DemoWidgetIcon(DemoIconType.navigationView, size: 16),
-      ),
-      DemoCatalogEntry(
-        page: DemoPage.splitViews,
-        title: 'Split Views',
-        iconWidget: DemoWidgetIcon(DemoIconType.splitView, size: 16),
-      ),
-      DemoCatalogEntry(
-        page: DemoPage.viewSwitcher,
-        title: 'View Switcher',
-        iconWidget: DemoWidgetIcon(DemoIconType.viewSwitcher, size: 16),
-      ),
-      DemoCatalogEntry(
-        page: DemoPage.tabView,
-        title: 'Tab View',
-        iconWidget: DemoWidgetIcon(DemoIconType.tabView, size: 16),
-      ),
-      DemoCatalogEntry(
-        page: DemoPage.bottomSheet,
-        title: 'Bottom Sheet',
-        iconWidget: DemoWidgetIcon(DemoIconType.bottomSheet, size: 16),
-      ),
-      DemoCatalogEntry(
-        page: DemoPage.carousel,
-        title: 'Carousel',
-        iconWidget: DemoWidgetIcon(DemoIconType.carousel, size: 16),
-      ),
-    ],
-  ),
-  const DemoCatalogSection(
-    title: 'Controls',
-    entries: [
-      DemoCatalogEntry(
-        page: DemoPage.boxedLists,
-        title: 'Boxed Lists',
-        iconWidget: DemoWidgetIcon(DemoIconType.boxedList, size: 16),
-      ),
-      DemoCatalogEntry(
-        page: DemoPage.toggleGroups,
-        title: 'Toggle Groups',
-        iconWidget: DemoWidgetIcon(DemoIconType.toggleGroup, size: 16),
-      ),
-      DemoCatalogEntry(
-        page: DemoPage.buttons,
-        title: 'Buttons',
-        iconWidget: DemoWidgetIcon(DemoIconType.buttons, size: 16),
-      ),
-    ],
-  ),
-  const DemoCatalogSection(
-    title: 'Display',
-    entries: [
-      DemoCatalogEntry(
-        page: DemoPage.banner,
-        title: 'Banner',
-        iconWidget: DemoWidgetIcon(DemoIconType.banner, size: 16),
-      ),
-      DemoCatalogEntry(
-        page: DemoPage.toasts,
-        title: 'Toasts',
-        iconWidget: DemoWidgetIcon(DemoIconType.toasts, size: 16),
-      ),
-      DemoCatalogEntry(
-        page: DemoPage.spinner,
-        title: 'Spinner',
-        iconWidget: DemoWidgetIcon(DemoIconType.spinner, size: 16),
-      ),
-      DemoCatalogEntry(
-        page: DemoPage.avatar,
-        title: 'Avatar',
-        iconWidget: DemoWidgetIcon(DemoIconType.avatar, size: 16),
-      ),
-    ],
-  ),
-  const DemoCatalogSection(
-    title: 'Dialogs',
-    entries: [
-      DemoCatalogEntry(
-        page: DemoPage.alertDialog,
-        title: 'Alert Dialog',
-        iconWidget: DemoWidgetIcon(DemoIconType.alertDialog, size: 16),
-      ),
-      DemoCatalogEntry(
-        page: DemoPage.aboutDialog,
-        title: 'About Dialog',
-        iconWidget: DemoWidgetIcon(DemoIconType.aboutDialog, size: 16),
-      ),
-    ],
-  ),
-  const DemoCatalogSection(
-    title: 'Layout',
-    entries: [
-      DemoCatalogEntry(
-        page: DemoPage.clamp,
-        title: 'Clamp',
-        iconWidget: DemoWidgetIcon(DemoIconType.clamp, size: 16),
-      ),
-      DemoCatalogEntry(
-        page: DemoPage.wrapBox,
-        title: 'Wrap Box',
-        iconWidget: DemoWidgetIcon(DemoIconType.wrapBox, size: 16),
-      ),
-      DemoCatalogEntry(
-        page: DemoPage.multiLayoutView,
-        title: 'Multi-Layout View',
-        iconWidget: DemoWidgetIcon(DemoIconType.multiLayoutView, size: 16),
-      ),
-    ],
-  ),
-  const DemoCatalogSection(
-    title: 'Miscellaneous',
-    entries: [
-      DemoCatalogEntry(
-        page: DemoPage.styleClasses,
-        title: 'Style Classes',
-        iconWidget: DemoWidgetIcon(DemoIconType.styleClasses, size: 16),
-      ),
-      DemoCatalogEntry(
-        page: DemoPage.animations,
-        title: 'Animations',
-        iconWidget: DemoWidgetIcon(DemoIconType.animations, size: 16),
+        title: l10n.pageWelcome,
+        iconWidget: const AdwaitterSymbolicLogo(size: 16),
       ),
     ],
   ),
   DemoCatalogSection(
-    title: 'System',
+    title: l10n.sectionNavigation,
     entries: [
-      const DemoCatalogEntry(
+      DemoCatalogEntry(
+        page: DemoPage.navigationView,
+        title: l10n.pageNavigationView,
+        iconWidget: const DemoWidgetIcon(DemoIconType.navigationView, size: 16),
+      ),
+      DemoCatalogEntry(
+        page: DemoPage.splitViews,
+        title: l10n.pageSplitViews,
+        iconWidget: const DemoWidgetIcon(DemoIconType.splitView, size: 16),
+      ),
+      DemoCatalogEntry(
+        page: DemoPage.viewSwitcher,
+        title: l10n.pageViewSwitcher,
+        iconWidget: const DemoWidgetIcon(DemoIconType.viewSwitcher, size: 16),
+      ),
+      DemoCatalogEntry(
+        page: DemoPage.tabView,
+        title: l10n.pageTabView,
+        iconWidget: const DemoWidgetIcon(DemoIconType.tabView, size: 16),
+      ),
+      DemoCatalogEntry(
+        page: DemoPage.bottomSheet,
+        title: l10n.pageBottomSheet,
+        iconWidget: const DemoWidgetIcon(DemoIconType.bottomSheet, size: 16),
+      ),
+      DemoCatalogEntry(
+        page: DemoPage.carousel,
+        title: l10n.pageCarousel,
+        iconWidget: const DemoWidgetIcon(DemoIconType.carousel, size: 16),
+      ),
+    ],
+  ),
+  DemoCatalogSection(
+    title: l10n.sectionControls,
+    entries: [
+      DemoCatalogEntry(
+        page: DemoPage.boxedLists,
+        title: l10n.pageBoxedLists,
+        iconWidget: const DemoWidgetIcon(DemoIconType.boxedList, size: 16),
+      ),
+      DemoCatalogEntry(
+        page: DemoPage.toggleGroups,
+        title: l10n.pageToggleGroups,
+        iconWidget: const DemoWidgetIcon(DemoIconType.toggleGroup, size: 16),
+      ),
+      DemoCatalogEntry(
+        page: DemoPage.buttons,
+        title: l10n.pageButtons,
+        iconWidget: const DemoWidgetIcon(DemoIconType.buttons, size: 16),
+      ),
+    ],
+  ),
+  DemoCatalogSection(
+    title: l10n.sectionDisplay,
+    entries: [
+      DemoCatalogEntry(
+        page: DemoPage.banner,
+        title: l10n.pageBanner,
+        iconWidget: const DemoWidgetIcon(DemoIconType.banner, size: 16),
+      ),
+      DemoCatalogEntry(
+        page: DemoPage.toasts,
+        title: l10n.pageToasts,
+        iconWidget: const DemoWidgetIcon(DemoIconType.toasts, size: 16),
+      ),
+      DemoCatalogEntry(
+        page: DemoPage.spinner,
+        title: l10n.pageSpinner,
+        iconWidget: const DemoWidgetIcon(DemoIconType.spinner, size: 16),
+      ),
+      DemoCatalogEntry(
+        page: DemoPage.avatar,
+        title: l10n.pageAvatar,
+        iconWidget: const DemoWidgetIcon(DemoIconType.avatar, size: 16),
+      ),
+    ],
+  ),
+  DemoCatalogSection(
+    title: l10n.sectionDialogs,
+    entries: [
+      DemoCatalogEntry(
+        page: DemoPage.alertDialog,
+        title: l10n.pageAlertDialog,
+        iconWidget: const DemoWidgetIcon(DemoIconType.alertDialog, size: 16),
+      ),
+      DemoCatalogEntry(
+        page: DemoPage.aboutDialog,
+        title: l10n.pageAboutDialog,
+        iconWidget: const DemoWidgetIcon(DemoIconType.aboutDialog, size: 16),
+      ),
+    ],
+  ),
+  DemoCatalogSection(
+    title: l10n.sectionLayout,
+    entries: [
+      DemoCatalogEntry(
+        page: DemoPage.clamp,
+        title: l10n.pageClamp,
+        iconWidget: const DemoWidgetIcon(DemoIconType.clamp, size: 16),
+      ),
+      DemoCatalogEntry(
+        page: DemoPage.wrapBox,
+        title: l10n.pageWrapBox,
+        iconWidget: const DemoWidgetIcon(DemoIconType.wrapBox, size: 16),
+      ),
+      DemoCatalogEntry(
+        page: DemoPage.multiLayoutView,
+        title: l10n.pageMultiLayoutView,
+        iconWidget: const DemoWidgetIcon(DemoIconType.multiLayoutView, size: 16),
+      ),
+    ],
+  ),
+  DemoCatalogSection(
+    title: l10n.sectionMiscellaneous,
+    entries: [
+      DemoCatalogEntry(
+        page: DemoPage.styleClasses,
+        title: l10n.pageStyleClasses,
+        iconWidget: const DemoWidgetIcon(DemoIconType.styleClasses, size: 16),
+      ),
+      DemoCatalogEntry(
+        page: DemoPage.animations,
+        title: l10n.pageAnimations,
+        iconWidget: const DemoWidgetIcon(DemoIconType.animations, size: 16),
+      ),
+    ],
+  ),
+  DemoCatalogSection(
+    title: l10n.sectionSystem,
+    entries: [
+      DemoCatalogEntry(
         page: DemoPage.notifications,
-        title: 'Notifications',
+        title: l10n.pageNotifications,
         icon: AdwIcons.preferences_system_notifications_symbolic,
       ),
-      const DemoCatalogEntry(
+      DemoCatalogEntry(
         page: DemoPage.mediaPlayer,
-        title: 'Media Player',
+        title: l10n.pageMediaPlayer,
         icon: AdwIcons.audio_x_generic_symbolic,
       ),
       DemoCatalogEntry(
         page: DemoPage.systemTray,
-        title: 'System Tray',
+        title: l10n.pageSystemTray,
         icon: AdwIcons.applications_system_symbolic,
         isVisible: _isDesktopLinuxOrWindows,
       ),
-      const DemoCatalogEntry(
+      DemoCatalogEntry(
         page: DemoPage.dragDrop,
-        title: 'Drag & Drop',
+        title: l10n.pageDragDrop,
         icon: AdwIcons.folder_download_symbolic,
       ),
-      const DemoCatalogEntry(
+      DemoCatalogEntry(
         page: DemoPage.files,
-        title: 'Files',
+        title: l10n.pageFiles,
         icon: AdwIcons.folder_symbolic,
       ),
-      const DemoCatalogEntry(
+      DemoCatalogEntry(
         page: DemoPage.console,
-        title: 'Console',
+        title: l10n.pageConsole,
         icon: AdwIcons.utilities_terminal_symbolic,
       ),
-      const DemoCatalogEntry(
+      DemoCatalogEntry(
         page: DemoPage.textEditor,
-        title: 'Text Editor',
+        title: l10n.pageTextEditor,
         icon: AdwIcons.accessories_text_editor_symbolic,
       ),
-      const DemoCatalogEntry(
+      DemoCatalogEntry(
         page: DemoPage.imageViewer,
-        title: 'Image Viewer',
+        title: l10n.pageImageViewer,
         icon: AdwIcons.image_x_generic_symbolic,
       ),
-      const DemoCatalogEntry(
+      DemoCatalogEntry(
         page: DemoPage.documentView,
-        title: 'Document Viewer',
+        title: l10n.pageDocumentViewer,
         icon: AdwIcons.help_contents_symbolic,
       ),
       DemoCatalogEntry(
         page: DemoPage.polkit,
         title: !kIsWeb && defaultTargetPlatform == TargetPlatform.windows
-            ? 'Administrator (UAC)'
-            : 'Polkit (Superuser)',
+            ? l10n.pageAdminUac
+            : l10n.pagePolkit,
         icon: AdwIcons.security_high_symbolic,
         isVisible: _isDesktopLinuxOrWindows,
       ),
@@ -256,5 +257,5 @@ final List<DemoCatalogSection> demoCatalogSections = [
   ),
 ];
 
-bool hasDemoCatalogResults(String filter) =>
-    demoCatalogSections.any((s) => s.visibleEntries(filter).isNotEmpty);
+bool hasDemoCatalogResults(List<DemoCatalogSection> sections, String filter) =>
+    sections.any((s) => s.visibleEntries(filter).isNotEmpty);

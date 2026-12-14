@@ -111,7 +111,7 @@ void showAdwFileFolderMenu(
             children: [
               if (config.enableNewFolder)
                 AdwPopoverMenuItem(
-                  label: 'New Folder…',
+                  label: config.labels.newFolderLabel,
                   trailing: Text('Shift+Ctrl+N', style: shortcutStyle),
                   onTap: () async {
                     handle.dismiss();
@@ -127,7 +127,7 @@ void showAdwFileFolderMenu(
                 ),
               if (config.enableNewDocument)
                 AdwPopoverMenuItem(
-                  label: 'New Document',
+                  label: config.labels.newDocumentLabel,
                   onTap: () {
                     handle.dismiss();
                     controller.createNewDocument();
@@ -173,7 +173,7 @@ void showAdwFileFolderMenu(
                 },
               ),
               AdwPopoverMenuItem(
-                label: 'Show Hidden Files',
+                label: config.labels.showHiddenLabel,
                 trailing: controller.showHidden
                     ? config.icons.resolveCheck(popoverContext)
                     : null,
@@ -331,7 +331,7 @@ List<Widget> buildAdwFileItemContextMenu(
       ),
     if (config.enableRename)
       AdwPopoverMenuItem(
-        label: 'Rename…',
+        label: config.labels.renameLabel,
         onTap: () {
           handle.dismiss();
           onRenameEntry();
@@ -347,7 +347,7 @@ List<Widget> buildAdwFileItemContextMenu(
       ),
     if (config.enableProperties)
       AdwPopoverMenuItem(
-        label: 'Properties',
+        label: config.labels.propertiesLabel,
         onTap: () {
           handle.dismiss();
           onShowProperties();
@@ -381,7 +381,7 @@ List<Widget> buildAdwFileBackgroundContextMenu(
   return [
     if (config.enableNewFolder)
       AdwPopoverMenuItem(
-        label: 'New Folder…',
+        label: config.labels.newFolderLabel,
         onTap: () {
           handle.dismiss();
           onNewFolder();
@@ -389,7 +389,7 @@ List<Widget> buildAdwFileBackgroundContextMenu(
       ),
     if (config.enableNewDocument)
       AdwPopoverMenuItem(
-        label: 'New Document',
+        label: config.labels.newDocumentLabel,
         onTap: () {
           handle.dismiss();
           controller.createNewDocument();

@@ -105,7 +105,7 @@ class _AdwTextEditorHeaderBarState extends State<AdwTextEditorHeaderBar> {
                     const AdwPopoverDivider(),
                     if (config.enableMultipleTabs) ...[
                       AdwPopoverMenuItem(
-                        label: 'New Tab',
+                        label: config.labels.newTabLabel,
                         trailing: Text('Ctrl+N', style: shortcutStyle),
                         onTap: () {
                           handle.dismiss();
@@ -133,7 +133,7 @@ class _AdwTextEditorHeaderBarState extends State<AdwTextEditorHeaderBar> {
                       ),
                     if (config.enableFindReplace)
                       AdwPopoverMenuItem(
-                        label: 'Find & Replace',
+                        label: config.labels.findReplaceLabel,
                         trailing: Text('Ctrl+H', style: shortcutStyle),
                         onTap: () {
                           handle.dismiss();

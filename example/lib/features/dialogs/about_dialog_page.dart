@@ -3,16 +3,18 @@ import 'package:libadwaitter/libadwaitter.dart';
 
 import '../../app/adwaitter_logo.dart';
 import '../../demo_icons.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 class AboutDialogPage extends StatelessWidget {
   const AboutDialogPage({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return AdwStatusPage(
       icon: const DemoWidgetIcon(DemoIconType.aboutDialog, size: 128),
-      title: const Text('About Dialog'),
-      description: const Text('An about dialog'),
+      title: Text(l10n.pageAboutDialog),
+      description: Text(l10n.aboutDialogDesc),
       child: Center(
         child: AdwButton.pill(
           onPressed: () {
@@ -23,15 +25,8 @@ class AboutDialogPage extends StatelessWidget {
               developerName: 'Claudio Carrasco',
               version: '1.2.3',
               releaseNotesVersion: '1.2.0',
-              releaseNotes: 'This release adds the following features:\n\n'
-                  '• Added a way to export fonts.\n'
-                  '• Better support for monospace fonts.\n'
-                  '• Added a way to preview italic text.\n'
-                  '• Bug fixes and performance improvements.\n'
-                  '• Translation updates.',
-              comments:
-                  'Typeset is an app that doesn’t exist and is used as an '
-                  'example content for this about dialog.',
+              releaseNotes: l10n.aboutDialogReleaseNotes,
+              comments: l10n.aboutDialogComments,
               website: 'https://example.org',
               issueUrl: 'https://example.org',
               supportUrl: 'https://example.org',
@@ -39,24 +34,23 @@ class AboutDialogPage extends StatelessWidget {
               license: 'GNU Lesser General Public License v2.1',
               developers: const ['Claudio Carrasco <claudio@example.com>'],
               artists: const ['GNOME Design Team'],
-              links: const [
+              links: [
                 AdwAboutLink(
-                  title: 'Documentation',
+                  title: l10n.aboutDialogDocs,
                   url:
                       'https://gnome.pages.gitlab.gnome.org/libadwaita/doc/main/class.AboutDialog.html',
                 ),
               ],
-              legalSections: const [
+              legalSections: [
                 AdwAboutLegalSection(
-                  title: 'Fonts',
-                  license:
-                      "This application uses font data from <a href='https://example.org'>somewhere</a>.",
+                  title: l10n.aboutDialogFonts,
+                  license: l10n.aboutDialogFontsLicense,
                 ),
               ],
-              acknowledgements: const [
+              acknowledgements: [
                 AdwAboutAcknowledgement(
-                  title: 'Special thanks to',
-                  people: ['My cat'],
+                  title: l10n.aboutSpecialThanks,
+                  people: [l10n.aboutDialogMyCat],
                 ),
               ],
               otherAppsTitle: 'Inspired by',

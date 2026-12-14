@@ -4,6 +4,7 @@ import 'package:adwaitter_icons/adwaitter_icons.dart';
 import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
+import '../../l10n/generated/app_localizations.dart';
 import 'accent_color_picker.dart';
 
 /// Displays the Theme modal dialog for switching between Light, Dark, and
@@ -59,6 +60,7 @@ class _DemoColorsDialogState extends State<_DemoColorsDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final theme = AdwTheme.of(context);
     final accentColor = theme.colors.accentColor;
     final bool showSwitchIconsOption = kIsWeb ||
@@ -66,19 +68,19 @@ class _DemoColorsDialogState extends State<_DemoColorsDialog> {
         defaultTargetPlatform == TargetPlatform.windows;
 
     return AdwDialog(
-      title: 'Theme',
+      title: l10n.menuTheme,
       contentWidth: 480,
       contentHeight: kIsWeb ? 540 : (showSwitchIconsOption ? 620 : 520),
       child: AdwToolbarView(
-        topBar: const AdwHeaderBar(
+        topBar: AdwHeaderBar(
           isFlat: true,
           showBackButton: false,
-          title: Text('Theme'),
+          title: Text(l10n.menuTheme),
         ),
         content: AdwPreferencesPage(
           children: [
             AdwPreferencesGroup(
-              title: const Text('Color Scheme'),
+              title: Text(l10n.colorSchemeTitle),
               children: [
                 Padding(
                   padding: const EdgeInsets.symmetric(
@@ -90,21 +92,21 @@ class _DemoColorsDialogState extends State<_DemoColorsDialog> {
                     children: [
                       _ThemeSwatch(
                         mode: AdwThemeMode.system,
-                        label: 'System',
+                        label: l10n.themeModeSystem,
                         selected: _themeMode == AdwThemeMode.system,
                         accentColor: accentColor,
                         onTap: () => _selectThemeMode(AdwThemeMode.system),
                       ),
                       _ThemeSwatch(
                         mode: AdwThemeMode.light,
-                        label: 'Light',
+                        label: l10n.themeModeLight,
                         selected: _themeMode == AdwThemeMode.light,
                         accentColor: accentColor,
                         onTap: () => _selectThemeMode(AdwThemeMode.light),
                       ),
                       _ThemeSwatch(
                         mode: AdwThemeMode.dark,
-                        label: 'Dark',
+                        label: l10n.themeModeDark,
                         selected: _themeMode == AdwThemeMode.dark,
                         accentColor: accentColor,
                         onTap: () => _selectThemeMode(AdwThemeMode.dark),
@@ -115,19 +117,17 @@ class _DemoColorsDialogState extends State<_DemoColorsDialog> {
               ],
             ),
             AdwPreferencesGroup(
-              title: const Text('Accent Color'),
-              description: const Text(
+              title: Text(l10n.accentColorTitle),
+              description: Text(
                 kIsWeb
-                    ? 'Choose a highlight color for the application.'
-                    : 'Choose a highlight color or use the adaptive system accent color.',
+                    ? l10n.accentColorDescWeb
+                    : l10n.accentColorDescNative,
               ),
               children: [
                 if (!kIsWeb)
                   AdwActionRow(
-                    title: const Text('Adaptive System Color'),
-                    subtitle: const Text(
-                      'Automatically follows your system accent color',
-                    ),
+                    title: Text(l10n.adaptiveSystemColor),
+                    subtitle: Text(l10n.adaptiveSystemColorDesc),
                     onPressed: () => _selectAccent(null),
                     trailing: _accent == null
                         ? Container(
@@ -175,16 +175,14 @@ class _DemoColorsDialogState extends State<_DemoColorsDialog> {
             ),
             if (showSwitchIconsOption)
               AdwPreferencesGroup(
-                title: const Text('Accessibility'),
+                title: Text(l10n.accessibilityTitle),
                 children: [
                   ValueListenableBuilder<bool>(
                     valueListenable: AdwDesktopSettings.showStatusShapes,
                     builder: (context, showShapes, _) {
                       return AdwSwitchRow(
-                        title: const Text('Switch Status Shapes'),
-                        subtitle: const Text(
-                          'Show I/O state indicators inside toggle switches',
-                        ),
+                        title: Text(l10n.switchStatusShapes),
+                        subtitle: Text(l10n.switchStatusShapesDesc),
                         value: showShapes,
                         onChanged: (value) {
                           AdwDesktopSettings.showStatusShapes.value = value;

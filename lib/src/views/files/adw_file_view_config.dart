@@ -559,6 +559,42 @@ class _SearchFolderIconPainter extends CustomPainter {
       oldDelegate.color != color;
 }
 
+/// Configurable UI labels for [AdwFileView] and its sub-widgets.
+@immutable
+class AdwFileViewLabels {
+  final String defaultTitle;
+  final String emptyFolderTitle;
+  final String emptyFolderDescription;
+  final String searchEmptyTitle;
+  final String searchEmptyDescription;
+  final String newFolderLabel;
+  final String newDocumentLabel;
+  final String renameLabel;
+  final String deleteLabel;
+  final String propertiesLabel;
+  final String showHiddenLabel;
+  final String cancelLabel;
+  final String createLabel;
+  final String saveLabel;
+
+  const AdwFileViewLabels({
+    this.defaultTitle = 'Files',
+    this.emptyFolderTitle = 'Folder is Empty',
+    this.emptyFolderDescription = 'There are no items in this folder',
+    this.searchEmptyTitle = 'No Results Found',
+    this.searchEmptyDescription = 'Try a different search',
+    this.newFolderLabel = 'New Folder…',
+    this.newDocumentLabel = 'New Document',
+    this.renameLabel = 'Rename…',
+    this.deleteLabel = 'Delete',
+    this.propertiesLabel = 'Properties',
+    this.showHiddenLabel = 'Show Hidden Files',
+    this.cancelLabel = 'Cancel',
+    this.createLabel = 'Create',
+    this.saveLabel = 'Save',
+  });
+}
+
 /// Configuration for [AdwFileView] and its atomic sub-widgets.
 @immutable
 class AdwFileViewConfig {
@@ -591,6 +627,7 @@ class AdwFileViewConfig {
   final bool enableProperties;
   final String searchPlaceholder;
   final String untitledDocumentName;
+  final AdwFileViewLabels labels;
   final AdwFileViewIcons icons;
   final void Function(BuildContext context, AdwFileEntry entry)? onFileOpen;
   final List<Widget> Function(
@@ -642,6 +679,7 @@ class AdwFileViewConfig {
     this.enableProperties = true,
     this.searchPlaceholder = 'Search current folder…',
     this.untitledDocumentName = 'Untitled Document',
+    this.labels = const AdwFileViewLabels(),
     this.icons = const AdwFileViewIcons(),
     this.onFileOpen,
     this.extraItemMenuItems,

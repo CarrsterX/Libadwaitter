@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
+import '../../l10n/generated/app_localizations.dart';
+
 class PolkitPage extends StatefulWidget {
   const PolkitPage({super.key});
 
@@ -165,6 +167,7 @@ class _PolkitPageState extends State<PolkitPage> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final theme = AdwTheme.of(context);
 
     return Builder(
@@ -173,28 +176,26 @@ class _PolkitPageState extends State<PolkitPage> {
             AdwStatusPage(
               icon: const Icon(AdwIcons.security_high_symbolic, size: 128),
               title: Text(
-                _isWindows ? 'Administrator (UAC)' : 'Polkit (Superuser)',
-              ),
-              description: Text(
                 _isWindows
-                    ? 'Native Windows bridge to UAC elevation (ShellExecuteExW runas) and CreateProcessW for requesting administrator privileges and running elevated commands.'
-                    : 'Linux bridge to org.freedesktop.PolicyKit1 and pkexec for requesting administrator privileges and running elevated commands.',
+                    ? AppLocalizations.of(context)!.pageAdminUac
+                    : AppLocalizations.of(context)!.pagePolkit,
               ),
+              description: Text(AppLocalizations.of(context)!.polkitDesc),
             ),
             const SizedBox(height: 16),
             AdwPreferencesGroup(
               title: Text(
-                _isWindows ? 'UAC Authorization' : 'Polkit Authorization',
+                _isWindows ? l10n.polkitAuthUac : l10n.polkitAuthPolkit,
               ),
               description: Text(
                 _isWindows
-                    ? 'Checks token elevation or prompts with the Windows User Account Control dialog.'
-                    : 'Calls org.freedesktop.PolicyKit1.Authority.CheckAuthorization on the system D-Bus.',
+                    ? l10n.polkitAuthDescWin
+                    : l10n.polkitAuthDescLinux,
               ),
               children: [
                 AdwActionRow(
                   prefix: const Icon(AdwIcons.dialog_password_symbolic, size: 18),
-                  title: const Text('Administrator Authorization'),
+                  title: Text(l10n.polkitAdminAuth),
                   subtitle: Text(_authStatus),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -206,7 +207,7 @@ class _PolkitPageState extends State<PolkitPage> {
                                   toastContext,
                                   allowUserInteraction: false,
                                 ),
-                        child: const Text('Check'),
+                        child: Text(l10n.polkitCheck),
                       ),
                       const SizedBox(width: 8),
                       AdwButton.suggested(
@@ -218,7 +219,7 @@ class _PolkitPageState extends State<PolkitPage> {
                                 ),
                         child: _isAuthorizing
                             ? const AdwSpinner(size: 16)
-                            : const Text('Prompt'),
+                            : Text(l10n.polkitPrompt),
                       ),
                     ],
                   ),
@@ -227,11 +228,11 @@ class _PolkitPageState extends State<PolkitPage> {
             ),
             const SizedBox(height: 24),
             AdwPreferencesGroup(
-              title: const Text('Quick Tests (Unprivileged & Elevated)'),
+              title: Text(l10n.polkitQuickTests),
               description: Text(
                 _isWindows
-                    ? 'Safe read-only commands to verify both normal (CreateProcessW) and elevated (UAC) execution.'
-                    : 'Safe read-only commands to verify both normal (GSubprocess) and elevated (pkexec) execution.',
+                    ? l10n.polkitQuickTestsDescWin
+                    : l10n.polkitQuickTestsDescLinux,
               ),
               children: _isWindows
                   ? [
@@ -240,7 +241,7 @@ class _PolkitPageState extends State<PolkitPage> {
                           AdwIcons.utilities_terminal_symbolic,
                           size: 18,
                         ),
-                        title: const Text('Current User (Normal)'),
+                        title: Text(l10n.polkitCurrentUser),
                         subtitle: const Text('whoami (no elevation prompt)'),
                         trailing: AdwButton(
                           onPressed: _isRunning
@@ -249,7 +250,7 @@ class _PolkitPageState extends State<PolkitPage> {
                                     toastContext,
                                     executable: 'whoami',
                                   ),
-                          child: const Text('Run'),
+                          child: Text(l10n.polkitRun),
                         ),
                       ),
                       AdwActionRow(
@@ -257,7 +258,7 @@ class _PolkitPageState extends State<PolkitPage> {
                           AdwIcons.utilities_terminal_symbolic,
                           size: 18,
                         ),
-                        title: const Text('Windows Version (Normal)'),
+                        title: Text(l10n.polkitWinVersion),
                         subtitle: const Text('cmd /c ver (no elevation prompt)'),
                         trailing: AdwButton(
                           onPressed: _isRunning
@@ -267,7 +268,7 @@ class _PolkitPageState extends State<PolkitPage> {
                                     executable: 'cmd',
                                     arguments: const ['/c', 'ver'],
                                   ),
-                          child: const Text('Run'),
+                          child: Text(l10n.polkitRun),
                         ),
                       ),
                       AdwActionRow(
@@ -275,7 +276,7 @@ class _PolkitPageState extends State<PolkitPage> {
                           AdwIcons.security_high_symbolic,
                           size: 18,
                         ),
-                        title: const Text('Elevated Privileges (UAC)'),
+                        title: Text(l10n.polkitElevatedUac),
                         subtitle: const Text(
                           'whoami /priv (elevated administrator token)',
                         ),
@@ -288,7 +289,7 @@ class _PolkitPageState extends State<PolkitPage> {
                                     arguments: const ['/priv'],
                                     elevated: true,
                                   ),
-                          child: const Text('Run as Admin'),
+                          child: Text(l10n.polkitRunAsAdmin),
                         ),
                       ),
                     ]
@@ -298,7 +299,7 @@ class _PolkitPageState extends State<PolkitPage> {
                           AdwIcons.utilities_terminal_symbolic,
                           size: 18,
                         ),
-                        title: const Text('Current User (Normal)'),
+                        title: Text(l10n.polkitCurrentUser),
                         subtitle: const Text('id -un (no sudo / no prompt)'),
                         trailing: AdwButton(
                           onPressed: _isRunning
@@ -308,7 +309,7 @@ class _PolkitPageState extends State<PolkitPage> {
                                     executable: 'id',
                                     arguments: const ['-un'],
                                   ),
-                          child: const Text('Run'),
+                          child: Text(l10n.polkitRun),
                         ),
                       ),
                       AdwActionRow(
@@ -316,7 +317,7 @@ class _PolkitPageState extends State<PolkitPage> {
                           AdwIcons.utilities_terminal_symbolic,
                           size: 18,
                         ),
-                        title: const Text('Kernel Info (Normal)'),
+                        title: Text(l10n.polkitKernelInfo),
                         subtitle: const Text('uname -a (no sudo / no prompt)'),
                         trailing: AdwButton(
                           onPressed: _isRunning
@@ -326,7 +327,7 @@ class _PolkitPageState extends State<PolkitPage> {
                                     executable: 'uname',
                                     arguments: const ['-a'],
                                   ),
-                          child: const Text('Run'),
+                          child: Text(l10n.polkitRun),
                         ),
                       ),
                       AdwActionRow(
@@ -334,7 +335,7 @@ class _PolkitPageState extends State<PolkitPage> {
                           AdwIcons.security_high_symbolic,
                           size: 18,
                         ),
-                        title: const Text('Effective User (pkexec)'),
+                        title: Text(l10n.polkitEffectiveUser),
                         subtitle:
                             const Text('pkexec id -un (should output "root")'),
                         trailing: AdwButton.suggested(
@@ -353,24 +354,24 @@ class _PolkitPageState extends State<PolkitPage> {
             ),
             const SizedBox(height: 24),
             AdwPreferencesGroup(
-              title: const Text('Custom Command'),
+              title: Text(l10n.polkitCustomCommand),
               children: [
                 AdwEntryRow(
-                  title: const Text('Executable'),
+                  title: Text(l10n.polkitExecutable),
                   controller: _executableController,
                   placeholder: _isWindows
                       ? 'e.g. whoami, cmd, notepad'
                       : 'e.g. id, whoami, gnome-calculator',
                 ),
                 AdwEntryRow(
-                  title: const Text('Arguments (space-separated)'),
+                  title: Text(l10n.polkitArguments),
                   controller: _argumentsController,
                   placeholder: _isWindows ? 'e.g. /priv' : 'e.g. -un',
                   onSubmitted: (_) =>
                       _runCustomCommand(toastContext, elevated: false),
                 ),
                 AdwActionRow(
-                  title: const Text('Execute'),
+                  title: Text(l10n.polkitExecute),
                   subtitle: Text(_commandStatus),
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
@@ -382,7 +383,7 @@ class _PolkitPageState extends State<PolkitPage> {
                                   toastContext,
                                   elevated: false,
                                 ),
-                        child: const Text('Normal'),
+                        child: Text(l10n.polkitNormal),
                       ),
                       const SizedBox(width: 8),
                       AdwButton(
@@ -393,7 +394,7 @@ class _PolkitPageState extends State<PolkitPage> {
                                   elevated: false,
                                   detached: true,
                                 ),
-                        child: const Text('Detached'),
+                        child: Text(l10n.polkitDetached),
                       ),
                       const SizedBox(width: 8),
                       AdwButton.suggested(
@@ -405,7 +406,7 @@ class _PolkitPageState extends State<PolkitPage> {
                                 ),
                         child: _isRunning
                             ? const AdwSpinner(size: 16)
-                            : Text(_isWindows ? 'Run as Admin' : 'pkexec'),
+                            : Text(_isWindows ? l10n.polkitRunAsAdmin : 'pkexec'),
                       ),
                     ],
                   ),
@@ -415,7 +416,7 @@ class _PolkitPageState extends State<PolkitPage> {
             if (_lastCommand != null) ...[
               const SizedBox(height: 24),
               AdwPreferencesGroup(
-                title: const Text('Last Output'),
+                title: Text(l10n.polkitLastOutput),
                 children: [
                   AdwActionRow(
                     title: Text(_lastCommand!),

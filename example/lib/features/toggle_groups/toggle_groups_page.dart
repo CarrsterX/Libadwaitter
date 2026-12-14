@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
 import '../../demo_icons.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 class ToggleGroupsPage extends StatefulWidget {
   const ToggleGroupsPage({super.key});
@@ -19,28 +20,29 @@ class _ToggleGroupsPageState extends State<ToggleGroupsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return AdwStatusPage(
       icon: const DemoWidgetIcon(DemoIconType.toggleGroup, size: 128),
-      title: const Text('Toggle Groups'),
-      description: const Text('A group of toggle buttons'),
+      title: Text(l10n.pageToggleGroups),
+      description: Text(l10n.toggleGroupsDesc),
       maxWidth: 400.0,
       padding: const EdgeInsets.fromLTRB(0, 36, 0, 36),
       child: AdwPreferencesGroup(
         margin: const EdgeInsets.only(top: 10),
         children: [
             AdwActionRow(
-              title: const Text('Group with Labels'),
+              title: Text(l10n.toggleGroupWithLabels),
               suffix: AdwToggleGroup<String>(
                 selectedValue: _timeFormat,
                 onChanged: (val) => setState(() => _timeFormat = val),
-                items: const [
+                items: [
                   AdwToggleItem(
                     value: '24',
-                    label: Text('24-hour'),
+                    label: Text(l10n.toggleGroup24Hour),
                   ),
                   AdwToggleItem(
                     value: '12',
-                    label: Text('AM / PM'),
+                    label: Text(l10n.toggleGroupAmPm),
                   ),
                 ],
               ),

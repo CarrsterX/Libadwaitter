@@ -3,28 +3,47 @@ import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
 import '../../demo_icons.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 /// Opens a secondary native [AdwWindow] showcasing `AdwTabView`, `AdwTabBar`,
 /// `AdwTabOverview`, and `AdwTabButton` with 1:1 parity to `adwaita-1-demo`.
-AdwTabViewController openTabViewDemoWindow({bool createInitialTab = true}) {
+AdwTabViewController openTabViewDemoWindow(
+  BuildContext context, {
+  bool createInitialTab = true,
+}) {
+  final l10n = AppLocalizations.of(context)!;
+  return _openTabViewDemoWindowWithL10n(
+    l10n,
+    createInitialTab: createInitialTab,
+  );
+}
+
+AdwTabViewController _openTabViewDemoWindowWithL10n(
+  AppLocalizations l10n, {
+  bool createInitialTab = true,
+}) {
   final tabController = AdwTabViewController();
   late final AdwSubWindowHandle windowHandle;
   tabController.onEmpty = () {
     windowHandle.close();
   };
   tabController.onCreateWindow = (page) {
-    return openTabViewDemoWindow(createInitialTab: false);
+    return _openTabViewDemoWindowWithL10n(l10n, createInitialTab: false);
   };
 
   windowHandle = AdwSubWindowManager.instance.openWindow(
     size: const Size(800, 600),
-    title: 'Tab View Demo',
+    title: l10n.tabViewDemoTitle,
     builder: (context, handle) => _TabViewDemoWindowContent(
       controller: tabController,
       windowHandle: handle,
+      l10n: l10n,
       createInitialTab: createInitialTab,
       onOpenNewWindow: ({bool createInitialTab = true}) =>
-          openTabViewDemoWindow(createInitialTab: createInitialTab),
+          _openTabViewDemoWindowWithL10n(
+            l10n,
+            createInitialTab: createInitialTab,
+          ),
     ),
   );
   return tabController;
@@ -49,12 +68,14 @@ class _TabPageMeta {
 class _TabViewDemoWindowContent extends StatefulWidget {
   final AdwTabViewController controller;
   final AdwSubWindowHandle windowHandle;
+  final AppLocalizations l10n;
   final bool createInitialTab;
   final AdwTabViewController Function({bool createInitialTab}) onOpenNewWindow;
 
   const _TabViewDemoWindowContent({
     required this.controller,
     required this.windowHandle,
+    required this.l10n,
     required this.createInitialTab,
     required this.onOpenNewWindow,
   });
@@ -138,7 +159,9 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
         size: 16,
         color: isDark ? const Color(0xFFFFFFFF) : const Color(0xFF1E1E1E),
       );
-      page.indicatorTooltip = meta.isMuted ? 'Unmute Tab' : 'Mute Tab';
+      page.indicatorTooltip = meta.isMuted
+          ? widget.l10n.tabViewUnmuteTab
+          : widget.l10n.tabViewMuteTab;
     } else {
       page.indicatorIcon = null;
       page.indicatorTooltip = null;
@@ -189,7 +212,10 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
       hasIcon: true,
       iconIndex: colorIdx,
     );
-    final page = _createPage(title: 'Tab $num', meta: meta);
+    final page = _createPage(
+      title: widget.l10n.tabViewTabLabel(num),
+      meta: meta,
+    );
     widget.controller.addPage(page, select: true);
   }
 
@@ -244,7 +270,7 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
             children: [
               if (!page.pinned) ...[
                 _TabMenuItem(
-                  label: 'Move to New Window',
+                  label: widget.l10n.tabViewMoveToNewWindow,
                   enabled: widget.controller.nPages > 1,
                   onTap: () {
                     handle.dismiss();
@@ -254,7 +280,7 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
                   },
                 ),
                 _TabMenuItem(
-                  label: 'Duplicate',
+                  label: widget.l10n.tabViewDuplicate,
                   onTap: () {
                     handle.dismiss();
                     _duplicateTab(page);
@@ -263,7 +289,9 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
                 _buildMenuDivider(theme),
               ],
               _TabMenuItem(
-                label: page.pinned ? 'Unpin Tab' : 'Pin Tab',
+                label: page.pinned
+                    ? widget.l10n.tabViewUnpinTab
+                    : widget.l10n.tabViewPinTab,
                 onTap: () {
                   handle.dismiss();
                   widget.controller.setPagePinned(page, !page.pinned);
@@ -271,7 +299,7 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
               ),
               _buildMenuDivider(theme),
               _TabMenuItem(
-                label: 'Icon',
+                label: widget.l10n.tabViewIcon,
                 checked: meta?.hasIcon ?? false,
                 onTap: () {
                   if (meta != null) {
@@ -282,7 +310,7 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
                 },
               ),
               _TabMenuItem(
-                label: 'Refresh Icon',
+                label: widget.l10n.tabViewRefreshIcon,
                 enabled: meta?.hasIcon ?? false,
                 onTap: () {
                   if (meta != null) {
@@ -294,7 +322,7 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
               ),
               _buildMenuDivider(theme),
               _TabMenuItem(
-                label: 'Loading',
+                label: widget.l10n.tabViewLoading,
                 checked: page.loading,
                 onTap: () {
                   page.loading = !page.loading;
@@ -302,7 +330,7 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
                 },
               ),
               _TabMenuItem(
-                label: 'Needs Attention',
+                label: widget.l10n.tabViewNeedsAttention,
                 checked: page.needsAttention,
                 onTap: () {
                   page.needsAttention = !page.needsAttention;
@@ -310,7 +338,7 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
                 },
               ),
               _TabMenuItem(
-                label: 'Indicator',
+                label: widget.l10n.tabViewIndicator,
                 checked: meta?.hasIndicator ?? false,
                 onTap: () {
                   if (meta != null) {
@@ -323,7 +351,7 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
               if (!page.pinned) ...[
                 _buildMenuDivider(theme),
                 _TabMenuItem(
-                  label: 'Close Other Tabs',
+                  label: widget.l10n.tabViewCloseOtherTabs,
                   enabled: widget.controller.unpinnedPages.length > 1,
                   onTap: () {
                     handle.dismiss();
@@ -331,7 +359,7 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
                   },
                 ),
                 _TabMenuItem(
-                  label: 'Close Tabs to the Left',
+                  label: widget.l10n.tabViewCloseLeft,
                   enabled: widget.controller.unpinnedPages.indexOf(page) > 0,
                   onTap: () {
                     handle.dismiss();
@@ -339,7 +367,7 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
                   },
                 ),
                 _TabMenuItem(
-                  label: 'Close Tabs to the Right',
+                  label: widget.l10n.tabViewCloseRight,
                   enabled: widget.controller.unpinnedPages.indexOf(page) <
                       widget.controller.unpinnedPages.length - 1,
                   onTap: () {
@@ -349,7 +377,7 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
                 ),
                 _buildMenuDivider(theme),
                 _TabMenuItem(
-                  label: 'Close',
+                  label: widget.l10n.tabViewClose,
                   onTap: () {
                     handle.dismiss();
                     widget.controller.closePage(page);
@@ -391,6 +419,8 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
               open: _overviewOpen,
               onOpenChanged: (open) => setState(() => _overviewOpen = open),
               enableNewTab: true,
+              newTabLabel: widget.l10n.shortcutsNewTab,
+              tabCountLabelBuilder: (count) => widget.l10n.tabViewCount(count),
               onCreateTab: _addNewTab,
               onContextMenu: (_, page, pos) =>
                   _showContextMenu(context, page, pos),
@@ -406,7 +436,7 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
                           showMaximize: false,
                           showClose: true,
                         ),
-                        title: const Text('Tab View Demo'),
+                        title: Text(widget.l10n.tabViewDemoTitle),
                         start: widget.windowHandle.windowController == null
                             ? AdwButton.flat(
                                 width: 34,
@@ -430,7 +460,11 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
                                 child: AdwWindowNewIcon(size: 16, color: fg),
                               ),
                         end: isNarrow
-                            ? null
+                            ? AdwTabButton(
+                                controller: widget.controller,
+                                onPressed: () =>
+                                    setState(() => _overviewOpen = true),
+                              )
                             : Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
@@ -463,16 +497,7 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
                         ),
                   ],
                 ),
-                bottomSafeArea: !isNarrow,
-                bottomBar: isNarrow
-                    ? AdwTabBottomBar(
-                        controller: widget.controller,
-                        onOverviewPressed: () =>
-                            setState(() => _overviewOpen = true),
-                        showNewTabButton: true,
-                        onNewTabPressed: _addNewTab,
-                      )
-                    : null,
+                bottomSafeArea: true,
                 content: AdwTabView(
                   controller: widget.controller,
                   onNewTabShortcut: _addNewTab,

@@ -3,12 +3,14 @@ import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
 import '../../demo_icons.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 class BottomSheetPage extends StatelessWidget {
   const BottomSheetPage({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final theme = AdwTheme.of(context);
     final isCollapsed =
         AdwNavigationSplitViewScope.maybeOf(context)?.isCollapsed ?? false;
@@ -22,10 +24,10 @@ class BottomSheetPage extends StatelessWidget {
           showStartWindowControls: isCollapsed,
           showEndWindowControls: true,
         ),
-        content: const AdwStatusPage(
-          icon: DemoWidgetIcon(DemoIconType.bottomSheet, size: 128),
-          title: Text('Bottom Sheet'),
-          description: Text('A bottom sheet with an optional bottom bar'),
+        content: AdwStatusPage(
+          icon: const DemoWidgetIcon(DemoIconType.bottomSheet, size: 128),
+          title: Text(l10n.pageBottomSheet),
+          description: Text(l10n.bottomSheetDesc),
         ),
       ),
       sheet: AdwToolbarView(
@@ -42,7 +44,7 @@ class BottomSheetPage extends StatelessWidget {
         height: 46.0,
         child: Center(
           child: Text(
-            'Pull Up Here',
+            l10n.bottomSheetPullUp,
             style: theme.typography.body,
             overflow: TextOverflow.ellipsis,
           ),

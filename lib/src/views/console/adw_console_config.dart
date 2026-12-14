@@ -182,6 +182,24 @@ class _ConsoleFallbackIconPainter extends CustomPainter {
       oldDelegate.kind != kind || oldDelegate.color != color;
 }
 
+/// Configurable UI labels for [AdwConsoleView].
+@immutable
+class AdwConsoleLabels {
+  final String defaultTitle;
+  final String newTabLabel;
+  final String copyLabel;
+  final String pasteLabel;
+  final String openInFileManagerLabel;
+
+  const AdwConsoleLabels({
+    this.defaultTitle = 'Console',
+    this.newTabLabel = 'New Tab',
+    this.copyLabel = 'Copy',
+    this.pasteLabel = 'Paste',
+    this.openInFileManagerLabel = 'Open in File Manager',
+  });
+}
+
 /// Configuration for [AdwConsoleView] and its atomic sub-widgets.
 @immutable
 class AdwConsoleConfig {
@@ -203,6 +221,7 @@ class AdwConsoleConfig {
   final EdgeInsets terminalPadding;
   final String copiedToastMessage;
   final String webFileManagerUnsupportedMessage;
+  final AdwConsoleLabels labels;
   final AdwConsoleIcons icons;
   final List<Widget> Function(
     BuildContext context,
@@ -236,6 +255,7 @@ class AdwConsoleConfig {
     this.copiedToastMessage = 'Copied to clipboard',
     this.webFileManagerUnsupportedMessage =
         'Open in File Manager is not available on Web',
+    this.labels = const AdwConsoleLabels(),
     this.icons = const AdwConsoleIcons(),
     this.extraMenuItems,
     this.terminalContextMenuBuilder,

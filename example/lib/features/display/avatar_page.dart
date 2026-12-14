@@ -8,6 +8,8 @@ import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
+import '../../l10n/generated/app_localizations.dart';
+
 class AvatarPage extends StatefulWidget {
   const AvatarPage({super.key});
 
@@ -186,6 +188,7 @@ class _AvatarPageState extends State<AvatarPage> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final theme = AdwTheme.of(context);
     final double bottomInset = adwBottomSystemInset(context);
 
@@ -208,13 +211,13 @@ class _AvatarPageState extends State<AvatarPage> {
           ),
           const SizedBox(height: 32),
           Text(
-            'Avatar',
+            l10n.pageAvatar,
             style: theme.typography.title1,
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 8),
           Text(
-            'A user avatar with generated fallback',
+            l10n.avatarSubtitle,
             style: theme.typography.body,
             textAlign: TextAlign.center,
           ),
@@ -227,7 +230,7 @@ class _AvatarPageState extends State<AvatarPage> {
                   margin: EdgeInsets.zero,
                   children: [
                     AdwEntryRow(
-                      title: const Text('Text'),
+                      title: Text(l10n.avatarText),
                       controller: _textController,
                       editIcon: const Icon(
                         AdwIcons.document_edit_symbolic,
@@ -236,13 +239,13 @@ class _AvatarPageState extends State<AvatarPage> {
                       onChanged: (_) => setState(() {}),
                     ),
                     AdwSwitchRow(
-                      title: const Text('Show Initials'),
+                      title: Text(l10n.avatarShowInitials),
                       value: _showInitials,
                       onChanged: (value) =>
                           setState(() => _showInitials = value),
                     ),
                     AdwActionRow(
-                      title: const Text('File'),
+                      title: Text(l10n.avatarFile),
                       trailing: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
@@ -266,7 +269,7 @@ class _AvatarPageState extends State<AvatarPage> {
                                               ? AdwPortal.displayFileName(
                                                   _customImageFile!.path,
                                                 )
-                                              : '(None)'),
+                                              : l10n.avatarNone),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                     ),
@@ -295,7 +298,7 @@ class _AvatarPageState extends State<AvatarPage> {
                       ),
                     ),
                     AdwSpinRow(
-                      title: const Text('Size'),
+                      title: Text(l10n.avatarSize),
                       value: _size,
                       min: 24,
                       max: 320,
@@ -303,7 +306,7 @@ class _AvatarPageState extends State<AvatarPage> {
                       onChanged: (value) => setState(() => _size = value),
                     ),
                     AdwActionRow(
-                      title: const Text('Export to File'),
+                      title: Text(l10n.avatarExportToFile),
                       trailing: AdwButton.flat(
                         padding: const EdgeInsets.all(6),
                         onPressed: (_customImageFile == null &&

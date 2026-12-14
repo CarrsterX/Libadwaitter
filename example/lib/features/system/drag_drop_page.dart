@@ -5,6 +5,8 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
+import '../../l10n/generated/app_localizations.dart';
+
 import 'drag_out_file_stub.dart'
     if (dart.library.io) 'drag_out_file_io.dart';
 
@@ -133,25 +135,21 @@ class _DragDropPageState extends State<DragDropPage> {
     return Builder(
       builder: (toastContext) => AdwPreferencesPage(
       children: [
-        const AdwStatusPage(
-          icon: Icon(AdwIcons.folder_download_symbolic, size: 128),
-          title: Text('Drag & Drop / Share'),
-          description: Text(
-            'Drop files or text from external apps, or share content via native Share Sheets and desktop portals.',
-          ),
+        AdwStatusPage(
+          icon: const Icon(AdwIcons.folder_download_symbolic, size: 128),
+          title: Text(AppLocalizations.of(context)!.pageDragDrop),
+          description: Text(AppLocalizations.of(context)!.dragDropDesc),
         ),
         const SizedBox(height: 16),
         AdwPreferencesGroup(
-          title: const Text('Native Share Sheet'),
+          title: Text(AppLocalizations.of(context)!.dndShareSheet),
           children: [
             AdwActionRow(
-              title: const Text('Share Sample Text'),
-              subtitle: const Text(
-                'Opens the native Share Sheet on Windows/Android or copies to clipboard on Linux',
-              ),
+              title: Text(AppLocalizations.of(context)!.dndShareSampleText),
+              subtitle: Text(AppLocalizations.of(context)!.dndShareSampleDesc),
               trailing: AdwButton.suggested(
                 onPressed: () => _shareText(toastContext),
-                child: const Text('Share'),
+                child: Text(AppLocalizations.of(context)!.dndShare),
               ),
             ),
             if (!kIsWeb &&
@@ -159,24 +157,24 @@ class _DragDropPageState extends State<DragDropPage> {
                     defaultTargetPlatform == TargetPlatform.windows ||
                     defaultTargetPlatform == TargetPlatform.android))
               AdwActionRow(
-                title: const Text('Share Dropped Files'),
+                title: Text(AppLocalizations.of(context)!.dndShareDroppedFiles),
                 subtitle: Text(
                   _droppedFiles.isEmpty
-                      ? 'Drop a file below first to enable sharing'
+                      ? AppLocalizations.of(context)!.dndShareDroppedEmpty
                       : '${_droppedFiles.length} file(s) ready to share',
                 ),
                 trailing: AdwButton(
                   onPressed: _droppedFiles.isNotEmpty
                       ? () => _shareDroppedFiles(toastContext)
                       : null,
-                  child: const Text('Share Files'),
+                  child: Text(AppLocalizations.of(context)!.dndShareFiles),
                 ),
               ),
             if (!kIsWeb &&
                 (defaultTargetPlatform == TargetPlatform.linux ||
                     defaultTargetPlatform == TargetPlatform.windows))
               AdwActionRow(
-                title: const Text('Native Emoji Chooser'),
+                title: Text(AppLocalizations.of(context)!.dndEmojiChooser),
                 subtitle: Text('Selected: $_selectedEmoji'),
                 trailing: AdwButton(
                   key: _emojiButtonKey,
@@ -192,10 +190,8 @@ class _DragDropPageState extends State<DragDropPage> {
                 defaultTargetPlatform == TargetPlatform.windows ||
                 defaultTargetPlatform == TargetPlatform.android)) ...[
           AdwPreferencesGroup(
-            title: const Text('Drag Out'),
-            description: const Text(
-              'Grab the file below and drag it into your file manager, a text editor, or another app.',
-            ),
+            title: Text(AppLocalizations.of(context)!.dndDragOut),
+            description: Text(AppLocalizations.of(context)!.dndDragOutDesc),
             children: [
               Padding(
                 padding:

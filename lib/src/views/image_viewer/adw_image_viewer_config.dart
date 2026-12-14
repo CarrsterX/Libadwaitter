@@ -177,9 +177,28 @@ class AdwImageViewerIcons {
   }
 }
 
+/// Configurable UI labels for [AdwImageViewer].
+@immutable
+class AdwImageViewerLabels {
+  final String defaultTitle;
+  final String openLabel;
+  final String propertiesLabel;
+  final String rotateLeftLabel;
+  final String rotateRightLabel;
+
+  const AdwImageViewerLabels({
+    this.defaultTitle = 'Image Viewer',
+    this.openLabel = 'Open…',
+    this.propertiesLabel = 'Properties',
+    this.rotateLeftLabel = 'Rotate Left',
+    this.rotateRightLabel = 'Rotate Right',
+  });
+}
+
 /// Configuration for [AdwImageViewer].
 @immutable
 class AdwImageViewerConfig {
+  final AdwImageViewerLabels labels;
   final AdwImageViewerIcons icons;
   final double minZoom;
   final double maxZoom;
@@ -201,6 +220,7 @@ class AdwImageViewerConfig {
   final List<AdwPopoverMenuItem> extraMenuItems;
 
   const AdwImageViewerConfig({
+    this.labels = const AdwImageViewerLabels(),
     this.icons = const AdwImageViewerIcons(),
     this.minZoom = 0.1,
     this.maxZoom = 8.0,

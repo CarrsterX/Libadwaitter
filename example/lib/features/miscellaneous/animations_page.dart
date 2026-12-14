@@ -5,6 +5,8 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
+import '../../l10n/generated/app_localizations.dart';
+
 enum _AnimMode { timed, spring }
 
 enum _AnimState { idle, playing, paused, finished }
@@ -260,13 +262,13 @@ class _AnimationsPageState extends State<AnimationsPage>
 
             // Title & Description (`.timed-animation-page > box > label.title`)
             Text(
-              'Animations',
+              AppLocalizations.of(context)!.pageAnimations,
               style: theme.typography.title1,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 12.0),
             Text(
-              'Simple transitions',
+              AppLocalizations.of(context)!.animationsSubtitle,
               style: theme.typography.body,
               textAlign: TextAlign.center,
             ),
@@ -337,11 +339,11 @@ class _AnimationsPageState extends State<AnimationsPage>
                   items: [
                     AdwToggleItem.withLabel(
                       value: _AnimMode.timed,
-                      label: const Text('Timed'),
+                      label: Text(AppLocalizations.of(context)!.animationsTimed),
                     ),
                     AdwToggleItem.withLabel(
                       value: _AnimMode.spring,
-                      label: const Text('Spring'),
+                      label: Text(AppLocalizations.of(context)!.animationsSpring),
                     ),
                   ],
                 ),
@@ -390,18 +392,19 @@ class _AnimationsPageState extends State<AnimationsPage>
   }
 
   Widget _buildTimedGroup() {
+    final l10n = AppLocalizations.of(context)!;
     return AdwPreferencesGroup(
       key: const ValueKey('Timed'),
       children: [
         AdwComboRow<AdwEasing>(
-          title: const Text('Easing'),
+          title: Text(l10n.animationsEasing),
           items: AdwEasing.values,
           selectedItem: _easing,
           itemTitleBuilder: (e) => e.label,
           onSelected: (e) => setState(() => _easing = e),
         ),
         AdwSpinRow(
-          title: const Text('Duration'),
+          title: Text(l10n.animationsDuration),
           value: _durationMs,
           min: 100.0,
           max: 4000.0,
@@ -409,7 +412,7 @@ class _AnimationsPageState extends State<AnimationsPage>
           onChanged: (v) => setState(() => _durationMs = v),
         ),
         AdwSpinRow(
-          title: const Text('Repeat Count'),
+          title: Text(l10n.animationsRepeatCount),
           value: _repeatCount,
           min: 0.0,
           max: 10.0,
@@ -417,12 +420,12 @@ class _AnimationsPageState extends State<AnimationsPage>
           onChanged: (v) => setState(() => _repeatCount = v),
         ),
         AdwSwitchRow(
-          title: const Text('Reverse'),
+          title: Text(l10n.animationsReverse),
           value: _reverse,
           onChanged: (v) => setState(() => _reverse = v),
         ),
         AdwSwitchRow(
-          title: const Text('Alternate'),
+          title: Text(l10n.animationsAlternate),
           value: _alternate,
           onChanged: (v) => setState(() => _alternate = v),
         ),
@@ -431,11 +434,12 @@ class _AnimationsPageState extends State<AnimationsPage>
   }
 
   Widget _buildSpringGroup() {
+    final l10n = AppLocalizations.of(context)!;
     return AdwPreferencesGroup(
       key: const ValueKey('Spring'),
       children: [
         AdwSpinRow(
-          title: const Text('Initial Velocity'),
+          title: Text(l10n.animationsInitialVelocity),
           value: _initialVelocity,
           min: -1000.0,
           max: 1000.0,
@@ -443,7 +447,7 @@ class _AnimationsPageState extends State<AnimationsPage>
           onChanged: (v) => setState(() => _initialVelocity = v),
         ),
         AdwSpinRow(
-          title: const Text('Damping'),
+          title: Text(l10n.animationsDamping),
           value: _damping,
           min: 0.0,
           max: 1000.0,
@@ -451,7 +455,7 @@ class _AnimationsPageState extends State<AnimationsPage>
           onChanged: (v) => setState(() => _damping = v),
         ),
         AdwSpinRow(
-          title: const Text('Mass'),
+          title: Text(l10n.animationsMass),
           value: _mass,
           min: 0.0,
           max: 100.0,
@@ -459,7 +463,7 @@ class _AnimationsPageState extends State<AnimationsPage>
           onChanged: (v) => setState(() => _mass = v),
         ),
         AdwSpinRow(
-          title: const Text('Stiffness'),
+          title: Text(l10n.animationsStiffness),
           value: _stiffness,
           min: 0.0,
           max: 1000.0,
@@ -467,7 +471,7 @@ class _AnimationsPageState extends State<AnimationsPage>
           onChanged: (v) => setState(() => _stiffness = v),
         ),
         AdwSpinRow(
-          title: const Text('Epsilon'),
+          title: Text(l10n.animationsEpsilon),
           value: _epsilon,
           min: 0.0001,
           max: 0.01,
@@ -476,7 +480,7 @@ class _AnimationsPageState extends State<AnimationsPage>
           onChanged: (v) => setState(() => _epsilon = v),
         ),
         AdwSwitchRow(
-          title: const Text('Clamp'),
+          title: Text(l10n.animationsClamp),
           value: _springClamp,
           onChanged: (v) => setState(() => _springClamp = v),
         ),

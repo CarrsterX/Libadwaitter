@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
 import '../../demo_icons.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 class BoxedListsPage extends StatefulWidget {
   const BoxedListsPage({super.key});
@@ -24,10 +25,11 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return AdwPreferencesPage(
       icon: const DemoWidgetIcon(DemoIconType.boxedList, size: 128),
-      title: const Text('Boxed Lists'),
-      description: const Text('Rows for the boxed list pattern'),
+      title: Text(l10n.pageBoxedLists),
+      description: Text(l10n.boxedListsDesc),
       padding: const EdgeInsets.fromLTRB(0, 36, 0, 36),
       maxWidth: 400.0,
       minimumMargin: 14.0,
@@ -40,14 +42,14 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
               subtitle: Text('They also have a subtitle'),
             ),
             AdwActionRow(
-              title: const Text('Rows Can Have Suffix Widgets'),
+              title: Text(l10n.boxedRowSuffixTitle),
               suffix: AdwButton(
                 onPressed: () {
                   AdwToastOverlay.of(context).addToast(
-                    const AdwToast(title: Text('Action clicked')),
+                    AdwToast(title: Text(l10n.boxedRowActionClicked)),
                   );
                 },
-                child: const Text('Action'),
+                child: Text(l10n.boxedRowAction),
               ),
             ),
           ],
@@ -61,7 +63,7 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
                 onChanged: (val) =>
                     setState(() => _selectedPrefixOption = val ?? 0),
               ),
-              title: const Text('Rows Can Have Prefix Widgets'),
+              title: Text(l10n.boxedRowPrefixTitle),
               onPressed: () => setState(() => _selectedPrefixOption = 0),
             ),
             AdwActionRow(
@@ -71,37 +73,37 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
                 onChanged: (val) =>
                     setState(() => _selectedPrefixOption = val ?? 1),
               ),
-              title: const Text('Rows Can Have Prefix Widgets'),
+              title: Text(l10n.boxedRowPrefixTitle),
               onPressed: () => setState(() => _selectedPrefixOption = 1),
             ),
           ],
         ),
         AdwPreferencesGroup(
-          title: const Text('Entry Rows'),
+          title: Text(l10n.boxedEntryRows),
           separated: true,
           children: [
-            const AdwEntryRow(
-              title: Text('Entry Row'),
-              editIcon: Icon(AdwIcons.document_edit_symbolic, size: 16),
+            AdwEntryRow(
+              title: Text(l10n.boxedEntryRow),
+              editIcon: const Icon(AdwIcons.document_edit_symbolic, size: 16),
             ),
             AdwEntryRow(
-              title: const Text('Entry With Confirmation'),
+              title: Text(l10n.boxedEntryConfirm),
               showApplyButton: true,
               editIcon: const Icon(AdwIcons.document_edit_symbolic, size: 16),
               onApply: (val) {
                 AdwToastOverlay.of(context).addToast(
-                  AdwToast(title: Text('Applied: "$val"')),
+                  AdwToast(title: Text(l10n.boxedEntryApplied(val))),
                 );
               },
             ),
             AdwEntryRow(
-              title: const Text('Entry With Suffix'),
+              title: Text(l10n.boxedEntrySuffix),
               editIcon: const Icon(AdwIcons.document_edit_symbolic, size: 16),
               suffix: AdwButton.flat(
                 padding: const EdgeInsets.all(6),
                 onPressed: () {
                   AdwToastOverlay.of(context).addToast(
-                    const AdwToast(title: Text('Suffix action triggered')),
+                    AdwToast(title: Text(l10n.boxedEntrySuffixTriggered)),
                   );
                 },
                 child: const Icon(
@@ -110,19 +112,19 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
                 ),
               ),
             ),
-            const AdwPasswordEntryRow(
-              title: Text('Password Entry'),
-              editIcon: Icon(AdwIcons.document_edit_symbolic, size: 16),
-              revealIcon: Icon(AdwIcons.view_reveal_symbolic, size: 16),
-              concealIcon: Icon(AdwIcons.view_conceal_symbolic, size: 16),
+            AdwPasswordEntryRow(
+              title: Text(l10n.boxedPasswordEntry),
+              editIcon: const Icon(AdwIcons.document_edit_symbolic, size: 16),
+              revealIcon: const Icon(AdwIcons.view_reveal_symbolic, size: 16),
+              concealIcon: const Icon(AdwIcons.view_conceal_symbolic, size: 16),
             ),
           ],
         ),
         AdwPreferencesGroup(
-          title: const Text('Spin Rows'),
+          title: Text(l10n.boxedSpinRows),
           children: [
             AdwSpinRow(
-              title: const Text('Spin Row'),
+              title: Text(l10n.boxedSpinRow),
               value: _spinValue,
               min: 0,
               max: 100,
@@ -132,28 +134,27 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
           ],
         ),
         AdwPreferencesGroup(
-          title: const Text('Switch Rows'),
+          title: Text(l10n.boxedSwitchRows),
           children: [
             AdwSwitchRow(
-              title: const Text('Switch Row'),
+              title: Text(l10n.boxedSwitchRow),
               value: _switchRowValue,
               onChanged: (val) => setState(() => _switchRowValue = val),
             ),
           ],
         ),
         AdwPreferencesGroup(
-          title: const Text('Combo Rows'),
+          title: Text(l10n.boxedComboRows),
           children: [
             AdwComboRow<String>(
-              title: const Text('Combo Row'),
+              title: Text(l10n.boxedComboRow),
               items: const ['Foo', 'Bar', 'Baz'],
               selectedItem: _selectedComboOption,
               onSelected: (val) => setState(() => _selectedComboOption = val),
             ),
             AdwComboRow<String>(
-              title: const Text('Enumeration Combo Row'),
-              subtitle:
-                  const Text('This combo row was created from an enumeration'),
+              title: Text(l10n.boxedEnumComboRow),
+              subtitle: Text(l10n.boxedEnumComboSubtitle),
               enableSearch: true,
               items: const [
                 'unknown',

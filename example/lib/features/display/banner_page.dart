@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
 import '../../demo_icons.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 class BannerPage extends StatefulWidget {
   const BannerPage({super.key});
@@ -17,16 +18,24 @@ class _BannerPageState extends State<BannerPage> {
   bool _suggestedStyle = false;
   late final TextEditingController _titleController;
   late final TextEditingController _buttonController;
+  bool _initialized = false;
 
   @override
   void initState() {
     super.initState();
-    _titleController = TextEditingController(
-      text: 'Metered connection — updates paused',
-    );
-    _buttonController = TextEditingController(
-      text: 'Network Settings',
-    );
+    _titleController = TextEditingController();
+    _buttonController = TextEditingController();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initialized) {
+      _initialized = true;
+      final l10n = AppLocalizations.of(context)!;
+      _titleController.text = l10n.bannerDefaultTitle;
+      _buttonController.text = l10n.bannerDefaultButton;
+    }
   }
 
   @override
@@ -38,6 +47,7 @@ class _BannerPageState extends State<BannerPage> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Column(
       children: [
         AdwBanner(
@@ -49,33 +59,33 @@ class _BannerPageState extends State<BannerPage> {
               : null,
           onButtonPressed: () {
             AdwToastOverlay.of(context).addToast(
-              const AdwToast(title: Text('Banner button activated')),
+              AdwToast(title: Text(l10n.bannerButtonActivated)),
             );
           },
         ),
         Expanded(
           child: AdwStatusPage(
             icon: const DemoWidgetIcon(DemoIconType.banner, size: 128),
-            title: const Text('Banner'),
-            description: const Text('A bar with contextual information'),
+            title: Text(l10n.pageBanner),
+            description: Text(l10n.bannerDesc),
             child: AdwClamp(
               maximumSize: 400,
               child: AdwPreferencesGroup(
                 children: [
                   AdwSwitchRow(
-                    title: const Text('Show Banner'),
+                    title: Text(l10n.bannerShow),
                     value: _showBanner,
                     onChanged: (value) => setState(() => _showBanner = value),
                   ),
                   AdwEntryRow(
-                    title: const Text('Title'),
+                    title: Text(l10n.bannerTitle),
                     controller: _titleController,
                     editIcon:
                         const Icon(AdwIcons.document_edit_symbolic, size: 16),
                     onChanged: (_) => setState(() {}),
                   ),
                   AdwEntryRow(
-                    title: const Text('Button'),
+                    title: Text(l10n.bannerButton),
                     controller: _buttonController,
                     editIcon:
                         const Icon(AdwIcons.document_edit_symbolic, size: 16),
@@ -86,7 +96,7 @@ class _BannerPageState extends State<BannerPage> {
                     ),
                   ),
                   AdwSwitchRow(
-                    title: const Text('Suggested Style'),
+                    title: Text(l10n.bannerSuggestedStyle),
                     value: _suggestedStyle,
                     onChanged: (value) =>
                         setState(() => _suggestedStyle = value),

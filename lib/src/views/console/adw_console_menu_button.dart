@@ -69,7 +69,7 @@ class _AdwConsoleMenuButtonState extends State<AdwConsoleMenuButton> {
                 if (config.extraMenuItems != null)
                   ...config.extraMenuItems!(popoverContext, controller, handle),
                 AdwPopoverMenuItem(
-                  label: 'Copy',
+                  label: config.labels.copyLabel,
                   onTap: () async {
                     handle.dismiss();
                     final copied = await controller.copySelection();
@@ -81,7 +81,7 @@ class _AdwConsoleMenuButtonState extends State<AdwConsoleMenuButton> {
                   },
                 ),
                 AdwPopoverMenuItem(
-                  label: 'Paste',
+                  label: config.labels.pasteLabel,
                   onTap: () {
                     handle.dismiss();
                     controller.pasteClipboard();

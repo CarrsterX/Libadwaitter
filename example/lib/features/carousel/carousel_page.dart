@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
 import '../../demo_icons.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 enum _CarouselIndicatorStyle { dots, lines }
 
@@ -45,6 +46,7 @@ class _CarouselPageState extends State<CarouselPage> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final carousel = AdwCarousel(
       key: _carouselKey,
       controller: _carouselController,
@@ -53,10 +55,10 @@ class _CarouselPageState extends State<CarouselPage> {
       allowLongSwipes: _allowLongSwipes,
       showNavigationButtons: false,
       children: [
-        const AdwStatusPage(
-          icon: DemoWidgetIcon(DemoIconType.carousel, size: 128),
-          title: Text('Carousel'),
-          description: Text('A widget for paginated scrolling'),
+        AdwStatusPage(
+          icon: const DemoWidgetIcon(DemoIconType.carousel, size: 128),
+          title: Text(l10n.pageCarousel),
+          description: Text(l10n.carouselDesc),
         ),
         _CarouselSettingsPage(
           orientation: _orientation,
@@ -72,7 +74,7 @@ class _CarouselPageState extends State<CarouselPage> {
               setState(() => _allowLongSwipes = value),
         ),
         AdwStatusPage(
-          title: const Text('Another Page'),
+          title: Text(l10n.carouselAnotherPage),
           child: Center(
             child: AdwButton.suggested(
               isPill: true,
@@ -81,7 +83,7 @@ class _CarouselPageState extends State<CarouselPage> {
                     AdwCurves.resolve(context, AdwCurves.normalDuration);
                 _carouselController.animateToPage(0, duration: duration);
               },
-              child: const Text('Return to the First Page'),
+              child: Text(l10n.carouselReturnFirst),
             ),
           ),
         ),
@@ -139,6 +141,7 @@ class _CarouselSettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -147,28 +150,31 @@ class _CarouselSettingsPage extends StatelessWidget {
           child: AdwPreferencesGroup(
             children: [
               AdwComboRow<Axis>(
-                title: const Text('Orientation'),
+                title: Text(l10n.carouselOrientation),
                 items: Axis.values,
                 selectedItem: orientation,
-                itemTitleBuilder: (axis) =>
-                    axis == Axis.horizontal ? 'Horizontal' : 'Vertical',
+                itemTitleBuilder: (axis) => axis == Axis.horizontal
+                    ? l10n.carouselHorizontal
+                    : l10n.carouselVertical,
                 onSelected: onOrientationChanged,
               ),
               AdwComboRow<_CarouselIndicatorStyle>(
-                title: const Text('Page Indicators'),
+                title: Text(l10n.carouselPageIndicators),
                 items: _CarouselIndicatorStyle.values,
                 selectedItem: indicatorStyle,
                 itemTitleBuilder: (style) =>
-                    style == _CarouselIndicatorStyle.dots ? 'Dots' : 'Lines',
+                    style == _CarouselIndicatorStyle.dots
+                        ? l10n.carouselDots
+                        : l10n.carouselLines,
                 onSelected: onIndicatorStyleChanged,
               ),
               AdwSwitchRow(
-                title: const Text('Scroll Wheel'),
+                title: Text(l10n.carouselScrollWheel),
                 value: allowScrollWheel,
                 onChanged: onAllowScrollWheelChanged,
               ),
               AdwSwitchRow(
-                title: const Text('Long Swipes'),
+                title: Text(l10n.carouselLongSwipes),
                 value: allowLongSwipes,
                 onChanged: onAllowLongSwipesChanged,
               ),

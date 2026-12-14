@@ -2,16 +2,21 @@ import 'package:adwaitter_icons/adwaitter_icons.dart';
 import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
+import '../../l10n/generated/app_localizations.dart';
 import 'file_entry.dart';
 
 /// Opens a GNOME Files (`Nautilus`) window on desktop OSes (Linux/Windows/macOS)
 /// or pushes a full-screen Files route on mobile/Web.
-AdwSubWindowHandle openFilesDemoWindow() {
+AdwSubWindowHandle openFilesDemoWindow(BuildContext context) {
+  final l10n = AppLocalizations.of(context)!;
   return AdwSubWindowManager.instance.openWindow(
     size: const Size(960, 640),
-    title: 'Files',
+    title: l10n.pageFiles,
     delegateSafeAreaToChild: true,
-    builder: (context, handle) => _FilesWindowContent(windowHandle: handle),
+    builder: (context, handle) => _FilesWindowContent(
+      windowHandle: handle,
+      l10n: l10n,
+    ),
   );
 }
 
@@ -21,6 +26,7 @@ class FileExplorerPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final theme = AdwTheme.of(context);
     return AdwStatusPage(
       icon: Icon(
@@ -28,14 +34,12 @@ class FileExplorerPage extends StatelessWidget {
         size: 128,
         color: theme.colors.statusIconColor,
       ),
-      title: const Text('Files'),
-      description: const Text(
-        'GNOME Files browser with tabs, path bar, grid/list views, and drag & drop',
-      ),
+      title: Text(l10n.pageFiles),
+      description: Text(l10n.filesDesc),
       child: Center(
         child: AdwButton.pill(
-          onPressed: openFilesDemoWindow,
-          child: const Text('Open Files'),
+          onPressed: () => openFilesDemoWindow(context),
+          child: Text(l10n.filesOpen),
         ),
       ),
     );
@@ -44,14 +48,36 @@ class FileExplorerPage extends StatelessWidget {
 
 class _FilesWindowContent extends StatelessWidget {
   final AdwSubWindowHandle windowHandle;
+  final AppLocalizations l10n;
 
-  const _FilesWindowContent({required this.windowHandle});
+  const _FilesWindowContent({
+    required this.windowHandle,
+    required this.l10n,
+  });
 
   @override
   Widget build(BuildContext context) {
     return AdwFileView(
       windowHandle: windowHandle,
       config: AdwFileViewConfig(
+        searchPlaceholder: l10n.filesSearchPlaceholder,
+        untitledDocumentName: l10n.filesUntitledDoc,
+        labels: AdwFileViewLabels(
+          defaultTitle: l10n.pageFiles,
+          emptyFolderTitle: l10n.filesEmptyFolderTitle,
+          emptyFolderDescription: l10n.filesEmptyFolderDesc,
+          searchEmptyTitle: l10n.searchNoResultsTitle,
+          searchEmptyDescription: l10n.searchNoResultsDescription,
+          newFolderLabel: l10n.filesNewFolder,
+          newDocumentLabel: l10n.filesNewDocument,
+          renameLabel: l10n.filesRename,
+          deleteLabel: l10n.filesDelete,
+          propertiesLabel: l10n.filesProperties,
+          showHiddenLabel: l10n.filesShowHidden,
+          cancelLabel: l10n.alertDialogCancel,
+          createLabel: l10n.filesCreate,
+          saveLabel: l10n.alertDialogSave,
+        ),
         icons: AdwFileViewIcons(
           backIcon: const Icon(AdwIcons.go_previous_symbolic, size: 16),
           forwardIcon: const Icon(AdwIcons.go_next_symbolic, size: 16),

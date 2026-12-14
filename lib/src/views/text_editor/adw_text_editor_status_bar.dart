@@ -70,7 +70,7 @@ class AdwTextEditorStatusBar extends StatelessWidget {
                     borderRadius: BorderRadius.circular(4.0),
                   ),
                   child: Text(
-                    'Modified',
+                    effectiveConfig.labels.modifiedLabel,
                     style: theme.typography.caption.copyWith(
                       color: theme.colors.accentColor,
                       fontWeight: FontWeight.w600,

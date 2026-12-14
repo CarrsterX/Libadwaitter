@@ -1,0 +1,1248 @@
+// ignore: unused_import
+import 'package:intl/intl.dart' as intl;
+import 'app_localizations.dart';
+
+// ignore_for_file: type=lint
+
+/// The translations for Spanish Castilian (`es`).
+class AppLocalizationsEs extends AppLocalizations {
+  AppLocalizationsEs([String locale = 'es']) : super(locale);
+
+  @override
+  String get appTitle => 'Demo de Adwaitter';
+
+  @override
+  String get welcomeTitle => 'Bienvenido a la Demo de Adwaitter';
+
+  @override
+  String get welcomeDescription =>
+      'Este es un recorrido por las funciones que ofrece la librería';
+
+  @override
+  String get menuInspector => 'Inspector';
+
+  @override
+  String get menuInspectorToast =>
+      'Redimensiona la ventana o usa Flutter DevTools para inspeccionar';
+
+  @override
+  String get menuAdaptivePreview => 'Vista adaptativa';
+
+  @override
+  String get menuAdaptivePreviewToast =>
+      'Redimensiona la ventana para previsualizar diseños adaptativos';
+
+  @override
+  String get menuTheme => 'Tema';
+
+  @override
+  String get menuPreferences => 'Preferencias';
+
+  @override
+  String get menuKeyboardShortcuts => 'Atajos de teclado';
+
+  @override
+  String get menuAboutApp => 'Acerca de Demo de Adwaitter';
+
+  @override
+  String get searchFindPages => 'Buscar páginas';
+
+  @override
+  String get searchNoResultsTitle => 'Sin resultados';
+
+  @override
+  String get searchNoResultsDescription => 'Prueba con otra búsqueda';
+
+  @override
+  String get sectionNavigation => 'Navegación';
+
+  @override
+  String get sectionControls => 'Controles';
+
+  @override
+  String get sectionDisplay => 'Visualización';
+
+  @override
+  String get sectionDialogs => 'Diálogos';
+
+  @override
+  String get sectionLayout => 'Diseño';
+
+  @override
+  String get sectionMiscellaneous => 'Varios';
+
+  @override
+  String get sectionSystem => 'Sistema';
+
+  @override
+  String get pageWelcome => 'Bienvenida';
+
+  @override
+  String get pageNavigationView => 'Navigation View';
+
+  @override
+  String get pageSplitViews => 'Split Views';
+
+  @override
+  String get pageViewSwitcher => 'View Switcher';
+
+  @override
+  String get pageTabView => 'Tab View';
+
+  @override
+  String get pageBottomSheet => 'Bottom Sheet';
+
+  @override
+  String get pageCarousel => 'Carousel';
+
+  @override
+  String get pageBoxedLists => 'Boxed Lists';
+
+  @override
+  String get pageToggleGroups => 'Toggle Groups';
+
+  @override
+  String get pageButtons => 'Botones';
+
+  @override
+  String get pageBanner => 'Banner';
+
+  @override
+  String get pageToasts => 'Toasts';
+
+  @override
+  String get pageSpinner => 'Spinner';
+
+  @override
+  String get pageAvatar => 'Avatar';
+
+  @override
+  String get pageAlertDialog => 'Alert Dialog';
+
+  @override
+  String get pageAboutDialog => 'About Dialog';
+
+  @override
+  String get pageClamp => 'Clamp';
+
+  @override
+  String get pageWrapBox => 'Wrap Box';
+
+  @override
+  String get pageMultiLayoutView => 'Multi-Layout View';
+
+  @override
+  String get pageStyleClasses => 'Clases de estilo';
+
+  @override
+  String get pageAnimations => 'Animaciones';
+
+  @override
+  String get pageNotifications => 'Notificaciones';
+
+  @override
+  String get pageMediaPlayer => 'Reproductor multimedia';
+
+  @override
+  String get pageSystemTray => 'Bandeja del sistema';
+
+  @override
+  String get pageDragDrop => 'Arrastrar y soltar';
+
+  @override
+  String get pageFiles => 'Archivos';
+
+  @override
+  String get pageConsole => 'Consola';
+
+  @override
+  String get pageTextEditor => 'Editor de texto';
+
+  @override
+  String get pageImageViewer => 'Visor de imágenes';
+
+  @override
+  String get pageDocumentViewer => 'Visor de documentos';
+
+  @override
+  String get pageAdminUac => 'Administrador (UAC)';
+
+  @override
+  String get pagePolkit => 'Polkit (Superusuario)';
+
+  @override
+  String get shortcutsSectionGeneral => 'General';
+
+  @override
+  String get shortcutsOpenMenu => 'Abrir menú';
+
+  @override
+  String get shortcutsPreferences => 'Preferencias';
+
+  @override
+  String get shortcutsKeyboardShortcuts => 'Atajos de teclado';
+
+  @override
+  String get shortcutsCloseWindow => 'Cerrar ventana actual';
+
+  @override
+  String get shortcutsQuit => 'Salir';
+
+  @override
+  String get shortcutsSectionTabView => 'Vista de pestañas';
+
+  @override
+  String get shortcutsNewTab => 'Nueva pestaña';
+
+  @override
+  String get shortcutsNewWindow => 'Nueva ventana';
+
+  @override
+  String get shortcutsCloseTab => 'Cerrar pestaña';
+
+  @override
+  String get shortcutsPreviousTab => 'Pestaña anterior';
+
+  @override
+  String get shortcutsNextTab => 'Pestaña siguiente';
+
+  @override
+  String get shortcutsFirstTab => 'Primera pestaña';
+
+  @override
+  String get shortcutsLastTab => 'Última pestaña';
+
+  @override
+  String get shortcutsMoveTabLeft => 'Mover pestaña a la izquierda';
+
+  @override
+  String get shortcutsMoveTabRight => 'Mover pestaña a la derecha';
+
+  @override
+  String get shortcutsSwitchTab1to9 => 'Cambiar a la pestaña 1–9';
+
+  @override
+  String get shortcutsSwitchTab10 => 'Cambiar a la pestaña 10';
+
+  @override
+  String get aboutComments => 'Recorrido por las funciones de Adwaitter.';
+
+  @override
+  String get aboutSpecialThanks => 'Agradecimientos especiales a';
+
+  @override
+  String get aboutInspiredBy => 'Inspirado en';
+
+  @override
+  String get aboutFlutterSummary => 'Crea apps para cualquier pantalla';
+
+  @override
+  String get aboutLibadwaitaSummary =>
+      'Bloques de construcción para apps modernas de GNOME';
+
+  @override
+  String get prefsPageLayout => 'Diseño';
+
+  @override
+  String get prefsPageLayoutDesc =>
+      'Las páginas de preferencias pueden tener una descripción';
+
+  @override
+  String get prefsPageLayoutBanner =>
+      'Las páginas de preferencias pueden tener un banner';
+
+  @override
+  String get prefsGroupPages => 'Páginas';
+
+  @override
+  String get prefsGroupPagesDesc =>
+      'Las preferencias se organizan en páginas; este ejemplo tiene las siguientes páginas:';
+
+  @override
+  String get prefsPageSearch => 'Búsqueda';
+
+  @override
+  String get prefsGroupGroups => 'Grupos';
+
+  @override
+  String get prefsGroupGroupsDesc =>
+      'Las preferencias se agrupan; un grupo puede tener título y descripción. Las descripciones se ajustan si son muy largas. Esta página tiene los siguientes grupos:';
+
+  @override
+  String get prefsUntitledGroup => 'Un grupo sin título';
+
+  @override
+  String get prefsGroupPreferences => 'Preferencias';
+
+  @override
+  String get prefsRowAppended =>
+      'Las filas de preferencias se añaden a la lista';
+
+  @override
+  String get prefsOtherWidgets => 'Otros widgets se añaden después de la lista';
+
+  @override
+  String get prefsGroupToasts => 'Avisos (Toasts)';
+
+  @override
+  String get prefsShowToast => 'Mostrar un aviso';
+
+  @override
+  String get prefsExampleToast => 'Aviso de ejemplo';
+
+  @override
+  String get prefsShow => 'Mostrar';
+
+  @override
+  String get prefsGroupSubpages => 'Subpáginas';
+
+  @override
+  String get prefsGroupSubpagesDesc =>
+      'Los diálogos de preferencias pueden tener subpáginas';
+
+  @override
+  String get prefsOpenSubpage => 'Abrir subpágina';
+
+  @override
+  String get prefsOpenAnotherSubpage => 'Abrir otra subpágina';
+
+  @override
+  String get prefsGroupSearching => 'Cómo buscar';
+
+  @override
+  String get prefsGroupSearchingDesc =>
+      'Se puede buscar en las preferencias usando cualquiera de estas formas:';
+
+  @override
+  String get prefsSearchActivateButton => 'Activar el botón de búsqueda';
+
+  @override
+  String get prefsSearchTypeDirectly => 'Escribir la búsqueda directamente';
+
+  @override
+  String get prefsSubpageTitle => 'Subpágina';
+
+  @override
+  String get prefsThisIsSubpage => 'Esta es una subpágina';
+
+  @override
+  String get prefsAnotherSubpageTitle => 'Otra subpágina';
+
+  @override
+  String get prefsThisIsAnotherSubpage => 'Esta es otra subpágina';
+
+  @override
+  String get appearanceTitle => 'Apariencia y acento';
+
+  @override
+  String get appearanceDesc =>
+      'Configura esquemas de color y el color de acento del sistema.';
+
+  @override
+  String get colorSchemeTitle => 'Esquema de color';
+
+  @override
+  String get colorSchemeDesc => 'Elige claro, oscuro o seguir al sistema';
+
+  @override
+  String get themeModeTitle => 'Modo de tema';
+
+  @override
+  String get themeModeSystemDefault => 'Predeterminado del sistema';
+
+  @override
+  String get themeModeSystem => 'Sistema';
+
+  @override
+  String get themeModeLight => 'Claro';
+
+  @override
+  String get themeModeDark => 'Oscuro';
+
+  @override
+  String get accentColorTitle => 'Color de acento';
+
+  @override
+  String get accentColorDescWeb =>
+      'Elige un color de resaltado para la aplicación.';
+
+  @override
+  String get accentColorDescNative =>
+      'Elige un color de resaltado o usa el color de acento adaptativo del sistema.';
+
+  @override
+  String get adaptiveSystemColor => 'Color adaptativo del sistema';
+
+  @override
+  String get adaptiveSystemColorDesc =>
+      'Sigue automáticamente el color de acento de tu sistema';
+
+  @override
+  String get accessibilityTitle => 'Accesibilidad';
+
+  @override
+  String get switchStatusShapes => 'Indicadores en interruptores';
+
+  @override
+  String get switchStatusShapesDesc =>
+      'Mostrar indicadores de estado I/O dentro de los interruptores';
+
+  @override
+  String get commonRunDemo => 'Probar demo';
+
+  @override
+  String get navViewDesc => 'Un contenedor de navegación basado en páginas';
+
+  @override
+  String navViewPageTitle(int number) {
+    return 'Página $number';
+  }
+
+  @override
+  String get navViewThisIsPage3 => 'Esta es la página 3';
+
+  @override
+  String navViewOpenPage(int number) {
+    return 'Abrir página $number';
+  }
+
+  @override
+  String get splitViewsDesc => 'Widgets que muestran barra lateral y contenido';
+
+  @override
+  String get splitViewNavigation => 'Navigation Split View';
+
+  @override
+  String get splitViewOverlay => 'Overlay Split View';
+
+  @override
+  String get splitViewSidebar => 'Barra lateral';
+
+  @override
+  String get splitViewContent => 'Contenido';
+
+  @override
+  String get splitViewOpenContent => 'Abrir contenido';
+
+  @override
+  String get splitViewStart => 'Inicio';
+
+  @override
+  String get splitViewEnd => 'Fin';
+
+  @override
+  String get viewSwitcherDesc => 'Widgets para cambiar la vista de la ventana';
+
+  @override
+  String get viewSwitcherDemoTitle => 'Demo de AdwViewSwitcher';
+
+  @override
+  String get viewSwitcherWorld => 'Mundial';
+
+  @override
+  String get viewSwitcherWorldDesc => 'Vista de relojes mundiales';
+
+  @override
+  String get viewSwitcherAlarm => 'Alarma';
+
+  @override
+  String get viewSwitcherAlarmDesc => 'Vista de alarmas';
+
+  @override
+  String get viewSwitcherStopwatch => 'Cronómetro';
+
+  @override
+  String get viewSwitcherStopwatchDesc => '3 vueltas activas';
+
+  @override
+  String get viewSwitcherTimer => 'Temporizador';
+
+  @override
+  String get viewSwitcherTimerDesc => 'El temporizador requiere atención';
+
+  @override
+  String get tabViewDesc => 'Un widget de pestañas moderno';
+
+  @override
+  String get bottomSheetDesc => 'Un Bottom Sheet con barra inferior opcional';
+
+  @override
+  String get bottomSheetPullUp => 'Desliza aquí';
+
+  @override
+  String get carouselDesc => 'Un widget para desplazamiento paginado';
+
+  @override
+  String get carouselAnotherPage => 'Otra página';
+
+  @override
+  String get carouselReturnFirst => 'Volver a la primera página';
+
+  @override
+  String get carouselOrientation => 'Orientación';
+
+  @override
+  String get carouselHorizontal => 'Horizontal';
+
+  @override
+  String get carouselVertical => 'Vertical';
+
+  @override
+  String get carouselPageIndicators => 'Indicadores de página';
+
+  @override
+  String get carouselDots => 'Puntos';
+
+  @override
+  String get carouselLines => 'Líneas';
+
+  @override
+  String get carouselScrollWheel => 'Rueda del ratón';
+
+  @override
+  String get carouselLongSwipes => 'Deslizamientos largos';
+
+  @override
+  String get bannerDesc => 'Una barra con información contextual';
+
+  @override
+  String get bannerButtonActivated => 'Botón del banner activado';
+
+  @override
+  String get bannerShow => 'Mostrar banner';
+
+  @override
+  String get bannerTitle => 'Título';
+
+  @override
+  String get bannerButton => 'Botón';
+
+  @override
+  String get bannerSuggestedStyle => 'Estilo sugerido';
+
+  @override
+  String get toastsDesc => 'Notificaciones transitorias dentro de la app';
+
+  @override
+  String get toastsSimple => 'Aviso simple';
+
+  @override
+  String get toastsWithAction => 'Aviso con una acción';
+
+  @override
+  String get toastsUndo => 'Deshacer';
+
+  @override
+  String get toastsLongTitle => 'Aviso con un título largo';
+
+  @override
+  String get spinnerDesc => 'Un Spinner moderno';
+
+  @override
+  String get alertDialogDesc => 'Alert Dialog adaptativo';
+
+  @override
+  String alertDialogResponse(String response) {
+    return 'Respuesta del diálogo: $response';
+  }
+
+  @override
+  String get alertDialogHeading => '¿Guardar cambios?';
+
+  @override
+  String get alertDialogBody =>
+      'El documento abierto contiene cambios sin guardar. Los cambios que no se guarden se perderán permanentemente.';
+
+  @override
+  String get alertDialogCancel => 'Cancelar';
+
+  @override
+  String get alertDialogDiscard => 'Descartar';
+
+  @override
+  String get alertDialogSave => 'Guardar';
+
+  @override
+  String get aboutDialogDesc => 'Un About Dialog';
+
+  @override
+  String get clampDesc =>
+      'Esta página se ajusta suavemente hasta un ancho máximo';
+
+  @override
+  String get clampMaxWidth => 'Ancho máximo';
+
+  @override
+  String get clampTighteningThreshold => 'Umbral de ajuste';
+
+  @override
+  String get clampUnit => 'Unidad';
+
+  @override
+  String get wrapBoxDesc =>
+      'Un widget tipo caja que puede ajustarse en múltiples líneas.';
+
+  @override
+  String get multiLayoutDesc =>
+      'Un widget para cambiar entre diferentes diseños';
+
+  @override
+  String get buttonsDesc => 'Varios estilos de botones y botones divididos';
+
+  @override
+  String get buttonsOpenClicked => 'Se presionó Abrir';
+
+  @override
+  String get toggleGroupsDesc => 'Un grupo de botones de alternancia';
+
+  @override
+  String get boxedListsDesc => 'Filas para el patrón de lista en recuadro';
+
+  @override
+  String get styleClassesDesc =>
+      'Varios estilos de widgets disponibles para usar';
+
+  @override
+  String get consoleDesc =>
+      'Vista de terminal única con PTY nativo, WSL y gráficos Flutter en línea';
+
+  @override
+  String get consoleOpen => 'Abrir Consola';
+
+  @override
+  String get textEditorDesc =>
+      'Editor de texto de GNOME con edición multipestaña, números de línea y buscar y reemplazar';
+
+  @override
+  String get textEditorOpen => 'Abrir Editor de texto';
+
+  @override
+  String get imageViewerDesc =>
+      'Visor de imágenes de GNOME con zoom táctil/rueda, rotación, controles OSD e inspector de propiedades';
+
+  @override
+  String get imageViewerOpen => 'Abrir Visor de imágenes';
+
+  @override
+  String get documentViewerDesc =>
+      'AdwDocumentView universal (AdwMarkdownView + AdwDocumentSidebar + AdwDocumentSearchBar) integrado con AdwTheme';
+
+  @override
+  String get documentViewerOpen => 'Abrir Visor de documentos';
+
+  @override
+  String get avatarDesc =>
+      'Un Avatar de usuario o entidad con iniciales o imagen propia';
+
+  @override
+  String get notificationsDesc => 'Notificaciones nativas mediante AdwPortal';
+
+  @override
+  String get mediaPlayerDesc => 'Controles nativos MPRIS2, SMTC y MediaSession';
+
+  @override
+  String get systemTrayDesc =>
+      'Ícono y menú contextual nativo en la bandeja del sistema';
+
+  @override
+  String get dragDropDesc =>
+      'Drag & Drop bidireccional, Compartir y selector de emojis';
+
+  @override
+  String get polkitDesc => 'Elevación de privilegios con Polkit o Windows UAC';
+
+  @override
+  String get bannerDefaultTitle =>
+      'Conexión de uso medido — actualizaciones en pausa';
+
+  @override
+  String get bannerDefaultButton => 'Ajustes de red';
+
+  @override
+  String buttonsItemLabel(int number) {
+    return 'Elemento $number';
+  }
+
+  @override
+  String buttonsItemSelected(String item) {
+    return '$item seleccionado';
+  }
+
+  @override
+  String get toggleGroupWithLabels => 'Grupo con etiquetas';
+
+  @override
+  String get toggleGroup24Hour => '24 horas';
+
+  @override
+  String get toggleGroupAmPm => 'AM / PM';
+
+  @override
+  String get aboutDialogReleaseNotes =>
+      'Esta versión añade las siguientes funciones:\n\n• Exportación de fuentes.\n• Mejor soporte para fuentes monoespaciadas.\n• Vista previa de texto en cursiva.\n• Correcciones y mejoras de rendimiento.\n• Actualizaciones de traducción.';
+
+  @override
+  String get aboutDialogComments =>
+      'Typeset es una app ficticia usada como contenido de ejemplo para este About Dialog.';
+
+  @override
+  String get aboutDialogDocs => 'Documentación';
+
+  @override
+  String get aboutDialogFonts => 'Fuentes';
+
+  @override
+  String get aboutDialogFontsLicense =>
+      'Esta aplicación usa datos de fuentes de <a href=\'https://example.org\'>algún lugar</a>.';
+
+  @override
+  String get aboutDialogMyCat => 'Mi gato';
+
+  @override
+  String get boxedRowSuffixTitle => 'Filas con widgets al final';
+
+  @override
+  String get boxedRowAction => 'Acción';
+
+  @override
+  String get boxedRowActionClicked => 'Acción ejecutada';
+
+  @override
+  String get boxedRowPrefixTitle => 'Filas con widgets al inicio';
+
+  @override
+  String get boxedEntryRows => 'Entry Rows';
+
+  @override
+  String get boxedEntryRow => 'Entry Row';
+
+  @override
+  String get boxedEntryConfirm => 'Entrada con confirmación';
+
+  @override
+  String boxedEntryApplied(String value) {
+    return 'Aplicado: \"$value\"';
+  }
+
+  @override
+  String get boxedEntrySuffix => 'Entrada con sufijo';
+
+  @override
+  String get boxedEntrySuffixTriggered => 'Acción de sufijo ejecutada';
+
+  @override
+  String get boxedPasswordEntry => 'Password Entry';
+
+  @override
+  String get boxedSpinRows => 'Spin Rows';
+
+  @override
+  String get boxedSpinRow => 'Spin Row';
+
+  @override
+  String get boxedSwitchRows => 'Switch Rows';
+
+  @override
+  String get boxedSwitchRow => 'Switch Row';
+
+  @override
+  String get boxedComboRows => 'Combo Rows';
+
+  @override
+  String get boxedComboRow => 'Combo Row';
+
+  @override
+  String get boxedEnumComboRow => 'Enumeration Combo Row';
+
+  @override
+  String get boxedEnumComboSubtitle =>
+      'Esta Combo Row se creó desde una enumeración';
+
+  @override
+  String get avatarSubtitle => 'Un Avatar de usuario con respaldo generado';
+
+  @override
+  String get avatarText => 'Texto';
+
+  @override
+  String get avatarShowInitials => 'Mostrar iniciales';
+
+  @override
+  String get avatarFile => 'Archivo';
+
+  @override
+  String get avatarNone => '(Ninguno)';
+
+  @override
+  String get avatarSize => 'Tamaño';
+
+  @override
+  String get avatarExportToFile => 'Exportar a archivo';
+
+  @override
+  String get animationsSubtitle => 'Transiciones simples';
+
+  @override
+  String get animationsTimed => 'Temporizada';
+
+  @override
+  String get animationsSpring => 'Resorte (Spring)';
+
+  @override
+  String get animationsEasing => 'Curva (Easing)';
+
+  @override
+  String get animationsDuration => 'Duración';
+
+  @override
+  String get animationsRepeatCount => 'Repeticiones';
+
+  @override
+  String get animationsReverse => 'Invertir';
+
+  @override
+  String get animationsAlternate => 'Alternar';
+
+  @override
+  String get animationsInitialVelocity => 'Velocidad inicial';
+
+  @override
+  String get animationsDamping => 'Amortiguación';
+
+  @override
+  String get animationsMass => 'Masa';
+
+  @override
+  String get animationsStiffness => 'Rigidez';
+
+  @override
+  String get animationsEpsilon => 'Épsilon';
+
+  @override
+  String get animationsClamp => 'Limitar (Clamp)';
+
+  @override
+  String get polkitAuthUac => 'Autorización UAC';
+
+  @override
+  String get polkitAuthPolkit => 'Autorización Polkit';
+
+  @override
+  String get polkitAuthDescWin =>
+      'Comprueba la elevación del token o abre el diálogo UAC de Windows.';
+
+  @override
+  String get polkitAuthDescLinux =>
+      'Llama a org.freedesktop.PolicyKit1.Authority.CheckAuthorization en el D-Bus del sistema.';
+
+  @override
+  String get polkitAdminAuth => 'Autorización de administrador';
+
+  @override
+  String get polkitCheck => 'Comprobar';
+
+  @override
+  String get polkitPrompt => 'Solicitar';
+
+  @override
+  String get polkitQuickTests => 'Pruebas rápidas (normal y elevado)';
+
+  @override
+  String get polkitQuickTestsDescWin =>
+      'Comandos seguros de solo lectura para probar ejecución normal (CreateProcessW) y elevada (UAC).';
+
+  @override
+  String get polkitQuickTestsDescLinux =>
+      'Comandos seguros de solo lectura para probar ejecución normal (GSubprocess) y elevada (pkexec).';
+
+  @override
+  String get polkitCurrentUser => 'Usuario actual (Normal)';
+
+  @override
+  String get polkitWinVersion => 'Versión de Windows (Normal)';
+
+  @override
+  String get polkitElevatedUac => 'Privilegios elevados (UAC)';
+
+  @override
+  String get polkitKernelInfo => 'Info del kernel (Normal)';
+
+  @override
+  String get polkitEffectiveUser => 'Usuario efectivo (pkexec)';
+
+  @override
+  String get polkitRun => 'Ejecutar';
+
+  @override
+  String get polkitRunAsAdmin => 'Como Admin';
+
+  @override
+  String get polkitCustomCommand => 'Comando personalizado';
+
+  @override
+  String get polkitExecutable => 'Ejecutable';
+
+  @override
+  String get polkitArguments => 'Argumentos (separados por espacio)';
+
+  @override
+  String get polkitExecute => 'Ejecutar';
+
+  @override
+  String get polkitNormal => 'Normal';
+
+  @override
+  String get polkitDetached => 'Desacoplado';
+
+  @override
+  String get polkitLastOutput => 'Última salida';
+
+  @override
+  String get commonClear => 'Limpiar';
+
+  @override
+  String get commonRefresh => 'Actualizar';
+
+  @override
+  String get notifPermission => 'Permisos';
+
+  @override
+  String get notifPermissionTitle => 'Permiso de notificaciones';
+
+  @override
+  String get notifRequest => 'Solicitar';
+
+  @override
+  String get notifCompose => 'Redactar';
+
+  @override
+  String get notifTitle => 'Título';
+
+  @override
+  String get notifBody => 'Cuerpo';
+
+  @override
+  String get notifPriority => 'Prioridad';
+
+  @override
+  String get notifIncludeActions => 'Incluir botones de acción';
+
+  @override
+  String get notifIncludeActionsDesc =>
+      'Agrega los botones \"Abrir\" y \"Confirmar\"';
+
+  @override
+  String get notifSend => 'Enviar notificación';
+
+  @override
+  String get notifWithdraw => 'Retirar';
+
+  @override
+  String get notifReceivedEvents => 'Eventos recibidos';
+
+  @override
+  String get notifReceivedEventsDesc =>
+      'Pulsa la notificación o sus botones para verificar los callbacks nativos.';
+
+  @override
+  String get notifNoEvents => 'Sin eventos aún';
+
+  @override
+  String get mediaExpandNowPlaying => 'Expandir reproductor';
+
+  @override
+  String get mediaSystemBridge => 'Puente multimedia del sistema';
+
+  @override
+  String get mediaPlaybackStatus => 'Estado de reproducción';
+
+  @override
+  String get mediaPlaying => 'Reproduciendo';
+
+  @override
+  String get mediaPaused => 'En pausa';
+
+  @override
+  String get mediaStopped => 'Detenido';
+
+  @override
+  String get mediaActiveTrack => 'Pista activa';
+
+  @override
+  String get mediaNone => 'Ninguna';
+
+  @override
+  String get mediaLoopShuffle => 'Repetir / Aleatorio';
+
+  @override
+  String get mediaReceivedCommands => 'Comandos del sistema';
+
+  @override
+  String get mediaReceivedCommandsDesc =>
+      'Usa los controles de GNOME Shell, teclas multimedia o el panel de Android.';
+
+  @override
+  String get mediaNoCommands => 'Sin comandos del sistema aún';
+
+  @override
+  String get trayDetection => 'Detección';
+
+  @override
+  String get trayNotificationArea => 'Área de notificación';
+
+  @override
+  String get trayStatusNotifierHost => 'Host StatusNotifier';
+
+  @override
+  String get trayControls => 'Controles en segundo plano';
+
+  @override
+  String get trayShowIcon => 'Mostrar ícono en bandeja';
+
+  @override
+  String get trayHideOnClose => 'Ocultar al cerrar';
+
+  @override
+  String get trayHideOnCloseDesc =>
+      'Al cerrar la ventana se oculta en la bandeja en lugar de salir';
+
+  @override
+  String get trayHideWindow => 'Ocultar en bandeja';
+
+  @override
+  String get trayEvents => 'Eventos de bandeja';
+
+  @override
+  String get trayNoEvents => 'Sin eventos de bandeja aún';
+
+  @override
+  String get dndShareSheet => 'Hoja de compartir nativa';
+
+  @override
+  String get dndShareSampleText => 'Compartir texto de ejemplo';
+
+  @override
+  String get dndShareSampleDesc =>
+      'Abre la hoja nativa en Windows/Android o copia al portapapeles en Linux';
+
+  @override
+  String get dndShare => 'Compartir';
+
+  @override
+  String get dndShareDroppedFiles => 'Compartir archivos soltados';
+
+  @override
+  String get dndShareDroppedEmpty =>
+      'Suelta un archivo abajo primero para compartir';
+
+  @override
+  String get dndShareFiles => 'Compartir archivos';
+
+  @override
+  String get dndEmojiChooser => 'Selector de emojis nativo';
+
+  @override
+  String get dndDragOut => 'Arrastrar hacia afuera';
+
+  @override
+  String get dndDragOutDesc =>
+      'Toma el archivo de abajo y arrástralo a tu gestor de archivos, editor o cualquier app.';
+
+  @override
+  String get filesDesc =>
+      'Explorador GNOME Files con pestañas, barra de ruta, vista de cuadrícula/lista y Drag & Drop';
+
+  @override
+  String get filesOpen => 'Abrir Archivos';
+
+  @override
+  String get docDocumentsTitle => 'Documentos';
+
+  @override
+  String get docOutlineTitle => 'En esta página';
+
+  @override
+  String get docEmptyTitle => 'Sin documento abierto';
+
+  @override
+  String get docEmptyDescription =>
+      'Abre un documento Markdown o selecciona uno de la barra lateral';
+
+  @override
+  String get docSearchPlaceholder => 'Buscar en el documento…';
+
+  @override
+  String get docNoOutline => 'Sin encabezados en este documento';
+
+  @override
+  String get docOpenFileAction => 'Abrir archivo…';
+
+  @override
+  String get docResetZoomAction => 'Restablecer zoom';
+
+  @override
+  String get docMatchesLabel => 'coincidencias';
+
+  @override
+  String get docUnsupportedBinaryTitle => 'Formato no compatible';
+
+  @override
+  String get docUnsupportedBinaryDescription =>
+      'Este archivo no es un documento Markdown UTF-8 ni texto plano.';
+
+  @override
+  String get docOpenExternalAction => 'Abrir con app del sistema';
+
+  @override
+  String get docMarkdownOnlyMessage =>
+      'Solo se admiten archivos Markdown (.md)';
+
+  @override
+  String get docContentsTabLabel => 'Contenido';
+
+  @override
+  String get docPagesTabLabel => 'Páginas';
+
+  @override
+  String get docNoPages => 'Sin páginas disponibles';
+
+  @override
+  String get docPageLabelPrefix => 'Página';
+
+  @override
+  String get mpNoTrackPlaying => 'Nada reproduciéndose';
+
+  @override
+  String get mpEmptyTitle => 'Sin medios cargados';
+
+  @override
+  String get mpEmptyDescription =>
+      'Agrega pistas a la cola para iniciar la reproducción';
+
+  @override
+  String get mpQueueTitle => 'A continuación';
+
+  @override
+  String get mpQueueEmpty => 'La cola está vacía';
+
+  @override
+  String get filesSearchPlaceholder => 'Buscar en esta carpeta…';
+
+  @override
+  String get filesUntitledDoc => 'Documento sin título';
+
+  @override
+  String get filesEmptyFolderTitle => 'Carpeta vacía';
+
+  @override
+  String get filesEmptyFolderDesc => 'No hay elementos en esta carpeta';
+
+  @override
+  String get filesNewFolder => 'Nueva carpeta…';
+
+  @override
+  String get filesNewDocument => 'Nuevo documento';
+
+  @override
+  String get filesRename => 'Renombrar…';
+
+  @override
+  String get filesDelete => 'Eliminar';
+
+  @override
+  String get filesProperties => 'Propiedades';
+
+  @override
+  String get filesShowHidden => 'Mostrar archivos ocultos';
+
+  @override
+  String get filesCreate => 'Crear';
+
+  @override
+  String get consoleCopy => 'Copiar';
+
+  @override
+  String get consolePaste => 'Pegar';
+
+  @override
+  String get consoleOpenInFiles => 'Abrir en Archivos';
+
+  @override
+  String get editorOpen => 'Abrir…';
+
+  @override
+  String get editorFindReplace => 'Buscar y reemplazar';
+
+  @override
+  String get editorModified => 'Modificado';
+
+  @override
+  String get imageRotateLeft => 'Girar a la izquierda';
+
+  @override
+  String get imageRotateRight => 'Girar a la derecha';
+
+  @override
+  String get tabViewDemoTitle => 'Demo de Tab View';
+
+  @override
+  String tabViewTabLabel(int number) {
+    return 'Pestaña $number';
+  }
+
+  @override
+  String get tabViewMoveToNewWindow => 'Mover a nueva ventana';
+
+  @override
+  String get tabViewDuplicate => 'Duplicar';
+
+  @override
+  String get tabViewPinTab => 'Fijar pestaña';
+
+  @override
+  String get tabViewUnpinTab => 'Desfijar pestaña';
+
+  @override
+  String get tabViewIcon => 'Ícono';
+
+  @override
+  String get tabViewRefreshIcon => 'Cambiar ícono';
+
+  @override
+  String get tabViewLoading => 'Cargando';
+
+  @override
+  String get tabViewNeedsAttention => 'Requiere atención';
+
+  @override
+  String get tabViewIndicator => 'Indicador';
+
+  @override
+  String get tabViewCloseOtherTabs => 'Cerrar otras pestañas';
+
+  @override
+  String get tabViewCloseLeft => 'Cerrar a la izquierda';
+
+  @override
+  String get tabViewCloseRight => 'Cerrar a la derecha';
+
+  @override
+  String get tabViewClose => 'Cerrar';
+
+  @override
+  String get tabViewMuteTab => 'Silenciar pestaña';
+
+  @override
+  String get tabViewUnmuteTab => 'Activar sonido';
+
+  @override
+  String tabViewCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count pestañas',
+      one: '1 pestaña',
+    );
+    return '$_temp0';
+  }
+}

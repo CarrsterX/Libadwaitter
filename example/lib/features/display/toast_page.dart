@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
 import '../../demo_icons.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 class ToastPage extends StatefulWidget {
   const ToastPage({super.key});
@@ -17,27 +18,28 @@ class _ToastPageState extends State<ToastPage> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return AdwStatusPage(
       icon: const DemoWidgetIcon(DemoIconType.toasts, size: 128),
-      title: const Text('Toasts'),
-      description: const Text('Transient in-app notifications'),
+      title: Text(l10n.pageToasts),
+      description: Text(l10n.toastsDesc),
       child: AdwClamp(
         maximumSize: 400,
         child: AdwPreferencesGroup(
           children: [
             AdwActionRow(
-              title: const Text('Simple Toast'),
+              title: Text(l10n.toastsSimple),
               trailing: AdwButton(
                 onPressed: () {
                   AdwToastOverlay.of(context).addToast(
-                    const AdwToast(title: Text('Simple Toast')),
+                    AdwToast(title: Text(l10n.toastsSimple)),
                   );
                 },
-                child: const Text('Show'),
+                child: Text(l10n.prefsShow),
               ),
             ),
             AdwActionRow(
-              title: const Text('Toast With an Action'),
+              title: Text(l10n.toastsWithAction),
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -81,7 +83,7 @@ class _ToastPageState extends State<ToastPage> {
                               ),
                             );
                           },
-                          child: const Text('Undo'),
+                          child: Text(l10n.toastsUndo),
                         ),
                       );
                       setState(() => _undoToast = toast);
@@ -90,13 +92,13 @@ class _ToastPageState extends State<ToastPage> {
                         replacing: prevToast,
                       );
                     },
-                    child: const Text('Show'),
+                    child: Text(l10n.prefsShow),
                   ),
                 ],
               ),
             ),
             AdwActionRow(
-              title: const Text('Toast With a Long Title'),
+              title: Text(l10n.toastsLongTitle),
               trailing: AdwButton(
                 onPressed: () {
                   AdwToastOverlay.of(context).addToast(

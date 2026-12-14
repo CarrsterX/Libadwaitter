@@ -3,16 +3,18 @@ import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
 import '../../demo_icons.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 class SplitViewsPage extends StatelessWidget {
   const SplitViewsPage({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return AdwStatusPage(
       icon: const DemoWidgetIcon(DemoIconType.splitView, size: 128),
-      title: const Text('Split Views'),
-      description: const Text('Widgets that display sidebar and content'),
+      title: Text(l10n.pageSplitViews),
+      description: Text(l10n.splitViewsDesc),
       child: Center(
         child: IntrinsicWidth(
           child: Column(
@@ -21,7 +23,7 @@ class SplitViewsPage extends StatelessWidget {
             children: [
               AdwButton.pill(
                 onPressed: () => _openNavigationSplitViewDemoDialog(context),
-                child: const Text('Navigation Split View'),
+                child: Text(l10n.splitViewNavigation),
               ),
               const SizedBox(height: 18),
               AdwButton.pill(
@@ -29,7 +31,7 @@ class SplitViewsPage extends StatelessWidget {
                   context: context,
                   builder: (_) => const _OverlaySplitViewDemoDialog(),
                 ),
-                child: const Text('Overlay Split View'),
+                child: Text(l10n.splitViewOverlay),
               ),
             ],
           ),
@@ -39,17 +41,18 @@ class SplitViewsPage extends StatelessWidget {
   }
 
   void _openNavigationSplitViewDemoDialog(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     showAdwDialog<void>(
       context: context,
       builder: (_) => AdwDialog(
         contentWidth: 640,
         contentHeight: 480,
-        title: 'Navigation Split View',
+        title: l10n.splitViewNavigation,
         child: AdwNavigationSplitView(
           sidebarWidth: 220,
           breakpoint: 451,
-          sidebarTitle: 'Sidebar',
-          contentTitle: 'Content',
+          sidebarTitle: l10n.splitViewSidebar,
+          contentTitle: l10n.splitViewContent,
           sidebar: AdwToolbarView(
             topBar: Builder(
               builder: (ctx) {
@@ -68,20 +71,20 @@ class SplitViewsPage extends StatelessWidget {
                 final scope = AdwNavigationSplitViewScope.maybeOf(ctx);
                 final isCollapsed = scope?.isCollapsed ?? false;
                 return AdwStatusPage(
-                  title: const Text('Sidebar'),
+                  title: Text(l10n.splitViewSidebar),
                   child: isCollapsed
                       ? AdwButton.pill(
                           onPressed: scope?.showContentPage,
-                          child: const Text('Open Content'),
+                          child: Text(l10n.splitViewOpenContent),
                         )
                       : null,
                 );
               },
             ),
           ),
-          content: const AdwToolbarView(
-            topBar: AdwHeaderBar(isFlat: true, showTitle: false),
-            content: AdwStatusPage(title: Text('Content')),
+          content: AdwToolbarView(
+            topBar: const AdwHeaderBar(isFlat: true, showTitle: false),
+            content: AdwStatusPage(title: Text(l10n.splitViewContent)),
           ),
         ),
       ),
@@ -104,6 +107,7 @@ class _OverlaySplitViewDemoDialogState
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final toggleButton = AdwButton.flat(
       width: 34,
       height: 34,
@@ -121,11 +125,11 @@ class _OverlaySplitViewDemoDialogState
     return AdwDialog(
       contentWidth: 640,
       contentHeight: 480,
-      title: 'Overlay Split View',
+      title: l10n.splitViewOverlay,
       child: AdwToolbarView(
         topBarStyle: AdwToolbarStyle.raised,
         topBar: AdwHeaderBar(
-          title: const Text('Overlay Split View'),
+          title: Text(l10n.splitViewOverlay),
           start: _sidebarPosition == AdwSplitViewPosition.start
               ? toggleButton
               : null,
@@ -141,7 +145,7 @@ class _OverlaySplitViewDemoDialogState
           onShowSidebarChanged: (visible) =>
               setState(() => _showSidebar = visible),
           sidebar: AdwStatusPage(
-            title: const Text('Sidebar'),
+            title: Text(l10n.splitViewSidebar),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -150,7 +154,7 @@ class _OverlaySplitViewDemoDialogState
                   onPressed: () => setState(
                     () => _sidebarPosition = AdwSplitViewPosition.start,
                   ),
-                  child: const Text('Start'),
+                  child: Text(l10n.splitViewStart),
                 ),
                 const SizedBox(height: 18),
                 AdwButton.pill(
@@ -158,12 +162,12 @@ class _OverlaySplitViewDemoDialogState
                   onPressed: () => setState(
                     () => _sidebarPosition = AdwSplitViewPosition.end,
                   ),
-                  child: const Text('End'),
+                  child: Text(l10n.splitViewEnd),
                 ),
               ],
             ),
           ),
-          content: const AdwStatusPage(title: Text('Content')),
+          content: AdwStatusPage(title: Text(l10n.splitViewContent)),
         ),
       ),
     );

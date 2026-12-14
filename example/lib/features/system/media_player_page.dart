@@ -2,6 +2,8 @@ import 'package:adwaitter_icons/adwaitter_icons.dart';
 import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
+import '../../l10n/generated/app_localizations.dart';
+
 const List<AdwMediaTrack> _demoTracks = [
   AdwMediaTrack(
     id: '/org/libadwaitter/track/0',
@@ -117,48 +119,59 @@ class _MediaPlayerPageState extends State<MediaPlayerPage> {
 
         return AdwMediaPlayerSheet(
           controller: _controller,
-          config: _demoMediaConfig,
+          config: _demoMediaConfig.copyWith(
+            labels: AdwMediaPlayerLabels(
+              defaultTitle: AppLocalizations.of(context)!.pageMediaPlayer,
+              noTrackPlaying: AppLocalizations.of(context)!.mpNoTrackPlaying,
+              emptyTitle: AppLocalizations.of(context)!.mpEmptyTitle,
+              emptyDescription:
+                  AppLocalizations.of(context)!.mpEmptyDescription,
+              queueTitle: AppLocalizations.of(context)!.mpQueueTitle,
+              queueEmpty: AppLocalizations.of(context)!.mpQueueEmpty,
+            ),
+          ),
           open: _sheetOpen,
           onOpenChanged: (open) => setState(() => _sheetOpen = open),
           content: AdwPreferencesPage(
             children: [
               AdwStatusPage(
                 icon: const Icon(AdwIcons.audio_x_generic_symbolic, size: 128),
-                title: const Text('Media Player'),
-                description: const Text(
-                  'Universal AdwMediaPlayerSheet (AdwBottomSheet + AdwMediaPlayerBar + AdwNowPlayingView) connected to AdwMediaSession.',
-                ),
+                title: Text(AppLocalizations.of(context)!.pageMediaPlayer),
+                description: Text(AppLocalizations.of(context)!.mediaPlayerDesc),
                 child: Center(
                   child: AdwButton.pill(
                     onPressed: () => setState(() => _sheetOpen = true),
-                    child: const Text('Expand Now Playing'),
+                    child: Text(AppLocalizations.of(context)!.mediaExpandNowPlaying),
                   ),
                 ),
               ),
               const SizedBox(height: 16),
               AdwPreferencesGroup(
-                title: const Text('System Media Bridge'),
+                title: Text(AppLocalizations.of(context)!.mediaSystemBridge),
                 children: [
                   AdwActionRow(
-                    title: const Text('Playback Status'),
+                    title: Text(AppLocalizations.of(context)!.mediaPlaybackStatus),
                     subtitle: Text(
                       switch (_controller.status) {
-                        AdwPlaybackStatus.playing => 'Playing',
-                        AdwPlaybackStatus.paused => 'Paused',
-                        AdwPlaybackStatus.stopped => 'Stopped',
+                        AdwPlaybackStatus.playing =>
+                          AppLocalizations.of(context)!.mediaPlaying,
+                        AdwPlaybackStatus.paused =>
+                          AppLocalizations.of(context)!.mediaPaused,
+                        AdwPlaybackStatus.stopped =>
+                          AppLocalizations.of(context)!.mediaStopped,
                       },
                     ),
                   ),
                   AdwActionRow(
-                    title: const Text('Active Track'),
+                    title: Text(AppLocalizations.of(context)!.mediaActiveTrack),
                     subtitle: Text(
                       track != null
                           ? '${track.title} — ${track.artist ?? ''}'
-                          : 'None',
+                          : AppLocalizations.of(context)!.mediaNone,
                     ),
                   ),
                   AdwActionRow(
-                    title: const Text('Loop / Shuffle'),
+                    title: Text(AppLocalizations.of(context)!.mediaLoopShuffle),
                     subtitle: Text(
                       'Loop: ${_controller.loopMode.name}  •  Shuffle: ${_controller.shuffle ? 'On' : 'Off'}',
                     ),
@@ -167,21 +180,21 @@ class _MediaPlayerPageState extends State<MediaPlayerPage> {
               ),
               const SizedBox(height: 16),
               AdwPreferencesGroup(
-                title: const Text('Received System Commands'),
-                description: const Text(
-                  'Use GNOME Shell media controls, hardware keys, or Android media shade to control playback.',
+                title: Text(AppLocalizations.of(context)!.mediaReceivedCommands),
+                description: Text(
+                  AppLocalizations.of(context)!.mediaReceivedCommandsDesc,
                 ),
                 headerSuffix: _commandLog.isNotEmpty
                     ? AdwButton.flat(
                         onPressed: () => setState(_commandLog.clear),
-                        child: const Text('Clear'),
+                        child: Text(AppLocalizations.of(context)!.commonClear),
                       )
                     : null,
                 children: _commandLog.isEmpty
                     ? [
                         AdwActionRow(
                           title: Text(
-                            'No system commands received yet',
+                            AppLocalizations.of(context)!.mediaNoCommands,
                             style: theme.typography.body.copyWith(
                               color: theme.colors.windowForeground
                                   .withValues(alpha: 0.6),

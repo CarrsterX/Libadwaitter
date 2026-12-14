@@ -3,46 +3,43 @@ import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
 import '../../demo_icons.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 class ButtonsPage extends StatelessWidget {
   const ButtonsPage({super.key});
 
   List<AdwSplitButtonMenuItem> _buildSampleMenu(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     void notify(String item) {
       AdwToastOverlay.of(context).addToast(
-        AdwToast(title: Text('$item selected')),
+        AdwToast(title: Text(l10n.buttonsItemSelected(item))),
       );
     }
 
     return [
-      AdwSplitButtonMenuItem(
-        label: 'Item 1',
-        onPressed: () => notify('Item 1'),
-      ),
-      AdwSplitButtonMenuItem(
-        label: 'Item 2',
-        onPressed: () => notify('Item 2'),
-      ),
-      AdwSplitButtonMenuItem(
-        label: 'Item 3',
-        onPressed: () => notify('Item 3'),
-      ),
+      for (var i = 1; i <= 3; i++)
+        AdwSplitButtonMenuItem(
+          label: l10n.buttonsItemLabel(i),
+          onPressed: () => notify(l10n.buttonsItemLabel(i)),
+        ),
     ];
   }
 
   void _onOpenPressed(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     AdwToastOverlay.of(context).addToast(
-      const AdwToast(title: Text('Open clicked')),
+      AdwToast(title: Text(l10n.buttonsOpenClicked)),
     );
   }
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final menuItems = _buildSampleMenu(context);
 
     return AdwStatusPage(
       icon: const DemoWidgetIcon(DemoIconType.buttons, size: 128),
-      title: const Text('Buttons'),
+      title: Text(l10n.pageButtons),
       description: const Text('Button helper widgets'),
       maxWidth: 400.0,
       child: Center(

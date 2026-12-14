@@ -2,23 +2,23 @@ import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
 import '../../demo_icons.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 class MultiLayoutViewPage extends StatelessWidget {
   const MultiLayoutViewPage({super.key});
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return AdwStatusPage(
       icon: const DemoWidgetIcon(DemoIconType.multiLayoutView, size: 128),
-      title: const Text('Multi-Layout View'),
-      description: const Text(
-        'A widget for switching between different layouts',
-      ),
+      title: Text(l10n.pageMultiLayoutView),
+      description: Text(l10n.multiLayoutDesc),
       child: Center(
         child: Builder(
           builder: (innerContext) => AdwButton.pill(
             onPressed: () => _openDemoDialog(innerContext),
-            child: const Text('Run the Demo'),
+            child: Text(l10n.commonRunDemo),
           ),
         ),
       ),
@@ -29,6 +29,7 @@ class MultiLayoutViewPage extends StatelessWidget {
     showAdwDialog<void>(
       context: context,
       builder: (dialogContext) {
+        final l10n = AppLocalizations.of(dialogContext)!;
         final theme = AdwTheme.of(dialogContext);
         final textScale =
             MediaQuery.maybeTextScalerOf(dialogContext)?.scale(1.0) ?? 1.0;
@@ -49,10 +50,10 @@ class MultiLayoutViewPage extends StatelessWidget {
                 layoutName: isNarrow ? 'narrow' : 'wide',
                 children: {
                   'sidebar': Center(
-                    child: Text('Sidebar', style: theme.typography.title1),
+                    child: Text(l10n.splitViewSidebar, style: theme.typography.title1),
                   ),
                   'content': Center(
-                    child: Text('Content', style: theme.typography.title1),
+                    child: Text(l10n.splitViewContent, style: theme.typography.title1),
                   ),
                 },
                 layouts: const [

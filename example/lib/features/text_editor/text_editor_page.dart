@@ -2,15 +2,20 @@ import 'package:adwaitter_icons/adwaitter_icons.dart';
 import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
+import '../../l10n/generated/app_localizations.dart';
+
 /// Opens a GNOME Text Editor window on desktop OSes (Linux/Windows/macOS)
 /// or pushes a full-screen Text Editor route on mobile/Web.
-AdwSubWindowHandle openTextEditorDemoWindow() {
+AdwSubWindowHandle openTextEditorDemoWindow(BuildContext context) {
+  final l10n = AppLocalizations.of(context)!;
   return AdwSubWindowManager.instance.openWindow(
     size: const Size(860, 620),
-    title: 'Text Editor',
+    title: l10n.pageTextEditor,
     delegateSafeAreaToChild: true,
-    builder: (context, handle) =>
-        _TextEditorWindowContent(windowHandle: handle),
+    builder: (context, handle) => _TextEditorWindowContent(
+      windowHandle: handle,
+      l10n: l10n,
+    ),
   );
 }
 
@@ -20,6 +25,7 @@ class TextEditorPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final theme = AdwTheme.of(context);
     return AdwStatusPage(
       icon: Icon(
@@ -27,14 +33,12 @@ class TextEditorPage extends StatelessWidget {
         size: 128,
         color: theme.colors.statusIconColor,
       ),
-      title: const Text('Text Editor'),
-      description: const Text(
-        'GNOME Text Editor with multi-tab editing, line numbers, and find & replace',
-      ),
+      title: Text(l10n.pageTextEditor),
+      description: Text(l10n.textEditorDesc),
       child: Center(
         child: AdwButton.pill(
-          onPressed: openTextEditorDemoWindow,
-          child: const Text('Open Text Editor'),
+          onPressed: () => openTextEditorDemoWindow(context),
+          child: Text(l10n.textEditorOpen),
         ),
       ),
     );
@@ -43,8 +47,12 @@ class TextEditorPage extends StatelessWidget {
 
 class _TextEditorWindowContent extends StatelessWidget {
   final AdwSubWindowHandle windowHandle;
+  final AppLocalizations l10n;
 
-  const _TextEditorWindowContent({required this.windowHandle});
+  const _TextEditorWindowContent({
+    required this.windowHandle,
+    required this.l10n,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -61,8 +69,16 @@ This universal view is built from atomic widgets in libadwaitter:
 
 Try editing this text, pressing Ctrl+F to search, or Ctrl+N for a new tab.
 ''',
-      config: const AdwTextEditorConfig(
-        icons: AdwTextEditorIcons(
+      config: AdwTextEditorConfig(
+        labels: AdwTextEditorLabels(
+          defaultTitle: l10n.pageTextEditor,
+          newTabLabel: l10n.shortcutsNewTab,
+          openLabel: l10n.editorOpen,
+          saveLabel: l10n.alertDialogSave,
+          findReplaceLabel: l10n.editorFindReplace,
+          modifiedLabel: l10n.editorModified,
+        ),
+        icons: const AdwTextEditorIcons(
           backIcon: Icon(AdwIcons.go_previous_symbolic, size: 16),
           openIcon: Icon(AdwIcons.document_open_symbolic, size: 16),
           newTabIcon: AdwTabNewIcon(size: 16),

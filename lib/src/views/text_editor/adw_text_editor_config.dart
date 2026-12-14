@@ -302,6 +302,26 @@ class _EditorFallbackIconPainter extends CustomPainter {
 enum AdwFindBarPosition { top, bottom }
 
 /// Configuration for [AdwTextEditorView] and its atomic child widgets.
+/// Configurable UI labels for [AdwTextEditorView].
+@immutable
+class AdwTextEditorLabels {
+  final String defaultTitle;
+  final String newTabLabel;
+  final String openLabel;
+  final String saveLabel;
+  final String findReplaceLabel;
+  final String modifiedLabel;
+
+  const AdwTextEditorLabels({
+    this.defaultTitle = 'Text Editor',
+    this.newTabLabel = 'New Tab',
+    this.openLabel = 'Open…',
+    this.saveLabel = 'Save',
+    this.findReplaceLabel = 'Find & Replace',
+    this.modifiedLabel = 'Modified',
+  });
+}
+
 @immutable
 class AdwTextEditorConfig {
   final bool showHeaderBar;
@@ -326,6 +346,7 @@ class AdwTextEditorConfig {
   final bool enableFindReplace;
   final bool enableMultipleTabs;
   final String untitledDocumentPrefix;
+  final AdwTextEditorLabels labels;
   final TextSpan Function(BuildContext context, String text, TextStyle baseStyle)?
       syntaxHighlighter;
   final AdwTextEditorIcons icons;
@@ -359,6 +380,7 @@ class AdwTextEditorConfig {
     this.enableMultipleTabs = true,
     this.untitledDocumentPrefix = 'Untitled Document',
     this.syntaxHighlighter,
+    this.labels = const AdwTextEditorLabels(),
     this.icons = const AdwTextEditorIcons(),
     this.extraMenuItems,
   });

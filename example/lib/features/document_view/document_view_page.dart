@@ -2,15 +2,20 @@ import 'package:adwaitter_icons/adwaitter_icons.dart';
 import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
+import '../../l10n/generated/app_localizations.dart';
+
 /// Opens a GNOME Document Viewer window on desktop OSes or pushes a
 /// full-screen route on mobile/Web.
-AdwSubWindowHandle openDocumentViewerDemoWindow() {
+AdwSubWindowHandle openDocumentViewerDemoWindow(BuildContext context) {
+  final l10n = AppLocalizations.of(context)!;
   return AdwSubWindowManager.instance.openWindow(
     size: const Size(980, 680),
-    title: 'Document Viewer',
+    title: l10n.pageDocumentViewer,
     delegateSafeAreaToChild: true,
-    builder: (context, handle) =>
-        _DocumentViewerWindowContent(windowHandle: handle),
+    builder: (context, handle) => _DocumentViewerWindowContent(
+      windowHandle: handle,
+      l10n: l10n,
+    ),
   );
 }
 
@@ -20,6 +25,7 @@ class DocumentViewerPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     final theme = AdwTheme.of(context);
     return AdwStatusPage(
       icon: Icon(
@@ -27,14 +33,12 @@ class DocumentViewerPage extends StatelessWidget {
         size: 128,
         color: theme.colors.statusIconColor,
       ),
-      title: const Text('Document Viewer'),
-      description: const Text(
-        'Universal AdwDocumentView (AdwMarkdownView + AdwDocumentSidebar + AdwDocumentSearchBar) integrated with AdwTheme',
-      ),
+      title: Text(l10n.pageDocumentViewer),
+      description: Text(l10n.documentViewerDesc),
       child: Center(
         child: AdwButton.pill(
-          onPressed: openDocumentViewerDemoWindow,
-          child: const Text('Open Document Viewer'),
+          onPressed: () => openDocumentViewerDemoWindow(context),
+          child: Text(l10n.documentViewerOpen),
         ),
       ),
     );
@@ -43,16 +47,40 @@ class DocumentViewerPage extends StatelessWidget {
 
 class _DocumentViewerWindowContent extends StatelessWidget {
   final AdwSubWindowHandle windowHandle;
+  final AppLocalizations l10n;
 
-  const _DocumentViewerWindowContent({required this.windowHandle});
+  const _DocumentViewerWindowContent({
+    required this.windowHandle,
+    required this.l10n,
+  });
 
   @override
   Widget build(BuildContext context) {
     return AdwDocumentView(
       windowHandle: windowHandle,
       initialDocuments: _sampleDocuments,
-      config: const AdwDocumentViewConfig(
-        icons: AdwDocumentViewIcons(
+      config: AdwDocumentViewConfig(
+        labels: AdwDocumentViewLabels(
+          defaultTitle: l10n.pageDocumentViewer,
+          documentsTitle: l10n.docDocumentsTitle,
+          outlineTitle: l10n.docOutlineTitle,
+          emptyTitle: l10n.docEmptyTitle,
+          emptyDescription: l10n.docEmptyDescription,
+          searchPlaceholder: l10n.docSearchPlaceholder,
+          noOutline: l10n.docNoOutline,
+          openFileAction: l10n.docOpenFileAction,
+          resetZoomAction: l10n.docResetZoomAction,
+          matchesLabel: l10n.docMatchesLabel,
+          unsupportedBinaryTitle: l10n.docUnsupportedBinaryTitle,
+          unsupportedBinaryDescription: l10n.docUnsupportedBinaryDescription,
+          openExternalAction: l10n.docOpenExternalAction,
+          markdownOnlyMessage: l10n.docMarkdownOnlyMessage,
+          contentsTabLabel: l10n.docContentsTabLabel,
+          pagesTabLabel: l10n.docPagesTabLabel,
+          noPages: l10n.docNoPages,
+          pageLabelPrefix: l10n.docPageLabelPrefix,
+        ),
+        icons: const AdwDocumentViewIcons(
           backIcon: AdwIcon(AdwIcons.go_previous_symbolic, size: 16),
           sidebarIcon: AdwSidebarIcon(size: 16),
           tocIcon: AdwIcon(AdwIcons.view_list_symbolic, size: 16),

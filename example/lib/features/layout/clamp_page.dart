@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
 import '../../demo_icons.dart';
+import '../../l10n/generated/app_localizations.dart';
 
 class ClampPage extends StatefulWidget {
   const ClampPage({super.key});
@@ -17,12 +18,11 @@ class _ClampPageState extends State<ClampPage> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return AdwStatusPage(
       icon: DemoWidgetIcon(DemoIconType.clamp, size: 128),
-      title: const Text('Clamp'),
-      description: const Text(
-        'This page is clamped to smoothly grow up to a maximum width',
-      ),
+      title: Text(l10n.pageClamp),
+      description: Text(l10n.clampDesc),
       maxWidth: 400.0,
       padding: const EdgeInsets.symmetric(vertical: 36.0, horizontal: 12.0),
       clampChild: false,
@@ -35,7 +35,7 @@ class _ClampPageState extends State<ClampPage> {
         child: AdwPreferencesGroup(
           children: [
             AdwSpinRow(
-              title: const Text('Maximum Width'),
+              title: Text(l10n.clampMaxWidth),
               value: _maximumSize,
               min: 0.0,
               max: 10000.0,
@@ -43,7 +43,7 @@ class _ClampPageState extends State<ClampPage> {
               onChanged: (value) => setState(() => _maximumSize = value),
             ),
             AdwSpinRow(
-              title: const Text('Tightening Threshold'),
+              title: Text(l10n.clampTighteningThreshold),
               value: _tighteningThreshold,
               min: 0.0,
               max: 10000.0,
@@ -52,7 +52,7 @@ class _ClampPageState extends State<ClampPage> {
                   setState(() => _tighteningThreshold = value),
             ),
             AdwComboRow<AdwLengthUnit>(
-              title: const Text('Unit'),
+              title: Text(l10n.clampUnit),
               items: const [
                 AdwLengthUnit.px,
                 AdwLengthUnit.pt,

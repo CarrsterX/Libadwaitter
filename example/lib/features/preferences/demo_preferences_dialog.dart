@@ -2,59 +2,58 @@ import 'package:adwaitter_icons/adwaitter_icons.dart';
 import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
+import '../../l10n/generated/app_localizations.dart';
+
 /// Displays the demo Preferences modal (`AdwDemoPreferencesDialog`) matching
 /// `adw-demo-preferences-dialog.ui` / `adw-demo-preferences-dialog.c`.
 Future<void> showAdwDemoPreferencesDialog(BuildContext context) {
+  final l10n = AppLocalizations.of(context)!;
   return showAdwPreferencesDialog<void>(
     context: context,
     contentWidth: 640,
     contentHeight: 920,
     pages: [
       AdwPreferencesDialogPage(
-        title: 'Layout',
+        title: l10n.prefsPageLayout,
         icon: const AdwPreferencesLayoutIcon(size: 16),
-        description: const Text('Preferences pages can have a description'),
-        banner: const AdwBanner(
-          title: Text('Preferences pages can have a banner'),
+        description: Text(l10n.prefsPageLayoutDesc),
+        banner: AdwBanner(
+          title: Text(l10n.prefsPageLayoutBanner),
           revealed: true,
         ),
         children: [
-          const AdwPreferencesGroup(
-            title: Text('Pages'),
-            description: Text(
-              'Preferences are organized in pages, this example has the following pages:',
-            ),
+          AdwPreferencesGroup(
+            title: Text(l10n.prefsGroupPages),
+            description: Text(l10n.prefsGroupPagesDesc),
             children: [
               AdwActionRow(
-                title: Text('Layout'),
+                title: Text(l10n.prefsPageLayout),
                 isActivatable: false,
               ),
               AdwActionRow(
-                title: Text('Search'),
+                title: Text(l10n.prefsPageSearch),
                 isActivatable: false,
               ),
             ],
           ),
-          const AdwPreferencesGroup(
-            title: Text('Groups'),
-            description: Text(
-              'Preferences are grouped together, a group can have a title and a description. Descriptions will be wrapped if they are too long. This page has the following groups:',
-            ),
+          AdwPreferencesGroup(
+            title: Text(l10n.prefsGroupGroups),
+            description: Text(l10n.prefsGroupGroupsDesc),
             children: [
               AdwActionRow(
-                title: Text('An Untitled Group'),
+                title: Text(l10n.prefsUntitledGroup),
                 isActivatable: false,
               ),
               AdwActionRow(
-                title: Text('Pages'),
+                title: Text(l10n.prefsGroupPages),
                 isActivatable: false,
               ),
               AdwActionRow(
-                title: Text('Groups'),
+                title: Text(l10n.prefsGroupGroups),
                 isActivatable: false,
               ),
               AdwActionRow(
-                title: Text('Preferences'),
+                title: Text(l10n.prefsGroupPreferences),
                 isActivatable: false,
               ),
             ],
@@ -66,12 +65,11 @@ Future<void> showAdwDemoPreferencesDialog(BuildContext context) {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const AdwPreferencesGroup(
-                    title: Text('Preferences'),
+                  AdwPreferencesGroup(
+                    title: Text(l10n.prefsGroupPreferences),
                     children: [
                       AdwActionRow(
-                        title: Text(
-                            'Preferences rows are appended to the list box'),
+                        title: Text(l10n.prefsRowAppended),
                         isActivatable: false,
                       ),
                     ],
@@ -79,7 +77,7 @@ Future<void> showAdwDemoPreferencesDialog(BuildContext context) {
                   Padding(
                     padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Text(
-                      'Other widgets are appended after the list box',
+                      l10n.prefsOtherWidgets,
                       overflow: TextOverflow.ellipsis,
                       style: theme.typography.body.copyWith(
                         color: theme.colors.foreground.withValues(alpha: 0.55),
@@ -91,19 +89,19 @@ Future<void> showAdwDemoPreferencesDialog(BuildContext context) {
             },
           ),
           AdwPreferencesGroup(
-            title: const Text('Toasts'),
+            title: Text(l10n.prefsGroupToasts),
             children: [
               Builder(
                 builder: (rowContext) => AdwActionRow(
-                  title: const Text('Show a Toast'),
+                  title: Text(l10n.prefsShowToast),
                   isActivatable: false,
                   trailing: AdwButton(
                     onPressed: () {
                       AdwPreferencesDialogScope.maybeOf(rowContext)?.addToast(
-                        const AdwToast(title: Text('Example Toast')),
+                        AdwToast(title: Text(l10n.prefsExampleToast)),
                       );
                     },
-                    child: const Text('Show'),
+                    child: Text(l10n.prefsShow),
                   ),
                 ),
               ),
@@ -111,16 +109,16 @@ Future<void> showAdwDemoPreferencesDialog(BuildContext context) {
           ),
           Builder(
             builder: (subpageContext) => AdwPreferencesGroup(
-              title: const Text('Subpages'),
-              description: const Text('Preferences dialogs can have subpages'),
+              title: Text(l10n.prefsGroupSubpages),
+              description: Text(l10n.prefsGroupSubpagesDesc),
               children: [
                 AdwActionRow(
-                  title: const Text('Open Subpage'),
+                  title: Text(l10n.prefsOpenSubpage),
                   trailing: const Icon(AdwIcons.go_next_symbolic, size: 16),
                   onPressed: () => _pushSubpage1(subpageContext),
                 ),
                 AdwActionRow(
-                  title: const Text('Open Another Subpage'),
+                  title: Text(l10n.prefsOpenAnotherSubpage),
                   trailing: const Icon(AdwIcons.go_next_symbolic, size: 16),
                   onPressed: () => _pushSubpage2(subpageContext),
                 ),
@@ -129,21 +127,19 @@ Future<void> showAdwDemoPreferencesDialog(BuildContext context) {
           ),
         ],
       ),
-      const AdwPreferencesDialogPage(
-        title: 'Search',
-        icon: Icon(AdwIcons.edit_find_symbolic, size: 16),
+      AdwPreferencesDialogPage(
+        title: l10n.prefsPageSearch,
+        icon: const Icon(AdwIcons.edit_find_symbolic, size: 16),
         children: [
           AdwPreferencesGroup(
-            title: Text('Searching'),
-            description: Text(
-              'Preferences can be searched, do so using one of the following ways:',
-            ),
+            title: Text(l10n.prefsGroupSearching),
+            description: Text(l10n.prefsGroupSearchingDesc),
             children: [
               AdwActionRow(
-                title: Text('Activate the Search Button'),
+                title: Text(l10n.prefsSearchActivateButton),
                 isActivatable: false,
               ),
-              Padding(
+              const Padding(
                 padding: EdgeInsets.all(12),
                 child: Align(
                   alignment: AlignmentDirectional.centerStart,
@@ -151,7 +147,7 @@ Future<void> showAdwDemoPreferencesDialog(BuildContext context) {
                 ),
               ),
               AdwActionRow(
-                title: Text('Directly Type Your Search'),
+                title: Text(l10n.prefsSearchTypeDirectly),
                 isActivatable: false,
               ),
             ],
@@ -165,16 +161,17 @@ Future<void> showAdwDemoPreferencesDialog(BuildContext context) {
 void _pushSubpage1(BuildContext context) {
   final scope = AdwPreferencesDialogScope.maybeOf(context);
   if (scope == null) return;
+  final l10n = AppLocalizations.of(context)!;
   scope.pushSubpage(
     AdwNavigationPage(
-      title: 'Subpage',
+      title: l10n.prefsSubpageTitle,
       child: AdwToolbarView(
         topBar: const AdwHeaderBar(isFlat: true),
         content: AdwStatusPage(
-          title: const Text('This Is a Subpage'),
+          title: Text(l10n.prefsThisIsSubpage),
           child: AdwButton.pill(
             onPressed: () => _pushSubpage2(context),
-            child: const Text('Open Another Subpage'),
+            child: Text(l10n.prefsOpenAnotherSubpage),
           ),
         ),
       ),
@@ -185,13 +182,14 @@ void _pushSubpage1(BuildContext context) {
 void _pushSubpage2(BuildContext context) {
   final scope = AdwPreferencesDialogScope.maybeOf(context);
   if (scope == null) return;
+  final l10n = AppLocalizations.of(context)!;
   scope.pushSubpage(
-    const AdwNavigationPage(
-      title: 'Another Subpage',
+    AdwNavigationPage(
+      title: l10n.prefsAnotherSubpageTitle,
       child: AdwToolbarView(
-        topBar: AdwHeaderBar(isFlat: true),
+        topBar: const AdwHeaderBar(isFlat: true),
         content: AdwStatusPage(
-          title: Text('This Is Another Subpage'),
+          title: Text(l10n.prefsThisIsAnotherSubpage),
         ),
       ),
     ),
