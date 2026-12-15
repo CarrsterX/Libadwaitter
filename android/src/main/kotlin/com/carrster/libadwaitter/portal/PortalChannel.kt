@@ -227,9 +227,28 @@ internal class PortalChannel(
             return
         }
         try {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(uriStr)).apply {
-                if (act == null) {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val parsed = Uri.parse(uriStr)
+            val intent = if (parsed.scheme == "file" || (parsed.scheme == null && uriStr.startsWith("/"))) {
+                val file = java.io.File(parsed.path ?: uriStr)
+                val contentUri = com.carrster.libadwaitter.LibadwaitterFileProvider.registerFile(
+                    "${ctx.packageName}.libadwaitter.fileprovider",
+                    file,
+                )
+                val ext = file.extension.lowercase()
+                val mimeType = android.webkit.MimeTypeMap.getSingleton()
+                    .getMimeTypeFromExtension(ext) ?: "*/*"
+                Intent(Intent.ACTION_VIEW).apply {
+                    setDataAndType(contentUri, mimeType)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    if (act == null) {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
+                }
+            } else {
+                Intent(Intent.ACTION_VIEW, parsed).apply {
+                    if (act == null) {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                    }
                 }
             }
             ctx.startActivity(intent)

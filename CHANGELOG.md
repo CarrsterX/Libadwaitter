@@ -1,3 +1,10 @@
+## 1.0.0-alpha.24
+
+- Fixed Android release navigation freeze caused by duplicate `GlobalKey` in `AdwNavigationSplitView`.
+- Fixed Android `Directory.watch()` assertion crash, `openUri` `LibadwaitterFileProvider` integration, and limited storage access banner with instant resume reload.
+- Added `AdwSearchBar` reusable results mode, `AdwConsoleView` tab support with mobile `AdwTabBottomBar`, and `TabViewDemoWindow` mobile bottom bar.
+- Completed Spanish localizations across `Boxed Lists`, `Toggle Groups`, `Buttons`, `Notifications`, `Files`, and `Document Viewer`.
+
 ## 1.0.0-alpha.23
 
 * **Document Viewer (`AdwDocumentView`)**: Aligned with GNOME's native Document Viewer using `AdwOverlaySplitView` as root, flat `AdwToolbarView` header, floating circular OSD zoom controls (`1:1`, `+`, `-`), unified sidebar headerbar with search and open-document buttons, and bottom icon-only mode switcher.
