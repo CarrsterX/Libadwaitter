@@ -8,6 +8,7 @@ void showDemoShortcutsDialog(BuildContext dialogContext) {
   final l10n = AppLocalizations.of(dialogContext)!;
   showAdwShortcutsDialog(
     context: dialogContext,
+    searchPlaceholder: l10n.shortcutsSearchPlaceholder,
     sections: [
       AdwShortcutsSection(
         title: l10n.shortcutsSectionGeneral,
@@ -136,6 +137,23 @@ void showDemoAboutAppDialog(BuildContext dialogContext) {
       ),
     ],
     otherAppsTitle: l10n.aboutInspiredBy,
+    labels: AdwAboutDialogLabels(
+      copiedToClipboardLabel: l10n.aboutCopiedToClipboard,
+      detailsLabel: l10n.aboutDetails,
+      supportQuestionsLabel: l10n.aboutSupportQuestions,
+      reportIssueLabel: l10n.aboutReportIssue,
+      creditsLabel: l10n.aboutCredits,
+      legalLabel: l10n.aboutLegal,
+      acknowledgementsLabel: l10n.aboutAcknowledgements,
+      otherAppsLabel: l10n.aboutOtherApps,
+      websiteLabel: l10n.aboutWebsite,
+      developedByLabel: l10n.aboutDevelopedBy,
+      artworkByLabel: l10n.aboutArtworkBy,
+      translatedByLabel: l10n.aboutTranslatedBy,
+      legalNoWarrantyPrefix: l10n.aboutLegalNoWarrantyPrefix,
+      legalNoWarrantySuffix: l10n.aboutLegalNoWarrantySuffix,
+      whatsNewLabel: l10n.aboutWhatsNew,
+    ),
     onOpenUrl: (url) => AdwPortal.openUri(url),
     otherApps: [
       AdwAboutOtherApp(

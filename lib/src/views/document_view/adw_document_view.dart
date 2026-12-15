@@ -404,14 +404,6 @@ class _AdwDocumentViewState extends State<AdwDocumentView> {
                               onPressed: controller.toggleSidebar,
                               child: config.icons.resolveSidebar(context),
                             ),
-                            if (config.showOpenButton)
-                              AdwButton.flat(
-                                onPressed: () =>
-                                    controller.openDocumentWithBackend(
-                                  title: config.labels.openFileAction,
-                                ),
-                                child: config.icons.resolveOpen(context),
-                              ),
                             ...widget.extraHeaderStartActions,
                           ],
                         ),
@@ -423,22 +415,6 @@ class _AdwDocumentViewState extends State<AdwDocumentView> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             ...widget.extraHeaderEndActions,
-                            if (config.showSearchButton)
-                              AdwButton.flat(
-                                isChecked: controller.searchOpen,
-                                onPressed: controller.toggleSearch,
-                                child: config.icons.resolveSearch(context),
-                              ),
-                            if (config.showZoomControls) ...[
-                              AdwButton.flat(
-                                onPressed: controller.zoomOut,
-                                child: config.icons.resolveZoomOut(context),
-                              ),
-                              AdwButton.flat(
-                                onPressed: controller.zoomIn,
-                                child: config.icons.resolveZoomIn(context),
-                              ),
-                            ],
                             if (config.extraMenuItems.isNotEmpty)
                               Builder(
                                 builder: (menuContext) => AdwButton.flat(
@@ -496,30 +472,63 @@ class _AdwDocumentViewState extends State<AdwDocumentView> {
                   },
                 );
 
-            final mainContent = Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                widget.searchBar ?? const AdwDocumentSearchBar(),
-                Expanded(child: documentStage),
-              ],
-            );
+            final mainContent =
+                (config.showZoomControls && controller.currentDocument != null)
+                    ? Stack(
+                        children: [
+                          Positioned.fill(child: documentStage),
+                          Positioned(
+                            right: 16,
+                            bottom: 16,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                AdwButton.osd(
+                                  isCircular: true,
+                                  onPressed: controller.resetZoom,
+                                  child: const Text(
+                                    '1:1',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                AdwButton.osd(
+                                  isCircular: true,
+                                  onPressed: controller.zoomIn,
+                                  child: config.icons.resolveZoomIn(context),
+                                ),
+                                const SizedBox(height: 8),
+                                AdwButton.osd(
+                                  isCircular: true,
+                                  onPressed: controller.zoomOut,
+                                  child: config.icons.resolveZoomOut(context),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      )
+                    : documentStage;
 
-            return AdwToolbarView(
-              topBarStyle: config.elevatedHeaderBar
-                  ? AdwToolbarStyle.raised
-                  : AdwToolbarStyle.flat,
+            final contentPane = AdwToolbarView(
+              topBarStyle: AdwToolbarStyle.flat,
               bottomSafeArea: false,
               topBar: topBar,
-              content: AdwOverlaySplitView(
+              content: mainContent,
+            );
+
+            return AdwOverlaySplitView(
                 sidebarPosition: AdwSplitViewPosition.start,
                 collapsed: isCollapsed,
                 showSidebar: controller.showSidebar,
                 onShowSidebarChanged: controller.setShowSidebar,
                 sidebarWidth: config.sidebarWidth,
                 sidebar: sidebarWidget,
-                content: mainContent,
-              ),
-            );
+                content: contentPane,
+              );
           },
         );
       },

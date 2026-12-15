@@ -10,6 +10,7 @@ Future<void> showAdwDemoPreferencesDialog(BuildContext context) {
   final l10n = AppLocalizations.of(context)!;
   return showAdwPreferencesDialog<void>(
     context: context,
+    searchPlaceholder: l10n.prefsSearchPlaceholder,
     contentWidth: 640,
     contentHeight: 920,
     pages: [

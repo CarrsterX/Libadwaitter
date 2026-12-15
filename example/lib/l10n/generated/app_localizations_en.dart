@@ -1430,4 +1430,59 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get imageViewerDemoSample => 'Built-in Demo Sample';
+
+  @override
+  String get aboutDialogRunDemo => 'Run Demo';
+
+  @override
+  String get aboutCopiedToClipboard => 'Copied to clipboard';
+
+  @override
+  String get aboutDetails => 'Details';
+
+  @override
+  String get aboutSupportQuestions => 'Support Questions';
+
+  @override
+  String get aboutReportIssue => 'Report an Issue';
+
+  @override
+  String get aboutCredits => 'Credits';
+
+  @override
+  String get aboutLegal => 'Legal';
+
+  @override
+  String get aboutAcknowledgements => 'Acknowledgements';
+
+  @override
+  String get aboutOtherApps => 'Other Apps';
+
+  @override
+  String get aboutWebsite => 'Website';
+
+  @override
+  String get aboutDevelopedBy => 'Developed by';
+
+  @override
+  String get aboutArtworkBy => 'Artwork by';
+
+  @override
+  String get aboutTranslatedBy => 'Translated by';
+
+  @override
+  String get prefsSearchPlaceholder => 'Search preferences';
+
+  @override
+  String get shortcutsSearchPlaceholder => 'Search shortcuts';
+
+  @override
+  String get aboutLegalNoWarrantyPrefix =>
+      'This application comes with absolutely no warranty. See the ';
+
+  @override
+  String get aboutLegalNoWarrantySuffix => ' for details.';
+
+  @override
+  String get aboutWhatsNew => 'What\'s New';
 }

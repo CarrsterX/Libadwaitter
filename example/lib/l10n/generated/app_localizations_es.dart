@@ -1435,4 +1435,59 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get imageViewerDemoSample => 'Muestra de demostración integrada';
+
+  @override
+  String get aboutDialogRunDemo => 'Ejecutar demo';
+
+  @override
+  String get aboutCopiedToClipboard => 'Copiado al portapapeles';
+
+  @override
+  String get aboutDetails => 'Detalles';
+
+  @override
+  String get aboutSupportQuestions => 'Preguntas de soporte';
+
+  @override
+  String get aboutReportIssue => 'Informar un problema';
+
+  @override
+  String get aboutCredits => 'Créditos';
+
+  @override
+  String get aboutLegal => 'Legal';
+
+  @override
+  String get aboutAcknowledgements => 'Agradecimientos';
+
+  @override
+  String get aboutOtherApps => 'Otras aplicaciones';
+
+  @override
+  String get aboutWebsite => 'Sitio web';
+
+  @override
+  String get aboutDevelopedBy => 'Desarrollado por';
+
+  @override
+  String get aboutArtworkBy => 'Arte por';
+
+  @override
+  String get aboutTranslatedBy => 'Traducido por';
+
+  @override
+  String get prefsSearchPlaceholder => 'Buscar preferencias';
+
+  @override
+  String get shortcutsSearchPlaceholder => 'Buscar atajos';
+
+  @override
+  String get aboutLegalNoWarrantyPrefix =>
+      'Esta aplicación se distribuye sin ninguna garantía. Consulta la ';
+
+  @override
+  String get aboutLegalNoWarrantySuffix => ' para más detalles.';
+
+  @override
+  String get aboutWhatsNew => 'Novedades';
 }

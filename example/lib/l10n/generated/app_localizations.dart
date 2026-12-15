@@ -2809,6 +2809,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Built-in Demo Sample'**
   String get imageViewerDemoSample;
+
+  /// No description provided for @aboutDialogRunDemo.
+  ///
+  /// In en, this message translates to:
+  /// **'Run Demo'**
+  String get aboutDialogRunDemo;
+
+  /// No description provided for @aboutCopiedToClipboard.
+  ///
+  /// In en, this message translates to:
+  /// **'Copied to clipboard'**
+  String get aboutCopiedToClipboard;
+
+  /// No description provided for @aboutDetails.
+  ///
+  /// In en, this message translates to:
+  /// **'Details'**
+  String get aboutDetails;
+
+  /// No description provided for @aboutSupportQuestions.
+  ///
+  /// In en, this message translates to:
+  /// **'Support Questions'**
+  String get aboutSupportQuestions;
+
+  /// No description provided for @aboutReportIssue.
+  ///
+  /// In en, this message translates to:
+  /// **'Report an Issue'**
+  String get aboutReportIssue;
+
+  /// No description provided for @aboutCredits.
+  ///
+  /// In en, this message translates to:
+  /// **'Credits'**
+  String get aboutCredits;
+
+  /// No description provided for @aboutLegal.
+  ///
+  /// In en, this message translates to:
+  /// **'Legal'**
+  String get aboutLegal;
+
+  /// No description provided for @aboutAcknowledgements.
+  ///
+  /// In en, this message translates to:
+  /// **'Acknowledgements'**
+  String get aboutAcknowledgements;
+
+  /// No description provided for @aboutOtherApps.
+  ///
+  /// In en, this message translates to:
+  /// **'Other Apps'**
+  String get aboutOtherApps;
+
+  /// No description provided for @aboutWebsite.
+  ///
+  /// In en, this message translates to:
+  /// **'Website'**
+  String get aboutWebsite;
+
+  /// No description provided for @aboutDevelopedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Developed by'**
+  String get aboutDevelopedBy;
+
+  /// No description provided for @aboutArtworkBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Artwork by'**
+  String get aboutArtworkBy;
+
+  /// No description provided for @aboutTranslatedBy.
+  ///
+  /// In en, this message translates to:
+  /// **'Translated by'**
+  String get aboutTranslatedBy;
+
+  /// No description provided for @prefsSearchPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Search preferences'**
+  String get prefsSearchPlaceholder;
+
+  /// No description provided for @shortcutsSearchPlaceholder.
+  ///
+  /// In en, this message translates to:
+  /// **'Search shortcuts'**
+  String get shortcutsSearchPlaceholder;
+
+  /// No description provided for @aboutLegalNoWarrantyPrefix.
+  ///
+  /// In en, this message translates to:
+  /// **'This application comes with absolutely no warranty. See the '**
+  String get aboutLegalNoWarrantyPrefix;
+
+  /// No description provided for @aboutLegalNoWarrantySuffix.
+  ///
+  /// In en, this message translates to:
+  /// **' for details.'**
+  String get aboutLegalNoWarrantySuffix;
+
+  /// No description provided for @aboutWhatsNew.
+  ///
+  /// In en, this message translates to:
+  /// **'What\'s New'**
+  String get aboutWhatsNew;
 }
 
 class _AppLocalizationsDelegate

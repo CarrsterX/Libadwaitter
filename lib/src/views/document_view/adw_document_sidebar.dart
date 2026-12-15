@@ -2,6 +2,7 @@ import 'package:adwaitter/adwaitter.dart';
 import 'package:flutter/widgets.dart';
 
 import 'adw_document_item.dart';
+import 'adw_document_search_bar.dart';
 import 'adw_document_view_config.dart';
 import 'adw_document_view_controller.dart';
 import 'adw_document_view_scope.dart';
@@ -126,13 +127,11 @@ class _AdwDocumentSidebarState extends State<AdwDocumentSidebar> {
             AdwToggleItem(
               value: AdwDocumentSidebarMode.contents,
               icon: effectiveConfig.icons.resolveToc(context),
-              label: Text(effectiveConfig.labels.contentsTabLabel),
               tooltip: effectiveConfig.labels.contentsTabLabel,
             ),
             AdwToggleItem(
               value: AdwDocumentSidebarMode.pages,
               icon: effectiveConfig.icons.resolvePages(context),
-              label: Text(effectiveConfig.labels.pagesTabLabel),
               tooltip: effectiveConfig.labels.pagesTabLabel,
             ),
           ],
@@ -213,37 +212,45 @@ class _AdwDocumentSidebarState extends State<AdwDocumentSidebar> {
                 sections: sections,
               );
 
-        if (!widget.showCloseButton) {
-          if (!showModeSwitcher) return body;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(10, 10, 10, 4),
-                child: modeSwitcher,
-              ),
-              Expanded(child: body),
-            ],
-          );
-        }
-
         return AdwToolbarView(
           topSafeArea: false,
           bottomSafeArea: false,
           topBar: AdwHeaderBar(
             isFlat: true,
             showWindowControls: false,
-            titleWidget: showModeSwitcher ? modeSwitcher : null,
-            title: showModeSwitcher
-                ? null
-                : Text(effectiveConfig.labels.outlineTitle),
-            end: AdwButton.flat(
-              padding: const EdgeInsets.all(6),
-              onPressed: () => effectiveController.setShowSidebar(false),
-              child: effectiveConfig.icons.resolveClose(context),
+            start: effectiveConfig.showSearchButton
+                ? AdwButton.flat(
+                    isChecked: effectiveController.searchOpen,
+                    onPressed: effectiveController.toggleSearch,
+                    child: effectiveConfig.icons.resolveSearch(context),
+                  )
+                : null,
+            title: Text(
+              effectiveConfig.labels.defaultTitle,
+              overflow: TextOverflow.ellipsis,
             ),
+            end: effectiveConfig.showOpenButton
+                ? AdwButton.flat(
+                    onPressed: () => effectiveController.openDocumentWithBackend(
+                      title: effectiveConfig.labels.openFileAction,
+                    ),
+                    child: effectiveConfig.icons.resolveOpen(context),
+                  )
+                : null,
           ),
-          content: body,
+          bottomBar: showModeSwitcher
+              ? Padding(
+                  padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                  child: modeSwitcher,
+                )
+              : null,
+          content: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const AdwDocumentSearchBar(),
+              Expanded(child: body),
+            ],
+          ),
         );
       },
     );

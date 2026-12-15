@@ -256,6 +256,9 @@ class AdwDocumentViewController extends ChangeNotifier {
   void setSearchOpen(bool value) {
     if (_searchOpen == value) return;
     _searchOpen = value;
+    if (value) {
+      _showSidebar = true;
+    }
     if (!value && _searchQuery.isNotEmpty) {
       _searchQuery = '';
       _matchCount = 0;
