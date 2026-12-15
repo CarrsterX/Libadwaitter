@@ -5,6 +5,24 @@ import 'adw_document_backend.dart';
 import 'adw_document_item.dart';
 import 'adw_document_view_config.dart';
 
+/// A single search match within the active document's content.
+@immutable
+class AdwDocumentSearchMatch {
+  final int index;
+  final int offset;
+  final String snippet;
+  final String? headingId;
+  final String? headingTitle;
+
+  const AdwDocumentSearchMatch({
+    required this.index,
+    required this.offset,
+    required this.snippet,
+    this.headingId,
+    this.headingTitle,
+  });
+}
+
 /// State controller for [AdwDocumentView], [AdwDocumentSidebar], and
 /// [AdwDocumentSearchBar].
 class AdwDocumentViewController extends ChangeNotifier {
@@ -22,6 +40,7 @@ class AdwDocumentViewController extends ChangeNotifier {
   bool _searchOpen = false;
   String _searchQuery = '';
   int _matchCount = 0;
+  List<AdwDocumentSearchMatch> _searchMatches = const [];
   double _textScale = 1.0;
 
   /// Optional callback invoked when a user-facing toast should be shown
@@ -68,6 +87,7 @@ class AdwDocumentViewController extends ChangeNotifier {
   bool get searchOpen => _searchOpen;
   String get searchQuery => _searchQuery;
   int get matchCount => _matchCount;
+  List<AdwDocumentSearchMatch> get searchMatches => _searchMatches;
   double get textScale => _textScale;
 
   void updateConfig(AdwDocumentViewConfig config) {
@@ -262,6 +282,7 @@ class AdwDocumentViewController extends ChangeNotifier {
     if (!value && _searchQuery.isNotEmpty) {
       _searchQuery = '';
       _matchCount = 0;
+      _searchMatches = const [];
     }
     notifyListeners();
   }
@@ -337,18 +358,108 @@ class AdwDocumentViewController extends ChangeNotifier {
     final query = _searchQuery.trim().toLowerCase();
     if (doc == null || query.isEmpty) {
       _matchCount = 0;
+      _searchMatches = const [];
       return;
     }
-    final content = doc.content.toLowerCase();
+
+    final rawContent = doc.content;
+    final content = rawContent.toLowerCase();
+
+    // Map heading offsets in the raw markdown so each match can jump to its section.
+    final headingOffsets = <({int offset, AdwMarkdownHeading heading})>[];
+    if (_headings.isNotEmpty) {
+      final headingRegex = RegExp(r'^#{1,6}\s+(.+?)\s*#*$', multiLine: true);
+      var headingIdx = 0;
+      for (final m in headingRegex.allMatches(rawContent)) {
+        if (headingIdx >= _headings.length) break;
+        headingOffsets.add((offset: m.start, heading: _headings[headingIdx]));
+        headingIdx++;
+      }
+    }
+
+    final matches = <AdwDocumentSearchMatch>[];
     var count = 0;
     var index = 0;
+    var activeHeadingPtr = -1;
     while (true) {
       final found = content.indexOf(query, index);
       if (found < 0) break;
+
+      while (activeHeadingPtr + 1 < headingOffsets.length &&
+          headingOffsets[activeHeadingPtr + 1].offset <= found) {
+        activeHeadingPtr++;
+      }
+      final currentHeading = activeHeadingPtr >= 0
+          ? headingOffsets[activeHeadingPtr].heading
+          : null;
+
+      final lineStart = rawContent.lastIndexOf('\n', found);
+      final blockStart = lineStart >= 0 ? lineStart + 1 : 0;
+      final lineEnd = rawContent.indexOf('\n', found + query.length);
+      final blockEnd = lineEnd >= 0 ? lineEnd : rawContent.length;
+
+      final cleanedLine = _stripMarkdownFormatting(
+        rawContent.substring(blockStart, blockEnd),
+      );
+      final lowerCleaned = cleanedLine.toLowerCase();
+      final matchInCleaned = lowerCleaned.indexOf(query);
+
+      String snippet;
+      if (cleanedLine.length <= 96 || matchInCleaned < 0) {
+        snippet = cleanedLine;
+      } else {
+        final sStart = (matchInCleaned - 36).clamp(0, cleanedLine.length);
+        final sEnd = (matchInCleaned + query.length + 48).clamp(
+          0,
+          cleanedLine.length,
+        );
+        final prefix = sStart > 0 ? '…' : '';
+        final suffix = sEnd < cleanedLine.length ? '…' : '';
+        snippet = '$prefix${cleanedLine.substring(sStart, sEnd).trim()}$suffix';
+      }
+
+      matches.add(
+        AdwDocumentSearchMatch(
+          index: count,
+          offset: found,
+          snippet: snippet,
+          headingId: currentHeading?.id,
+          headingTitle: currentHeading?.title,
+        ),
+      );
       count++;
       index = found + query.length;
     }
     _matchCount = count;
+    _searchMatches = List<AdwDocumentSearchMatch>.unmodifiable(matches);
+  }
+
+  static String _stripMarkdownFormatting(String input) {
+    var text = input;
+    // Images: ![alt](url) -> alt
+    text = text.replaceAllMapped(
+      RegExp(r'!\[([^\]]*)\]\([^)]*\)'),
+      (m) => m.group(1) ?? '',
+    );
+    // Links: [label](url) -> label
+    text = text.replaceAllMapped(
+      RegExp(r'\[([^\]]+)\]\([^)]*\)'),
+      (m) => m.group(1) ?? '',
+    );
+    // Reference links: [label][ref] -> label
+    text = text.replaceAllMapped(
+      RegExp(r'\[([^\]]+)\]\[[^\]]*\]'),
+      (m) => m.group(1) ?? '',
+    );
+    // Inline code backticks / fenced code markers
+    text = text.replaceAll('```', '');
+    text = text.replaceAll('`', '');
+    // Line prefixes: headings, blockquotes, list bullets, ordered lists
+    text = text.replaceAll(RegExp(r'^\s{0,3}(?:#{1,6}\s+|>\s?|[-*+]\s+|\d+\.\s+)', multiLine: true), '');
+    // Emphasis and strikethrough markers
+    text = text.replaceAll(RegExp(r'(\*\*\*|___|\*\*|__|~~|\*|_)'), '');
+    // Collapse whitespace
+    return text.replaceAll(RegExp(r'\s+'), ' ').trim();
   }
 
   @override

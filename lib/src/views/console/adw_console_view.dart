@@ -53,47 +53,115 @@ class AdwConsoleView extends StatefulWidget {
 }
 
 class _AdwConsoleViewState extends State<AdwConsoleView> {
-  AdwConsoleController? _ownedController;
+  final AdwTabViewController _tabController = AdwTabViewController();
+  final ValueNotifier<bool> _overviewOpen = ValueNotifier<bool>(false);
+  final Map<AdwTabPage, AdwConsoleController> _tabSessions =
+      <AdwTabPage, AdwConsoleController>{};
+  final Set<AdwConsoleController> _ownedControllers = <AdwConsoleController>{};
 
-  AdwConsoleController get _effectiveController =>
-      widget.controller ?? _ownedController!;
+  AdwConsoleController get _effectiveController {
+    final selected = _tabController.selectedPage;
+    if (selected != null && _tabSessions.containsKey(selected)) {
+      return _tabSessions[selected]!;
+    }
+    if (_tabSessions.isNotEmpty) return _tabSessions.values.first;
+    return widget.controller!;
+  }
 
   @override
   void initState() {
     super.initState();
-    if (widget.controller == null) {
-      _ownedController = AdwConsoleController(config: widget.config);
-    }
-    if (widget.config.autoStart && !_effectiveController.hasStarted) {
-      _effectiveController.startSession();
-    }
+    _tabController.onClosePage = _handleCloseTab;
+    _tabController.addListener(_onTabSelectionChanged);
+    _openTab(existingController: widget.controller);
   }
 
   @override
   void didUpdateWidget(covariant AdwConsoleView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.controller != widget.controller) {
-      if (widget.controller == null && _ownedController == null) {
-        _ownedController = AdwConsoleController(config: widget.config);
-        if (widget.config.autoStart) {
-          _ownedController!.startSession();
-        }
-      } else if (widget.controller != null && _ownedController != null) {
-        _ownedController!.dispose();
-        _ownedController = null;
+    if (oldWidget.controller != widget.controller &&
+        widget.controller != null &&
+        _tabController.pages.isNotEmpty) {
+      final firstPage = _tabController.pages.first;
+      final oldCtrl = _tabSessions[firstPage];
+      if (oldCtrl != null && _ownedControllers.remove(oldCtrl)) {
+        oldCtrl.dispose();
+      }
+      _tabSessions[firstPage] = widget.controller!;
+      if (widget.config.autoStart && !widget.controller!.hasStarted) {
+        widget.controller!.startSession();
       }
     }
   }
 
   @override
   void dispose() {
-    _ownedController?.dispose();
+    _tabController.removeListener(_onTabSelectionChanged);
+    _tabController.dispose();
+    _overviewOpen.dispose();
+    for (final ctrl in _ownedControllers) {
+      ctrl.dispose();
+    }
+    _ownedControllers.clear();
+    _tabSessions.clear();
     super.dispose();
   }
 
-  Future<void> _handleOpenInFileManager() async {
+  void _onTabSelectionChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _openTab({AdwConsoleController? existingController}) {
+    final ctrl = existingController ?? AdwConsoleController(config: widget.config);
+    if (existingController == null) {
+      _ownedControllers.add(ctrl);
+    }
+    if (widget.config.autoStart && !ctrl.hasStarted) {
+      ctrl.startSession();
+    }
+    late final AdwTabPage page;
+    page = AdwTabPage(
+      title: ctrl.title,
+      child: Builder(
+        builder: (ctx) => _buildTerminalFor(ctx, ctrl),
+      ),
+    );
+    void syncTitle() {
+      if (page.title != ctrl.title) {
+        page.title = ctrl.title;
+      }
+    }
+    ctrl.addListener(syncTitle);
+    ctrl.terminalController.addListener(syncTitle);
+
+    _tabSessions[page] = ctrl;
+    _tabController.addPage(page);
+    _tabController.selectPage(page);
+  }
+
+  bool _handleCloseTab(AdwTabPage page) {
+    final ctrl = _tabSessions.remove(page);
+    if (ctrl != null && _ownedControllers.remove(ctrl)) {
+      ctrl.dispose();
+    }
+    if (_tabController.pages.length <= 1) {
+      final closeAction = widget.onClose ?? widget.windowHandle?.close;
+      if (closeAction != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => closeAction());
+      } else {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _tabController.pages.isEmpty) {
+            _openTab();
+          }
+        });
+      }
+    }
+    return true;
+  }
+
+  Future<void> _handleOpenInFileManager(AdwConsoleController controller) async {
     final opened =
-        await _effectiveController.openCurrentDirectoryInFileManager();
+        await controller.openCurrentDirectoryInFileManager();
     if (!opened && mounted) {
       AdwToastOverlay.maybeOf(context)?.addToast(
         AdwToast(
@@ -103,11 +171,8 @@ class _AdwConsoleViewState extends State<AdwConsoleView> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final controller = _effectiveController;
+  Widget _buildTerminalFor(BuildContext context, AdwConsoleController controller) {
     final config = widget.config;
-
     final defaultTerminal = ValueListenableBuilder<int>(
       valueListenable: controller.zoomNotifier,
       builder: (context, zoom, _) => AdwTerminalView(
@@ -118,34 +183,116 @@ class _AdwConsoleViewState extends State<AdwConsoleView> {
         padding: config.terminalPadding,
         onInput: controller.sendInput,
         onResize: controller.resize,
-        onOpenInFileManager:
-            config.enableOpenInFileManager ? _handleOpenInFileManager : null,
+        onOpenInFileManager: config.enableOpenInFileManager
+            ? () => _handleOpenInFileManager(controller)
+            : null,
         contextMenuBuilder: config.terminalContextMenuBuilder,
       ),
     );
+
+    return widget.terminalBuilder != null
+        ? widget.terminalBuilder!(context, controller, defaultTerminal)
+        : defaultTerminal;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _effectiveController;
+    final config = widget.config;
 
     return AdwConsoleScope(
       controller: controller,
       config: config,
       windowHandle: widget.windowHandle,
       onClose: widget.onClose,
-      child: AdwToolbarView(
-        topBarStyle: AdwToolbarStyle.raised,
-        bottomSafeArea: false,
-        topBar: config.showHeaderBar
-            ? (widget.headerBar ??
-                AdwConsoleHeaderBar(
-                  extraStartActions: widget.extraHeaderStartActions,
-                  extraEndActions: widget.extraHeaderEndActions,
-                ))
-            : null,
-        bottomBar: widget.bottomBar,
-        content: widget.terminalBuilder != null
-            ? Builder(
-                builder: (ctx) =>
-                    widget.terminalBuilder!(ctx, controller, defaultTerminal),
-              )
-            : defaultTerminal,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final isNarrow = constraints.maxWidth < 600.0;
+          final bool tabsEnabled = config.enableTabs;
+
+          final headerEndActions = <Widget>[
+            ...widget.extraHeaderEndActions,
+          ];
+
+          final headerStartActions = <Widget>[
+            ...widget.extraHeaderStartActions,
+            if (tabsEnabled && !isNarrow)
+              AdwButton.flat(
+                width: 34,
+                height: 34,
+                padding: EdgeInsets.zero,
+                onPressed: _openTab,
+                child: config.icons.resolveNewTab(context),
+              ),
+          ];
+
+          final headerWidget = config.showHeaderBar
+              ? (widget.headerBar ??
+                  AdwConsoleHeaderBar(
+                    extraStartActions: headerStartActions,
+                    extraEndActions: headerEndActions,
+                  ))
+              : null;
+
+          final Widget? topBar = headerWidget == null
+              ? null
+              : (tabsEnabled && !isNarrow
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        headerWidget,
+                        AdwTabBar(
+                          controller: _tabController,
+                          autohide: true,
+                        ),
+                      ],
+                    )
+                  : headerWidget);
+
+          final Widget? effectiveBottomBar = widget.bottomBar ??
+              (tabsEnabled && isNarrow
+                  ? AdwTabBottomBar(
+                      controller: _tabController,
+                      onOverviewPressed: () => _overviewOpen.value = true,
+                      showNewTabButton: true,
+                      onNewTabPressed: _openTab,
+                      respectBottomSafeArea: false,
+                    )
+                  : null);
+
+          final mainContent = AdwToolbarView(
+            topBarStyle: AdwToolbarStyle.raised,
+            bottomBarStyle: AdwToolbarStyle.raised,
+            bottomSafeArea: effectiveBottomBar != null,
+            bottomBarBackgroundColor: effectiveBottomBar != null
+                ? AdwTheme.of(context).colors.headerBarBackground
+                : null,
+            topBar: topBar,
+            bottomBar: effectiveBottomBar,
+            content: tabsEnabled
+                ? AdwTabView(controller: _tabController)
+                : _buildTerminalFor(context, controller),
+          );
+
+          if (!tabsEnabled) {
+            return mainContent;
+          }
+
+          return ValueListenableBuilder<bool>(
+            valueListenable: _overviewOpen,
+            builder: (context, overviewOpen, _) => AdwTabOverview(
+              controller: _tabController,
+              open: overviewOpen,
+              onOpenChanged: (v) => _overviewOpen.value = v,
+              enableNewTab: true,
+              newTabLabel: config.labels.newTabLabel,
+              tabCountLabelBuilder: config.labels.tabCountLabelBuilder,
+              onCreateTab: _openTab,
+              showThumbnailIcons: false,
+              child: mainContent,
+            ),
+          );
+        },
       ),
     );
   }

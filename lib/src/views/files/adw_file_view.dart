@@ -389,6 +389,8 @@ class _AdwFileViewState extends State<AdwFileView> {
                   open: overviewOpen,
                   onOpenChanged: controller.setOverviewOpen,
                   enableNewTab: true,
+                  newTabLabel: config.labels.newTabLabel,
+                  tabCountLabelBuilder: config.labels.tabCountLabelBuilder,
                   onCreateTab: controller.openNewTab,
                   showThumbnailIcons: false,
                   showStartWindowControls:

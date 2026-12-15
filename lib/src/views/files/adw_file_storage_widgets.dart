@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../adw_storage.dart';
 import 'adw_file_entry.dart';
+import 'adw_file_view_config.dart';
 import 'adw_file_view_scope.dart';
 
 /// Atomic sidebar tile for a disk partition or removable drive in [AdwFileView].
@@ -91,12 +92,17 @@ class AdwStorageVolumeTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = AdwTheme.of(context);
+    final config =
+        AdwFileViewScope.maybeOf(context)?.config ?? const AdwFileViewConfig();
+    final volumeDisplayName = volume.name == 'Internal Storage'
+        ? config.labels.internalStorageLabel
+        : volume.name;
     final used = volume.usedFraction;
     final bool hasSpaceBar =
         showSpaceBar && volume.isMounted && volume.totalBytes > 0;
     final Widget titleWidget = (!showCapacity && !hasSpaceBar)
         ? Text(
-            volume.name,
+            volumeDisplayName,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
           )
@@ -107,7 +113,7 @@ class AdwStorageVolumeTile extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  volume.name,
+                  volumeDisplayName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                 ),

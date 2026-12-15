@@ -395,6 +395,8 @@ class _AdwTextEditorViewState extends State<AdwTextEditorView> {
                       open: overviewOpen,
                       onOpenChanged: controller.setOverviewOpen,
                       enableNewTab: true,
+                      newTabLabel: config.labels.newTabLabel,
+                      tabCountLabelBuilder: config.labels.tabCountLabelBuilder,
                       onCreateTab: () => controller.newDocument(),
                       showThumbnailIcons: false,
                       showStartWindowControls:

@@ -9,11 +9,25 @@ import 'adw_document_view_scope.dart';
 class AdwDocumentSearchBar extends StatefulWidget {
   final AdwDocumentViewController? controller;
   final AdwDocumentViewConfig? config;
+  final Widget? child;
+  final bool showResults;
+  final List<AdwSearchResult>? results;
+  final WidgetBuilder? resultsBuilder;
+  final String? resultsTitle;
+  final String? emptyResultsText;
+  final String? emptyQueryText;
 
   const AdwDocumentSearchBar({
     super.key,
     this.controller,
     this.config,
+    this.child,
+    this.showResults = false,
+    this.results,
+    this.resultsBuilder,
+    this.resultsTitle,
+    this.emptyResultsText,
+    this.emptyQueryText,
   });
 
   @override
@@ -66,6 +80,16 @@ class _AdwDocumentSearchBarState extends State<AdwDocumentSearchBar> {
                   ),
                 )
               : null,
+          showResults: widget.showResults,
+          results: widget.results,
+          resultsBuilder: widget.resultsBuilder,
+          resultsTitle:
+              widget.resultsTitle ?? effectiveConfig.labels.searchResultsTitle,
+          emptyResultsText:
+              widget.emptyResultsText ?? effectiveConfig.labels.noSearchResults,
+          emptyQueryText:
+              widget.emptyQueryText ?? effectiveConfig.labels.searchEmptyQuery,
+          child: widget.child,
         );
       },
     );

@@ -185,7 +185,9 @@ class AdwFileViewController extends ChangeNotifier {
     }
     late final AdwTabPage page;
     page = AdwTabPage(
-      title: _backend.homeLabel,
+      title: _backend.homeLabel == 'Internal Storage'
+          ? config.labels.internalStorageLabel
+          : _backend.homeLabel,
       userData: tabState,
       child: ListenableBuilder(
         listenable: Listenable.merge([tabState, viewPrefsRevision]),
@@ -223,7 +225,10 @@ class AdwFileViewController extends ChangeNotifier {
       }
     }
 
-    page.title = tab.folderTitle(_backend);
+    final rawTitle = tab.folderTitle(_backend);
+    page.title = rawTitle == 'Internal Storage'
+        ? config.labels.internalStorageLabel
+        : rawTitle;
     tab.notify();
     notifyListeners();
     if (config.enableDirectoryWatcher) {
@@ -250,16 +255,20 @@ class AdwFileViewController extends ChangeNotifier {
 
   void _attachDirectoryWatcher(AdwFileTabState tab, String path) {
     tab.cancelWatch();
-    tab.watchSub = _backend.watchDirectory(path).listen(
-      (_) {
-        tab.watchDebounce?.cancel();
-        tab.watchDebounce = Timer(const Duration(milliseconds: 200), () {
-          if (_disposed || tab.currentPath != path) return;
-          _reloadTabSilently(tab);
-        });
-      },
-      onError: (_) {},
-    );
+    try {
+      tab.watchSub = _backend.watchDirectory(path).listen(
+        (_) {
+          tab.watchDebounce?.cancel();
+          tab.watchDebounce = Timer(const Duration(milliseconds: 200), () {
+            if (_disposed || tab.currentPath != path) return;
+            _reloadTabSilently(tab);
+          });
+        },
+        onError: (_) {},
+      );
+    } catch (_) {
+      tab.watchSub = null;
+    }
   }
 
   Future<void> _reloadTabSilently(AdwFileTabState tab) async {

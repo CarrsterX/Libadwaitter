@@ -424,6 +424,31 @@ class AdwPortal {
     );
   }
 
+  /// Returns whether the app currently has full filesystem access on Android
+  /// (`Environment.isExternalStorageManager()` on Android 11+). Always returns
+  /// `true` on other platforms.
+  static Future<bool> hasAllFilesAccess() async {
+    if (kIsWeb || !_isAndroid) return true;
+    try {
+      final granted = await _channel.invokeMethod<bool>('hasAllFilesAccess');
+      return granted ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// Opens the Android system settings screen to grant all-files access
+  /// (`MANAGE_EXTERNAL_STORAGE`).
+  static Future<bool> requestAllFilesAccess() async {
+    if (kIsWeb || !_isAndroid) return true;
+    try {
+      final opened = await _channel.invokeMethod<bool>('requestAllFilesAccess');
+      return opened ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// Sends a system notification via `GNotification` /
   /// `org.freedesktop.portal.Notification` on Linux, `ToastNotificationManager`
   /// on Windows, `NotificationManager` on Android, or the Web Notifications API

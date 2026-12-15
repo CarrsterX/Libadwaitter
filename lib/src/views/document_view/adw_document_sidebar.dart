@@ -20,6 +20,7 @@ class AdwDocumentSidebar extends StatefulWidget {
     int index,
     bool selected,
   )? pageThumbnailBuilder;
+  final Widget? searchResults;
   final bool showCloseButton;
 
   const AdwDocumentSidebar({
@@ -29,6 +30,7 @@ class AdwDocumentSidebar extends StatefulWidget {
     this.onSelectHeading,
     this.onSelectPage,
     this.pageThumbnailBuilder,
+    this.searchResults,
     this.showCloseButton = false,
   });
 
@@ -98,8 +100,11 @@ class _AdwDocumentSidebarState extends State<AdwDocumentSidebar> {
         final pages = effectiveController.pages;
         final currentPageIndex = effectiveController.currentPageIndex;
 
+        final isSearching = effectiveController.searchOpen;
         final showModeSwitcher =
-            effectiveConfig.showOutline && effectiveConfig.showPagesTab;
+            !isSearching &&
+            effectiveConfig.showOutline &&
+            effectiveConfig.showPagesTab;
         final effectiveMode = !effectiveConfig.showOutline && effectiveConfig.showPagesTab
             ? AdwDocumentSidebarMode.pages
             : (effectiveConfig.showOutline && !effectiveConfig.showPagesTab
@@ -244,12 +249,32 @@ class _AdwDocumentSidebarState extends State<AdwDocumentSidebar> {
                   child: modeSwitcher,
                 )
               : null,
-          content: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              const AdwDocumentSearchBar(),
-              Expanded(child: body),
+          content: AdwDocumentSearchBar(
+            controller: effectiveController,
+            config: effectiveConfig,
+            showResults: true,
+            resultsBuilder: widget.searchResults != null
+                ? (_) => widget.searchResults!
+                : null,
+            results: [
+              for (final match in effectiveController.searchMatches)
+                AdwSearchResult(
+                  title: match.snippet,
+                  subtitle: match.headingTitle,
+                  isSelected:
+                      match.headingId != null &&
+                      match.headingId == activeHeadingId,
+                  onTap: match.headingId != null
+                      ? () {
+                          effectiveController.setActiveHeading(
+                            match.headingId!,
+                          );
+                          widget.onSelectHeading?.call(match.headingId!);
+                        }
+                      : null,
+                ),
             ],
+            child: body,
           ),
         );
       },

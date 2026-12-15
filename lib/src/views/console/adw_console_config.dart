@@ -16,6 +16,7 @@ class AdwConsoleIcons {
   final Widget? zoomInIcon;
   final Widget? zoomOutIcon;
   final Widget? selectedCheckIcon;
+  final Widget? newTabIcon;
 
   const AdwConsoleIcons({
     this.backIcon,
@@ -24,6 +25,7 @@ class AdwConsoleIcons {
     this.zoomInIcon,
     this.zoomOutIcon,
     this.selectedCheckIcon,
+    this.newTabIcon,
   });
 
   AdwConsoleIcons copyWith({
@@ -33,6 +35,7 @@ class AdwConsoleIcons {
     Widget? zoomInIcon,
     Widget? zoomOutIcon,
     Widget? selectedCheckIcon,
+    Widget? newTabIcon,
   }) {
     return AdwConsoleIcons(
       backIcon: backIcon ?? this.backIcon,
@@ -41,6 +44,7 @@ class AdwConsoleIcons {
       zoomInIcon: zoomInIcon ?? this.zoomInIcon,
       zoomOutIcon: zoomOutIcon ?? this.zoomOutIcon,
       selectedCheckIcon: selectedCheckIcon ?? this.selectedCheckIcon,
+      newTabIcon: newTabIcon ?? this.newTabIcon,
     );
   }
 
@@ -76,6 +80,13 @@ class AdwConsoleIcons {
       zoomOutIcon ??
       _ConsoleFallbackIcon(
         kind: _ConsoleFallbackIconKind.zoomOut,
+        color: AdwTheme.of(context).colors.foreground,
+      );
+
+  Widget resolveNewTab(BuildContext context) =>
+      newTabIcon ??
+      _ConsoleFallbackIcon(
+        kind: _ConsoleFallbackIconKind.zoomIn,
         color: AdwTheme.of(context).colors.foreground,
       );
 
@@ -197,6 +208,7 @@ class AdwConsoleLabels {
   final String shellEnvironmentGroupLabel;
   final String emulatedShellLabel;
   final String openInFileManagerLabel;
+  final String Function(int count)? tabCountLabelBuilder;
 
   const AdwConsoleLabels({
     this.defaultTitle = 'Console',
@@ -211,6 +223,7 @@ class AdwConsoleLabels {
     this.shellEnvironmentGroupLabel = 'Shell & Environment',
     this.emulatedShellLabel = 'Emulated Shell',
     this.openInFileManagerLabel = 'Open in File Manager',
+    this.tabCountLabelBuilder,
   });
 }
 
@@ -227,6 +240,7 @@ class AdwConsoleConfig {
   final bool forceEmulated;
   final String emulatedPromptPrefix;
   final bool showHeaderBar;
+  final bool enableTabs;
   final bool? showWindowControls;
   final bool enableOpenInFileManager;
   final bool showOptionsAction;
@@ -260,6 +274,7 @@ class AdwConsoleConfig {
     this.forceEmulated = false,
     this.emulatedPromptPrefix = 'user@adwaitter',
     this.showHeaderBar = true,
+    this.enableTabs = true,
     this.showWindowControls,
     this.enableOpenInFileManager = true,
     this.showOptionsAction = true,

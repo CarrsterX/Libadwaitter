@@ -212,12 +212,14 @@ class AdwFileContentArea extends StatelessWidget {
         child: AdwStatusPage(
           icon: config.icons.resolveFolder(context, size: 72),
           title: Text(
-            tab.filterQuery.isNotEmpty ? 'No Results' : 'Folder Is Empty',
+            tab.filterQuery.isNotEmpty
+                ? config.labels.searchEmptyTitle
+                : config.labels.emptyFolderTitle,
           ),
           description: Text(
             tab.filterQuery.isNotEmpty
-                ? 'Try a different search term'
-                : 'Drop files here or use New Folder…',
+                ? config.labels.searchEmptyDescription
+                : config.labels.emptyFolderDescription,
           ),
         ),
       ),

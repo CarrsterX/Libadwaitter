@@ -71,6 +71,7 @@ Try editing this text, pressing Ctrl+F to search, or Ctrl+N for a new tab.
 ''',
       config: AdwTextEditorConfig(
         labels: AdwTextEditorLabels(
+          tabCountLabelBuilder: (count) => l10n.tabViewCount(count),
           defaultTitle: l10n.pageTextEditor,
           newTabLabel: l10n.shortcutsNewTab,
           showAllTabsLabel: l10n.textEditorShowAllTabs,

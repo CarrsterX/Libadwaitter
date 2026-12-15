@@ -583,10 +583,13 @@ class AppLocalizationsEn extends AppLocalizations {
       'A widget for switching between different layouts';
 
   @override
-  String get buttonsDesc => 'Various button styles and split buttons';
+  String get buttonsDesc => 'Button helper widgets';
 
   @override
   String get buttonsOpenClicked => 'Open clicked';
+
+  @override
+  String get buttonsOpenLabel => 'Open';
 
   @override
   String get toggleGroupsDesc => 'A group of toggle buttons';
@@ -666,6 +669,42 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get toggleGroupWithLabels => 'Group with Labels';
+
+  @override
+  String get toggleGroupWithIcons => 'Group with Icons';
+
+  @override
+  String get toggleGroupGridView => 'Grid View';
+
+  @override
+  String get toggleGroupListView => 'List View';
+
+  @override
+  String get toggleGroupDualView => 'Dual View';
+
+  @override
+  String get toggleGroupFlat => 'Flat Group';
+
+  @override
+  String get toggleGroupLeftAlign => 'Left Align';
+
+  @override
+  String get toggleGroupCenterAlign => 'Center Align';
+
+  @override
+  String get toggleGroupRightAlign => 'Right Align';
+
+  @override
+  String get toggleGroupJustify => 'Justify';
+
+  @override
+  String get toggleGroupRound => 'Round Group';
+
+  @override
+  String get toggleGroupPictureMode => 'Picture Mode';
+
+  @override
+  String get toggleGroupRecordingMode => 'Recording Mode';
 
   @override
   String get toggleGroup24Hour => '24-hour';
@@ -753,6 +792,60 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get boxedEnumComboSubtitle =>
       'This combo row was created from an enumeration';
+
+  @override
+  String get boxedRowHaveTitle => 'Rows Have a Title';
+
+  @override
+  String get boxedRowHaveSubtitle => 'They also have a subtitle';
+
+  @override
+  String get boxedExpanderRow => 'Expander Row';
+
+  @override
+  String get boxedNestedRow1 => 'A Nested Row';
+
+  @override
+  String get boxedNestedRow2 => 'Another Nested Row';
+
+  @override
+  String get boxedExpanderRowAction => 'Expander Row With an Action';
+
+  @override
+  String get boxedExpanderActionTriggered => 'Expander action triggered';
+
+  @override
+  String get boxedExpanderRowToggleable => 'Toggleable Expander Row';
+
+  @override
+  String get boxedPropertyRow => 'Property Row';
+
+  @override
+  String get boxedPropertyValue => 'Value';
+
+  @override
+  String get boxedGroupsWithSuffix => 'Groups With Suffix';
+
+  @override
+  String get boxedGroupSuffixClicked => 'Group suffix clicked';
+
+  @override
+  String get boxedSuffixLabel => 'Suffix';
+
+  @override
+  String get boxedGroupHeaderSuffix => 'Groups Can Have a Header Suffix';
+
+  @override
+  String get boxedAddInputSource => 'Add Input Source';
+
+  @override
+  String get boxedAddCalendar => 'Add Calendar';
+
+  @override
+  String get boxedDeleteEvent => 'Delete Event';
+
+  @override
+  String get boxedSearch => 'Search';
 
   @override
   String get avatarSubtitle => 'A user avatar with generated fallback';
@@ -904,6 +997,20 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get notifPermissionTitle => 'Notification Permission';
+
+  @override
+  String notifStatusLabel(String status) {
+    return 'Status: $status';
+  }
+
+  @override
+  String get notifStatusNotRequested => 'Not requested';
+
+  @override
+  String get notifStatusGranted => 'Granted';
+
+  @override
+  String get notifStatusDenied => 'Denied';
 
   @override
   String get notifRequest => 'Request';
@@ -1078,6 +1185,15 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get docMatchesLabel => 'matches';
+
+  @override
+  String get docSearchResultsTitle => 'Search Results';
+
+  @override
+  String get docNoSearchResults => 'No results found';
+
+  @override
+  String get docSearchEmptyQuery => 'Type to search';
 
   @override
   String get docUnsupportedBinaryTitle => 'Unsupported File Format';
@@ -1348,6 +1464,16 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get filesPlaces => 'Places';
+
+  @override
+  String get filesInternalStorage => 'Internal Storage';
+
+  @override
+  String get filesLimitedStorageBannerTitle =>
+      'Limited storage access — only folders are visible';
+
+  @override
+  String get filesLimitedStorageBannerAction => 'Grant Access';
 
   @override
   String get filesSize => 'Size';

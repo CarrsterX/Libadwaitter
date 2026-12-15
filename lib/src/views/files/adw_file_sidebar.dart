@@ -83,7 +83,7 @@ class _AdwFileSidebarState extends State<AdwFileSidebar> {
                 child: config.icons.resolveRefresh(context, size: 15),
               )
             : null,
-        title: const Text('Files'),
+        title: Text(config.labels.defaultTitle),
         end: (config.enableTabs || config.extraMenuItems != null)
             ? AdwButton.flat(
                 key: _menuButtonKey,
@@ -111,7 +111,11 @@ class _AdwFileSidebarState extends State<AdwFileSidebar> {
               for (final place in places)
                 AdwSidebarItem(
                   icon: _resolvePlaceIcon(context, place, config),
-                  title: Text(place.label),
+                  title: Text(
+                    place.label == 'Internal Storage'
+                        ? config.labels.internalStorageLabel
+                        : place.label,
+                  ),
                   isSelected: activePath == place.path,
                   onTap: () {
                     final page = controller.tabController.selectedPage;

@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/widgets.dart';
 
 import '../../adw_drag_drop.dart';
+import '../../adw_portal.dart';
 import 'adw_file_menus.dart';
 import 'adw_file_view_config.dart';
 import 'adw_file_view_controller.dart';
@@ -42,8 +43,48 @@ class AdwFileHeaderBar extends StatefulWidget {
   State<AdwFileHeaderBar> createState() => _AdwFileHeaderBarState();
 }
 
-class _AdwFileHeaderBarState extends State<AdwFileHeaderBar> {
+class _AdwFileHeaderBarState extends State<AdwFileHeaderBar>
+    with WidgetsBindingObserver {
   final GlobalKey _pathMenuButtonKey = GlobalKey();
+  bool _hasAllFilesAccess = true;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _checkAllFilesAccess();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !_hasAllFilesAccess) {
+      _checkAllFilesAccess(reloadOnGrant: true);
+    }
+  }
+
+  Future<void> _checkAllFilesAccess({bool reloadOnGrant = false}) async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+    final granted = await AdwPortal.hasAllFilesAccess();
+    if (!mounted) return;
+    if (granted != _hasAllFilesAccess) {
+      setState(() => _hasAllFilesAccess = granted);
+      if (granted && reloadOnGrant) {
+        final controller =
+            widget.controller ?? AdwFileViewScope.maybeOf(context)?.controller;
+        final page = controller?.tabController.selectedPage;
+        final tab = controller?.activeTab;
+        if (controller != null && page != null && tab != null) {
+          controller.navigateTabTo(page, tab, tab.currentPath);
+        }
+      }
+    }
+  }
   final GlobalKey _menuButtonKey = GlobalKey();
 
   void _showPrimaryMenu(
@@ -120,14 +161,26 @@ class _AdwFileHeaderBarState extends State<AdwFileHeaderBar> {
       selectAllOnFocus: true,
       editOnCurrentSegmentTap: true,
       searchPlaceholder: config.searchPlaceholder,
-      segments: controller.backend.buildBreadcrumbs(
-        currentPath,
-        (path, isHome) => isHome
-            ? (isMobilePlatform
-                ? config.icons.resolvePhone(context, size: 15)
-                : config.icons.resolveHome(context, size: 15))
-            : config.icons.resolveDrive(context, size: 15),
-      ),
+      segments: controller.backend
+          .buildBreadcrumbs(
+            currentPath,
+            (path, isHome) => isHome
+                ? (isMobilePlatform
+                    ? config.icons.resolvePhone(context, size: 15)
+                    : config.icons.resolveHome(context, size: 15))
+                : config.icons.resolveDrive(context, size: 15),
+          )
+          .map(
+            (segment) => segment.label == 'Internal Storage'
+                ? AdwPathSegment(
+                    label: config.labels.internalStorageLabel,
+                    value: segment.value,
+                    icon: segment.icon,
+                    isRoot: segment.isRoot,
+                  )
+                : segment,
+          )
+          .toList(),
       suffix: GestureDetector(
         key: _pathMenuButtonKey,
         behavior: HitTestBehavior.opaque,
@@ -306,7 +359,8 @@ class _AdwFileHeaderBarState extends State<AdwFileHeaderBar> {
                 : Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      if (hasSubWindow &&
+                      if (!isMobilePlatform &&
+                          hasSubWindow &&
                           !showWindowControls &&
                           closeAction != null) ...[
                         AdwButton.flat(
@@ -393,6 +447,18 @@ class _AdwFileHeaderBarState extends State<AdwFileHeaderBar> {
                     ? 'Web demo mode — browsing a virtual in-memory filesystem'
                     : 'Virtual demo mode — browsing an in-memory filesystem',
               ),
+              revealed: true,
+            ),
+          if (!kIsWeb &&
+              defaultTargetPlatform == TargetPlatform.android &&
+              !controller.backend.isVirtual &&
+              !_hasAllFilesAccess)
+            AdwBanner(
+              title: Text(config.labels.limitedStorageBannerTitle),
+              buttonLabel: config.labels.limitedStorageBannerAction,
+              onButtonPressed: () {
+                AdwPortal.requestAllFilesAccess();
+              },
               revealed: true,
             ),
       ],

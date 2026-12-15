@@ -283,7 +283,7 @@ class _AdwTextEditorHeaderBarState extends State<AdwTextEditorHeaderBar> {
                     onPressed: controller.openWithPortal,
                     child: icons.resolveOpen(context),
                   ),
-                if (config.enableMultipleTabs)
+                if (config.enableMultipleTabs && !widget.isMobileLayout)
                   AdwButton.flat(
                     onPressed: () => controller.newDocument(),
                     child: icons.resolveNewTab(context),

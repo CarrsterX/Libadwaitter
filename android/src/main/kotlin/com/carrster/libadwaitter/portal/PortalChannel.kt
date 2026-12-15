@@ -60,7 +60,50 @@ internal class PortalChannel(
             "saveFile" -> saveFile(call, result)
             "writeUriBytes" -> writeUriBytes(call, result)
             "getFileInfo" -> getFileInfo(call, result)
+            "hasAllFilesAccess" -> hasAllFilesAccess(result)
+            "requestAllFilesAccess" -> requestAllFilesAccess(result)
             else -> result.notImplemented()
+        }
+    }
+
+    private fun hasAllFilesAccess(result: MethodChannel.Result) {
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+            result.success(android.os.Environment.isExternalStorageManager())
+        } else {
+            result.success(true)
+        }
+    }
+
+    private fun requestAllFilesAccess(result: MethodChannel.Result) {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) {
+            result.success(true)
+            return
+        }
+        val ctx = activityProvider() ?: contextProvider()
+            ?: return result.success(false)
+        try {
+            val intent = Intent(
+                android.provider.Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                android.net.Uri.parse("package:${ctx.packageName}"),
+            )
+            if (ctx !is Activity) {
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            ctx.startActivity(intent)
+            result.success(true)
+        } catch (_: Exception) {
+            try {
+                val fallback = Intent(
+                    android.provider.Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION,
+                )
+                if (ctx !is Activity) {
+                    fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                ctx.startActivity(fallback)
+                result.success(true)
+            } catch (e: Exception) {
+                result.error("ALL_FILES_SETTINGS_ERROR", e.message, null)
+            }
         }
     }
 
@@ -254,6 +297,7 @@ internal class PortalChannel(
     private fun withdrawNotification(call: MethodCall, result: Result) {
         val id = call.argument<String>("id") ?: "default"
         val ctx = activityProvider() ?: contextProvider()
+            ?: return result.success(false)
         val nm = ctx?.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
         if (nm == null) {
             result.success(
@@ -335,6 +379,7 @@ internal class PortalChannel(
 
     private fun writeUriBytes(call: MethodCall, result: Result) {
         val ctx = activityProvider() ?: contextProvider()
+            ?: return result.success(false)
         val uriStr = call.argument<String>("uri")
         val bytes = call.argument<ByteArray>("bytes")
         if (ctx == null || uriStr == null || bytes == null) {
@@ -417,6 +462,7 @@ internal class PortalChannel(
 
     private fun sendNotification(call: MethodCall, result: Result) {
         val ctx = activityProvider() ?: contextProvider()
+            ?: return result.success(false)
         if (ctx == null) {
             result.success(mapOf("status" to "error", "errorMessage" to "No active Android context."))
             return

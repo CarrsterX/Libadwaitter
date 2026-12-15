@@ -48,75 +48,75 @@ class _ToggleGroupsPageState extends State<ToggleGroupsPage> {
               ),
             ),
             AdwActionRow(
-              title: const Text('Group with Icons'),
+              title: Text(l10n.toggleGroupWithIcons),
               suffix: AdwToggleGroup<String>(
                 selectedValue: _viewMode,
                 onChanged: (val) => setState(() => _viewMode = val),
-                items: const [
+                items: [
                   AdwToggleItem(
                     value: 'grid',
-                    icon: AdwViewGridIcon(size: 16),
-                    tooltip: 'Grid View',
+                    icon: const AdwViewGridIcon(size: 16),
+                    tooltip: l10n.toggleGroupGridView,
                   ),
                   AdwToggleItem(
                     value: 'list',
-                    icon: Icon(AdwIcons.view_list_symbolic),
-                    tooltip: 'List View',
+                    icon: const Icon(AdwIcons.view_list_symbolic),
+                    tooltip: l10n.toggleGroupListView,
                   ),
                   AdwToggleItem(
                     value: 'columns',
-                    icon: AdwViewDualIcon(size: 16),
-                    tooltip: 'Dual View',
+                    icon: const AdwViewDualIcon(size: 16),
+                    tooltip: l10n.toggleGroupDualView,
                   ),
                 ],
               ),
             ),
             AdwActionRow(
-              title: const Text('Flat Group'),
+              title: Text(l10n.toggleGroupFlat),
               suffix: AdwToggleGroup<String>(
                 style: AdwToggleGroupStyle.flat,
                 selectedValue: _alignment,
                 onChanged: (val) => setState(() => _alignment = val),
-                items: const [
+                items: [
                   AdwToggleItem(
                     value: 'left',
-                    icon: Icon(AdwIcons.format_justify_left_symbolic),
-                    tooltip: 'Left Align',
+                    icon: const Icon(AdwIcons.format_justify_left_symbolic),
+                    tooltip: l10n.toggleGroupLeftAlign,
                   ),
                   AdwToggleItem(
                     value: 'center',
-                    icon: Icon(AdwIcons.format_justify_center_symbolic),
-                    tooltip: 'Center Align',
+                    icon: const Icon(AdwIcons.format_justify_center_symbolic),
+                    tooltip: l10n.toggleGroupCenterAlign,
                   ),
                   AdwToggleItem(
                     value: 'right',
-                    icon: Icon(AdwIcons.format_justify_right_symbolic),
-                    tooltip: 'Right Align',
+                    icon: const Icon(AdwIcons.format_justify_right_symbolic),
+                    tooltip: l10n.toggleGroupRightAlign,
                   ),
                   AdwToggleItem(
                     value: 'fill',
-                    icon: Icon(AdwIcons.format_justify_fill_symbolic),
-                    tooltip: 'Justify',
+                    icon: const Icon(AdwIcons.format_justify_fill_symbolic),
+                    tooltip: l10n.toggleGroupJustify,
                   ),
                 ],
               ),
             ),
             AdwActionRow(
-              title: const Text('Round Group'),
+              title: Text(l10n.toggleGroupRound),
               suffix: AdwToggleGroup<String>(
                 style: AdwToggleGroupStyle.round,
                 selectedValue: _cameraMode,
                 onChanged: (val) => setState(() => _cameraMode = val),
-                items: const [
+                items: [
                   AdwToggleItem(
                     value: 'picture',
-                    icon: Icon(AdwIcons.camera_photo_symbolic),
-                    tooltip: 'Picture Mode',
+                    icon: const Icon(AdwIcons.camera_photo_symbolic),
+                    tooltip: l10n.toggleGroupPictureMode,
                   ),
                   AdwToggleItem(
                     value: 'recording',
-                    icon: Icon(AdwIcons.camera_video_symbolic),
-                    tooltip: 'Recording Mode',
+                    icon: const Icon(AdwIcons.camera_video_symbolic),
+                    tooltip: l10n.toggleGroupRecordingMode,
                   ),
                 ],
               ),

@@ -175,6 +175,9 @@ class AdwDocumentViewLabels {
   final String pagesTabLabel;
   final String noPages;
   final String pageLabelPrefix;
+  final String searchResultsTitle;
+  final String noSearchResults;
+  final String searchEmptyQuery;
 
   const AdwDocumentViewLabels({
     this.defaultTitle = 'Document Viewer',
@@ -197,6 +200,9 @@ class AdwDocumentViewLabels {
     this.pagesTabLabel = 'Pages',
     this.noPages = 'No pages available',
     this.pageLabelPrefix = 'Page',
+    this.searchResultsTitle = 'Search Results',
+    this.noSearchResults = 'No results found',
+    this.searchEmptyQuery = 'Type to search',
   });
 
   AdwDocumentViewLabels copyWith({
@@ -218,6 +224,9 @@ class AdwDocumentViewLabels {
     String? pagesTabLabel,
     String? noPages,
     String? pageLabelPrefix,
+    String? searchResultsTitle,
+    String? noSearchResults,
+    String? searchEmptyQuery,
   }) {
     return AdwDocumentViewLabels(
       defaultTitle: defaultTitle ?? this.defaultTitle,
@@ -240,6 +249,9 @@ class AdwDocumentViewLabels {
       pagesTabLabel: pagesTabLabel ?? this.pagesTabLabel,
       noPages: noPages ?? this.noPages,
       pageLabelPrefix: pageLabelPrefix ?? this.pageLabelPrefix,
+      searchResultsTitle: searchResultsTitle ?? this.searchResultsTitle,
+      noSearchResults: noSearchResults ?? this.noSearchResults,
+      searchEmptyQuery: searchEmptyQuery ?? this.searchEmptyQuery,
     );
   }
 }

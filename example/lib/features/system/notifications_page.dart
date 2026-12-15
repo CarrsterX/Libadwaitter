@@ -16,7 +16,7 @@ class NotificationsPage extends StatefulWidget {
 
 class _NotificationsPageState extends State<NotificationsPage> {
   static const String _notificationId = 'libadwaitter-demo-test';
-  static String _cachedPermissionStatus = 'Not requested';
+  static AdwPortalResult<dynamic>? _cachedPermissionResult;
 
   final TextEditingController _titleController =
       TextEditingController(text: 'Adwaitter Demo');
@@ -26,7 +26,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   int _priorityIndex = 1; // Normal
   bool _includeActions = true;
-  String _permissionStatus = _cachedPermissionStatus;
+  AdwPortalResult<dynamic>? _permissionResult = _cachedPermissionResult;
   final List<String> _eventLog = <String>[];
   StreamSubscription<AdwNotificationEvent>? _subscription;
 
@@ -76,20 +76,27 @@ class _NotificationsPageState extends State<NotificationsPage> {
     });
   }
 
+  String _localizedPermissionStatus(AppLocalizations l10n) {
+    final result = _permissionResult;
+    if (result == null) return l10n.notifStatusNotRequested;
+    if (result.isGranted) return l10n.notifStatusGranted;
+    final detail =
+        result.errorMessage != null ? ' (${result.errorMessage})' : '';
+    return '${l10n.notifStatusDenied}$detail';
+  }
+
   Future<void> _requestPermission(BuildContext context) async {
+    final l10n = AppLocalizations.of(context)!;
     final result = await AdwPortal.requestNotificationPermission();
     if (!mounted) return;
-    final nextStatus = result.isGranted
-        ? 'Granted'
-        : '${result.status.name}${result.errorMessage != null ? ' (${result.errorMessage})' : ''}';
-    _cachedPermissionStatus = nextStatus;
+    _cachedPermissionResult = result;
     setState(() {
-      _permissionStatus = nextStatus;
+      _permissionResult = result;
     });
     if (context.mounted) {
       AdwToastOverlay.maybeOf(context)?.addToast(
         AdwToast(
-          title: Text('Notification permission: $_permissionStatus'),
+          title: Text(l10n.notifStatusLabel(_localizedPermissionStatus(l10n))),
         ),
       );
     }
@@ -115,6 +122,12 @@ class _NotificationsPageState extends State<NotificationsPage> {
           : const [],
     );
     if (!mounted) return;
+    if (result.isGranted) {
+      _cachedPermissionResult = result;
+      setState(() {
+        _permissionResult = result;
+      });
+    }
     final message = result.isGranted
         ? 'System notification sent'
         : 'Notification ${result.status.name}: ${result.errorMessage ?? ''}';
@@ -157,7 +170,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
               children: [
                 AdwActionRow(
                   title: Text(l10n.notifPermissionTitle),
-                  subtitle: Text('Status: $_permissionStatus'),
+                  subtitle: Text(
+                    l10n.notifStatusLabel(_localizedPermissionStatus(l10n)),
+                  ),
                   trailing: AdwButton(
                     onPressed: () => _requestPermission(toastContext),
                     child: Text(l10n.notifRequest),

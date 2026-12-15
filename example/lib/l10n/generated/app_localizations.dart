@@ -1205,7 +1205,7 @@ abstract class AppLocalizations {
   /// No description provided for @buttonsDesc.
   ///
   /// In en, this message translates to:
-  /// **'Various button styles and split buttons'**
+  /// **'Button helper widgets'**
   String get buttonsDesc;
 
   /// No description provided for @buttonsOpenClicked.
@@ -1213,6 +1213,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open clicked'**
   String get buttonsOpenClicked;
+
+  /// No description provided for @buttonsOpenLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get buttonsOpenLabel;
 
   /// No description provided for @toggleGroupsDesc.
   ///
@@ -1345,6 +1351,78 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Group with Labels'**
   String get toggleGroupWithLabels;
+
+  /// No description provided for @toggleGroupWithIcons.
+  ///
+  /// In en, this message translates to:
+  /// **'Group with Icons'**
+  String get toggleGroupWithIcons;
+
+  /// No description provided for @toggleGroupGridView.
+  ///
+  /// In en, this message translates to:
+  /// **'Grid View'**
+  String get toggleGroupGridView;
+
+  /// No description provided for @toggleGroupListView.
+  ///
+  /// In en, this message translates to:
+  /// **'List View'**
+  String get toggleGroupListView;
+
+  /// No description provided for @toggleGroupDualView.
+  ///
+  /// In en, this message translates to:
+  /// **'Dual View'**
+  String get toggleGroupDualView;
+
+  /// No description provided for @toggleGroupFlat.
+  ///
+  /// In en, this message translates to:
+  /// **'Flat Group'**
+  String get toggleGroupFlat;
+
+  /// No description provided for @toggleGroupLeftAlign.
+  ///
+  /// In en, this message translates to:
+  /// **'Left Align'**
+  String get toggleGroupLeftAlign;
+
+  /// No description provided for @toggleGroupCenterAlign.
+  ///
+  /// In en, this message translates to:
+  /// **'Center Align'**
+  String get toggleGroupCenterAlign;
+
+  /// No description provided for @toggleGroupRightAlign.
+  ///
+  /// In en, this message translates to:
+  /// **'Right Align'**
+  String get toggleGroupRightAlign;
+
+  /// No description provided for @toggleGroupJustify.
+  ///
+  /// In en, this message translates to:
+  /// **'Justify'**
+  String get toggleGroupJustify;
+
+  /// No description provided for @toggleGroupRound.
+  ///
+  /// In en, this message translates to:
+  /// **'Round Group'**
+  String get toggleGroupRound;
+
+  /// No description provided for @toggleGroupPictureMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Picture Mode'**
+  String get toggleGroupPictureMode;
+
+  /// No description provided for @toggleGroupRecordingMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Recording Mode'**
+  String get toggleGroupRecordingMode;
 
   /// No description provided for @toggleGroup24Hour.
   ///
@@ -1507,6 +1585,114 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This combo row was created from an enumeration'**
   String get boxedEnumComboSubtitle;
+
+  /// No description provided for @boxedRowHaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Rows Have a Title'**
+  String get boxedRowHaveTitle;
+
+  /// No description provided for @boxedRowHaveSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'They also have a subtitle'**
+  String get boxedRowHaveSubtitle;
+
+  /// No description provided for @boxedExpanderRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Expander Row'**
+  String get boxedExpanderRow;
+
+  /// No description provided for @boxedNestedRow1.
+  ///
+  /// In en, this message translates to:
+  /// **'A Nested Row'**
+  String get boxedNestedRow1;
+
+  /// No description provided for @boxedNestedRow2.
+  ///
+  /// In en, this message translates to:
+  /// **'Another Nested Row'**
+  String get boxedNestedRow2;
+
+  /// No description provided for @boxedExpanderRowAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Expander Row With an Action'**
+  String get boxedExpanderRowAction;
+
+  /// No description provided for @boxedExpanderActionTriggered.
+  ///
+  /// In en, this message translates to:
+  /// **'Expander action triggered'**
+  String get boxedExpanderActionTriggered;
+
+  /// No description provided for @boxedExpanderRowToggleable.
+  ///
+  /// In en, this message translates to:
+  /// **'Toggleable Expander Row'**
+  String get boxedExpanderRowToggleable;
+
+  /// No description provided for @boxedPropertyRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Property Row'**
+  String get boxedPropertyRow;
+
+  /// No description provided for @boxedPropertyValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Value'**
+  String get boxedPropertyValue;
+
+  /// No description provided for @boxedGroupsWithSuffix.
+  ///
+  /// In en, this message translates to:
+  /// **'Groups With Suffix'**
+  String get boxedGroupsWithSuffix;
+
+  /// No description provided for @boxedGroupSuffixClicked.
+  ///
+  /// In en, this message translates to:
+  /// **'Group suffix clicked'**
+  String get boxedGroupSuffixClicked;
+
+  /// No description provided for @boxedSuffixLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Suffix'**
+  String get boxedSuffixLabel;
+
+  /// No description provided for @boxedGroupHeaderSuffix.
+  ///
+  /// In en, this message translates to:
+  /// **'Groups Can Have a Header Suffix'**
+  String get boxedGroupHeaderSuffix;
+
+  /// No description provided for @boxedAddInputSource.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Input Source'**
+  String get boxedAddInputSource;
+
+  /// No description provided for @boxedAddCalendar.
+  ///
+  /// In en, this message translates to:
+  /// **'Add Calendar'**
+  String get boxedAddCalendar;
+
+  /// No description provided for @boxedDeleteEvent.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete Event'**
+  String get boxedDeleteEvent;
+
+  /// No description provided for @boxedSearch.
+  ///
+  /// In en, this message translates to:
+  /// **'Search'**
+  String get boxedSearch;
 
   /// No description provided for @avatarSubtitle.
   ///
@@ -1801,6 +1987,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Notification Permission'**
   String get notifPermissionTitle;
+
+  /// No description provided for @notifStatusLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Status: {status}'**
+  String notifStatusLabel(String status);
+
+  /// No description provided for @notifStatusNotRequested.
+  ///
+  /// In en, this message translates to:
+  /// **'Not requested'**
+  String get notifStatusNotRequested;
+
+  /// No description provided for @notifStatusGranted.
+  ///
+  /// In en, this message translates to:
+  /// **'Granted'**
+  String get notifStatusGranted;
+
+  /// No description provided for @notifStatusDenied.
+  ///
+  /// In en, this message translates to:
+  /// **'Denied'**
+  String get notifStatusDenied;
 
   /// No description provided for @notifRequest.
   ///
@@ -2131,6 +2341,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'matches'**
   String get docMatchesLabel;
+
+  /// No description provided for @docSearchResultsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Search Results'**
+  String get docSearchResultsTitle;
+
+  /// No description provided for @docNoSearchResults.
+  ///
+  /// In en, this message translates to:
+  /// **'No results found'**
+  String get docNoSearchResults;
+
+  /// No description provided for @docSearchEmptyQuery.
+  ///
+  /// In en, this message translates to:
+  /// **'Type to search'**
+  String get docSearchEmptyQuery;
 
   /// No description provided for @docUnsupportedBinaryTitle.
   ///
@@ -2647,6 +2875,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Places'**
   String get filesPlaces;
+
+  /// No description provided for @filesInternalStorage.
+  ///
+  /// In en, this message translates to:
+  /// **'Internal Storage'**
+  String get filesInternalStorage;
+
+  /// No description provided for @filesLimitedStorageBannerTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Limited storage access — only folders are visible'**
+  String get filesLimitedStorageBannerTitle;
+
+  /// No description provided for @filesLimitedStorageBannerAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Grant Access'**
+  String get filesLimitedStorageBannerAction;
 
   /// No description provided for @filesSize.
   ///

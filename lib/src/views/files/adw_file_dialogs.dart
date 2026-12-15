@@ -246,7 +246,10 @@ class _AdwRenamePopoverContentState extends State<_AdwRenamePopoverContent> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            widget.entry.isDirectory ? 'Rename Folder' : 'Rename File',
+            (AdwFileViewScope.maybeOf(context)?.config ??
+                    const AdwFileViewConfig())
+                .labels
+                .renameTitle,
             style: theme.typography.heading,
           ),
           const SizedBox(height: 10),

@@ -73,6 +73,7 @@ class _ConsoleWindowContentState extends State<_ConsoleWindowContent> {
       zoomNotifier: _savedConsoleZoomPercent,
       config: AdwConsoleConfig(
         labels: AdwConsoleLabels(
+          tabCountLabelBuilder: (count) => widget.l10n.tabViewCount(count),
           defaultTitle: widget.l10n.pageConsole,
           newTabLabel: widget.l10n.shortcutsNewTab,
           copyLabel: widget.l10n.consoleCopy,
@@ -87,6 +88,7 @@ class _ConsoleWindowContentState extends State<_ConsoleWindowContent> {
           openInFileManagerLabel: widget.l10n.consoleOpenInFiles,
         ),
         icons: const AdwConsoleIcons(
+          newTabIcon: AdwIcon(AdwIcons.tab_new_symbolic, size: 16),
           backIcon: Icon(AdwIcons.go_previous_symbolic, size: 16),
           restartIcon: Icon(AdwIcons.view_refresh_symbolic, size: 16),
           menuIcon: Icon(AdwIcons.open_menu_symbolic, size: 16),

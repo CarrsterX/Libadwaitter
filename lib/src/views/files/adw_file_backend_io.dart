@@ -81,6 +81,9 @@ class AdwLocalFileBackend implements AdwFileBackend {
 
   @override
   Stream<void> watchDirectory(String path) {
+    if (Platform.isAndroid || !FileSystemEntity.isWatchSupported) {
+      return const Stream<void>.empty();
+    }
     try {
       final dir = Directory(_normalize(path));
       if (!dir.existsSync()) return const Stream<void>.empty();

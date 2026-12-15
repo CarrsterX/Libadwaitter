@@ -26,7 +26,7 @@ class AccentColorPicker extends StatelessWidget {
         for (final accent in AdwAccentColor.values)
           _AccentColorSwatch(
             accent: accent,
-            isSelected: (selectedAccent ?? AdwAccentColor.blue) == accent,
+            isSelected: selectedAccent == accent,
             size: swatchSize,
             focusBorderColor: theme.colors.focusBorderColor,
             checkColor: theme.colors.accentForeground,

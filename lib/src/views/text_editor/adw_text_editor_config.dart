@@ -307,6 +307,7 @@ enum AdwFindBarPosition { top, bottom }
 class AdwTextEditorLabels {
   final String defaultTitle;
   final String newTabLabel;
+  final String Function(int count)? tabCountLabelBuilder;
   final String showAllTabsLabel;
   final String openLabel;
   final String saveLabel;
@@ -328,6 +329,7 @@ class AdwTextEditorLabels {
   const AdwTextEditorLabels({
     this.defaultTitle = 'Text Editor',
     this.newTabLabel = 'New Tab',
+    this.tabCountLabelBuilder,
     this.showAllTabsLabel = 'Show All Tabs',
     this.openLabel = 'Open…',
     this.saveLabel = 'Save',

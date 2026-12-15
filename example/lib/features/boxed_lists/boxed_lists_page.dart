@@ -37,9 +37,9 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
       children: [
         AdwPreferencesGroup(
           children: [
-            const AdwActionRow(
-              title: Text('Rows Have a Title'),
-              subtitle: Text('They also have a subtitle'),
+            AdwActionRow(
+              title: Text(l10n.boxedRowHaveTitle),
+              subtitle: Text(l10n.boxedRowHaveSubtitle),
             ),
             AdwActionRow(
               title: Text(l10n.boxedRowSuffixTitle),
@@ -185,20 +185,20 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
         AdwPreferencesGroup(
           title: const Text('Expander Rows'),
           children: [
-            const AdwExpanderRow(
-              title: Text('Expander Row'),
+            AdwExpanderRow(
+              title: Text(l10n.boxedExpanderRow),
               children: [
-                AdwActionRow(title: Text('A Nested Row')),
-                AdwActionRow(title: Text('Another Nested Row')),
+                AdwActionRow(title: Text(l10n.boxedNestedRow1)),
+                AdwActionRow(title: Text(l10n.boxedNestedRow2)),
               ],
             ),
             AdwExpanderRow(
-              title: const Text('Expander Row With an Action'),
+              title: Text(l10n.boxedExpanderRowAction),
               suffix: AdwButton.flat(
                 padding: const EdgeInsets.all(6),
                 onPressed: () {
                   AdwToastOverlay.of(context).addToast(
-                    const AdwToast(title: Text('Expander action triggered')),
+                    AdwToast(title: Text(l10n.boxedExpanderActionTriggered)),
                   );
                 },
                 child: const Icon(
@@ -206,43 +206,43 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
                   size: 16,
                 ),
               ),
-              children: const [
-                AdwActionRow(title: Text('A Nested Row')),
-                AdwActionRow(title: Text('Another Nested Row')),
+              children: [
+                AdwActionRow(title: Text(l10n.boxedNestedRow1)),
+                AdwActionRow(title: Text(l10n.boxedNestedRow2)),
               ],
             ),
-            const AdwExpanderRow(
-              title: Text('Toggleable Expander Row'),
+            AdwExpanderRow(
+              title: Text(l10n.boxedExpanderRowToggleable),
               showEnableSwitch: true,
               enabled: false,
               children: [
-                AdwActionRow(title: Text('A Nested Row')),
-                AdwActionRow(title: Text('Another Nested Row')),
+                AdwActionRow(title: Text(l10n.boxedNestedRow1)),
+                AdwActionRow(title: Text(l10n.boxedNestedRow2)),
               ],
             ),
           ],
         ),
-        const AdwPreferencesGroup(
-          title: Text('Property Rows'),
+        AdwPreferencesGroup(
+          title: const Text('Property Rows'),
           children: [
             AdwActionRow.property(
-              title: Text('Property Row'),
-              subtitle: Text('Value'),
+              title: Text(l10n.boxedPropertyRow),
+              subtitle: Text(l10n.boxedPropertyValue),
             ),
           ],
         ),
         AdwPreferencesGroup(
           title: const Text('Groups With Suffix'),
           headerSuffix: AdwButton.flat(
-            onPressed: () => _showToast(context, 'Group suffix clicked'),
-            child: const AdwButtonContent(
-              icon: Icon(AdwIcons.list_add_symbolic, size: 16),
-              label: 'Suffix',
+            onPressed: () => _showToast(context, l10n.boxedGroupSuffixClicked),
+            child: AdwButtonContent(
+              icon: const Icon(AdwIcons.list_add_symbolic, size: 16),
+              label: l10n.boxedSuffixLabel,
             ),
           ),
-          children: const [
+          children: [
             AdwActionRow(
-              title: Text('Groups Can Have a Header Suffix'),
+              title: Text(l10n.boxedGroupHeaderSuffix),
             ),
           ],
         ),
@@ -253,35 +253,35 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
           children: [
             AdwButtonRow(
               startIcon: const Icon(AdwIcons.list_add_symbolic, size: 16),
-              title: const Text('Add Input Source'),
+              title: Text(l10n.boxedAddInputSource),
               onPressed: () {
                 AdwToastOverlay.of(context).addToast(
-                  const AdwToast(title: Text('Add Input Source')),
+                  AdwToast(title: Text(l10n.boxedAddInputSource)),
                 );
               },
             ),
             AdwButtonRow(
-              title: const Text('Add Calendar'),
+              title: Text(l10n.boxedAddCalendar),
               endIcon: const Icon(AdwIcons.go_next_symbolic, size: 16),
               onPressed: () {
                 AdwToastOverlay.of(context).addToast(
-                  const AdwToast(title: Text('Add Calendar')),
+                  AdwToast(title: Text(l10n.boxedAddCalendar)),
                 );
               },
             ),
             AdwButtonRow.destructive(
-              title: const Text('Delete Event'),
+              title: Text(l10n.boxedDeleteEvent),
               onPressed: () {
                 AdwToastOverlay.of(context).addToast(
-                  const AdwToast(title: Text('Delete Event')),
+                  AdwToast(title: Text(l10n.boxedDeleteEvent)),
                 );
               },
             ),
             AdwButtonRow.suggested(
-              title: const Text('Search'),
+              title: Text(l10n.boxedSearch),
               onPressed: () {
                 AdwToastOverlay.of(context).addToast(
-                  const AdwToast(title: Text('Search')),
+                  AdwToast(title: Text(l10n.boxedSearch)),
                 );
               },
             ),

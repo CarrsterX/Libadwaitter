@@ -596,6 +596,10 @@ class AdwFileViewLabels {
   final String reloadLabel;
   final String lastModifiedLabel;
   final String firstModifiedLabel;
+  final String internalStorageLabel;
+  final String limitedStorageBannerTitle;
+  final String limitedStorageBannerAction;
+  final String Function(int count)? tabCountLabelBuilder;
 
   const AdwFileViewLabels({
     this.defaultTitle = 'Files',
@@ -632,6 +636,11 @@ class AdwFileViewLabels {
     this.reloadLabel = 'Reload',
     this.lastModifiedLabel = 'Last Modified',
     this.firstModifiedLabel = 'First Modified',
+    this.internalStorageLabel = 'Internal Storage',
+    this.limitedStorageBannerTitle =
+        'Limited storage access — only folders are visible',
+    this.limitedStorageBannerAction = 'Grant Access',
+    this.tabCountLabelBuilder,
   });
 }
 

@@ -426,6 +426,20 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
                   _showContextMenu(context, page, pos),
               child: AdwToolbarView(
                 topBarStyle: AdwToolbarStyle.raised,
+                bottomBarStyle: AdwToolbarStyle.raised,
+                bottomSafeArea: isNarrow,
+                bottomBarBackgroundColor:
+                    isNarrow ? theme.colors.headerBarBackground : null,
+                bottomBar: isNarrow
+                    ? AdwTabBottomBar(
+                        controller: widget.controller,
+                        onOverviewPressed: () =>
+                            setState(() => _overviewOpen = true),
+                        showNewTabButton: true,
+                        onNewTabPressed: _addNewTab,
+                        respectBottomSafeArea: false,
+                      )
+                    : null,
                 topBar: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -460,11 +474,7 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
                                 child: AdwWindowNewIcon(size: 16, color: fg),
                               ),
                         end: isNarrow
-                            ? AdwTabButton(
-                                controller: widget.controller,
-                                onPressed: () =>
-                                    setState(() => _overviewOpen = true),
-                              )
+                            ? null
                             : Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
@@ -497,7 +507,6 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
                         ),
                   ],
                 ),
-                bottomSafeArea: true,
                 content: AdwTabView(
                   controller: widget.controller,
                   onNewTabShortcut: _addNewTab,

@@ -587,10 +587,13 @@ class AppLocalizationsEs extends AppLocalizations {
       'Un widget para cambiar entre diferentes diseños';
 
   @override
-  String get buttonsDesc => 'Varios estilos de botones y botones divididos';
+  String get buttonsDesc => 'Widgets auxiliares para botones';
 
   @override
   String get buttonsOpenClicked => 'Se presionó Abrir';
+
+  @override
+  String get buttonsOpenLabel => 'Abrir';
 
   @override
   String get toggleGroupsDesc => 'Un grupo de botones de alternancia';
@@ -672,6 +675,42 @@ class AppLocalizationsEs extends AppLocalizations {
   String get toggleGroupWithLabels => 'Grupo con etiquetas';
 
   @override
+  String get toggleGroupWithIcons => 'Grupo con iconos';
+
+  @override
+  String get toggleGroupGridView => 'Vista de cuadrícula';
+
+  @override
+  String get toggleGroupListView => 'Vista de lista';
+
+  @override
+  String get toggleGroupDualView => 'Vista dual';
+
+  @override
+  String get toggleGroupFlat => 'Grupo plano';
+
+  @override
+  String get toggleGroupLeftAlign => 'Alinear a la izquierda';
+
+  @override
+  String get toggleGroupCenterAlign => 'Centrar';
+
+  @override
+  String get toggleGroupRightAlign => 'Alinear a la derecha';
+
+  @override
+  String get toggleGroupJustify => 'Justificar';
+
+  @override
+  String get toggleGroupRound => 'Grupo redondo';
+
+  @override
+  String get toggleGroupPictureMode => 'Modo foto';
+
+  @override
+  String get toggleGroupRecordingMode => 'Modo grabación';
+
+  @override
   String get toggleGroup24Hour => '24 horas';
 
   @override
@@ -714,7 +753,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get boxedEntryRows => 'Entry Rows';
 
   @override
-  String get boxedEntryRow => 'Entry Row';
+  String get boxedEntryRow => 'Fila de entrada';
 
   @override
   String get boxedEntryConfirm => 'Entrada con confirmación';
@@ -731,32 +770,88 @@ class AppLocalizationsEs extends AppLocalizations {
   String get boxedEntrySuffixTriggered => 'Acción de sufijo ejecutada';
 
   @override
-  String get boxedPasswordEntry => 'Password Entry';
+  String get boxedPasswordEntry => 'Entrada de contraseña';
 
   @override
   String get boxedSpinRows => 'Spin Rows';
 
   @override
-  String get boxedSpinRow => 'Spin Row';
+  String get boxedSpinRow => 'Fila numérica';
 
   @override
   String get boxedSwitchRows => 'Switch Rows';
 
   @override
-  String get boxedSwitchRow => 'Switch Row';
+  String get boxedSwitchRow => 'Fila con switch';
 
   @override
   String get boxedComboRows => 'Combo Rows';
 
   @override
-  String get boxedComboRow => 'Combo Row';
+  String get boxedComboRow => 'Fila combinada';
 
   @override
-  String get boxedEnumComboRow => 'Enumeration Combo Row';
+  String get boxedEnumComboRow => 'Fila combinada de enumeración';
 
   @override
   String get boxedEnumComboSubtitle =>
       'Esta Combo Row se creó desde una enumeración';
+
+  @override
+  String get boxedRowHaveTitle => 'Las filas tienen un título';
+
+  @override
+  String get boxedRowHaveSubtitle => 'También tienen un subtítulo';
+
+  @override
+  String get boxedExpanderRow => 'Fila expandible';
+
+  @override
+  String get boxedNestedRow1 => 'Una fila anidada';
+
+  @override
+  String get boxedNestedRow2 => 'Otra fila anidada';
+
+  @override
+  String get boxedExpanderRowAction => 'Fila expandible con acción';
+
+  @override
+  String get boxedExpanderActionTriggered =>
+      'Acción de fila expandible ejecutada';
+
+  @override
+  String get boxedExpanderRowToggleable => 'Fila expandible activable';
+
+  @override
+  String get boxedPropertyRow => 'Fila de propiedad';
+
+  @override
+  String get boxedPropertyValue => 'Valor';
+
+  @override
+  String get boxedGroupsWithSuffix => 'Grupos con sufijo';
+
+  @override
+  String get boxedGroupSuffixClicked => 'Sufijo del grupo pulsado';
+
+  @override
+  String get boxedSuffixLabel => 'Sufijo';
+
+  @override
+  String get boxedGroupHeaderSuffix =>
+      'Los grupos pueden tener un sufijo en la cabecera';
+
+  @override
+  String get boxedAddInputSource => 'Añadir fuente de entrada';
+
+  @override
+  String get boxedAddCalendar => 'Añadir calendario';
+
+  @override
+  String get boxedDeleteEvent => 'Eliminar evento';
+
+  @override
+  String get boxedSearch => 'Buscar';
 
   @override
   String get avatarSubtitle => 'Un Avatar de usuario con respaldo generado';
@@ -908,6 +1003,20 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get notifPermissionTitle => 'Permiso de notificaciones';
+
+  @override
+  String notifStatusLabel(String status) {
+    return 'Estado: $status';
+  }
+
+  @override
+  String get notifStatusNotRequested => 'No solicitado';
+
+  @override
+  String get notifStatusGranted => 'Concedido';
+
+  @override
+  String get notifStatusDenied => 'Denegado';
 
   @override
   String get notifRequest => 'Solicitar';
@@ -1082,6 +1191,15 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get docMatchesLabel => 'coincidencias';
+
+  @override
+  String get docSearchResultsTitle => 'Resultados de búsqueda';
+
+  @override
+  String get docNoSearchResults => 'Sin resultados';
+
+  @override
+  String get docSearchEmptyQuery => 'Escribe para buscar';
 
   @override
   String get docUnsupportedBinaryTitle => 'Formato no compatible';
@@ -1353,6 +1471,16 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get filesPlaces => 'Lugares';
+
+  @override
+  String get filesInternalStorage => 'Almacenamiento';
+
+  @override
+  String get filesLimitedStorageBannerTitle =>
+      'Acceso limitado al almacenamiento — solo se ven carpetas';
+
+  @override
+  String get filesLimitedStorageBannerAction => 'Conceder acceso';
 
   @override
   String get filesSize => 'Tamaño';

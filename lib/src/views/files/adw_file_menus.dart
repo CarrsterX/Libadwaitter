@@ -358,7 +358,7 @@ List<Widget> buildAdwFileItemContextMenu(
     if (config.enableDelete) ...[
       const AdwPopoverDivider(),
       AdwPopoverMenuItem(
-        label: 'Delete…',
+        label: config.labels.deleteLabel,
         onTap: () {
           handle.dismiss();
           onDeleteEntry();

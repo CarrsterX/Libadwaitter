@@ -139,6 +139,25 @@ void main() {
 
     expect(find.text('Documentos'), findsOneWidget);
     expect(find.text('En esta página'), findsOneWidget);
+
+    controller.setSearchOpen(true);
+    controller.setSearchQuery('libadwaitter');
+    await tester.pumpAndSettle();
+
+    expect(find.text('Search Results'), findsOneWidget);
+    expect(find.text('Documentos'), findsNothing);
+    expect(find.text('En esta página'), findsNothing);
+    expect(controller.searchMatches, isNotEmpty);
+    for (final m in controller.searchMatches) {
+      expect(m.snippet.contains('#'), isFalse);
+      expect(m.snippet.contains('*'), isFalse);
+    }
+
+    controller.setSearchOpen(false);
+    await tester.pumpAndSettle();
+
+    expect(find.text('Search Results'), findsNothing);
+    expect(find.text('Documentos'), findsOneWidget);
   });
 
   testWidgets('Non-markdown files trigger AdwToast fallback without adding doc', (
