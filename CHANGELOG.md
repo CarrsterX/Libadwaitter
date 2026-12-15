@@ -1,3 +1,9 @@
+## 1.0.0-alpha.23
+
+* **Document Viewer (`AdwDocumentView`)**: Aligned with GNOME's native Document Viewer using `AdwOverlaySplitView` as root, flat `AdwToolbarView` header, floating circular OSD zoom controls (`1:1`, `+`, `-`), unified sidebar headerbar with search and open-document buttons, and bottom icon-only mode switcher.
+* **Demo App Localization**: Completed English/Spanish (`en`/`es`) localization across `example/` (including `About`, `Legal`, `What's New`, `Preferences`, `Shortcuts`, and system subwindows).
+* Bumped `adwaitter` dependency to `^1.0.0-alpha.23`.
+
 ## 1.0.0-alpha.22
 
 * **Dialogs Demo**: Restored `AlertDialogPage` (`Navigator.of(context, rootNavigator: true).pop()`, original button sizing, icons, and response toasts) and `AboutDialogPage` (original icon, `Run Demo` button, and full `showAdwAboutDialog` content).
