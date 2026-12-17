@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -64,6 +65,21 @@ class AdwDropEvent {
 /// {@category Drag & Drop}
 class AdwDragAndDrop {
   AdwDragAndDrop._();
+
+  /// Whether external drag-and-drop into the window is supported on the current
+  /// platform (Linux, Windows, Android, or Web).
+  static bool get isSupported =>
+      kIsWeb ||
+      defaultTargetPlatform == TargetPlatform.linux ||
+      defaultTargetPlatform == TargetPlatform.windows ||
+      defaultTargetPlatform == TargetPlatform.android;
+
+  /// Whether dragging files out to other desktop apps is supported (Linux or
+  /// Windows).
+  static bool get supportsExternalDragOut =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.linux ||
+          defaultTargetPlatform == TargetPlatform.windows);
 
   static const MethodChannel _defaultChannel =
       MethodChannel('libadwaitter/dnd');

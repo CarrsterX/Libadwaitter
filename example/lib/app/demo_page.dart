@@ -16,6 +16,7 @@ enum DemoPage {
   banner,
   toasts,
   spinner,
+  progressBar,
   avatar,
   alertDialog,
   aboutDialog,
@@ -66,6 +67,8 @@ extension DemoPageMeta on DemoPage {
         return 'Toasts';
       case DemoPage.spinner:
         return 'Spinner';
+      case DemoPage.progressBar:
+        return 'Progress Bar';
       case DemoPage.avatar:
         return 'Avatar';
       case DemoPage.alertDialog:

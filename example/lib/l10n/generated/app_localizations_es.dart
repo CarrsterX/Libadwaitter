@@ -539,6 +539,38 @@ class AppLocalizationsEs extends AppLocalizations {
   String get spinnerDesc => 'Un Spinner moderno';
 
   @override
+  String get pageProgressBar => 'Barra de progreso';
+
+  @override
+  String get progressBarDesc =>
+      'Indicador lineal de carga determinado, indeterminado (pulsante) y estilo .osd.';
+
+  @override
+  String get progressBarIndeterminateTitle => 'Carga lineal indeterminada';
+
+  @override
+  String get progressBarIndeterminateSubtitle =>
+      'Animación pulsante (value: null)';
+
+  @override
+  String get progressBarIndeterminateMode => 'Modo indeterminado';
+
+  @override
+  String get progressBarDeterminateTitle => 'Progreso determinado';
+
+  @override
+  String get progressBarOsdTitle => 'Barra .osd en AdwToolbarView';
+
+  @override
+  String get progressBarOsdToggle => 'Mostrar carga .osd';
+
+  @override
+  String get progressBarPreviewTitle => 'Vista previa';
+
+  @override
+  String get progressBarLoadingContent => 'Contenido cargando…';
+
+  @override
   String get alertDialogDesc => 'Alert Dialog adaptativo';
 
   @override

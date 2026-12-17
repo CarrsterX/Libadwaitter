@@ -51,7 +51,7 @@ class AdwMediaVolumeButton extends StatelessWidget {
                 childAnchor: effectiveOpenAbove
                     ? AdwPopoverAnchor.bottomRight
                     : AdwPopoverAnchor.topRight,
-                offset: Offset(0, effectiveOpenAbove ? -6 : 6),
+                offset: Offset(8, effectiveOpenAbove ? -6 : 6),
                 builder: (popoverContext, handle) => AdwPopoverSurface(
                   arrowSide: effectiveOpenAbove
                       ? AdwPopoverArrowSide.bottom

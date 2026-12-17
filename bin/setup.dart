@@ -93,6 +93,7 @@ void main(List<String> args) {
   if (options.appId != null) {
     _updateCmakeApplicationId(cwd, effectiveAppId);
   }
+  _ensureCmakeX8664Baseline(cwd);
 
   if (options.counter) {
     final mainFile = File('${cwd.path}/lib/main.dart');
@@ -298,6 +299,30 @@ void _updateCmakeApplicationId(Directory cwd, String appId) {
   if (updated != content) {
     cmakeFile.writeAsStringSync(updated);
     stdout.writeln('Updated APPLICATION_ID in linux/CMakeLists.txt -> $appId');
+  }
+}
+
+void _ensureCmakeX8664Baseline(Directory cwd) {
+  final cmakeFile = File('${cwd.path}/linux/CMakeLists.txt');
+  if (!cmakeFile.existsSync()) return;
+  final content = cmakeFile.readAsStringSync();
+  if (content.contains('-march=x86-64')) return;
+  final pattern = RegExp(
+    r'(function\(APPLY_STANDARD_SETTINGS\s+TARGET\)[\s\S]*?)(\nendfunction\(\))',
+  );
+  final updated = content.replaceFirstMapped(
+    pattern,
+    (m) =>
+        '${m.group(1)}\n'
+        '  if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)\$")\n'
+        '    target_compile_options(\${TARGET} PRIVATE -march=x86-64 -mtune=generic)\n'
+        '  endif()${m.group(2)}',
+  );
+  if (updated != content) {
+    cmakeFile.writeAsStringSync(updated);
+    stdout.writeln(
+      'Configured x86-64 baseline (-march=x86-64 -mtune=generic) in linux/CMakeLists.txt',
+    );
   }
 }
 

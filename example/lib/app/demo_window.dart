@@ -14,6 +14,7 @@ import '../features/dialogs/about_dialog_page.dart';
 import '../features/dialogs/alert_dialog_page.dart';
 import '../features/display/avatar_page.dart';
 import '../features/display/banner_page.dart';
+import '../features/display/progress_bar_page.dart';
 import '../features/display/spinner_page.dart';
 import '../features/display/toast_page.dart';
 import '../features/document_view/document_view_page.dart';
@@ -411,6 +412,7 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
       DemoPage.toggleGroups ||
       DemoPage.buttons ||
       DemoPage.banner ||
+      DemoPage.progressBar ||
       DemoPage.avatar ||
       DemoPage.notifications ||
       DemoPage.mediaPlayer ||
@@ -479,6 +481,7 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
           onAccentChanged: widget.onAccentChanged,
         ),
       DemoPage.spinner => const SpinnerPage(),
+      DemoPage.progressBar => const ProgressBarPage(),
       DemoPage.avatar => const AvatarPage(),
       DemoPage.clamp => const ClampPage(),
       DemoPage.wrapBox => const WrapBoxPage(),

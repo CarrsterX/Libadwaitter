@@ -98,7 +98,17 @@ jobs:
 
   build-linux:
     needs: prepare
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-latest
+            appimage_arch: x86_64
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            appimage_arch: aarch64
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
 
@@ -128,10 +138,18 @@ jobs:
       # under KDE/KWin Wayland ("Failed to setup compositor shaders, unable to
       # make OpenGL context current").
       - uses: subosito/flutter-action@v2
+        if: matrix.arch == 'x64'
         with:
           flutter-version: '3.50.1'
           channel: 'stable'
           cache: true
+
+      - name: Setup Flutter SDK (Linux ARM64)
+        if: matrix.arch == 'arm64'
+        run: |
+          git clone --branch stable --depth 1 https://github.com/flutter/flutter.git "$HOME/flutter"
+          echo "$HOME/flutter/bin" >> "$GITHUB_PATH"
+          "$HOME/flutter/bin/flutter" --version
 
       - name: Configure pub.dev dependencies for release
         working-directory: example
@@ -158,21 +176,36 @@ jobs:
             --build-number="${{ needs.prepare.outputs.win_build_number }}" \
             --dart-define="APP_VERSION=${{ needs.prepare.outputs.pub_version }}"
 
+      - name: Verify x86-64 v1/v2 compatibility (no AVX/AVX2)
+        if: matrix.arch == 'x64'
+        run: |
+          BUNDLE="example/build/linux/x64/release/bundle"
+          for bin in "$BUNDLE/adwaitter_demo" "$BUNDLE/lib/liblibadwaitter_plugin.so"; do
+            if objdump -d "$bin" | grep -qE '\b(vmov|vpadd|vpxor|vaddps|vmulps|vfmadd)'; then
+              echo "::error::Found AVX/AVX2/FMA instructions in $bin"
+              exit 1
+            fi
+          done
+          echo "Verified: no AVX/AVX2/FMA instructions in $BUNDLE"
+
       - name: Package .tar.gz
         run: |
           APP_NAME="${{ needs.prepare.outputs.app_name }}"
+          ARCH_NAME="${{ matrix.arch }}"
           mkdir -p dist
-          tar -czf "dist/${APP_NAME}-linux-x64.tar.gz" -C example/build/linux/x64/release/bundle .
+          tar -czf "dist/${APP_NAME}-linux-${ARCH_NAME}.tar.gz" -C "example/build/linux/${ARCH_NAME}/release/bundle" .
 
       - name: Package .AppImage
         run: |
           APP_NAME="${{ needs.prepare.outputs.app_name }}"
+          ARCH_NAME="${{ matrix.arch }}"
+          APPIMAGE_ARCH="${{ matrix.appimage_arch }}"
           APPDIR="AppDir"
           rm -rf "$APPDIR"
           mkdir -p "$APPDIR/usr/bin"
           mkdir -p "$APPDIR/usr/share/icons/hicolor/scalable/apps"
           mkdir -p "$APPDIR/usr/share/icons/hicolor/symbolic/apps"
-          cp -r example/build/linux/x64/release/bundle/. "$APPDIR/usr/bin/"
+          cp -r "example/build/linux/${ARCH_NAME}/release/bundle/." "$APPDIR/usr/bin/"
           cp example/web/icons/Icon-512.png "$APPDIR/com.carrster.adwaitter_demo.png"
           cp example/assets/icons/libadwaitter.svg "$APPDIR/usr/share/icons/hicolor/scalable/apps/com.carrster.adwaitter_demo.svg"
           cp example/assets/icons/libadwaitter-symbolic.svg "$APPDIR/usr/share/icons/hicolor/symbolic/apps/com.carrster.adwaitter_demo-symbolic.svg"
@@ -199,16 +232,16 @@ jobs:
           EOF
           chmod +x "$APPDIR/AppRun"
 
-          curl -fsSL -o appimagetool-x86_64.AppImage \
-            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
-          chmod +x appimagetool-x86_64.AppImage
-          ARCH=x86_64 ./appimagetool-x86_64.AppImage --appimage-extract-and-run \
-            "$APPDIR" "dist/${APP_NAME}-linux-x64.AppImage"
-          chmod +x "dist/${APP_NAME}-linux-x64.AppImage"
+          curl -fsSL -o "appimagetool-${APPIMAGE_ARCH}.AppImage" \
+            "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${APPIMAGE_ARCH}.AppImage"
+          chmod +x "appimagetool-${APPIMAGE_ARCH}.AppImage"
+          ARCH="$APPIMAGE_ARCH" "./appimagetool-${APPIMAGE_ARCH}.AppImage" --appimage-extract-and-run \
+            "$APPDIR" "dist/${APP_NAME}-linux-${ARCH_NAME}.AppImage"
+          chmod +x "dist/${APP_NAME}-linux-${ARCH_NAME}.AppImage"
 
       - uses: actions/upload-artifact@v4
         with:
-          name: linux-bundle
+          name: linux-bundle-${{ matrix.arch }}
           path: |
             dist/*.tar.gz
             dist/*.AppImage
@@ -299,14 +332,32 @@ jobs:
 
   build-windows:
     needs: prepare
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: windows-latest
+          - arch: arm64
+            runner: windows-11-arm
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v4
 
       - uses: subosito/flutter-action@v2
+        if: matrix.arch == 'x64'
         with:
-          channel: stable
+          channel: 'stable'
           cache: true
+
+      - name: Setup Flutter SDK (Windows ARM64)
+        if: matrix.arch == 'arm64'
+        shell: pwsh
+        run: |
+          $flutterDir = Join-Path $env:RUNNER_TEMP "flutter"
+          git clone --branch stable --depth 1 https://github.com/flutter/flutter.git $flutterDir
+          Add-Content -Path $env:GITHUB_PATH -Value (Join-Path $flutterDir "bin")
+          & (Join-Path $flutterDir "bin\flutter.bat") --version
 
       - name: Configure example pubspec for pub.dev release
         shell: pwsh
@@ -327,13 +378,29 @@ jobs:
 
       - name: Install NSIS
         shell: pwsh
-        run: choco install nsis -y
+        run: |
+          $makensis = (Get-Command makensis -ErrorAction SilentlyContinue)?.Source
+          if (-not $makensis -and (Test-Path "C:\Program Files (x86)\NSIS\makensis.exe")) {
+            $makensis = "C:\Program Files (x86)\NSIS\makensis.exe"
+          }
+          if (-not $makensis) {
+            if (Get-Command choco -ErrorAction SilentlyContinue) {
+              choco install nsis -y
+            } elseif (Get-Command winget -ErrorAction SilentlyContinue) {
+              winget install --id NSIS.NSIS --silent --accept-package-agreements --accept-source-agreements
+            } else {
+              throw "Neither Chocolatey nor winget is available to install NSIS."
+            }
+          }
 
       - name: Package portable Windows exe
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          $outFile = "dist\${{ needs.prepare.outputs.app_name }}-windows-x64-portable.exe"
+          $arch = "${{ matrix.arch }}"
+          $releaseDir = "example\build\windows\$arch\runner\Release"
+          if (-not (Test-Path $releaseDir)) { throw "Missing Windows release directory: $releaseDir" }
+          $outFile = "dist\${{ needs.prepare.outputs.app_name }}-windows-$arch-portable.exe"
           $winVersion = "${{ needs.prepare.outputs.win_version }}"
           $pubVersion = "${{ needs.prepare.outputs.pub_version }}"
           $nsi = @"
@@ -352,12 +419,12 @@ jobs:
           VIAddVersionKey "FileDescription" "Adwaitter Demo (Portable)"
           VIAddVersionKey "FileVersion" "$pubVersion"
           VIAddVersionKey "ProductVersion" "$pubVersion"
-          VIAddVersionKey "OriginalFilename" "${{ needs.prepare.outputs.app_name }}-windows-x64-portable.exe"
+          VIAddVersionKey "OriginalFilename" "${{ needs.prepare.outputs.app_name }}-windows-$arch-portable.exe"
 
           Section ""
             InitPluginsDir
             SetOutPath "`$PLUGINSDIR"
-            File /r "example\build\windows\x64\runner\Release\*"
+            File /r "$releaseDir\*"
             ExecWait '"`$PLUGINSDIR\adwaitter_demo.exe"'
           SectionEnd
           "@
@@ -370,7 +437,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: windows-exe
+          name: windows-exe-${{ matrix.arch }}
           path: dist/*.exe
 
   release:
@@ -458,7 +525,10 @@ jobs:
               "### 📥 Demo App Downloads\n"
               f"- **Linux (x64):** `{app_name}-linux-x64.tar.gz`\n"
               f"- **Linux (x64):** `{app_name}-linux-x64.AppImage`\n"
+              f"- **Linux (arm64):** `{app_name}-linux-arm64.tar.gz`\n"
+              f"- **Linux (arm64):** `{app_name}-linux-arm64.AppImage`\n"
               f"- **Windows (x64 Portable):** `{app_name}-windows-x64-portable.exe`\n"
+              f"- **Windows (arm64 Portable):** `{app_name}-windows-arm64-portable.exe`\n"
               f"- **Android (arm64-v8a):** `{app_name}-android-arm64.apk`\n"
               f"- **Android (armeabi-v7a):** `{app_name}-android-arm.apk`\n"
               f"- **Android (x86_64):** `{app_name}-android-x86_64.apk`"

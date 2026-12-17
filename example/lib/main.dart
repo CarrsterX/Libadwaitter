@@ -53,13 +53,11 @@ class _AdwaitaDemoApplicationState extends State<AdwaitaDemoApplication> {
       },
       themeMode: _themeMode,
       accentColor: _accentColor,
-      home: AdwToastOverlay(
-        child: AdwaitaDemoWindow(
-          currentThemeMode: _themeMode,
-          currentAccent: _accentColor,
-          onThemeModeChanged: _setThemeMode,
-          onAccentChanged: _changeAccent,
-        ),
+      home: AdwaitaDemoWindow(
+        currentThemeMode: _themeMode,
+        currentAccent: _accentColor,
+        onThemeModeChanged: _setThemeMode,
+        onAccentChanged: _changeAccent,
       ),
     );
   }

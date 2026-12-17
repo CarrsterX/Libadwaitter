@@ -94,6 +94,13 @@ class AdwTrayEvent {
 class AdwSystemTray {
   AdwSystemTray._();
 
+  /// Whether native system tray integration is supported on the current
+  /// platform (Linux or Windows).
+  static bool get isSupported =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.linux ||
+          defaultTargetPlatform == TargetPlatform.windows);
+
   static const MethodChannel _defaultChannel =
       MethodChannel('libadwaitter/tray');
 
