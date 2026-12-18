@@ -272,6 +272,7 @@ class AdwFileContentArea extends StatelessWidget {
 
     return AdwDropTarget(
       onDragMove: (globalPos) {
+        tab.itemViewController.updateDragAutoScroll(globalPos);
         final hitKey = tab.itemViewController.itemKeyAtGlobalPosition(globalPos);
         AdwFileEntry? hitFolder;
         if (hitKey is String &&
@@ -288,6 +289,7 @@ class AdwFileContentArea extends StatelessWidget {
       onDragStateChanged: (over) {
         controller.gridDraggingOver = over;
         if (!over) {
+          tab.itemViewController.stopDragAutoScroll();
           if (!controller.pathBarDraggingOver) {
             controller.activeDraggedPaths = const <String>{};
           }
@@ -295,6 +297,7 @@ class AdwFileContentArea extends StatelessWidget {
         }
       },
       onDropAt: (files, text, globalPos) {
+        tab.itemViewController.stopDragAutoScroll();
         final hitKey = tab.itemViewController.dropTargetKey ??
             tab.itemViewController.itemKeyAtGlobalPosition(globalPos);
         AdwFileEntry? hitFolder;

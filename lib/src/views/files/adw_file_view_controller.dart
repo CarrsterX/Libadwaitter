@@ -592,8 +592,8 @@ class AdwFileViewController extends ChangeNotifier {
         final count = await _backend.movePaths(files, destDir);
         if (count > 0) {
           tab.selectedKeys = const <Object>{};
+          refresh();
         }
-        refresh();
         showToast(
           count > 0
               ? 'Moved $count ${count == 1 ? 'item' : 'items'} to $destLabel'
