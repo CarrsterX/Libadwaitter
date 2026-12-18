@@ -33,8 +33,8 @@ class AdwImageViewerController extends ChangeNotifier {
     AdwImageViewerConfig config = const AdwImageViewerConfig(),
     List<AdwImageItem> initialImages = const [],
     int initialIndex = 0,
-  }) : backend = backend ?? createDefaultImageViewerBackend(),
-       _config = config {
+  })  : backend = backend ?? createDefaultImageViewerBackend(),
+        _config = config {
     if (initialImages.isNotEmpty) {
       _images.addAll(initialImages);
       _currentIndex = initialIndex.clamp(0, _images.length - 1);
@@ -47,7 +47,8 @@ class AdwImageViewerController extends ChangeNotifier {
     _config = config;
   }
 
-  UnmodifiableListView<AdwImageItem> get images => UnmodifiableListView(_images);
+  UnmodifiableListView<AdwImageItem> get images =>
+      UnmodifiableListView(_images);
   bool get isEmpty => _images.isEmpty;
   int get currentIndex => _currentIndex;
   AdwImageItem? get currentImage =>

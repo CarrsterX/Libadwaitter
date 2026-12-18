@@ -101,15 +101,15 @@ class _AdwDocumentSidebarState extends State<AdwDocumentSidebar> {
         final currentPageIndex = effectiveController.currentPageIndex;
 
         final isSearching = effectiveController.searchOpen;
-        final showModeSwitcher =
-            !isSearching &&
+        final showModeSwitcher = !isSearching &&
             effectiveConfig.showOutline &&
             effectiveConfig.showPagesTab;
-        final effectiveMode = !effectiveConfig.showOutline && effectiveConfig.showPagesTab
-            ? AdwDocumentSidebarMode.pages
-            : (effectiveConfig.showOutline && !effectiveConfig.showPagesTab
-                ? AdwDocumentSidebarMode.contents
-                : effectiveController.sidebarMode);
+        final effectiveMode =
+            !effectiveConfig.showOutline && effectiveConfig.showPagesTab
+                ? AdwDocumentSidebarMode.pages
+                : (effectiveConfig.showOutline && !effectiveConfig.showPagesTab
+                    ? AdwDocumentSidebarMode.contents
+                    : effectiveController.sidebarMode);
 
         if (effectiveConfig.autoScrollSidebarToActive &&
             effectiveMode == AdwDocumentSidebarMode.contents &&
@@ -236,7 +236,8 @@ class _AdwDocumentSidebarState extends State<AdwDocumentSidebar> {
             ),
             end: effectiveConfig.showOpenButton
                 ? AdwButton.flat(
-                    onPressed: () => effectiveController.openDocumentWithBackend(
+                    onPressed: () =>
+                        effectiveController.openDocumentWithBackend(
                       title: effectiveConfig.labels.openFileAction,
                     ),
                     child: effectiveConfig.icons.resolveOpen(context),
@@ -261,8 +262,7 @@ class _AdwDocumentSidebarState extends State<AdwDocumentSidebar> {
                 AdwSearchResult(
                   title: match.snippet,
                   subtitle: match.headingTitle,
-                  isSelected:
-                      match.headingId != null &&
+                  isSelected: match.headingId != null &&
                       match.headingId == activeHeadingId,
                   onTap: match.headingId != null
                       ? () {
@@ -319,7 +319,8 @@ class _AdwDocumentPagesListState extends State<_AdwDocumentPagesList> {
   void initState() {
     super.initState();
     if (widget.autoScrollToActive && widget.currentPageIndex > 0) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToActivePage());
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _scrollToActivePage());
     }
   }
 
@@ -329,7 +330,8 @@ class _AdwDocumentPagesListState extends State<_AdwDocumentPagesList> {
     if (widget.autoScrollToActive &&
         (widget.currentPageIndex != oldWidget.currentPageIndex ||
             (!oldWidget.autoScrollToActive && widget.autoScrollToActive))) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToActivePage());
+      WidgetsBinding.instance
+          .addPostFrameCallback((_) => _scrollToActivePage());
     }
   }
 

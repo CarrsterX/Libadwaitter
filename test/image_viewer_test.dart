@@ -6,12 +6,73 @@ import 'package:libadwaitter/libadwaitter.dart';
 
 /// Valid 1x1 transparent PNG.
 final Uint8List _kTestPngBytes = Uint8List.fromList(<int>[
-  0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D,
-  0x49, 0x48, 0x44, 0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
-  0x08, 0x06, 0x00, 0x00, 0x00, 0x1F, 0x15, 0xC4, 0x89, 0x00, 0x00, 0x00,
-  0x0A, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9C, 0x63, 0x00, 0x01, 0x00, 0x00,
-  0x05, 0x00, 0x01, 0x0D, 0x0A, 0x2D, 0xB4, 0x00, 0x00, 0x00, 0x00, 0x49,
-  0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
+  0x89,
+  0x50,
+  0x4E,
+  0x47,
+  0x0D,
+  0x0A,
+  0x1A,
+  0x0A,
+  0x00,
+  0x00,
+  0x00,
+  0x0D,
+  0x49,
+  0x48,
+  0x44,
+  0x52,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x00,
+  0x01,
+  0x08,
+  0x06,
+  0x00,
+  0x00,
+  0x00,
+  0x1F,
+  0x15,
+  0xC4,
+  0x89,
+  0x00,
+  0x00,
+  0x00,
+  0x0A,
+  0x49,
+  0x44,
+  0x41,
+  0x54,
+  0x78,
+  0x9C,
+  0x63,
+  0x00,
+  0x01,
+  0x00,
+  0x00,
+  0x05,
+  0x00,
+  0x01,
+  0x0D,
+  0x0A,
+  0x2D,
+  0xB4,
+  0x00,
+  0x00,
+  0x00,
+  0x00,
+  0x49,
+  0x45,
+  0x4E,
+  0x44,
+  0xAE,
+  0x42,
+  0x60,
+  0x82,
 ]);
 
 List<AdwImageItem> _makeTestImages() {
@@ -219,7 +280,8 @@ void main() {
     expect(fakeWindowController.fullscreenCalls, [true, false]);
   });
 
-  testWidgets('AdwImageViewer swipes horizontally and pans-to-edge when zoomed', (
+  testWidgets('AdwImageViewer swipes horizontally and pans-to-edge when zoomed',
+      (
     tester,
   ) async {
     final controller = AdwImageViewerController(
@@ -248,7 +310,8 @@ void main() {
     expect(controller.currentIndex, 2);
   });
 
-  testWidgets('AdwImageViewer properties panel adapts desktop right vs mobile bottom', (
+  testWidgets(
+      'AdwImageViewer properties panel adapts desktop right vs mobile bottom', (
     tester,
   ) async {
     final controller = AdwImageViewerController(
@@ -265,7 +328,8 @@ void main() {
     final canvasRectDesktop = tester.getRect(find.byType(AdwImageCanvas));
     final panelRectDesktop =
         tester.getRect(find.byType(AdwImagePropertiesPanel));
-    expect(panelRectDesktop.left, greaterThanOrEqualTo(canvasRectDesktop.right));
+    expect(
+        panelRectDesktop.left, greaterThanOrEqualTo(canvasRectDesktop.right));
 
     // Mobile width (420) -> stacked Column (properties at bottom)
     await tester.binding.setSurfaceSize(const Size(420, 720));
@@ -279,7 +343,8 @@ void main() {
     await tester.binding.setSurfaceSize(null);
   });
 
-  testWidgets('AdwImageViewer diagonal touch drag and narrow zoomed swipe work', (
+  testWidgets('AdwImageViewer diagonal touch drag and narrow zoomed swipe work',
+      (
     tester,
   ) async {
     final controller = AdwImageViewerController(
@@ -315,7 +380,8 @@ void main() {
     await tester.binding.setSurfaceSize(null);
   });
 
-  testWidgets('AdwImageViewer preserves per-image zoom and rotation across switches', (
+  testWidgets(
+      'AdwImageViewer preserves per-image zoom and rotation across switches', (
     tester,
   ) async {
     final controller = AdwImageViewerController(
@@ -346,7 +412,8 @@ void main() {
     expect(controller.rotationDegrees, 90);
   });
 
-  testWidgets('AdwImageViewer responds to touchpad scale, pan-zoom, and scroll', (
+  testWidgets('AdwImageViewer responds to touchpad scale, pan-zoom, and scroll',
+      (
     tester,
   ) async {
     final controller = AdwImageViewerController(
@@ -396,7 +463,9 @@ void main() {
     expect(controller.zoomPercent, 200);
   });
 
-  testWidgets('AdwImageViewer swipes when margin exists and pans only when exceeding viewport', (
+  testWidgets(
+      'AdwImageViewer swipes when margin exists and pans only when exceeding viewport',
+      (
     tester,
   ) async {
     final controller = AdwImageViewerController(
@@ -452,7 +521,9 @@ void main() {
     await tester.binding.setSurfaceSize(null);
   });
 
-  testWidgets('AdwImageCanvas composes AdwCarousel(allowLongSwipes: false) and AdwZoomView', (
+  testWidgets(
+      'AdwImageCanvas composes AdwCarousel(allowLongSwipes: false) and AdwZoomView',
+      (
     tester,
   ) async {
     final controller = AdwImageViewerController(
@@ -470,7 +541,8 @@ void main() {
     expect(find.byType(AdwZoomView), findsAtLeastNWidgets(1));
 
     // Fast fling from index 0 must advance by at most 1 page (to index 1, not 2).
-    await tester.fling(find.byType(AdwImageCanvas), const Offset(-600, 0), 3000);
+    await tester.fling(
+        find.byType(AdwImageCanvas), const Offset(-600, 0), 3000);
     await tester.pumpAndSettle();
     expect(controller.currentIndex, 1);
 

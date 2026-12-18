@@ -115,7 +115,8 @@ class _AdwImageViewerState extends State<AdwImageViewer> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _attachWindowController(
-      widget.windowHandle?.adwController ?? AdwWindowScope.maybeOf(context)?.controller,
+      widget.windowHandle?.adwController ??
+          AdwWindowScope.maybeOf(context)?.controller,
     );
   }
 
@@ -273,10 +274,10 @@ class _AdwImageViewerState extends State<AdwImageViewer> {
               bottomSafeArea: false,
               topBar: config.showHeaderBar
                   ? (widget.headerBar ??
-                        AdwImageViewerHeaderBar(
-                          extraStartActions: widget.extraHeaderStartActions,
-                          extraEndActions: widget.extraHeaderEndActions,
-                        ))
+                      AdwImageViewerHeaderBar(
+                        extraStartActions: widget.extraHeaderStartActions,
+                        extraEndActions: widget.extraHeaderEndActions,
+                      ))
                   : null,
               content: body,
             );

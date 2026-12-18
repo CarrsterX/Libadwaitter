@@ -99,7 +99,8 @@ class _AdwFileSidebarState extends State<AdwFileSidebar> {
     final Widget rawIcon = place.icon ??
         switch (place.kind) {
           AdwFilePlaceKind.home => config.icons.resolveHome(context, size: 16),
-          AdwFilePlaceKind.drive => config.icons.resolveDrive(context, size: 16),
+          AdwFilePlaceKind.drive =>
+            config.icons.resolveDrive(context, size: 16),
           _ => config.icons.resolveFolder(context, size: 16),
         };
     return SizedBox(
@@ -225,36 +226,36 @@ class _AdwFileSidebarState extends State<AdwFileSidebar> {
                           child: widget.volumeTileBuilder != null
                               ? widget.volumeTileBuilder!(context, volume)
                               : AdwStorageVolumeTile(
-                                volume: volume,
-                                selected: volume.mountPoint != null &&
-                                    activePath == volume.mountPoint,
-                                showCapacity: config.showVolumeCapacity,
-                                showSpaceBar: config.showVolumeSpaceBar,
-                                onTap: () {
-                                  controller.mountAndOpenVolume(volume);
-                                  if (widget.isOverlay) {
-                                    controller.setSidebarVisible(
-                                      false,
-                                      collapsed: true,
-                                    );
-                                  }
-                                },
-                                onMount: () {
-                                  controller.mountAndOpenVolume(volume);
-                                  if (widget.isOverlay) {
-                                    controller.setSidebarVisible(
-                                      false,
-                                      collapsed: true,
-                                    );
-                                  }
-                                },
-                                onUnmount: volume.canUnmount
-                                    ? () => controller.unmountVolume(volume)
-                                    : null,
-                                onEject: volume.canEject
-                                    ? () => controller.ejectVolume(volume)
-                                    : null,
-                              ),
+                                  volume: volume,
+                                  selected: volume.mountPoint != null &&
+                                      activePath == volume.mountPoint,
+                                  showCapacity: config.showVolumeCapacity,
+                                  showSpaceBar: config.showVolumeSpaceBar,
+                                  onTap: () {
+                                    controller.mountAndOpenVolume(volume);
+                                    if (widget.isOverlay) {
+                                      controller.setSidebarVisible(
+                                        false,
+                                        collapsed: true,
+                                      );
+                                    }
+                                  },
+                                  onMount: () {
+                                    controller.mountAndOpenVolume(volume);
+                                    if (widget.isOverlay) {
+                                      controller.setSidebarVisible(
+                                        false,
+                                        collapsed: true,
+                                      );
+                                    }
+                                  },
+                                  onUnmount: volume.canUnmount
+                                      ? () => controller.unmountVolume(volume)
+                                      : null,
+                                  onEject: volume.canEject
+                                      ? () => controller.ejectVolume(volume)
+                                      : null,
+                                ),
                         ),
                     ],
             ),

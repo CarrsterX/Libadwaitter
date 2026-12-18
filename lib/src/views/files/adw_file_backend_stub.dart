@@ -237,8 +237,7 @@ class AdwMemoryFileBackend implements AdwFileBackend {
       final rel = path.length == homePath.length
           ? ''
           : path.substring(homePath.length + 1);
-      final parts =
-          rel.isEmpty ? const <String>[] : rel.split('/');
+      final parts = rel.isEmpty ? const <String>[] : rel.split('/');
       final segments = <AdwPathSegment>[
         AdwPathSegment(
           label: homeLabel,
@@ -357,8 +356,7 @@ class AdwMemoryFileBackend implements AdwFileBackend {
     for (final source in sourcePaths) {
       final srcParent = parentPath(source);
       if (srcParent == null || srcParent == destinationDir) continue;
-      if (destinationDir == source ||
-          destinationDir.startsWith('$source/')) {
+      if (destinationDir == source || destinationDir.startsWith('$source/')) {
         continue;
       }
       final srcList = _tree[srcParent];

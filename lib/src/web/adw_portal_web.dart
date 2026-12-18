@@ -143,7 +143,8 @@ String? _resolveWebNotificationIcon(String? icon) {
       'link[rel~="icon"]',
     ];
     for (final selector in selectors) {
-      final link = doc.callMethod<JSObject?>('querySelector'.toJS, selector.toJS);
+      final link =
+          doc.callMethod<JSObject?>('querySelector'.toJS, selector.toJS);
       final href = (link?['href'] as JSString?)?.toDart;
       if (href != null && href.isNotEmpty) {
         return href;
@@ -297,7 +298,6 @@ Future<Map<String, dynamic>> webOpenFiles({
     return {'status': 'error', 'errorMessage': e.toString()};
   }
 }
-
 
 Future<Map<String, dynamic>> webSaveFileBytes({
   required String fileName,

@@ -85,6 +85,7 @@ class _AdwFileHeaderBarState extends State<AdwFileHeaderBar>
       }
     }
   }
+
   final GlobalKey _menuButtonKey = GlobalKey();
 
   void _showPrimaryMenu(
@@ -229,8 +230,7 @@ class _AdwFileHeaderBarState extends State<AdwFileHeaderBar>
                   .segmentAtGlobalPosition(globalPos);
               final nextValue = (hitSegment != null &&
                       hitSegment.value != currentPath &&
-                      !controller.activeDraggedPaths
-                          .contains(hitSegment.value))
+                      !controller.activeDraggedPaths.contains(hitSegment.value))
                   ? hitSegment.value
                   : null;
               controller.pathBarController.dropTargetSegmentValue = nextValue;
@@ -298,12 +298,9 @@ class _AdwFileHeaderBarState extends State<AdwFileHeaderBar>
       child: config.icons.resolveSearch(context),
     );
 
-    final bool hasSubWindow =
-        windowHandle != null || onClose != null;
-    final bool isNativeSubWindow =
-        windowHandle?.windowController != null;
-    final VoidCallback? closeAction =
-        onClose ?? windowHandle?.close;
+    final bool hasSubWindow = windowHandle != null || onClose != null;
+    final bool isNativeSubWindow = windowHandle?.windowController != null;
+    final VoidCallback? closeAction = onClose ?? windowHandle?.close;
     final bool showWindowControls =
         config.showWindowControls ?? (hasSubWindow ? isNativeSubWindow : true);
     final bool showStartWindowControls = widget.sidebarSideBySide
@@ -344,123 +341,124 @@ class _AdwFileHeaderBarState extends State<AdwFileHeaderBar>
       children: [
         AdwHeaderBar(
           isFlat: true,
-            showWindowControls: showWindowControls,
-            showStartWindowControls: showStartWindowControls,
-            showEndWindowControls: showEndWindowControls,
-            start: widget.isMobileLayout
-                ? (mobileStartActions.isEmpty
-                    ? null
-                    : (mobileStartActions.length == 1
-                        ? mobileStartActions.first
-                        : Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: mobileStartActions,
-                          )))
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (!isMobilePlatform &&
-                          hasSubWindow &&
-                          !showWindowControls &&
-                          closeAction != null) ...[
-                        AdwButton.flat(
-                          width: 34,
-                          height: 34,
-                          padding: EdgeInsets.zero,
-                          onPressed: closeAction,
-                          child: config.icons.resolveClose(context),
-                        ),
-                        const SizedBox(width: 2),
-                      ],
-                      if (config.showSidebar && !widget.sidebarSideBySide) ...[
-                        AdwButton.flat(
-                          width: 34,
-                          height: 34,
-                          padding: EdgeInsets.zero,
-                          onPressed: () => controller.toggleSidebar(
-                            collapsed: widget.sidebarCollapsed,
-                          ),
-                          child: config.icons.resolveSidebar(context),
-                        ),
-                        const SizedBox(width: 2),
-                      ],
+          showWindowControls: showWindowControls,
+          showStartWindowControls: showStartWindowControls,
+          showEndWindowControls: showEndWindowControls,
+          start: widget.isMobileLayout
+              ? (mobileStartActions.isEmpty
+                  ? null
+                  : (mobileStartActions.length == 1
+                      ? mobileStartActions.first
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: mobileStartActions,
+                        )))
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (!isMobilePlatform &&
+                        hasSubWindow &&
+                        !showWindowControls &&
+                        closeAction != null) ...[
                       AdwButton.flat(
                         width: 34,
                         height: 34,
                         padding: EdgeInsets.zero,
-                        onPressed: (activeTab?.canGoBack ?? false)
-                            ? controller.goBack
-                            : null,
-                        child: config.icons.resolveBack(context),
+                        onPressed: closeAction,
+                        child: config.icons.resolveClose(context),
                       ),
                       const SizedBox(width: 2),
+                    ],
+                    if (config.showSidebar && !widget.sidebarSideBySide) ...[
                       AdwButton.flat(
                         width: 34,
                         height: 34,
                         padding: EdgeInsets.zero,
-                        onPressed: (activeTab?.canGoForward ?? false)
-                            ? controller.goForward
-                            : null,
-                        child: config.icons.resolveForward(context),
-                      ),
-                      ...widget.extraStartActions,
-                    ],
-                  ),
-            titleWidget: widget.titleWidget ?? pathBar,
-            end: widget.isMobileLayout
-                ? (config.enableSearch ? searchButton : null)
-                : Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      if (config.enableSearch) ...[
-                        searchButton,
-                        const SizedBox(width: 4),
-                      ],
-                      effectiveViewSplitButton,
-                      ...widget.extraEndActions,
-                      if (!widget.sidebarSideBySide &&
-                          (config.enableTabs || config.extraMenuItems != null)) ...[
-                        const SizedBox(width: 4),
-                        AdwButton.flat(
-                          key: _menuButtonKey,
-                          width: 34,
-                          height: 34,
-                          padding: EdgeInsets.zero,
-                          onPressed: () =>
-                              _showPrimaryMenu(context, controller, config),
-                          child: config.icons.resolveMenu(context),
+                        onPressed: () => controller.toggleSidebar(
+                          collapsed: widget.sidebarCollapsed,
                         ),
-                      ],
+                        child: config.icons.resolveSidebar(context),
+                      ),
+                      const SizedBox(width: 2),
                     ],
-                  ),
+                    AdwButton.flat(
+                      width: 34,
+                      height: 34,
+                      padding: EdgeInsets.zero,
+                      onPressed: (activeTab?.canGoBack ?? false)
+                          ? controller.goBack
+                          : null,
+                      child: config.icons.resolveBack(context),
+                    ),
+                    const SizedBox(width: 2),
+                    AdwButton.flat(
+                      width: 34,
+                      height: 34,
+                      padding: EdgeInsets.zero,
+                      onPressed: (activeTab?.canGoForward ?? false)
+                          ? controller.goForward
+                          : null,
+                      child: config.icons.resolveForward(context),
+                    ),
+                    ...widget.extraStartActions,
+                  ],
+                ),
+          titleWidget: widget.titleWidget ?? pathBar,
+          end: widget.isMobileLayout
+              ? (config.enableSearch ? searchButton : null)
+              : Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (config.enableSearch) ...[
+                      searchButton,
+                      const SizedBox(width: 4),
+                    ],
+                    effectiveViewSplitButton,
+                    ...widget.extraEndActions,
+                    if (!widget.sidebarSideBySide &&
+                        (config.enableTabs ||
+                            config.extraMenuItems != null)) ...[
+                      const SizedBox(width: 4),
+                      AdwButton.flat(
+                        key: _menuButtonKey,
+                        width: 34,
+                        height: 34,
+                        padding: EdgeInsets.zero,
+                        onPressed: () =>
+                            _showPrimaryMenu(context, controller, config),
+                        child: config.icons.resolveMenu(context),
+                      ),
+                    ],
+                  ],
+                ),
+        ),
+        if (!widget.isMobileLayout && config.enableTabs)
+          AdwTabBar(
+            controller: controller.tabController,
+            autohide: true,
+            isInline: true,
           ),
-          if (!widget.isMobileLayout && config.enableTabs)
-            AdwTabBar(
-              controller: controller.tabController,
-              autohide: true,
-              isInline: true,
+        if (config.showVirtualModeBanner && controller.backend.isVirtual)
+          AdwBanner(
+            title: Text(
+              kIsWeb
+                  ? 'Web demo mode — browsing a virtual in-memory filesystem'
+                  : 'Virtual demo mode — browsing an in-memory filesystem',
             ),
-          if (config.showVirtualModeBanner && controller.backend.isVirtual)
-            AdwBanner(
-              title: Text(
-                kIsWeb
-                    ? 'Web demo mode — browsing a virtual in-memory filesystem'
-                    : 'Virtual demo mode — browsing an in-memory filesystem',
-              ),
-              revealed: true,
-            ),
-          if (!kIsWeb &&
-              defaultTargetPlatform == TargetPlatform.android &&
-              !controller.backend.isVirtual &&
-              !_hasAllFilesAccess)
-            AdwBanner(
-              title: Text(config.labels.limitedStorageBannerTitle),
-              buttonLabel: config.labels.limitedStorageBannerAction,
-              onButtonPressed: () {
-                AdwPortal.requestAllFilesAccess();
-              },
-              revealed: true,
-            ),
+            revealed: true,
+          ),
+        if (!kIsWeb &&
+            defaultTargetPlatform == TargetPlatform.android &&
+            !controller.backend.isVirtual &&
+            !_hasAllFilesAccess)
+          AdwBanner(
+            title: Text(config.labels.limitedStorageBannerTitle),
+            buttonLabel: config.labels.limitedStorageBannerAction,
+            onButtonPressed: () {
+              AdwPortal.requestAllFilesAccess();
+            },
+            revealed: true,
+          ),
       ],
     );
   }

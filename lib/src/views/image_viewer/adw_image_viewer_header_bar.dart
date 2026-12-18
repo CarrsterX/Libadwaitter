@@ -165,15 +165,12 @@ class _AdwImageViewerHeaderBarState extends State<AdwImageViewerHeaderBar> {
     final onClose = widget.onClose ?? scope?.onClose;
     final icons = config.icons;
     final current = controller.currentImage;
-    final isVisible =
-        controller.showControls ||
+    final isVisible = controller.showControls ||
         controller.isEmpty ||
         controller.showProperties;
 
-    final hasNativeWindowControls =
-        windowHandle?.isNativeWindow ?? false;
-    final canClose =
-        onClose != null ||
+    final hasNativeWindowControls = windowHandle?.isNativeWindow ?? false;
+    final canClose = onClose != null ||
         windowHandle != null ||
         (Navigator.maybeOf(context)?.canPop() ?? false);
 

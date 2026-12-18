@@ -214,7 +214,8 @@ void main() {
     expect(controller.overviewOpen.value, isTrue);
   });
 
-  testWidgets('Opening a file always creates a new tab without overwriting existing tab',
+  testWidgets(
+      'Opening a file always creates a new tab without overwriting existing tab',
       (tester) async {
     final backend = AdwMemoryTextEditorBackend(
       initialFiles: {'/memory/opened.txt': 'Opened body'},

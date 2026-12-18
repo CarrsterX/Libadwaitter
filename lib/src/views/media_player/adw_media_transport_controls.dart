@@ -23,7 +23,8 @@ class AdwMediaTransportControls extends StatelessWidget {
   Widget build(BuildContext context) {
     final scope = AdwMediaPlayerScope.maybeOf(context);
     final effectiveController = controller ?? scope!.controller;
-    final effectiveConfig = config ?? scope?.config ?? const AdwMediaPlayerConfig();
+    final effectiveConfig =
+        config ?? scope?.config ?? const AdwMediaPlayerConfig();
     final icons = effectiveConfig.icons;
     final theme = AdwTheme.of(context);
     final mutedColor = theme.colors.windowForeground.withValues(alpha: 0.65);
@@ -78,9 +79,8 @@ class AdwMediaTransportControls extends StatelessWidget {
             AdwButton.flat(
               borderRadius: BorderRadius.circular(999),
               padding: EdgeInsets.all(compact ? 8 : 10),
-              onPressed: effectiveController.isEmpty
-                  ? null
-                  : effectiveController.next,
+              onPressed:
+                  effectiveController.isEmpty ? null : effectiveController.next,
               child: icons.resolveNext(context, size: secondarySize),
             ),
             if (effectiveConfig.showRepeatButton && !compact) ...[

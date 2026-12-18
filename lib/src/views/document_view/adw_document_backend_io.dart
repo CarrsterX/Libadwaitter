@@ -12,7 +12,12 @@ class AdwLocalDocumentBackend implements AdwDocumentBackend {
   @override
   Future<AdwDocumentItem?> openDocument({
     String? title,
-    Set<String> allowedExtensions = const {'.md', '.markdown', '.mdown', '.mkd'},
+    Set<String> allowedExtensions = const {
+      '.md',
+      '.markdown',
+      '.mdown',
+      '.mkd'
+    },
   }) async {
     final result = await AdwPortal.openFiles(
       title: title ?? 'Open Document',
@@ -27,7 +32,12 @@ class AdwLocalDocumentBackend implements AdwDocumentBackend {
   @override
   Future<AdwDocumentItem> readPath(
     String path, {
-    Set<String> allowedExtensions = const {'.md', '.markdown', '.mdown', '.mkd'},
+    Set<String> allowedExtensions = const {
+      '.md',
+      '.markdown',
+      '.mdown',
+      '.mkd'
+    },
   }) async {
     if (!isAdwAllowedDocumentPath(path, allowedExtensions)) {
       throw AdwUnsupportedDocumentFormatException(path);

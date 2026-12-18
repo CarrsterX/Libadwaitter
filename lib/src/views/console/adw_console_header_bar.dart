@@ -32,12 +32,10 @@ class AdwConsoleHeaderBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final scope = AdwConsoleScope.maybeOf(context);
     final effectiveController = controller ?? scope!.controller;
-    final effectiveConfig =
-        config ?? scope?.config ?? const AdwConsoleConfig();
+    final effectiveConfig = config ?? scope?.config ?? const AdwConsoleConfig();
     final effectiveWindowHandle = windowHandle ?? scope?.windowHandle;
     final effectiveOnClose = onClose ?? scope?.onClose;
-    final bool isNativeWindow =
-        effectiveConfig.showWindowControls ??
+    final bool isNativeWindow = effectiveConfig.showWindowControls ??
         (effectiveWindowHandle?.windowController != null);
     final VoidCallback? closeAction =
         effectiveOnClose ?? effectiveWindowHandle?.close;

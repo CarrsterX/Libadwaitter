@@ -199,8 +199,10 @@ class _EditorFallbackIconPainter extends CustomPainter {
         );
       case _EditorIconKind.newTab:
       case _EditorIconKind.zoomIn:
-        canvas.drawLine(Offset(w * 0.5, h * 0.22), Offset(w * 0.5, h * 0.78), paint);
-        canvas.drawLine(Offset(w * 0.22, h * 0.5), Offset(w * 0.78, h * 0.5), paint);
+        canvas.drawLine(
+            Offset(w * 0.5, h * 0.22), Offset(w * 0.5, h * 0.78), paint);
+        canvas.drawLine(
+            Offset(w * 0.22, h * 0.5), Offset(w * 0.78, h * 0.5), paint);
       case _EditorIconKind.save:
         canvas.drawRRect(
           RRect.fromRectAndRadius(
@@ -209,21 +211,29 @@ class _EditorFallbackIconPainter extends CustomPainter {
           ),
           paint,
         );
-        canvas.drawLine(Offset(w * 0.32, h * 0.16), Offset(w * 0.32, h * 0.4), paint);
-        canvas.drawLine(Offset(w * 0.68, h * 0.16), Offset(w * 0.68, h * 0.4), paint);
-        canvas.drawLine(Offset(w * 0.32, h * 0.4), Offset(w * 0.68, h * 0.4), paint);
+        canvas.drawLine(
+            Offset(w * 0.32, h * 0.16), Offset(w * 0.32, h * 0.4), paint);
+        canvas.drawLine(
+            Offset(w * 0.68, h * 0.16), Offset(w * 0.68, h * 0.4), paint);
+        canvas.drawLine(
+            Offset(w * 0.32, h * 0.4), Offset(w * 0.68, h * 0.4), paint);
       case _EditorIconKind.search:
         canvas.drawCircle(Offset(w * 0.44, h * 0.44), w * 0.26, paint);
-        canvas.drawLine(Offset(w * 0.64, h * 0.64), Offset(w * 0.84, h * 0.84), paint);
+        canvas.drawLine(
+            Offset(w * 0.64, h * 0.64), Offset(w * 0.84, h * 0.84), paint);
       case _EditorIconKind.menu:
         for (final y in const [0.28, 0.5, 0.72]) {
-          canvas.drawLine(Offset(w * 0.2, h * y), Offset(w * 0.8, h * y), paint);
+          canvas.drawLine(
+              Offset(w * 0.2, h * y), Offset(w * 0.8, h * y), paint);
         }
       case _EditorIconKind.close:
-        canvas.drawLine(Offset(w * 0.25, h * 0.25), Offset(w * 0.75, h * 0.75), paint);
-        canvas.drawLine(Offset(w * 0.75, h * 0.25), Offset(w * 0.25, h * 0.75), paint);
+        canvas.drawLine(
+            Offset(w * 0.25, h * 0.25), Offset(w * 0.75, h * 0.75), paint);
+        canvas.drawLine(
+            Offset(w * 0.75, h * 0.25), Offset(w * 0.25, h * 0.75), paint);
       case _EditorIconKind.replace:
-        canvas.drawLine(Offset(w * 0.2, h * 0.35), Offset(w * 0.8, h * 0.35), paint);
+        canvas.drawLine(
+            Offset(w * 0.2, h * 0.35), Offset(w * 0.8, h * 0.35), paint);
         canvas.drawPath(
           Path()
             ..moveTo(w * 0.64, h * 0.2)
@@ -231,7 +241,8 @@ class _EditorFallbackIconPainter extends CustomPainter {
             ..lineTo(w * 0.64, h * 0.5),
           paint,
         );
-        canvas.drawLine(Offset(w * 0.8, h * 0.65), Offset(w * 0.2, h * 0.65), paint);
+        canvas.drawLine(
+            Offset(w * 0.8, h * 0.65), Offset(w * 0.2, h * 0.65), paint);
         canvas.drawPath(
           Path()
             ..moveTo(w * 0.36, h * 0.5)
@@ -264,7 +275,8 @@ class _EditorFallbackIconPainter extends CustomPainter {
           paint,
         );
       case _EditorIconKind.zoomOut:
-        canvas.drawLine(Offset(w * 0.22, h * 0.5), Offset(w * 0.78, h * 0.5), paint);
+        canvas.drawLine(
+            Offset(w * 0.22, h * 0.5), Offset(w * 0.78, h * 0.5), paint);
       case _EditorIconKind.sidebar:
         canvas.drawRRect(
           RRect.fromRectAndCorners(
@@ -281,7 +293,8 @@ class _EditorFallbackIconPainter extends CustomPainter {
           ),
           paint,
         );
-        canvas.drawLine(Offset(w * 0.44, h * 0.14), Offset(w * 0.44, h * 0.86), paint);
+        canvas.drawLine(
+            Offset(w * 0.44, h * 0.14), Offset(w * 0.44, h * 0.86), paint);
       case _EditorIconKind.check:
         canvas.drawPath(
           Path()
@@ -375,7 +388,8 @@ class AdwTextEditorConfig {
   final bool enableMultipleTabs;
   final String untitledDocumentPrefix;
   final AdwTextEditorLabels labels;
-  final TextSpan Function(BuildContext context, String text, TextStyle baseStyle)?
+  final TextSpan Function(
+          BuildContext context, String text, TextStyle baseStyle)?
       syntaxHighlighter;
   final AdwTextEditorIcons icons;
   final List<Widget> Function(

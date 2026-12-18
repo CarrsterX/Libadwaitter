@@ -324,7 +324,8 @@ class _AdwTextEditorViewState extends State<AdwTextEditorView> {
                           ? Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                if (resolvedStatusBar != null) resolvedStatusBar,
+                                if (resolvedStatusBar != null)
+                                  resolvedStatusBar,
                                 AdwTabBottomBar(
                                   controller: controller.tabController,
                                   onOverviewPressed: controller.showAllTabs,
@@ -341,8 +342,8 @@ class _AdwTextEditorViewState extends State<AdwTextEditorView> {
                     bottomSafeArea: true,
                     bottomBarBackgroundColor:
                         (isMobileLayout && config.enableMultipleTabs)
-                        ? AdwTheme.of(context).colors.headerBarBackground
-                        : null,
+                            ? AdwTheme.of(context).colors.headerBarBackground
+                            : null,
                     topBar: config.showHeaderBar
                         ? (widget.headerBar ??
                             AdwTextEditorHeaderBar(
@@ -396,8 +397,9 @@ class _AdwTextEditorViewState extends State<AdwTextEditorView> {
                       tabCountLabelBuilder: config.labels.tabCountLabelBuilder,
                       onCreateTab: () => controller.newDocument(),
                       showThumbnailIcons: false,
-                      showStartWindowControls:
-                          hasSubWindow ? showOverviewWindowControls : isCollapsed,
+                      showStartWindowControls: hasSubWindow
+                          ? showOverviewWindowControls
+                          : isCollapsed,
                       showEndWindowControls: showOverviewWindowControls,
                       child: toolbarView,
                     ),

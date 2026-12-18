@@ -36,7 +36,8 @@ class AdwDocumentPageCanvas extends StatelessWidget {
     final config = scope?.config ?? const AdwDocumentViewConfig();
 
     Widget buildCanvas() {
-      final effectivePages = pages ?? controller?.pages ?? const <AdwDocumentPage>[];
+      final effectivePages =
+          pages ?? controller?.pages ?? const <AdwDocumentPage>[];
       if (effectivePages.isEmpty) {
         return const SizedBox.shrink();
       }
@@ -56,7 +57,8 @@ class AdwDocumentPageCanvas extends StatelessWidget {
               ? Image(image: page.image!, fit: BoxFit.contain)
               : Center(
                   child: Text(
-                    page.label ?? '${config.labels.pageLabelPrefix} ${page.pageNumber}',
+                    page.label ??
+                        '${config.labels.pageLabelPrefix} ${page.pageNumber}',
                     style: theme.typography.title4,
                   ),
                 ));

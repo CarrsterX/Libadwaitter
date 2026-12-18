@@ -165,9 +165,8 @@ class _AdwImageOsdControlsState extends State<AdwImageOsdControls> {
                         ),
                         AdwButton.osd(
                           isFlat: true,
-                          onPressed: controller.hasNext
-                              ? controller.nextImage
-                              : null,
+                          onPressed:
+                              controller.hasNext ? controller.nextImage : null,
                           child: icons.resolveNext(context),
                         ),
                       ],

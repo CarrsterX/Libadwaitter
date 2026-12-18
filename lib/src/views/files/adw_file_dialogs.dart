@@ -199,7 +199,8 @@ class _AdwRenamePopoverContentState extends State<_AdwRenamePopoverContent> {
         final dot = name.lastIndexOf('.');
         if (dot > 0) extent = dot;
       }
-      _controller.selection = TextSelection(baseOffset: 0, extentOffset: extent);
+      _controller.selection =
+          TextSelection(baseOffset: 0, extentOffset: extent);
     });
   }
 
@@ -306,8 +307,7 @@ Future<bool?> showAdwDeleteConfirmationDialog(
     ),
     actions: [
       AdwButton(
-        onPressed: () =>
-            Navigator.of(context, rootNavigator: true).pop(false),
+        onPressed: () => Navigator.of(context, rootNavigator: true).pop(false),
         child: Text(
           (AdwFileViewScope.maybeOf(context)?.config ??
                   const AdwFileViewConfig())
@@ -316,8 +316,7 @@ Future<bool?> showAdwDeleteConfirmationDialog(
         ),
       ),
       AdwButton.destructive(
-        onPressed: () =>
-            Navigator.of(context, rootNavigator: true).pop(true),
+        onPressed: () => Navigator.of(context, rootNavigator: true).pop(true),
         child: Text(
           (AdwFileViewScope.maybeOf(context)?.config ??
                   const AdwFileViewConfig())
@@ -345,9 +344,9 @@ Future<void> showAdwFilePropertiesDialog(
   final parent = backend.parentPath(entry.path) ?? '—';
   final modified = entry.modified;
 
-  final labels = (AdwFileViewScope.maybeOf(context)?.config ??
-          const AdwFileViewConfig())
-      .labels;
+  final labels =
+      (AdwFileViewScope.maybeOf(context)?.config ?? const AdwFileViewConfig())
+          .labels;
   await showAdwDialog<void>(
     context: context,
     builder: (_) => AdwDialog(

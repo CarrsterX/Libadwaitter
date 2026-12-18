@@ -312,8 +312,7 @@ void _ensureCmakeX8664Baseline(Directory cwd) {
   );
   final updated = content.replaceFirstMapped(
     pattern,
-    (m) =>
-        '${m.group(1)}\n'
+    (m) => '${m.group(1)}\n'
         '  if(CMAKE_SYSTEM_PROCESSOR MATCHES "^(x86_64|AMD64)\$")\n'
         '    target_compile_options(\${TARGET} PRIVATE -march=x86-64 -mtune=generic)\n'
         '  endif()${m.group(2)}',

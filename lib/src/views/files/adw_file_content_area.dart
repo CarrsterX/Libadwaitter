@@ -40,10 +40,11 @@ class AdwFileContentArea extends StatelessWidget {
     AdwFileEntry entry,
   ) {
     if (entry.isDirectory) {
-      final page = controller.tabController.pages.cast<AdwTabPage?>().firstWhere(
-            (p) => p?.userData == tab,
-            orElse: () => null,
-          );
+      final page =
+          controller.tabController.pages.cast<AdwTabPage?>().firstWhere(
+                (p) => p?.userData == tab,
+                orElse: () => null,
+              );
       if (page != null) {
         controller.navigateTabTo(page, tab, entry.path);
       }
@@ -129,7 +130,8 @@ class AdwFileContentArea extends StatelessWidget {
         tab.selectedKeys = keys;
         tab.notify();
       },
-      onItemActivated: (entry) => _openEntry(context, controller, config, entry),
+      onItemActivated: (entry) =>
+          _openEntry(context, controller, config, entry),
       onItemDragStart: config.enableDragAndDrop
           ? (entry, globalPos) =>
               controller.startItemDrag(tab, entry, globalPos)
@@ -273,7 +275,8 @@ class AdwFileContentArea extends StatelessWidget {
     return AdwDropTarget(
       onDragMove: (globalPos) {
         tab.itemViewController.updateDragAutoScroll(globalPos);
-        final hitKey = tab.itemViewController.itemKeyAtGlobalPosition(globalPos);
+        final hitKey =
+            tab.itemViewController.itemKeyAtGlobalPosition(globalPos);
         AdwFileEntry? hitFolder;
         if (hitKey is String &&
             !controller.activeDraggedPaths.contains(hitKey)) {
@@ -315,8 +318,7 @@ class AdwFileContentArea extends StatelessWidget {
           files,
           text,
           targetDir: hitFolder?.path ?? tab.currentPath,
-          targetLabel:
-              hitFolder?.name ?? tab.folderTitle(controller.backend),
+          targetLabel: hitFolder?.name ?? tab.folderTitle(controller.backend),
         );
       },
       child: bodyStack,

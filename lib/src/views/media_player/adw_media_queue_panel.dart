@@ -70,37 +70,37 @@ class _AdwMediaQueuePanelState extends State<AdwMediaQueuePanel> {
             padding: const EdgeInsets.all(12),
             child: AdwPreferencesGroup(
               title: widget.showCloseButton ? null : Text(effectiveTitle),
-            children: [
-              for (var i = 0; i < tracks.length; i++)
-                AdwActionRow(
-                  leading: AdwMediaArtwork(
-                    track: tracks[i],
-                    size: 36,
-                    borderRadius: 6,
-                    icons: effectiveConfig.icons,
-                  ),
-                  title: Text(
-                    tracks[i].title,
-                    style: i == effectiveController.currentIndex
-                        ? theme.typography.body.copyWith(
-                            fontWeight: FontWeight.w600,
-                            color: theme.colors.accentColor,
-                          )
+              children: [
+                for (var i = 0; i < tracks.length; i++)
+                  AdwActionRow(
+                    leading: AdwMediaArtwork(
+                      track: tracks[i],
+                      size: 36,
+                      borderRadius: 6,
+                      icons: effectiveConfig.icons,
+                    ),
+                    title: Text(
+                      tracks[i].title,
+                      style: i == effectiveController.currentIndex
+                          ? theme.typography.body.copyWith(
+                              fontWeight: FontWeight.w600,
+                              color: theme.colors.accentColor,
+                            )
+                          : null,
+                    ),
+                    subtitle: tracks[i].artist != null
+                        ? Text(tracks[i].artist!)
                         : null,
-                  ),
-                  subtitle: tracks[i].artist != null
-                      ? Text(tracks[i].artist!)
-                      : null,
-                  trailing: Text(
-                    formatAdwDuration(tracks[i].duration),
-                    style: theme.typography.caption.copyWith(
-                      color: theme.colors.windowForeground.withValues(
-                        alpha: 0.65,
+                    trailing: Text(
+                      formatAdwDuration(tracks[i].duration),
+                      style: theme.typography.caption.copyWith(
+                        color: theme.colors.windowForeground.withValues(
+                          alpha: 0.65,
+                        ),
                       ),
                     ),
+                    onPressed: () => effectiveController.selectTrack(i),
                   ),
-                  onPressed: () => effectiveController.selectTrack(i),
-                ),
               ],
             ),
           ),

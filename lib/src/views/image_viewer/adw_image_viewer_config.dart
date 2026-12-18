@@ -160,8 +160,7 @@ class AdwImageViewerIcons {
     double size = 16,
     Color? color,
   }) {
-    final resolvedColor =
-        color ??
+    final resolvedColor = color ??
         IconTheme.of(context).color ??
         AdwTheme.of(context).colors.foreground;
     return SizedBox(
@@ -321,8 +320,7 @@ class AdwImageViewerConfig {
       propertiesPanelWidth: propertiesPanelWidth ?? this.propertiesPanelWidth,
       elevatedPropertiesPanel:
           elevatedPropertiesPanel ?? this.elevatedPropertiesPanel,
-      propertiesMatchContentBackground:
-          propertiesMatchContentBackground ??
+      propertiesMatchContentBackground: propertiesMatchContentBackground ??
           this.propertiesMatchContentBackground,
       propertiesBottomHeightFraction:
           propertiesBottomHeightFraction ?? this.propertiesBottomHeightFraction,
@@ -407,10 +405,13 @@ class _ImageViewerFallbackIconPainter extends CustomPainter {
           paint,
         );
       case _ImageViewerIconKind.zoomIn:
-        canvas.drawLine(Offset(w * 0.5, h * 0.22), Offset(w * 0.5, h * 0.78), paint);
-        canvas.drawLine(Offset(w * 0.22, h * 0.5), Offset(w * 0.78, h * 0.5), paint);
+        canvas.drawLine(
+            Offset(w * 0.5, h * 0.22), Offset(w * 0.5, h * 0.78), paint);
+        canvas.drawLine(
+            Offset(w * 0.22, h * 0.5), Offset(w * 0.78, h * 0.5), paint);
       case _ImageViewerIconKind.zoomOut:
-        canvas.drawLine(Offset(w * 0.22, h * 0.5), Offset(w * 0.78, h * 0.5), paint);
+        canvas.drawLine(
+            Offset(w * 0.22, h * 0.5), Offset(w * 0.78, h * 0.5), paint);
       case _ImageViewerIconKind.zoomFit:
       case _ImageViewerIconKind.fullscreen:
         canvas.drawPath(
@@ -483,7 +484,8 @@ class _ImageViewerFallbackIconPainter extends CustomPainter {
         );
       case _ImageViewerIconKind.info:
         canvas.drawCircle(Offset(w * 0.5, h * 0.5), w * 0.34, paint);
-        canvas.drawLine(Offset(w * 0.5, h * 0.44), Offset(w * 0.5, h * 0.66), paint);
+        canvas.drawLine(
+            Offset(w * 0.5, h * 0.44), Offset(w * 0.5, h * 0.66), paint);
         canvas.drawCircle(
           Offset(w * 0.5, h * 0.32),
           w * 0.03,
@@ -491,11 +493,14 @@ class _ImageViewerFallbackIconPainter extends CustomPainter {
         );
       case _ImageViewerIconKind.menu:
         for (final y in const [0.28, 0.5, 0.72]) {
-          canvas.drawLine(Offset(w * 0.2, h * y), Offset(w * 0.8, h * y), paint);
+          canvas.drawLine(
+              Offset(w * 0.2, h * y), Offset(w * 0.8, h * y), paint);
         }
       case _ImageViewerIconKind.close:
-        canvas.drawLine(Offset(w * 0.25, h * 0.25), Offset(w * 0.75, h * 0.75), paint);
-        canvas.drawLine(Offset(w * 0.75, h * 0.25), Offset(w * 0.25, h * 0.75), paint);
+        canvas.drawLine(
+            Offset(w * 0.25, h * 0.25), Offset(w * 0.75, h * 0.75), paint);
+        canvas.drawLine(
+            Offset(w * 0.75, h * 0.25), Offset(w * 0.25, h * 0.75), paint);
       case _ImageViewerIconKind.dropdown:
         canvas.drawPath(
           Path()
@@ -524,7 +529,8 @@ class _ImageViewerFallbackIconPainter extends CustomPainter {
         );
       case _ImageViewerIconKind.error:
         canvas.drawCircle(Offset(w * 0.5, h * 0.5), w * 0.36, paint);
-        canvas.drawLine(Offset(w * 0.5, h * 0.32), Offset(w * 0.5, h * 0.54), paint);
+        canvas.drawLine(
+            Offset(w * 0.5, h * 0.32), Offset(w * 0.5, h * 0.54), paint);
         canvas.drawCircle(
           Offset(w * 0.5, h * 0.66),
           w * 0.035,

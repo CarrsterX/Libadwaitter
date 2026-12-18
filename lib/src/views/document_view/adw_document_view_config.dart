@@ -140,8 +140,7 @@ class AdwDocumentViewIcons {
     double size = 16,
     Color? color,
   }) {
-    final resolvedColor =
-        color ??
+    final resolvedColor = color ??
         IconTheme.of(context).color ??
         AdwTheme.of(context).colors.foreground;
     return SizedBox(
@@ -447,7 +446,8 @@ class _DocFallbackIconPainter extends CustomPainter {
       case _DocIconKind.toc:
       case _DocIconKind.menu:
         for (final y in const [0.28, 0.5, 0.72]) {
-          canvas.drawLine(Offset(w * 0.2, h * y), Offset(w * 0.8, h * y), stroke);
+          canvas.drawLine(
+              Offset(w * 0.2, h * y), Offset(w * 0.8, h * y), stroke);
         }
       case _DocIconKind.pages:
         final r = Radius.circular(w * 0.08);
@@ -476,18 +476,25 @@ class _DocFallbackIconPainter extends CustomPainter {
         );
       case _DocIconKind.zoomIn:
         canvas.drawCircle(Offset(w * 0.45, h * 0.45), w * 0.25, stroke);
-        canvas.drawLine(Offset(w * 0.35, h * 0.45), Offset(w * 0.55, h * 0.45), stroke);
-        canvas.drawLine(Offset(w * 0.45, h * 0.35), Offset(w * 0.45, h * 0.55), stroke);
-        canvas.drawLine(Offset(w * 0.64, h * 0.64), Offset(w * 0.82, h * 0.82), stroke);
+        canvas.drawLine(
+            Offset(w * 0.35, h * 0.45), Offset(w * 0.55, h * 0.45), stroke);
+        canvas.drawLine(
+            Offset(w * 0.45, h * 0.35), Offset(w * 0.45, h * 0.55), stroke);
+        canvas.drawLine(
+            Offset(w * 0.64, h * 0.64), Offset(w * 0.82, h * 0.82), stroke);
       case _DocIconKind.zoomOut:
         canvas.drawCircle(Offset(w * 0.45, h * 0.45), w * 0.25, stroke);
-        canvas.drawLine(Offset(w * 0.35, h * 0.45), Offset(w * 0.55, h * 0.45), stroke);
-        canvas.drawLine(Offset(w * 0.64, h * 0.64), Offset(w * 0.82, h * 0.82), stroke);
+        canvas.drawLine(
+            Offset(w * 0.35, h * 0.45), Offset(w * 0.55, h * 0.45), stroke);
+        canvas.drawLine(
+            Offset(w * 0.64, h * 0.64), Offset(w * 0.82, h * 0.82), stroke);
       case _DocIconKind.zoomReset:
         canvas.drawCircle(Offset(w * 0.5, h * 0.5), w * 0.28, stroke);
       case _DocIconKind.close:
-        canvas.drawLine(Offset(w * 0.25, h * 0.25), Offset(w * 0.75, h * 0.75), stroke);
-        canvas.drawLine(Offset(w * 0.75, h * 0.25), Offset(w * 0.25, h * 0.75), stroke);
+        canvas.drawLine(
+            Offset(w * 0.25, h * 0.25), Offset(w * 0.75, h * 0.75), stroke);
+        canvas.drawLine(
+            Offset(w * 0.75, h * 0.25), Offset(w * 0.25, h * 0.75), stroke);
       case _DocIconKind.document:
         canvas.drawRRect(
           RRect.fromRectAndRadius(
@@ -496,9 +503,12 @@ class _DocFallbackIconPainter extends CustomPainter {
           ),
           stroke,
         );
-        canvas.drawLine(Offset(w * 0.34, h * 0.38), Offset(w * 0.66, h * 0.38), stroke);
-        canvas.drawLine(Offset(w * 0.34, h * 0.54), Offset(w * 0.66, h * 0.54), stroke);
-        canvas.drawLine(Offset(w * 0.34, h * 0.7), Offset(w * 0.54, h * 0.7), stroke);
+        canvas.drawLine(
+            Offset(w * 0.34, h * 0.38), Offset(w * 0.66, h * 0.38), stroke);
+        canvas.drawLine(
+            Offset(w * 0.34, h * 0.54), Offset(w * 0.66, h * 0.54), stroke);
+        canvas.drawLine(
+            Offset(w * 0.34, h * 0.7), Offset(w * 0.54, h * 0.7), stroke);
     }
   }
 

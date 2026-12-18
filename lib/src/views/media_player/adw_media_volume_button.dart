@@ -29,8 +29,7 @@ class AdwMediaVolumeButton extends StatelessWidget {
         config ?? scope?.config ?? const AdwMediaPlayerConfig();
     final effectiveSliderWidth =
         sliderWidth ?? effectiveConfig.volumeSliderWidth;
-    final effectiveOpenAbove =
-        openAbove ?? effectiveConfig.volumePopoverAbove;
+    final effectiveOpenAbove = openAbove ?? effectiveConfig.volumePopoverAbove;
 
     return ListenableBuilder(
       listenable: effectiveController,

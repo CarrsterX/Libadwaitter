@@ -45,8 +45,7 @@ class AdwPortalResult<T> {
   const AdwPortalResult.denied([String? message])
       : this(status: AdwPortalStatus.denied, errorMessage: message);
 
-  const AdwPortalResult.cancelled()
-      : this(status: AdwPortalStatus.cancelled);
+  const AdwPortalResult.cancelled() : this(status: AdwPortalStatus.cancelled);
 
   const AdwPortalResult.unsupported([String? message])
       : this(status: AdwPortalStatus.unsupported, errorMessage: message);
@@ -905,4 +904,3 @@ class AdwPortal {
     }
   }
 }
-

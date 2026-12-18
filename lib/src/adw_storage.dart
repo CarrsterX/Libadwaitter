@@ -1,5 +1,5 @@
-import 'adw_storage_stub.dart'
-    if (dart.library.io) 'adw_storage_io.dart' as impl;
+import 'adw_storage_stub.dart' if (dart.library.io) 'adw_storage_io.dart'
+    as impl;
 import 'adw_storage_types.dart';
 
 export 'adw_storage_types.dart';

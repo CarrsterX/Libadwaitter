@@ -147,10 +147,10 @@ class _AdwMediaPlayerSheetState extends State<AdwMediaPlayerSheet> {
       config: config,
       child: LayoutBuilder(
         builder: (context, constraints) {
-          final effectiveSheetWidth = (!widget.fullWidth &&
-                  widget.maxWidth != null)
-              ? math.min(constraints.maxWidth, widget.maxWidth!)
-              : constraints.maxWidth;
+          final effectiveSheetWidth =
+              (!widget.fullWidth && widget.maxWidth != null)
+                  ? math.min(constraints.maxWidth, widget.maxWidth!)
+                  : constraints.maxWidth;
           final sidebarCoversHeader =
               !config.elevatedHeaderBar && config.elevatedQueuePanel;
 
@@ -174,15 +174,13 @@ class _AdwMediaPlayerSheetState extends State<AdwMediaPlayerSheet> {
                 maxWidth: widget.maxWidth,
                 revealBottomBar: widget.revealBottomBar,
                 content: widget.content,
-                bottomBar:
-                    widget.bottomBar ??
+                bottomBar: widget.bottomBar ??
                     AdwMediaPlayerBar(
                       controller: controller,
                       config: config,
                       embeddedInBottomSheet: true,
                     ),
-                sheet:
-                    widget.sheet ??
+                sheet: widget.sheet ??
                     AdwNowPlayingView(
                       controller: controller,
                       config: config.copyWith(

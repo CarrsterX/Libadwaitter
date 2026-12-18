@@ -113,8 +113,7 @@ class _AdwTextEditorFindBarState extends State<AdwTextEditorFindBar>
                 ? 'No results'
                 : '${activeTab.activeMatchIndex + 1} of ${matches.length}');
 
-        final isBottom =
-            config.findBarPosition == AdwFindBarPosition.bottom;
+        final isBottom = config.findBarPosition == AdwFindBarPosition.bottom;
         return ExcludeFocus(
           excluding: !activeTab.findBarVisible,
           child: ExcludeSemantics(
@@ -123,9 +122,8 @@ class _AdwTextEditorFindBarState extends State<AdwTextEditorFindBar>
               child: SizeTransition(
                 sizeFactor: _revealAnimation,
                 axis: Axis.vertical,
-                alignment: isBottom
-                    ? Alignment.topCenter
-                    : Alignment.bottomCenter,
+                alignment:
+                    isBottom ? Alignment.topCenter : Alignment.bottomCenter,
                 child: Focus(
                   onKeyEvent: (node, event) {
                     if (event is KeyDownEvent &&
@@ -142,20 +140,20 @@ class _AdwTextEditorFindBarState extends State<AdwTextEditorFindBar>
                     ),
                     decoration: BoxDecoration(
                       color: theme.colors.headerBarBackground,
-                      border: config.findBarPosition ==
-                              AdwFindBarPosition.bottom
-                          ? Border(
-                              top: BorderSide(
-                                color: theme.colors.borderColor,
-                                width: 1.0,
-                              ),
-                            )
-                          : Border(
-                              bottom: BorderSide(
-                                color: theme.colors.borderColor,
-                                width: 1.0,
-                              ),
-                            ),
+                      border:
+                          config.findBarPosition == AdwFindBarPosition.bottom
+                              ? Border(
+                                  top: BorderSide(
+                                    color: theme.colors.borderColor,
+                                    width: 1.0,
+                                  ),
+                                )
+                              : Border(
+                                  bottom: BorderSide(
+                                    color: theme.colors.borderColor,
+                                    width: 1.0,
+                                  ),
+                                ),
                     ),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -166,23 +164,27 @@ class _AdwTextEditorFindBarState extends State<AdwTextEditorFindBar>
                               child: AdwEntry(
                                 controller: _findController,
                                 focusNode: _findFocusNode,
-                                placeholder: (AdwTextEditorScope.maybeOf(context)
-                                            ?.config ??
-                                        const AdwTextEditorConfig())
-                                    .labels
-                                    .findPlaceholder,
+                                placeholder:
+                                    (AdwTextEditorScope.maybeOf(context)
+                                                ?.config ??
+                                            const AdwTextEditorConfig())
+                                        .labels
+                                        .findPlaceholder,
                                 prefix: icons.resolveSearch(context),
                                 suffix: matchText.isEmpty
                                     ? null
                                     : Text(
                                         matchText,
-                                        style: theme.typography.caption.copyWith(
-                                          color: theme.colors.secondaryForeground,
+                                        style:
+                                            theme.typography.caption.copyWith(
+                                          color:
+                                              theme.colors.secondaryForeground,
                                         ),
                                       ),
                                 onChanged: activeTab.setSearchQuery,
                                 onSubmitted: (_) {
-                                  if (HardwareKeyboard.instance.isShiftPressed) {
+                                  if (HardwareKeyboard
+                                      .instance.isShiftPressed) {
                                     activeTab.findPrevious();
                                   } else {
                                     activeTab.findNext();
@@ -200,8 +202,9 @@ class _AdwTextEditorFindBarState extends State<AdwTextEditorFindBar>
                                   child: icons.resolvePreviousMatch(context),
                                 ),
                                 AdwButton.flat(
-                                  onPressed:
-                                      matches.isEmpty ? null : activeTab.findNext,
+                                  onPressed: matches.isEmpty
+                                      ? null
+                                      : activeTab.findNext,
                                   child: icons.resolveNextMatch(context),
                                 ),
                               ],
@@ -233,8 +236,7 @@ class _AdwTextEditorFindBarState extends State<AdwTextEditorFindBar>
                             ),
                           ],
                         ),
-                        if (activeTab.replaceVisible &&
-                            !config.readOnly) ...[
+                        if (activeTab.replaceVisible && !config.readOnly) ...[
                           const SizedBox(height: 6.0),
                           Row(
                             children: [
@@ -248,7 +250,8 @@ class _AdwTextEditorFindBarState extends State<AdwTextEditorFindBar>
                                           .labels
                                           .replacePlaceholder,
                                   onChanged: activeTab.setReplaceQuery,
-                                  onSubmitted: (_) => activeTab.replaceCurrent(),
+                                  onSubmitted: (_) =>
+                                      activeTab.replaceCurrent(),
                                 ),
                               ),
                               const SizedBox(width: 6.0),
