@@ -39,10 +39,8 @@ class AdwStorageVolumeTile extends StatelessWidget {
     if (icons != null) {
       return switch (volume.kind) {
         AdwStorageVolumeKind.removable => icons.resolveUsb(context, size: 16),
-        AdwStorageVolumeKind.optical =>
-          icons.resolveOptical(context, size: 16),
-        AdwStorageVolumeKind.network =>
-          icons.resolveNetwork(context, size: 16),
+        AdwStorageVolumeKind.optical => icons.resolveOptical(context, size: 16),
+        AdwStorageVolumeKind.network => icons.resolveNetwork(context, size: 16),
         AdwStorageVolumeKind.internal ||
         AdwStorageVolumeKind.virtual =>
           icons.resolveDrive(context, size: 16),

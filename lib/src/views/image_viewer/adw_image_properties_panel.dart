@@ -55,48 +55,49 @@ class _AdwImagePropertiesPanelState extends State<AdwImagePropertiesPanel> {
             child: ListView(
               controller: _scrollController,
               padding: const EdgeInsets.all(16.0),
-            children: [
-              if (item.path != null && item.path!.isNotEmpty) ...[
+              children: [
+                if (item.path != null && item.path!.isNotEmpty) ...[
+                  AdwPreferencesGroup(
+                    children: [
+                      _PropertyRow(
+                        label: labels.folderLabel,
+                        value: _folderName(item.path!),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 16.0),
+                ],
                 AdwPreferencesGroup(
                   children: [
+                    _PropertyRow(label: labels.nameLabel, value: item.title),
+                    if (width != null && height != null)
+                      _PropertyRow(
+                        label: labels.imageSizeLabel,
+                        value: '$width × $height',
+                      ),
+                    if (format != null)
+                      _PropertyRow(
+                          label: labels.imageFormatLabel, value: format),
+                    if (item.formattedFileSize != null)
+                      _PropertyRow(
+                        label: labels.fileSizeLabel,
+                        value: item.formattedFileSize!,
+                      ),
                     _PropertyRow(
-                      label: labels.folderLabel,
-                      value: _folderName(item.path!),
+                      label: labels.rotationLabel,
+                      value: '${effectiveController.rotationDegrees}°',
                     ),
                   ],
                 ),
-                const SizedBox(height: 16.0),
-              ],
-              AdwPreferencesGroup(
-                children: [
-                  _PropertyRow(label: labels.nameLabel, value: item.title),
-                  if (width != null && height != null)
-                    _PropertyRow(
-                      label: labels.imageSizeLabel,
-                      value: '$width × $height',
-                    ),
-                  if (format != null)
-                    _PropertyRow(label: labels.imageFormatLabel, value: format),
-                  if (item.formattedFileSize != null)
-                    _PropertyRow(
-                      label: labels.fileSizeLabel,
-                      value: item.formattedFileSize!,
-                    ),
-                  _PropertyRow(
-                    label: labels.rotationLabel,
-                    value: '${effectiveController.rotationDegrees}°',
+                if (item.metadata.isNotEmpty) ...[
+                  const SizedBox(height: 16.0),
+                  AdwPreferencesGroup(
+                    children: [
+                      for (final entry in item.metadata.entries)
+                        _PropertyRow(label: entry.key, value: entry.value),
+                    ],
                   ),
                 ],
-              ),
-              if (item.metadata.isNotEmpty) ...[
-                const SizedBox(height: 16.0),
-                AdwPreferencesGroup(
-                  children: [
-                    for (final entry in item.metadata.entries)
-                      _PropertyRow(label: entry.key, value: entry.value),
-                  ],
-                ),
-              ],
               ],
             ),
           );

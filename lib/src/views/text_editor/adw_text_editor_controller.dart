@@ -54,7 +54,8 @@ class AdwTextDocumentTab extends ChangeNotifier {
 
   String get displayTitle => isModified ? '• $title' : title;
 
-  String get displaySubtitle => subtitle ?? (filePath == null ? 'Draft' : filePath!);
+  String get displaySubtitle =>
+      subtitle ?? (filePath == null ? 'Draft' : filePath!);
 
   void _onTextChanged() {
     if (_disposed || _recomputingMatches) return;
@@ -135,11 +136,11 @@ class AdwTextDocumentTab extends ChangeNotifier {
       searchMatches = const [];
       activeMatchIndex = -1;
       _recomputingMatches = true;
-    try {
-      textController.setSearchMatches(const [], activeIndex: -1);
-    } finally {
-      _recomputingMatches = false;
-    }
+      try {
+        textController.setSearchMatches(const [], activeIndex: -1);
+      } finally {
+        _recomputingMatches = false;
+      }
       return;
     }
 
@@ -296,7 +297,8 @@ class AdwTextEditorController extends ChangeNotifier {
     tabController.addListener(_onTabSelectionChanged);
   }
 
-  List<AdwTextDocumentTab> get tabs => List<AdwTextDocumentTab>.unmodifiable(_tabs);
+  List<AdwTextDocumentTab> get tabs =>
+      List<AdwTextDocumentTab>.unmodifiable(_tabs);
 
   AdwTextDocumentTab? get activeTab {
     final selected = tabController.selectedPage;
@@ -314,7 +316,8 @@ class AdwTextEditorController extends ChangeNotifier {
   }
 
   void _onTabModified(AdwTextDocumentTab tab) {
-    final page = tabController.pages.where((p) => p.userData == tab.id).firstOrNull;
+    final page =
+        tabController.pages.where((p) => p.userData == tab.id).firstOrNull;
     if (page != null) {
       page.title = tab.displayTitle;
     }
@@ -451,7 +454,8 @@ class AdwTextEditorController extends ChangeNotifier {
     final idx = _tabs.indexOf(tab);
     if (idx == -1) return;
     _tabs.removeAt(idx);
-    final page = tabController.pages.where((p) => p.userData == tab.id).firstOrNull;
+    final page =
+        tabController.pages.where((p) => p.userData == tab.id).firstOrNull;
     if (page != null) {
       tabController.closePage(page, force: true);
     }

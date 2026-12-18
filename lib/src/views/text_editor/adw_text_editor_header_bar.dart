@@ -243,12 +243,9 @@ class _AdwTextEditorHeaderBarState extends State<AdwTextEditorHeaderBar> {
     final icons = config.icons;
     final splitScope = AdwNavigationSplitViewScope.maybeOf(context);
     final isCollapsed = splitScope?.isCollapsed ?? false;
-    final bool hasSubWindow =
-        windowHandle != null || onClose != null;
-    final bool isNativeSubWindow =
-        windowHandle?.windowController != null;
-    final VoidCallback? closeAction =
-        onClose ?? windowHandle?.close;
+    final bool hasSubWindow = windowHandle != null || onClose != null;
+    final bool isNativeSubWindow = windowHandle?.windowController != null;
+    final VoidCallback? closeAction = onClose ?? windowHandle?.close;
     final bool showWindowControls =
         config.showWindowControls ?? (hasSubWindow ? isNativeSubWindow : true);
     final bool showStartWindowControls =
@@ -258,97 +255,95 @@ class _AdwTextEditorHeaderBarState extends State<AdwTextEditorHeaderBar> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-          AdwHeaderBar(
-            isFlat: true,
-            showWindowControls: showWindowControls,
-            showStartWindowControls: showStartWindowControls,
-            showEndWindowControls: showEndWindowControls,
-            start: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (hasSubWindow &&
-                    !showWindowControls &&
-                    closeAction != null)
-                  AdwButton.flat(
-                    onPressed: closeAction,
-                    child: icons.resolveBack(context),
-                  ),
-                if (isCollapsed)
-                  AdwButton.flat(
-                    onPressed: splitScope?.showSidebarPage,
-                    child: icons.resolveSidebar(context),
-                  ),
-                if (config.enablePortalOpenSave)
-                  AdwButton.flat(
-                    onPressed: controller.openWithPortal,
-                    child: icons.resolveOpen(context),
-                  ),
-                if (config.enableMultipleTabs && !widget.isMobileLayout)
-                  AdwButton.flat(
-                    onPressed: () => controller.newDocument(),
-                    child: icons.resolveNewTab(context),
-                  ),
-                ...widget.extraStartActions,
-              ],
-            ),
-            titleWidget: widget.titleWidget ??
-                AdwWindowTitle(
-                  title: activeTab?.displayTitle ?? config.untitledDocumentPrefix,
-                  subtitle: activeTab?.displaySubtitle,
-                ),
-            end: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                if (!config.readOnly && config.enablePortalOpenSave)
-                  (activeTab?.isModified ?? false)
-                      ? AdwButton.suggested(
-                          onPressed: controller.saveActiveDocument,
-                          child: icons.resolveSave(context),
-                        )
-                      : AdwButton.flat(
-                          onPressed: controller.saveActiveDocument,
-                          child: icons.resolveSave(context),
-                        ),
-                if (config.enableFindReplace)
-                  (activeTab?.findBarVisible ?? false)
-                      ? AdwButton.suggested(
-                          onPressed: () {
-                            if (activeTab == null) return;
-                            if (activeTab.findBarVisible) {
-                              activeTab.closeFind();
-                            } else {
-                              activeTab.openFind();
-                            }
-                          },
-                          child: icons.resolveSearch(context),
-                        )
-                      : AdwButton.flat(
-                          onPressed: () {
-                            if (activeTab == null) return;
-                            if (activeTab.findBarVisible) {
-                              activeTab.closeFind();
-                            } else {
-                              activeTab.openFind();
-                            }
-                          },
-                          child: icons.resolveSearch(context),
-                        ),
-                ...widget.extraEndActions,
+        AdwHeaderBar(
+          isFlat: true,
+          showWindowControls: showWindowControls,
+          showStartWindowControls: showStartWindowControls,
+          showEndWindowControls: showEndWindowControls,
+          start: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (hasSubWindow && !showWindowControls && closeAction != null)
                 AdwButton.flat(
-                  key: _menuButtonKey,
-                  onPressed: () => _showPrimaryMenu(controller, config),
-                  child: icons.resolveMenu(context),
+                  onPressed: closeAction,
+                  child: icons.resolveBack(context),
                 ),
-              ],
-            ),
+              if (isCollapsed)
+                AdwButton.flat(
+                  onPressed: splitScope?.showSidebarPage,
+                  child: icons.resolveSidebar(context),
+                ),
+              if (config.enablePortalOpenSave)
+                AdwButton.flat(
+                  onPressed: controller.openWithPortal,
+                  child: icons.resolveOpen(context),
+                ),
+              if (config.enableMultipleTabs && !widget.isMobileLayout)
+                AdwButton.flat(
+                  onPressed: () => controller.newDocument(),
+                  child: icons.resolveNewTab(context),
+                ),
+              ...widget.extraStartActions,
+            ],
           ),
-          if (!widget.isMobileLayout &&
-              config.showTabBar &&
-              config.enableMultipleTabs &&
-              controller.tabs.length > 1)
-            AdwTabBar(
-              controller: controller.tabController,
-            ),
+          titleWidget: widget.titleWidget ??
+              AdwWindowTitle(
+                title: activeTab?.displayTitle ?? config.untitledDocumentPrefix,
+                subtitle: activeTab?.displaySubtitle,
+              ),
+          end: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!config.readOnly && config.enablePortalOpenSave)
+                (activeTab?.isModified ?? false)
+                    ? AdwButton.suggested(
+                        onPressed: controller.saveActiveDocument,
+                        child: icons.resolveSave(context),
+                      )
+                    : AdwButton.flat(
+                        onPressed: controller.saveActiveDocument,
+                        child: icons.resolveSave(context),
+                      ),
+              if (config.enableFindReplace)
+                (activeTab?.findBarVisible ?? false)
+                    ? AdwButton.suggested(
+                        onPressed: () {
+                          if (activeTab == null) return;
+                          if (activeTab.findBarVisible) {
+                            activeTab.closeFind();
+                          } else {
+                            activeTab.openFind();
+                          }
+                        },
+                        child: icons.resolveSearch(context),
+                      )
+                    : AdwButton.flat(
+                        onPressed: () {
+                          if (activeTab == null) return;
+                          if (activeTab.findBarVisible) {
+                            activeTab.closeFind();
+                          } else {
+                            activeTab.openFind();
+                          }
+                        },
+                        child: icons.resolveSearch(context),
+                      ),
+              ...widget.extraEndActions,
+              AdwButton.flat(
+                key: _menuButtonKey,
+                onPressed: () => _showPrimaryMenu(controller, config),
+                child: icons.resolveMenu(context),
+              ),
+            ],
+          ),
+        ),
+        if (!widget.isMobileLayout &&
+            config.showTabBar &&
+            config.enableMultipleTabs &&
+            controller.tabs.length > 1)
+          AdwTabBar(
+            controller: controller.tabController,
+          ),
       ],
     );
   }

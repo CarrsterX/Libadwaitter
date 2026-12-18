@@ -24,18 +24,18 @@ Future<AdwUnsavedChangesAction> showAdwUnsavedChangesDialog(
     ),
     actions: [
       AdwButton(
-        onPressed: () =>
-            Navigator.of(context, rootNavigator: true).pop(AdwUnsavedChangesAction.cancel),
+        onPressed: () => Navigator.of(context, rootNavigator: true)
+            .pop(AdwUnsavedChangesAction.cancel),
         child: Text(labels.cancelLabel),
       ),
       AdwButton.destructive(
-        onPressed: () =>
-            Navigator.of(context, rootNavigator: true).pop(AdwUnsavedChangesAction.discard),
+        onPressed: () => Navigator.of(context, rootNavigator: true)
+            .pop(AdwUnsavedChangesAction.discard),
         child: Text(labels.discardLabel),
       ),
       AdwButton.suggested(
-        onPressed: () =>
-            Navigator.of(context, rootNavigator: true).pop(AdwUnsavedChangesAction.save),
+        onPressed: () => Navigator.of(context, rootNavigator: true)
+            .pop(AdwUnsavedChangesAction.save),
         child: Text(labels.saveLabel),
       ),
     ],

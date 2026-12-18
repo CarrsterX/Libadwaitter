@@ -98,9 +98,8 @@ class AdwDocumentViewController extends ChangeNotifier {
 
   void setDocuments(List<AdwDocumentItem> documents, {int initialIndex = 0}) {
     _documents = List<AdwDocumentItem>.unmodifiable(documents);
-    _currentIndex = _documents.isEmpty
-        ? -1
-        : initialIndex.clamp(0, _documents.length - 1);
+    _currentIndex =
+        _documents.isEmpty ? -1 : initialIndex.clamp(0, _documents.length - 1);
     _recomputeHeadings();
     _recomputeMatchCount();
     notifyListeners();
@@ -217,8 +216,8 @@ class AdwDocumentViewController extends ChangeNotifier {
   }
 
   void syncFromScroll({String? headingId, int? pageIndex}) {
-    final resolvedPageIndex =
-        pageIndex ?? (headingId != null ? _pageIndexForHeading(headingId) : null);
+    final resolvedPageIndex = pageIndex ??
+        (headingId != null ? _pageIndexForHeading(headingId) : null);
     final resolvedHeadingId = headingId ??
         (resolvedPageIndex != null &&
                 resolvedPageIndex >= 0 &&
@@ -455,7 +454,10 @@ class AdwDocumentViewController extends ChangeNotifier {
     text = text.replaceAll('```', '');
     text = text.replaceAll('`', '');
     // Line prefixes: headings, blockquotes, list bullets, ordered lists
-    text = text.replaceAll(RegExp(r'^\s{0,3}(?:#{1,6}\s+|>\s?|[-*+]\s+|\d+\.\s+)', multiLine: true), '');
+    text = text.replaceAll(
+        RegExp(r'^\s{0,3}(?:#{1,6}\s+|>\s?|[-*+]\s+|\d+\.\s+)',
+            multiLine: true),
+        '');
     // Emphasis and strikethrough markers
     text = text.replaceAll(RegExp(r'(\*\*\*|___|\*\*|__|~~|\*|_)'), '');
     // Collapse whitespace

@@ -111,7 +111,8 @@ void main() {
         isNot(contains('Available commands:')));
   });
 
-  testWidgets('AdwConsoleConfig.emulatedCommandHandler intercepts custom commands',
+  testWidgets(
+      'AdwConsoleConfig.emulatedCommandHandler intercepts custom commands',
       (WidgetTester tester) async {
     final controller = AdwConsoleController(
       config: AdwConsoleConfig(
@@ -133,8 +134,7 @@ void main() {
     expect(_bufferText(controller.terminalController), contains('pong!'));
 
     controller.sendInput('uname\r');
-    expect(_bufferText(controller.terminalController),
-        contains('AdwaitterOS'));
+    expect(_bufferText(controller.terminalController), contains('AdwaitterOS'));
   });
 
   testWidgets('Zoom controls update AdwTerminalView fontSize and clamp bounds',
@@ -295,8 +295,8 @@ void main() {
 
     ptyList.first.emitOutput('hello from pty\r\n');
     await tester.pump();
-    expect(_bufferText(controller.terminalController),
-        contains('hello from pty'));
+    expect(
+        _bufferText(controller.terminalController), contains('hello from pty'));
 
     ptyList.first.completeExit(0);
     await tester.pump();

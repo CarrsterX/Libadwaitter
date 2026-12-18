@@ -1,6 +1,7 @@
 import 'package:adwaitter/adwaitter.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../adw_drag_drop.dart';
 import '../../adw_storage.dart';
 import 'adw_file_entry.dart';
 import 'adw_file_menus.dart';
@@ -35,6 +36,60 @@ class AdwFileSidebar extends StatefulWidget {
 
 class _AdwFileSidebarState extends State<AdwFileSidebar> {
   final GlobalKey _menuButtonKey = GlobalKey();
+  String? _hoveredDropPath;
+
+  Widget _wrapDropTarget(
+    BuildContext context, {
+    required Widget child,
+    required AdwFileViewController controller,
+    required AdwFileViewConfig config,
+    required String? targetPath,
+    required String label,
+  }) {
+    if (!config.enableDragAndDrop || targetPath == null || targetPath.isEmpty) {
+      return child;
+    }
+    final theme = AdwTheme.of(context);
+    final isDropTarget = _hoveredDropPath == targetPath;
+    return AdwDropTarget(
+      onDragStateChanged: (hovered) {
+        if (!mounted) return;
+        if (hovered && _hoveredDropPath != targetPath) {
+          setState(() => _hoveredDropPath = targetPath);
+        } else if (!hovered && _hoveredDropPath == targetPath) {
+          setState(() => _hoveredDropPath = null);
+        }
+      },
+      onDropAt: (files, text, _) {
+        if (mounted && _hoveredDropPath == targetPath) {
+          setState(() => _hoveredDropPath = null);
+        }
+        final tab = controller.activeTab;
+        if (tab != null) {
+          controller.handleDrop(
+            tab,
+            files,
+            text,
+            targetDir: targetPath,
+            targetLabel: label,
+          );
+        }
+      },
+      child: isDropTarget
+          ? DecoratedBox(
+              decoration: BoxDecoration(
+                color: theme.colors.accentColor.withValues(alpha: 0.14),
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: theme.colors.accentColor,
+                  width: 1.5,
+                ),
+              ),
+              child: child,
+            )
+          : child,
+    );
+  }
 
   Widget _resolvePlaceIcon(
     BuildContext context,
@@ -44,7 +99,8 @@ class _AdwFileSidebarState extends State<AdwFileSidebar> {
     final Widget rawIcon = place.icon ??
         switch (place.kind) {
           AdwFilePlaceKind.home => config.icons.resolveHome(context, size: 16),
-          AdwFilePlaceKind.drive => config.icons.resolveDrive(context, size: 16),
+          AdwFilePlaceKind.drive =>
+            config.icons.resolveDrive(context, size: 16),
           _ => config.icons.resolveFolder(context, size: 16),
         };
     return SizedBox(
@@ -109,24 +165,33 @@ class _AdwFileSidebarState extends State<AdwFileSidebar> {
                 .placesLabel,
             items: [
               for (final place in places)
-                AdwSidebarItem(
-                  icon: _resolvePlaceIcon(context, place, config),
-                  title: Text(
-                    place.label == 'Internal Storage'
-                        ? config.labels.internalStorageLabel
-                        : place.label,
+                _wrapDropTarget(
+                  context,
+                  controller: controller,
+                  config: config,
+                  targetPath: place.path,
+                  label: place.label == 'Internal Storage'
+                      ? config.labels.internalStorageLabel
+                      : place.label,
+                  child: AdwSidebarItem(
+                    icon: _resolvePlaceIcon(context, place, config),
+                    title: Text(
+                      place.label == 'Internal Storage'
+                          ? config.labels.internalStorageLabel
+                          : place.label,
+                    ),
+                    isSelected: activePath == place.path,
+                    onTap: () {
+                      final page = controller.tabController.selectedPage;
+                      final tab = controller.activeTab;
+                      if (page != null && tab != null) {
+                        controller.navigateTabTo(page, tab, place.path);
+                      }
+                      if (widget.isOverlay) {
+                        controller.setSidebarVisible(false, collapsed: true);
+                      }
+                    },
                   ),
-                  isSelected: activePath == place.path,
-                  onTap: () {
-                    final page = controller.tabController.selectedPage;
-                    final tab = controller.activeTab;
-                    if (page != null && tab != null) {
-                      controller.navigateTabTo(page, tab, place.path);
-                    }
-                    if (widget.isOverlay) {
-                      controller.setSidebarVisible(false, collapsed: true);
-                    }
-                  },
                 ),
             ],
           ),
@@ -152,39 +217,46 @@ class _AdwFileSidebarState extends State<AdwFileSidebar> {
                     ]
                   : [
                       for (final volume in controller.volumes)
-                        widget.volumeTileBuilder != null
-                            ? widget.volumeTileBuilder!(context, volume)
-                            : AdwStorageVolumeTile(
-                                volume: volume,
-                                selected: volume.mountPoint != null &&
-                                    activePath == volume.mountPoint,
-                                showCapacity: config.showVolumeCapacity,
-                                showSpaceBar: config.showVolumeSpaceBar,
-                                onTap: () {
-                                  controller.mountAndOpenVolume(volume);
-                                  if (widget.isOverlay) {
-                                    controller.setSidebarVisible(
-                                      false,
-                                      collapsed: true,
-                                    );
-                                  }
-                                },
-                                onMount: () {
-                                  controller.mountAndOpenVolume(volume);
-                                  if (widget.isOverlay) {
-                                    controller.setSidebarVisible(
-                                      false,
-                                      collapsed: true,
-                                    );
-                                  }
-                                },
-                                onUnmount: volume.canUnmount
-                                    ? () => controller.unmountVolume(volume)
-                                    : null,
-                                onEject: volume.canEject
-                                    ? () => controller.ejectVolume(volume)
-                                    : null,
-                              ),
+                        _wrapDropTarget(
+                          context,
+                          controller: controller,
+                          config: config,
+                          targetPath: volume.mountPoint,
+                          label: volume.name,
+                          child: widget.volumeTileBuilder != null
+                              ? widget.volumeTileBuilder!(context, volume)
+                              : AdwStorageVolumeTile(
+                                  volume: volume,
+                                  selected: volume.mountPoint != null &&
+                                      activePath == volume.mountPoint,
+                                  showCapacity: config.showVolumeCapacity,
+                                  showSpaceBar: config.showVolumeSpaceBar,
+                                  onTap: () {
+                                    controller.mountAndOpenVolume(volume);
+                                    if (widget.isOverlay) {
+                                      controller.setSidebarVisible(
+                                        false,
+                                        collapsed: true,
+                                      );
+                                    }
+                                  },
+                                  onMount: () {
+                                    controller.mountAndOpenVolume(volume);
+                                    if (widget.isOverlay) {
+                                      controller.setSidebarVisible(
+                                        false,
+                                        collapsed: true,
+                                      );
+                                    }
+                                  },
+                                  onUnmount: volume.canUnmount
+                                      ? () => controller.unmountVolume(volume)
+                                      : null,
+                                  onEject: volume.canEject
+                                      ? () => controller.ejectVolume(volume)
+                                      : null,
+                                ),
+                        ),
                     ],
             ),
           if (widget.extraSections.isNotEmpty)

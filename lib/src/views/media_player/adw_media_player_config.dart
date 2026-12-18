@@ -108,17 +108,14 @@ class AdwMediaPlayerIcons {
     double size = 16,
   }) {
     return switch (mode) {
-      AdwLoopMode.none =>
-        repeatNoneIcon ??
-            repeatPlaylistIcon ??
-            _fallback(context, _MediaIconKind.repeat, size: size),
-      AdwLoopMode.playlist =>
-        repeatPlaylistIcon ??
-            _fallback(context, _MediaIconKind.repeat, size: size),
-      AdwLoopMode.track =>
-        repeatTrackIcon ??
-            repeatPlaylistIcon ??
-            _fallback(context, _MediaIconKind.repeatOne, size: size),
+      AdwLoopMode.none => repeatNoneIcon ??
+          repeatPlaylistIcon ??
+          _fallback(context, _MediaIconKind.repeat, size: size),
+      AdwLoopMode.playlist => repeatPlaylistIcon ??
+          _fallback(context, _MediaIconKind.repeat, size: size),
+      AdwLoopMode.track => repeatTrackIcon ??
+          repeatPlaylistIcon ??
+          _fallback(context, _MediaIconKind.repeatOne, size: size),
     };
   }
 
@@ -162,8 +159,7 @@ class AdwMediaPlayerIcons {
     double size = 16,
     Color? color,
   }) {
-    final resolvedColor =
-        color ??
+    final resolvedColor = color ??
         IconTheme.of(context).color ??
         AdwTheme.of(context).colors.foreground;
     return SizedBox(
@@ -304,8 +300,7 @@ class AdwMediaPlayerConfig {
       useWaveformSeekBar: useWaveformSeekBar ?? this.useWaveformSeekBar,
       waveformHeight: waveformHeight ?? this.waveformHeight,
       showTimestamps: showTimestamps ?? this.showTimestamps,
-      compactBarBreakpoint:
-          compactBarBreakpoint ?? this.compactBarBreakpoint,
+      compactBarBreakpoint: compactBarBreakpoint ?? this.compactBarBreakpoint,
       volumeSliderWidth: volumeSliderWidth ?? this.volumeSliderWidth,
       volumePopoverAbove: volumePopoverAbove ?? this.volumePopoverAbove,
       showQueueButton: showQueueButton ?? this.showQueueButton,
@@ -494,7 +489,8 @@ class _MediaFallbackIconPainter extends CustomPainter {
       case _MediaIconKind.queue:
       case _MediaIconKind.menu:
         for (final y in const [0.28, 0.5, 0.72]) {
-          canvas.drawLine(Offset(w * 0.2, h * y), Offset(w * 0.8, h * y), stroke);
+          canvas.drawLine(
+              Offset(w * 0.2, h * y), Offset(w * 0.8, h * y), stroke);
         }
       case _MediaIconKind.back:
         canvas.drawPath(

@@ -63,3 +63,6 @@ packages/adwaitter_icons
 packages/fluttpak
 packages/snaptter
 
+# Local fixes log
+FIXES_LOG.md
+

@@ -27,12 +27,22 @@ bool isAdwAllowedDocumentPath(String path, Set<String> allowedExtensions) {
 abstract class AdwDocumentBackend {
   Future<AdwDocumentItem?> openDocument({
     String? title,
-    Set<String> allowedExtensions = const {'.md', '.markdown', '.mdown', '.mkd'},
+    Set<String> allowedExtensions = const {
+      '.md',
+      '.markdown',
+      '.mdown',
+      '.mkd'
+    },
   });
 
   Future<AdwDocumentItem> readPath(
     String path, {
-    Set<String> allowedExtensions = const {'.md', '.markdown', '.mdown', '.mkd'},
+    Set<String> allowedExtensions = const {
+      '.md',
+      '.markdown',
+      '.mdown',
+      '.mkd'
+    },
   });
 }
 

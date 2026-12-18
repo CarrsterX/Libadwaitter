@@ -1118,6 +1118,66 @@ abstract class AppLocalizations {
   /// **'A modern spinner widget'**
   String get spinnerDesc;
 
+  /// No description provided for @pageProgressBar.
+  ///
+  /// In en, this message translates to:
+  /// **'Progress Bar'**
+  String get pageProgressBar;
+
+  /// No description provided for @progressBarDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Linear progress indicator with determinate, indeterminate pulsing, and .osd styles.'**
+  String get progressBarDesc;
+
+  /// No description provided for @progressBarIndeterminateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Indeterminate Line Loading'**
+  String get progressBarIndeterminateTitle;
+
+  /// No description provided for @progressBarIndeterminateSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Pulsing animation (value: null)'**
+  String get progressBarIndeterminateSubtitle;
+
+  /// No description provided for @progressBarIndeterminateMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Indeterminate Mode'**
+  String get progressBarIndeterminateMode;
+
+  /// No description provided for @progressBarDeterminateTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Determinate Progress'**
+  String get progressBarDeterminateTitle;
+
+  /// No description provided for @progressBarOsdTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'OSD Bar in AdwToolbarView'**
+  String get progressBarOsdTitle;
+
+  /// No description provided for @progressBarOsdToggle.
+  ///
+  /// In en, this message translates to:
+  /// **'Show .osd Loading'**
+  String get progressBarOsdToggle;
+
+  /// No description provided for @progressBarPreviewTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Preview'**
+  String get progressBarPreviewTitle;
+
+  /// No description provided for @progressBarLoadingContent.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading content…'**
+  String get progressBarLoadingContent;
+
   /// No description provided for @alertDialogDesc.
   ///
   /// In en, this message translates to:

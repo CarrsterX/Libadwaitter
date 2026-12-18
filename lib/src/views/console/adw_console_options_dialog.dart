@@ -109,8 +109,7 @@ class _AdwConsoleOptionsDialogState extends State<AdwConsoleOptionsDialog> {
                 future: _profilesFuture,
                 initialData: controller.availableProfiles,
                 builder: (context, snapshot) {
-                  final profiles =
-                      snapshot.data ?? const <AdwShellProfile>[];
+                  final profiles = snapshot.data ?? const <AdwShellProfile>[];
                   return AdwPreferencesGroup(
                     title: Text(config.labels.shellEnvironmentGroupLabel),
                     children: [

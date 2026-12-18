@@ -66,9 +66,8 @@ class AdwImageItem {
       title: title ?? this.title,
       path: clearPath ? null : (path ?? this.path),
       imageProvider: imageProvider ?? this.imageProvider,
-      fileSizeBytes: clearFileSizeBytes
-          ? null
-          : (fileSizeBytes ?? this.fileSizeBytes),
+      fileSizeBytes:
+          clearFileSizeBytes ? null : (fileSizeBytes ?? this.fileSizeBytes),
       mimeType: clearMimeType ? null : (mimeType ?? this.mimeType),
       width: width ?? this.width,
       height: height ?? this.height,

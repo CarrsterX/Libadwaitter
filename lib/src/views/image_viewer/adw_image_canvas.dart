@@ -250,7 +250,8 @@ class _AdwImageCanvasState extends State<AdwImageCanvas> {
           final item = controller.images[index];
           final isActive = index == controller.currentIndex;
           final zoomController = _zoomControllerFor(item, config, controller);
-          if (isActive && zoomController.quarterTurns != controller.quarterTurns) {
+          if (isActive &&
+              zoomController.quarterTurns != controller.quarterTurns) {
             zoomController.setQuarterTurns(controller.quarterTurns);
           }
 
@@ -275,12 +276,10 @@ class _AdwImageCanvasState extends State<AdwImageCanvas> {
                 theme.colors.windowBackground.computeLuminance() < 0.5;
             imageWidget = CustomPaint(
               painter: _CheckerboardPainter(
-                lightColor: isDark
-                    ? const Color(0xFF28282C)
-                    : const Color(0xFFEAEAEF),
-                darkColor: isDark
-                    ? const Color(0xFF1E1E22)
-                    : const Color(0xFFDADAE0),
+                lightColor:
+                    isDark ? const Color(0xFF28282C) : const Color(0xFFEAEAEF),
+                darkColor:
+                    isDark ? const Color(0xFF1E1E22) : const Color(0xFFDADAE0),
               ),
               child: imageWidget,
             );

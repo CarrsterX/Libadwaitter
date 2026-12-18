@@ -1,3 +1,14 @@
+## 1.0.0-alpha.25
+
+- Fixed Android Split-Screen `SafeArea` in `StyleChannel.kt` so top-pane headers respect the status bar while desktop/freeform windows omit extra top padding.
+- Fixed `AdwFileView` `PopScope` active tab tracking and removed redundant `overviewOpen` interception now handled by `AdwTabOverview`.
+- Added `AdwDropTarget` drag-and-drop support to `AdwFileSidebar` (`Places` and mounted `Devices`).
+- Fixed `AdwMediaVolumeButton` popover alignment with Linux CSD `getViewOrigin` support in `window_bridge.cc`.
+- Moved Android DnD/switch haptics to pure Dart `HapticFeedback` and switched `AdwDragSource` on mobile to `onLongPressStart` for immediate hold-to-drag feedback.
+- Exposed `AdwDragAndDrop.isSupported`, `AdwDragAndDrop.supportsExternalDragOut`, and `AdwSystemTray.isSupported`.
+- Added `-march=x86-64 -mtune=generic` baseline flags (`linux/CMakeLists.txt`, `example/linux/CMakeLists.txt`, `bin/setup.dart`), ISA verification in CI, and Linux/Windows ARM64 release builds.
+- Added localized `ProgressBarPage` (`en`/`es`) showcase in the demo app and bumped `adwaitter` dependency to `^1.0.0-alpha.25`.
+
 ## 1.0.0-alpha.24
 
 - Fixed Android release navigation freeze caused by duplicate `GlobalKey` in `AdwNavigationSplitView`.

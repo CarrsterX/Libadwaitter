@@ -535,6 +535,38 @@ class AppLocalizationsEn extends AppLocalizations {
   String get spinnerDesc => 'A modern spinner widget';
 
   @override
+  String get pageProgressBar => 'Progress Bar';
+
+  @override
+  String get progressBarDesc =>
+      'Linear progress indicator with determinate, indeterminate pulsing, and .osd styles.';
+
+  @override
+  String get progressBarIndeterminateTitle => 'Indeterminate Line Loading';
+
+  @override
+  String get progressBarIndeterminateSubtitle =>
+      'Pulsing animation (value: null)';
+
+  @override
+  String get progressBarIndeterminateMode => 'Indeterminate Mode';
+
+  @override
+  String get progressBarDeterminateTitle => 'Determinate Progress';
+
+  @override
+  String get progressBarOsdTitle => 'OSD Bar in AdwToolbarView';
+
+  @override
+  String get progressBarOsdToggle => 'Show .osd Loading';
+
+  @override
+  String get progressBarPreviewTitle => 'Preview';
+
+  @override
+  String get progressBarLoadingContent => 'Loading content…';
+
+  @override
   String get alertDialogDesc => 'Adaptive alert dialog';
 
   @override

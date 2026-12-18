@@ -10,6 +10,8 @@ Its goal is to enable Flutter developers to build native-feeling desktop applica
 
 > **Requirements:** Flutter `>= 3.50.0` with the multi-window feature flag enabled (`flutter config --enable-windowing`).
 >
+> **Known Issue (KDE Plasma / KWin Wayland):** Some Flutter `3.50.x` builds fail to initialize the OpenGL context on secondary windows under KDE/KWin Wayland (`Failed to setup compositor shaders, unable to make OpenGL context current`), causing child windows to render transparent. **Flutter `3.50.1`** works reliably on both GNOME and KDE Plasma.
+>
 > **Support for Apple Devices:** Help fund a MacBook Pro on [Ko-fi](https://ko-fi.com/carrster) to build, test, and maintain native macOS & iOS support for Libadwaitter.
 
 ---

@@ -18,7 +18,8 @@ class AdwMediaPlayerScope extends InheritedNotifier<AdwMediaPlayerController> {
   }) : super(notifier: controller);
 
   static AdwMediaPlayerScope of(BuildContext context) {
-    final scope = context.dependOnInheritedWidgetOfExactType<AdwMediaPlayerScope>();
+    final scope =
+        context.dependOnInheritedWidgetOfExactType<AdwMediaPlayerScope>();
     assert(scope != null, 'No AdwMediaPlayerScope found in context.');
     return scope!;
   }

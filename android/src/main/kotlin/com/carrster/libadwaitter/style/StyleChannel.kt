@@ -4,7 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
-import android.view.HapticFeedbackConstants
+import android.view.WindowInsets
 import android.view.WindowManager
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
@@ -46,32 +46,20 @@ internal class StyleChannel(
     override fun onMethodCall(call: MethodCall, result: Result) {
         when (call.method) {
             "isInMultiWindowMode" -> {
-                val inMultiWindow = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    activityProvider()?.isInMultiWindowMode ?: false
+                val act = activityProvider()
+                val inDesktopWindow = if (act != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && act.isInMultiWindowMode) {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        val insets = act.window?.decorView?.rootWindowInsets
+                        val hasCaptionBar = (insets?.getInsets(WindowInsets.Type.captionBar())?.top ?: 0) > 0
+                        val hasStatusBar = (insets?.getInsets(WindowInsets.Type.statusBars())?.top ?: 0) > 0
+                        hasCaptionBar || !hasStatusBar
+                    } else {
+                        true
+                    }
                 } else {
                     false
                 }
-                result.success(inMultiWindow)
-            }
-            "performSwitchHaptic" -> {
-                val checked = call.argument<Boolean>("checked") ?: true
-                val view = activityProvider()?.window?.decorView
-                if (view != null) {
-                    val effect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                        if (checked) {
-                            HapticFeedbackConstants.TOGGLE_ON
-                        } else {
-                            HapticFeedbackConstants.TOGGLE_OFF
-                        }
-                    } else {
-                        HapticFeedbackConstants.CONTEXT_CLICK
-                    }
-                    view.performHapticFeedback(
-                        effect,
-                        HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING,
-                    )
-                }
-                result.success(null)
+                result.success(inDesktopWindow)
             }
             "setWindowBackground" -> {
                 val argb = (call.argument<Number>("color"))?.toInt()

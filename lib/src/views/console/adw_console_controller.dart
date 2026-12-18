@@ -2,7 +2,12 @@ import 'dart:async';
 
 import 'package:adwaitter/adwaitter.dart';
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, ValueNotifier, ChangeNotifier, defaultTargetPlatform, kIsWeb;
+    show
+        TargetPlatform,
+        ValueNotifier,
+        ChangeNotifier,
+        defaultTargetPlatform,
+        kIsWeb;
 import 'package:flutter/services.dart';
 
 import '../../adw_portal.dart';
@@ -191,7 +196,8 @@ class AdwConsoleController extends ChangeNotifier {
 
       _pty = pty;
       if (!pty.isNativePty) {
-        terminalController.writeln('\x1b[1;34mSystem Shell\x1b[0m ($shellLabel)');
+        terminalController
+            .writeln('\x1b[1;34mSystem Shell\x1b[0m ($shellLabel)');
         writePrompt('sh');
       }
 

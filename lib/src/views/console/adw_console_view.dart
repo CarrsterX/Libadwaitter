@@ -112,7 +112,8 @@ class _AdwConsoleViewState extends State<AdwConsoleView> {
   }
 
   void _openTab({AdwConsoleController? existingController}) {
-    final ctrl = existingController ?? AdwConsoleController(config: widget.config);
+    final ctrl =
+        existingController ?? AdwConsoleController(config: widget.config);
     if (existingController == null) {
       _ownedControllers.add(ctrl);
     }
@@ -131,6 +132,7 @@ class _AdwConsoleViewState extends State<AdwConsoleView> {
         page.title = ctrl.title;
       }
     }
+
     ctrl.addListener(syncTitle);
     ctrl.terminalController.addListener(syncTitle);
 
@@ -160,8 +162,7 @@ class _AdwConsoleViewState extends State<AdwConsoleView> {
   }
 
   Future<void> _handleOpenInFileManager(AdwConsoleController controller) async {
-    final opened =
-        await controller.openCurrentDirectoryInFileManager();
+    final opened = await controller.openCurrentDirectoryInFileManager();
     if (!opened && mounted) {
       AdwToastOverlay.maybeOf(context)?.addToast(
         AdwToast(
@@ -171,7 +172,8 @@ class _AdwConsoleViewState extends State<AdwConsoleView> {
     }
   }
 
-  Widget _buildTerminalFor(BuildContext context, AdwConsoleController controller) {
+  Widget _buildTerminalFor(
+      BuildContext context, AdwConsoleController controller) {
     final config = widget.config;
     final defaultTerminal = ValueListenableBuilder<int>(
       valueListenable: controller.zoomNotifier,

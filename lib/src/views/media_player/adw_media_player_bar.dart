@@ -150,7 +150,8 @@ class AdwMediaPlayerBar extends StatelessWidget {
                       config: effectiveConfig,
                     ),
                   ],
-                  if (effectiveConfig.showQueueButton && !embeddedInBottomSheet) ...[
+                  if (effectiveConfig.showQueueButton &&
+                      !embeddedInBottomSheet) ...[
                     const SizedBox(width: 4),
                     AdwButton.flat(
                       isChecked: effectiveController.showQueue,

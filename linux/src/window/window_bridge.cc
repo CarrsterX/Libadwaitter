@@ -600,6 +600,19 @@ static void window_method_call_handler(FlMethodChannel *channel,
         fl_value_new_int(reinterpret_cast<int64_t>(view_widget)));
     fl_value_set_string_take(map, "viewId", fl_value_new_int(view_id));
     fl_method_call_respond_success(method_call, map, nullptr);
+  } else if (strcmp(method, "getViewOrigin") == 0) {
+    FlView *view_widget =
+        FL_VIEW(g_object_get_data(G_OBJECT(window), "libadwaitter-fl-view"));
+    gint vx = 0;
+    gint vy = 0;
+    if (view_widget != nullptr && window != nullptr) {
+      gtk_widget_translate_coordinates(GTK_WIDGET(view_widget),
+                                       GTK_WIDGET(window), 0, 0, &vx, &vy);
+    }
+    g_autoptr(FlValue) map = fl_value_new_map();
+    fl_value_set_string_take(map, "x", fl_value_new_int(vx));
+    fl_value_set_string_take(map, "y", fl_value_new_int(vy));
+    fl_method_call_respond_success(method_call, map, nullptr);
   } else if (strcmp(method, "attachPopupWindow") == 0) {
     if (call_args != nullptr &&
         fl_value_get_type(call_args) == FL_VALUE_TYPE_MAP) {

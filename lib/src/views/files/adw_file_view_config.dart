@@ -311,7 +311,8 @@ class _FileFallbackIconPainter extends CustomPainter {
         );
       case _FileIconKind.menu:
         for (final y in const [0.28, 0.5, 0.72]) {
-          canvas.drawLine(Offset(w * 0.2, h * y), Offset(w * 0.8, h * y), paint);
+          canvas.drawLine(
+              Offset(w * 0.2, h * y), Offset(w * 0.8, h * y), paint);
         }
       case _FileIconKind.more:
         final dotPaint = Paint()..color = color;
@@ -406,13 +407,17 @@ class _FileFallbackIconPainter extends CustomPainter {
             ..close(),
           paint,
         );
-        canvas.drawLine(Offset(w * 0.5, h * 0.4), Offset(w * 0.5, h * 0.6), paint);
+        canvas.drawLine(
+            Offset(w * 0.5, h * 0.4), Offset(w * 0.5, h * 0.6), paint);
         canvas.drawCircle(Offset(w * 0.5, h * 0.72), w * 0.025, paint);
       case _FileIconKind.plus:
-        canvas.drawLine(Offset(w * 0.5, h * 0.22), Offset(w * 0.5, h * 0.78), paint);
-        canvas.drawLine(Offset(w * 0.22, h * 0.5), Offset(w * 0.78, h * 0.5), paint);
+        canvas.drawLine(
+            Offset(w * 0.5, h * 0.22), Offset(w * 0.5, h * 0.78), paint);
+        canvas.drawLine(
+            Offset(w * 0.22, h * 0.5), Offset(w * 0.78, h * 0.5), paint);
       case _FileIconKind.minus:
-        canvas.drawLine(Offset(w * 0.22, h * 0.5), Offset(w * 0.78, h * 0.5), paint);
+        canvas.drawLine(
+            Offset(w * 0.22, h * 0.5), Offset(w * 0.78, h * 0.5), paint);
       case _FileIconKind.tabs:
         canvas.drawRRect(
           RRect.fromRectAndRadius(
@@ -422,8 +427,10 @@ class _FileFallbackIconPainter extends CustomPainter {
           paint,
         );
       case _FileIconKind.close:
-        canvas.drawLine(Offset(w * 0.25, h * 0.25), Offset(w * 0.75, h * 0.75), paint);
-        canvas.drawLine(Offset(w * 0.75, h * 0.25), Offset(w * 0.25, h * 0.75), paint);
+        canvas.drawLine(
+            Offset(w * 0.25, h * 0.25), Offset(w * 0.75, h * 0.75), paint);
+        canvas.drawLine(
+            Offset(w * 0.75, h * 0.25), Offset(w * 0.25, h * 0.75), paint);
       case _FileIconKind.sidebar:
         canvas.drawRRect(
           RRect.fromRectAndCorners(
@@ -440,7 +447,8 @@ class _FileFallbackIconPainter extends CustomPainter {
           ),
           paint,
         );
-        canvas.drawLine(Offset(w * 0.44, h * 0.14), Offset(w * 0.44, h * 0.86), paint);
+        canvas.drawLine(
+            Offset(w * 0.44, h * 0.14), Offset(w * 0.44, h * 0.86), paint);
       case _FileIconKind.usb:
         canvas.drawRRect(
           RRect.fromRectAndRadius(
@@ -472,8 +480,10 @@ class _FileFallbackIconPainter extends CustomPainter {
         canvas.drawCircle(Offset(w * 0.5, h * 0.5), w * 0.1, paint);
       case _FileIconKind.network:
         canvas.drawCircle(Offset(w * 0.5, h * 0.5), w * 0.34, paint);
-        canvas.drawLine(Offset(w * 0.16, h * 0.5), Offset(w * 0.84, h * 0.5), paint);
-        canvas.drawLine(Offset(w * 0.5, h * 0.16), Offset(w * 0.5, h * 0.84), paint);
+        canvas.drawLine(
+            Offset(w * 0.16, h * 0.5), Offset(w * 0.84, h * 0.5), paint);
+        canvas.drawLine(
+            Offset(w * 0.5, h * 0.16), Offset(w * 0.5, h * 0.84), paint);
       case _FileIconKind.refresh:
         canvas.drawArc(
           Rect.fromLTWH(w * 0.18, h * 0.18, w * 0.64, h * 0.64),

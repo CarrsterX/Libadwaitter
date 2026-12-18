@@ -42,8 +42,7 @@ class AdwPty {
 
   final int? _sessionId;
   final Process? _process;
-  final StreamController<String> _outputController =
-      StreamController<String>();
+  final StreamController<String> _outputController = StreamController<String>();
   final Completer<int> _exitCompleter = Completer<int>();
   bool _closed = false;
 

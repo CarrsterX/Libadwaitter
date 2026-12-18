@@ -262,8 +262,16 @@ Widget buildAdwFileViewOptionsMenu(
             for (final (col, asc, label) in [
               (AdwFileSortColumn.name, true, 'A-Z'),
               (AdwFileSortColumn.name, false, 'Z-A'),
-              (AdwFileSortColumn.modified, false, config.labels.lastModifiedLabel),
-              (AdwFileSortColumn.modified, true, config.labels.firstModifiedLabel),
+              (
+                AdwFileSortColumn.modified,
+                false,
+                config.labels.lastModifiedLabel
+              ),
+              (
+                AdwFileSortColumn.modified,
+                true,
+                config.labels.firstModifiedLabel
+              ),
               (AdwFileSortColumn.size, false, config.labels.sizeLabel),
               (AdwFileSortColumn.type, true, config.labels.typeLabel),
             ])

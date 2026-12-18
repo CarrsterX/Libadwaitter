@@ -5,7 +5,8 @@ import 'adw_document_view_controller.dart';
 
 /// Inherited scope exposing [AdwDocumentViewController] and
 /// [AdwDocumentViewConfig] to descendant document atoms.
-class AdwDocumentViewScope extends InheritedNotifier<AdwDocumentViewController> {
+class AdwDocumentViewScope
+    extends InheritedNotifier<AdwDocumentViewController> {
   final AdwDocumentViewConfig config;
 
   const AdwDocumentViewScope({

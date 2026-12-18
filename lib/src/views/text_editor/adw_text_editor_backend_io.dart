@@ -35,7 +35,8 @@ class AdwLocalTextEditorBackend implements AdwTextEditorBackend {
         final title = idx >= 0
             ? displayPath.substring(idx + 1)
             : (info['displayName'] ?? displayPath);
-        final subtitle = idx > 0 ? displayPath.substring(0, idx) : 'Device Storage';
+        final subtitle =
+            idx > 0 ? displayPath.substring(0, idx) : 'Device Storage';
         return AdwTextDocumentData(
           path: info['uri'] ?? path,
           title: title.isEmpty ? 'Untitled Document' : title,

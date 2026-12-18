@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -64,6 +65,21 @@ class AdwDropEvent {
 /// {@category Drag & Drop}
 class AdwDragAndDrop {
   AdwDragAndDrop._();
+
+  /// Whether external drag-and-drop into the window is supported on the current
+  /// platform (Linux, Windows, Android, or Web).
+  static bool get isSupported =>
+      kIsWeb ||
+      defaultTargetPlatform == TargetPlatform.linux ||
+      defaultTargetPlatform == TargetPlatform.windows ||
+      defaultTargetPlatform == TargetPlatform.android;
+
+  /// Whether dragging files out to other desktop apps is supported (Linux or
+  /// Windows).
+  static bool get supportsExternalDragOut =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.linux ||
+          defaultTargetPlatform == TargetPlatform.windows);
 
   static const MethodChannel _defaultChannel =
       MethodChannel('libadwaitter/dnd');
@@ -168,7 +184,13 @@ class AdwDragAndDrop {
           'y': position.dy,
         },
       );
-      return result ?? false;
+      final started = result ?? false;
+      if (started &&
+          (defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform == TargetPlatform.iOS)) {
+        HapticFeedback.mediumImpact();
+      }
+      return started;
     } catch (_) {
       return false;
     }
@@ -281,8 +303,7 @@ class _AdwDropTargetState extends State<AdwDropTarget> {
       case AdwDropEventType.leave:
         _setDraggingOver(false);
       case AdwDropEventType.drop:
-        final inside =
-            _isDraggingOver || _containsGlobalPoint(event.position);
+        final inside = _isDraggingOver || _containsGlobalPoint(event.position);
         if (inside && (event.files.isNotEmpty || event.text != null)) {
           widget.onDrop?.call(event.files, event.text);
           widget.onDropAt?.call(event.files, event.text, event.position);
@@ -337,9 +358,8 @@ class AdwDragSource extends StatelessWidget {
   final VoidCallback? onDragStarted;
 
   Future<void> _beginDrag(Offset globalPosition) async {
-    final files = filesProvider != null
-        ? await filesProvider!()
-        : const <String>[];
+    final files =
+        filesProvider != null ? await filesProvider!() : const <String>[];
     final started = await AdwDragAndDrop.startDrag(
       files: files,
       text: text,
@@ -352,11 +372,17 @@ class AdwDragSource extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bool isMobile = !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS);
     return MouseRegion(
       cursor: SystemMouseCursors.grab,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onPanStart: (details) => _beginDrag(details.globalPosition),
+        onPanStart:
+            isMobile ? null : (details) => _beginDrag(details.globalPosition),
+        onLongPressStart:
+            isMobile ? (details) => _beginDrag(details.globalPosition) : null,
         child: child,
       ),
     );

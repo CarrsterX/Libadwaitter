@@ -140,6 +140,11 @@ List<DemoCatalogSection> buildDemoCatalogSections(AppLocalizations l10n) => [
         iconWidget: const DemoWidgetIcon(DemoIconType.spinner, size: 16),
       ),
       DemoCatalogEntry(
+        page: DemoPage.progressBar,
+        title: l10n.pageProgressBar,
+        icon: AdwIcons.content_loading_symbolic,
+      ),
+      DemoCatalogEntry(
         page: DemoPage.avatar,
         title: l10n.pageAvatar,
         iconWidget: const DemoWidgetIcon(DemoIconType.avatar, size: 16),

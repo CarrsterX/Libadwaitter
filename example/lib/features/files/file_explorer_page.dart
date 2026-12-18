@@ -3,7 +3,6 @@ import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
 import '../../l10n/generated/app_localizations.dart';
-import 'file_entry.dart';
 
 /// Opens a GNOME Files (`Nautilus`) window on desktop OSes (Linux/Windows/macOS)
 /// or pushes a full-screen Files route on mobile/Web.
@@ -125,7 +124,11 @@ class _FilesWindowContent extends StatelessWidget {
           checkIcon: const Icon(AdwIcons.object_select_symbolic, size: 15),
           warningIcon: const Icon(AdwIcons.dialog_warning_symbolic, size: 72),
           entryIconBuilder: (context, entry, size) => AdwFullColorIcon(
-            iconForEntry(entry),
+            AdwFullColorIcons.forFileName(
+              entry.name,
+              isDirectory: entry.isDirectory,
+              isSymlink: entry.isSymlink,
+            ),
             size: size,
           ),
         ),

@@ -31,8 +31,7 @@ void main() {
     expect(find.text('Draggable File'), findsOneWidget);
   });
 
-  testWidgets(
-      'AdwPortal routes system notifications and events on Windows',
+  testWidgets('AdwPortal routes system notifications and events on Windows',
       (WidgetTester tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     const testChannel = MethodChannel('libadwaitter/portal_windows_test');
@@ -192,7 +191,8 @@ void main() {
     expect(metaArgs['title'], 'Aurora Borealis');
     expect(metaArgs['artist'], 'GNOME Soundscape');
     expect(metaArgs['album'], 'Adwaita Sessions');
-    expect(metaArgs['durationUs'], const Duration(minutes: 3, seconds: 42).inMicroseconds);
+    expect(metaArgs['durationUs'],
+        const Duration(minutes: 3, seconds: 42).inMicroseconds);
 
     final stateArgs = calls[1].arguments as Map<Object?, Object?>;
     expect(stateArgs['status'], 'playing');

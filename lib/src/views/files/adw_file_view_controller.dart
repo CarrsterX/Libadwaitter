@@ -170,7 +170,8 @@ class AdwFileViewController extends ChangeNotifier {
   }
 
   void openNewTab([String? initialPath]) {
-    final targetPath = initialPath ?? activeTab?.currentPath ?? _backend.homePath;
+    final targetPath =
+        initialPath ?? activeTab?.currentPath ?? _backend.homePath;
     final tabState = AdwFileTabState();
     for (final existing in tabController.pages) {
       final donor = existing.userData as AdwFileTabState?;
@@ -293,7 +294,8 @@ class AdwFileViewController extends ChangeNotifier {
     final tab = activeTab;
     if (page == null || tab == null || !tab.canGoBack) return;
     tab.historyIndex--;
-    navigateTabTo(page, tab, tab.history[tab.historyIndex], recordHistory: false);
+    navigateTabTo(page, tab, tab.history[tab.historyIndex],
+        recordHistory: false);
   }
 
   void goForward() {
@@ -301,7 +303,8 @@ class AdwFileViewController extends ChangeNotifier {
     final tab = activeTab;
     if (page == null || tab == null || !tab.canGoForward) return;
     tab.historyIndex++;
-    navigateTabTo(page, tab, tab.history[tab.historyIndex], recordHistory: false);
+    navigateTabTo(page, tab, tab.history[tab.historyIndex],
+        recordHistory: false);
   }
 
   void goUp() {
@@ -430,12 +433,10 @@ class AdwFileViewController extends ChangeNotifier {
           final mb = b.modified ?? DateTime.fromMillisecondsSinceEpoch(0);
           cmp = ma.compareTo(mb);
         case AdwFileSortColumn.type:
-          final extA = a.name.contains('.')
-              ? a.name.split('.').last.toLowerCase()
-              : '';
-          final extB = b.name.contains('.')
-              ? b.name.split('.').last.toLowerCase()
-              : '';
+          final extA =
+              a.name.contains('.') ? a.name.split('.').last.toLowerCase() : '';
+          final extB =
+              b.name.contains('.') ? b.name.split('.').last.toLowerCase() : '';
           cmp = extA.compareTo(extB);
           if (cmp == 0) {
             cmp = a.name.toLowerCase().compareTo(b.name.toLowerCase());
@@ -592,8 +593,8 @@ class AdwFileViewController extends ChangeNotifier {
         final count = await _backend.movePaths(files, destDir);
         if (count > 0) {
           tab.selectedKeys = const <Object>{};
+          refresh();
         }
-        refresh();
         showToast(
           count > 0
               ? 'Moved $count ${count == 1 ? 'item' : 'items'} to $destLabel'
@@ -674,10 +675,8 @@ class AdwFileViewController extends ChangeNotifier {
       }
       targetMount = res.mountPoint;
       await refreshVolumes();
-      targetMount ??= _volumes
-          .where((v) => v.id == volume.id)
-          .firstOrNull
-          ?.mountPoint;
+      targetMount ??=
+          _volumes.where((v) => v.id == volume.id).firstOrNull?.mountPoint;
     }
     if (targetMount == null || targetMount.isEmpty) {
       showToast('${volume.name} has no mount point');

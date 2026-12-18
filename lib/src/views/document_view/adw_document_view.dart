@@ -235,8 +235,8 @@ class _AdwDocumentViewState extends State<AdwDocumentView> {
     AdwDocumentViewController controller,
   ) {
     return <ShortcutActivator, VoidCallback>{
-      const SingleActivator(LogicalKeyboardKey.keyF, control: true):
-          () => controller.setSearchOpen(true),
+      const SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
+          controller.setSearchOpen(true),
       const SingleActivator(LogicalKeyboardKey.escape): () {
         if (controller.searchOpen) {
           controller.setSearchOpen(false);
@@ -248,10 +248,10 @@ class _AdwDocumentViewState extends State<AdwDocumentView> {
           controller.zoomOut,
       const SingleActivator(LogicalKeyboardKey.digit0, control: true):
           controller.resetZoom,
-      const SingleActivator(LogicalKeyboardKey.keyO, control: true):
-          () => controller.openDocumentWithBackend(
-                title: widget.config.labels.openFileAction,
-              ),
+      const SingleActivator(LogicalKeyboardKey.keyO, control: true): () =>
+          controller.openDocumentWithBackend(
+            title: widget.config.labels.openFileAction,
+          ),
       const SingleActivator(LogicalKeyboardKey.f9): controller.toggleSidebar,
       const SingleActivator(LogicalKeyboardKey.pageUp): controller.previousPage,
       const SingleActivator(LogicalKeyboardKey.pageDown): controller.nextPage,
@@ -383,72 +383,68 @@ class _AdwDocumentViewState extends State<AdwDocumentView> {
 
             final bool isNativeWindow =
                 widget.windowHandle?.windowController != null;
-            final VoidCallback? effectiveClose =
-                widget.onClose ??
+            final VoidCallback? effectiveClose = widget.onClose ??
                 (!isNativeWindow ? widget.windowHandle?.close : null);
 
             final topBar = config.showHeaderBar
                 ? (widget.headerBar ??
-                      AdwHeaderBar(
-                        showWindowControls: config.showWindowControls,
-                        start: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (effectiveClose != null)
-                              AdwButton.flat(
-                                onPressed: effectiveClose,
-                                child: config.icons.resolveBack(context),
-                              ),
+                    AdwHeaderBar(
+                      showWindowControls: config.showWindowControls,
+                      start: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (effectiveClose != null)
                             AdwButton.flat(
-                              isChecked: controller.showSidebar,
-                              onPressed: controller.toggleSidebar,
-                              child: config.icons.resolveSidebar(context),
+                              onPressed: effectiveClose,
+                              child: config.icons.resolveBack(context),
                             ),
-                            ...widget.extraHeaderStartActions,
-                          ],
-                        ),
-                        titleWidget: AdwWindowTitle(
-                          title: doc?.title ?? config.labels.defaultTitle,
-                          subtitle: doc?.subtitle,
-                        ),
-                        end: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            ...widget.extraHeaderEndActions,
-                            if (config.extraMenuItems.isNotEmpty)
-                              Builder(
-                                builder: (menuContext) => AdwButton.flat(
-                                  onPressed: () {
-                                    final box =
-                                        menuContext.findRenderObject()
-                                            as RenderBox?;
-                                    if (box == null) return;
-                                    final anchorRect =
-                                        box.localToGlobal(Offset.zero) &
-                                        box.size;
-                                    showAdwPopover(
-                                      context: menuContext,
-                                      anchorRect: anchorRect,
-                                      builder: (popoverContext, handle) =>
-                                          AdwPopoverSurface(
-                                            arrowSide: AdwPopoverArrowSide.top,
-                                            child: Column(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: config.extraMenuItems,
-                                            ),
-                                          ),
-                                    );
-                                  },
-                                  child: config.icons.resolveMenu(context),
-                                ),
+                          AdwButton.flat(
+                            isChecked: controller.showSidebar,
+                            onPressed: controller.toggleSidebar,
+                            child: config.icons.resolveSidebar(context),
+                          ),
+                          ...widget.extraHeaderStartActions,
+                        ],
+                      ),
+                      titleWidget: AdwWindowTitle(
+                        title: doc?.title ?? config.labels.defaultTitle,
+                        subtitle: doc?.subtitle,
+                      ),
+                      end: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ...widget.extraHeaderEndActions,
+                          if (config.extraMenuItems.isNotEmpty)
+                            Builder(
+                              builder: (menuContext) => AdwButton.flat(
+                                onPressed: () {
+                                  final box = menuContext.findRenderObject()
+                                      as RenderBox?;
+                                  if (box == null) return;
+                                  final anchorRect =
+                                      box.localToGlobal(Offset.zero) & box.size;
+                                  showAdwPopover(
+                                    context: menuContext,
+                                    anchorRect: anchorRect,
+                                    builder: (popoverContext, handle) =>
+                                        AdwPopoverSurface(
+                                      arrowSide: AdwPopoverArrowSide.top,
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: config.extraMenuItems,
+                                      ),
+                                    ),
+                                  );
+                                },
+                                child: config.icons.resolveMenu(context),
                               ),
-                          ],
-                        ),
-                      ))
+                            ),
+                        ],
+                      ),
+                    ))
                 : null;
 
-            final sidebarWidget =
-                widget.sidebar ??
+            final sidebarWidget = widget.sidebar ??
                 AdwDocumentSidebar(
                   showCloseButton: isCollapsed,
                   pageThumbnailBuilder: widget.pageThumbnailBuilder,
@@ -521,14 +517,14 @@ class _AdwDocumentViewState extends State<AdwDocumentView> {
             );
 
             return AdwOverlaySplitView(
-                sidebarPosition: AdwSplitViewPosition.start,
-                collapsed: isCollapsed,
-                showSidebar: controller.showSidebar,
-                onShowSidebarChanged: controller.setShowSidebar,
-                sidebarWidth: config.sidebarWidth,
-                sidebar: sidebarWidget,
-                content: contentPane,
-              );
+              sidebarPosition: AdwSplitViewPosition.start,
+              collapsed: isCollapsed,
+              showSidebar: controller.showSidebar,
+              onShowSidebarChanged: controller.setShowSidebar,
+              sidebarWidth: config.sidebarWidth,
+              sidebar: sidebarWidget,
+              content: contentPane,
+            );
           },
         );
       },

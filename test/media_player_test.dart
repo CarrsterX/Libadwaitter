@@ -4,28 +4,28 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
 List<AdwMediaTrack> _makeTracks() => const [
-  AdwMediaTrack(
-    id: 'track-1',
-    title: 'Aurora Borealis',
-    artist: 'GNOME Soundscape',
-    album: 'Adwaita Sessions',
-    duration: Duration(minutes: 3, seconds: 42),
-  ),
-  AdwMediaTrack(
-    id: 'track-2',
-    title: 'Wayland Drift',
-    artist: 'Libadwaitter Ensemble',
-    album: 'Adwaita Sessions',
-    duration: Duration(minutes: 4, seconds: 15),
-  ),
-  AdwMediaTrack(
-    id: 'track-3',
-    title: 'Symbolic Echoes',
-    artist: 'Desktop Collective',
-    album: 'Open Standards',
-    duration: Duration(minutes: 2, seconds: 58),
-  ),
-];
+      AdwMediaTrack(
+        id: 'track-1',
+        title: 'Aurora Borealis',
+        artist: 'GNOME Soundscape',
+        album: 'Adwaita Sessions',
+        duration: Duration(minutes: 3, seconds: 42),
+      ),
+      AdwMediaTrack(
+        id: 'track-2',
+        title: 'Wayland Drift',
+        artist: 'Libadwaitter Ensemble',
+        album: 'Adwaita Sessions',
+        duration: Duration(minutes: 4, seconds: 15),
+      ),
+      AdwMediaTrack(
+        id: 'track-3',
+        title: 'Symbolic Echoes',
+        artist: 'Desktop Collective',
+        album: 'Open Standards',
+        duration: Duration(minutes: 2, seconds: 58),
+      ),
+    ];
 
 Widget _wrapApp(Widget child) {
   return AdwApplication(
@@ -35,16 +35,18 @@ Widget _wrapApp(Widget child) {
 }
 
 void main() {
-  testWidgets('AdwMediaPlayerController syncs metadata and state with AdwMediaSession', (
+  testWidgets(
+      'AdwMediaPlayerController syncs metadata and state with AdwMediaSession',
+      (
     tester,
   ) async {
     final calls = <MethodCall>[];
     const channel = MethodChannel('libadwaitter/media');
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(channel, (call) async {
-          calls.add(call);
-          return null;
-        });
+      calls.add(call);
+      return null;
+    });
     AdwMediaSession.setChannelForTesting(channel);
     addTearDown(() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -70,7 +72,8 @@ void main() {
     expect(controller.isPlaying, isFalse);
   });
 
-  testWidgets('AdwMediaPlayerBar renders track info and responds to tap and controls', (
+  testWidgets(
+      'AdwMediaPlayerBar renders track info and responds to tap and controls', (
     tester,
   ) async {
     var tapped = false;
@@ -107,7 +110,8 @@ void main() {
     expect(find.text('Wayland Drift'), findsOneWidget);
   });
 
-  testWidgets('AdwNowPlayingView shows empty state, queue panel, and custom slots', (
+  testWidgets(
+      'AdwNowPlayingView shows empty state, queue panel, and custom slots', (
     tester,
   ) async {
     await tester.pumpWidget(
@@ -174,7 +178,8 @@ void main() {
     await tester.binding.setSurfaceSize(null);
   });
 
-  testWidgets('AdwMediaPlayerSheet expands AdwMediaPlayerBar into AdwNowPlayingView', (
+  testWidgets(
+      'AdwMediaPlayerSheet expands AdwMediaPlayerBar into AdwNowPlayingView', (
     tester,
   ) async {
     final controller = AdwMediaPlayerController(
@@ -218,7 +223,8 @@ void main() {
     controller.toggleQueue();
     await tester.pumpAndSettle();
     final sheet = tester.widget<AdwBottomSheet>(find.byType(AdwBottomSheet));
-    expect(sheet.dragHandleInsets, const EdgeInsetsDirectional.only(end: 300.0));
+    expect(
+        sheet.dragHandleInsets, const EdgeInsetsDirectional.only(end: 300.0));
 
     await tester.binding.setSurfaceSize(null);
   });
@@ -353,7 +359,8 @@ void main() {
                             ),
                             content: Center(
                               child: AdwButton(
-                                onPressed: () => setState(() => sheetOpen = true),
+                                onPressed: () =>
+                                    setState(() => sheetOpen = true),
                                 child: const Text('Expand'),
                               ),
                             ),

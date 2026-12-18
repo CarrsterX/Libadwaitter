@@ -6,7 +6,8 @@ import 'package:flutter/foundation.dart' show listEquals;
 
 import 'adw_storage_types.dart';
 
-AdwStorageProvider createStorageProvider() => const AdwPlatformStorageProvider();
+AdwStorageProvider createStorageProvider() =>
+    const AdwPlatformStorageProvider();
 
 /// Native `dart:io` [AdwStorageProvider] for Linux, Windows, macOS, and Android.
 class AdwPlatformStorageProvider implements AdwStorageProvider {
@@ -99,7 +100,8 @@ class AdwPlatformStorageProvider implements AdwStorageProvider {
           return AdwStorageActionResult.error('Unmount failed: $e');
         }
       }
-      return const AdwStorageActionResult.error('Missing device or mount point');
+      return const AdwStorageActionResult.error(
+          'Missing device or mount point');
     }
     if (Platform.isMacOS && mountPoint != null && mountPoint.isNotEmpty) {
       try {
@@ -266,7 +268,8 @@ class AdwPlatformStorageProvider implements AdwStorageProvider {
                   _asBool(node['hotplug']) ||
                   parentRemovable;
               final tran = (node['tran'] ?? parentTran ?? '').toString();
-              final model = (node['model'] ?? parentModel ?? '').toString().trim();
+              final model =
+                  (node['model'] ?? parentModel ?? '').toString().trim();
               final fstype = (node['fstype'] ?? '').toString();
               final children = node['children'];
 
@@ -319,10 +322,9 @@ class AdwPlatformStorageProvider implements AdwStorageProvider {
                     id: devPath,
                     name: displayName,
                     devicePath: devPath,
-                    mountPoint:
-                        (mountPoint != null && mountPoint.isNotEmpty)
-                            ? mountPoint
-                            : null,
+                    mountPoint: (mountPoint != null && mountPoint.isNotEmpty)
+                        ? mountPoint
+                        : null,
                     fileSystem: fstype.isEmpty ? null : fstype,
                     kind: isOptical
                         ? AdwStorageVolumeKind.optical
@@ -384,8 +386,8 @@ class AdwPlatformStorageProvider implements AdwStorageProvider {
       if (mountPoint.startsWith('/boot') || mountPoint.startsWith('/snap/')) {
         continue;
       }
-      final isRemovable =
-          mountPoint.startsWith('/media/') || mountPoint.startsWith('/run/media/');
+      final isRemovable = mountPoint.startsWith('/media/') ||
+          mountPoint.startsWith('/run/media/');
       volumes.add(
         AdwStorageVolume(
           id: dev,
@@ -503,8 +505,7 @@ class AdwPlatformStorageProvider implements AdwStorageProvider {
       if (parts.length < 6) continue;
       final mountPoint = parts.sublist(5).join(' ');
       final isInternal = mountPoint == '/storage/emulated/0';
-      final isExternal =
-          mountPoint.startsWith('/storage/') &&
+      final isExternal = mountPoint.startsWith('/storage/') &&
           !isInternal &&
           mountPoint != '/storage/self';
       if (!isInternal && !isExternal) continue;

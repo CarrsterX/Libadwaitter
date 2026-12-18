@@ -121,10 +121,10 @@ class _AdwNowPlayingViewState extends State<AdwNowPlayingView> {
     return <ShortcutActivator, VoidCallback>{
       const SingleActivator(LogicalKeyboardKey.space):
           controller.togglePlayPause,
-      const SingleActivator(LogicalKeyboardKey.arrowRight):
-          () => controller.seekRelative(widget.config.seekStep),
-      const SingleActivator(LogicalKeyboardKey.arrowLeft):
-          () => controller.seekRelative(-widget.config.seekStep),
+      const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
+          controller.seekRelative(widget.config.seekStep),
+      const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
+          controller.seekRelative(-widget.config.seekStep),
       const SingleActivator(LogicalKeyboardKey.keyN, control: true):
           controller.next,
       const SingleActivator(LogicalKeyboardKey.keyP, control: true):
@@ -152,18 +152,18 @@ class _AdwNowPlayingViewState extends State<AdwNowPlayingView> {
 
             final stage = controller.isEmpty
                 ? (widget.emptyStateBuilder != null
-                      ? widget.emptyStateBuilder!(context)
-                      : Center(
-                          child: AdwStatusPage(
-                            icon: config.icons.resolveArtworkPlaceholder(
-                              context,
-                              size: 96,
-                              color: theme.colors.statusIconColor,
-                            ),
-                            title: Text(config.labels.emptyTitle),
-                            description: Text(config.labels.emptyDescription),
+                    ? widget.emptyStateBuilder!(context)
+                    : Center(
+                        child: AdwStatusPage(
+                          icon: config.icons.resolveArtworkPlaceholder(
+                            context,
+                            size: 96,
+                            color: theme.colors.statusIconColor,
                           ),
-                        ))
+                          title: Text(config.labels.emptyTitle),
+                          description: Text(config.labels.emptyDescription),
+                        ),
+                      ))
                 : Center(
                     child: SingleChildScrollView(
                       padding: EdgeInsets.fromLTRB(
@@ -250,66 +250,63 @@ class _AdwNowPlayingViewState extends State<AdwNowPlayingView> {
                 : AdwToolbarStyle.flat;
             final topBar = config.showHeaderBar
                 ? (widget.headerBar ??
-                      AdwHeaderBar(
-                        showWindowControls: config.showWindowControls,
-                        start: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (widget.onClose != null)
-                              AdwButton.flat(
-                                onPressed: widget.onClose,
-                                child: config.icons.resolveBack(context),
+                    AdwHeaderBar(
+                      showWindowControls: config.showWindowControls,
+                      start: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (widget.onClose != null)
+                            AdwButton.flat(
+                              onPressed: widget.onClose,
+                              child: config.icons.resolveBack(context),
+                            ),
+                          ...widget.extraHeaderStartActions,
+                        ],
+                      ),
+                      titleWidget: AdwWindowTitle(
+                        title: track?.title ?? config.labels.defaultTitle,
+                        subtitle: track?.artist,
+                      ),
+                      end: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          ...widget.extraHeaderEndActions,
+                          if (config.showQueueButton)
+                            AdwButton.flat(
+                              isChecked: controller.showQueue,
+                              onPressed: controller.toggleQueue,
+                              child: config.icons.resolveQueue(context),
+                            ),
+                          if (config.extraMenuItems.isNotEmpty)
+                            Builder(
+                              builder: (menuContext) => AdwButton.flat(
+                                onPressed: () {
+                                  final box = menuContext.findRenderObject()
+                                      as RenderBox?;
+                                  if (box == null) return;
+                                  final anchorRect =
+                                      box.localToGlobal(Offset.zero) & box.size;
+                                  showAdwPopover(
+                                    context: menuContext,
+                                    anchorRect: anchorRect,
+                                    builder: (popoverContext, handle) =>
+                                        AdwPopoverSurface(
+                                      arrowSide: AdwPopoverArrowSide.top,
+                                      child: Column(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: config.extraMenuItems,
+                                      ),
+                                    ),
+                                  );
+                                },
+                                child: config.icons.resolveMenu(context),
                               ),
-                            ...widget.extraHeaderStartActions,
-                          ],
-                        ),
-                        titleWidget: AdwWindowTitle(
-                          title: track?.title ?? config.labels.defaultTitle,
-                          subtitle: track?.artist,
-                        ),
-                        end: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            ...widget.extraHeaderEndActions,
-                            if (config.showQueueButton)
-                              AdwButton.flat(
-                                isChecked: controller.showQueue,
-                                onPressed: controller.toggleQueue,
-                                child: config.icons.resolveQueue(context),
-                              ),
-                            if (config.extraMenuItems.isNotEmpty)
-                              Builder(
-                                builder: (menuContext) => AdwButton.flat(
-                                  onPressed: () {
-                                    final box =
-                                        menuContext.findRenderObject()
-                                            as RenderBox?;
-                                    if (box == null) return;
-                                    final anchorRect =
-                                        box.localToGlobal(Offset.zero) &
-                                        box.size;
-                                    showAdwPopover(
-                                      context: menuContext,
-                                      anchorRect: anchorRect,
-                                      builder: (popoverContext, handle) =>
-                                          AdwPopoverSurface(
-                                            arrowSide: AdwPopoverArrowSide.top,
-                                            child: Column(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: config.extraMenuItems,
-                                            ),
-                                          ),
-                                    );
-                                  },
-                                  child: config.icons.resolveMenu(context),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ))
+                            ),
+                        ],
+                      ),
+                    ))
                 : null;
-            final queueWidget =
-                widget.queuePanel ??
+            final queueWidget = widget.queuePanel ??
                 AdwMediaQueuePanel(showCloseButton: sidebarCoversHeader);
 
             if (sidebarCoversHeader) {

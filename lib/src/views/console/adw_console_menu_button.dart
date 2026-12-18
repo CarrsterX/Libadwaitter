@@ -118,8 +118,7 @@ class _AdwConsoleMenuButtonState extends State<AdwConsoleMenuButton> {
 
   @override
   Widget build(BuildContext context) {
-    final config =
-        widget.config ??
+    final config = widget.config ??
         AdwConsoleScope.maybeOf(context)?.config ??
         const AdwConsoleConfig();
     return AdwButton.flat(

@@ -42,10 +42,10 @@ class AdwMediaPlayerController extends ChangeNotifier {
     int initialIndex = 0,
     Duration initialPosition = Duration.zero,
     AdwPlaybackStatus initialStatus = AdwPlaybackStatus.paused,
-  }) : backend = backend ?? AdwSimulatedMediaPlayerBackend(),
-       _config = config,
-       _position = initialPosition,
-       _status = initialStatus {
+  })  : backend = backend ?? AdwSimulatedMediaPlayerBackend(),
+        _config = config,
+        _position = initialPosition,
+        _status = initialStatus {
     _positionSub = this.backend.positionStream.listen((pos) {
       if (_disposed) return;
       _position = pos;
@@ -90,7 +90,8 @@ class AdwMediaPlayerController extends ChangeNotifier {
     }
   }
 
-  UnmodifiableListView<AdwMediaTrack> get tracks => UnmodifiableListView(_tracks);
+  UnmodifiableListView<AdwMediaTrack> get tracks =>
+      UnmodifiableListView(_tracks);
   bool get isEmpty => _tracks.isEmpty;
   int get currentIndex => _currentIndex;
   AdwMediaTrack? get currentTrack =>

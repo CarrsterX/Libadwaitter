@@ -45,7 +45,8 @@ Renders Markdown with an outline sidebar.
 }
 
 void main() {
-  test('AdwDocumentViewController manages docs, headings, search, and zoom', () async {
+  test('AdwDocumentViewController manages docs, headings, search, and zoom',
+      () async {
     final backend = AdwMemoryDocumentBackend(
       initialFiles: {'/docs/readme.md': '# Readme\n\nHello world'},
       nextOpenPath: '/docs/readme.md',
@@ -78,7 +79,8 @@ void main() {
     expect(controller.currentDocument?.title, 'readme.md');
   });
 
-  testWidgets('AdwDocumentView renders empty state, sidebar, TOC, and search bar', (
+  testWidgets(
+      'AdwDocumentView renders empty state, sidebar, TOC, and search bar', (
     tester,
   ) async {
     await tester.pumpWidget(_wrapApp(const AdwDocumentView()));
@@ -109,7 +111,8 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
     await tester.pumpAndSettle();
     expect(controller.searchOpen, isTrue);
-    expect(tester.widget<AdwSearchBar>(find.byType(AdwSearchBar)).revealed, isTrue);
+    expect(tester.widget<AdwSearchBar>(find.byType(AdwSearchBar)).revealed,
+        isTrue);
 
     await tester.binding.setSurfaceSize(null);
   });
@@ -160,7 +163,8 @@ void main() {
     expect(find.text('Documentos'), findsOneWidget);
   });
 
-  testWidgets('Non-markdown files trigger AdwToast fallback without adding doc', (
+  testWidgets('Non-markdown files trigger AdwToast fallback without adding doc',
+      (
     tester,
   ) async {
     final backend = AdwMemoryDocumentBackend(
@@ -186,7 +190,8 @@ void main() {
 
     await controller.openDocumentWithBackend();
     await tester.pump();
-    expect(find.text('Only Markdown (.md) files are supported'), findsOneWidget);
+    expect(
+        find.text('Only Markdown (.md) files are supported'), findsOneWidget);
   });
 
   testWidgets('AdwDocumentSidebar switches between Contents and Pages modes', (
@@ -273,7 +278,8 @@ void main() {
         ],
       );
 
-      await tester.pumpWidget(_wrapApp(AdwDocumentView(controller: controller)));
+      await tester
+          .pumpWidget(_wrapApp(AdwDocumentView(controller: controller)));
       await tester.pumpAndSettle();
 
       expect(find.byType(AdwDocumentPageCanvas), findsOneWidget);
@@ -297,18 +303,21 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(1000, 600));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      final filler = List.filled(20, 'Paragraph line for scrolling.').join('\n\n');
+      final filler =
+          List.filled(20, 'Paragraph line for scrolling.').join('\n\n');
       final controller = AdwDocumentViewController(
         initialDocuments: [
           AdwDocumentItem(
             id: 'scroll-doc',
             title: 'Scroll Doc',
-            content: '# Intro\n\n$filler\n\n## Middle\n\n$filler\n\n## End\n\n$filler',
+            content:
+                '# Intro\n\n$filler\n\n## Middle\n\n$filler\n\n## End\n\n$filler',
           ),
         ],
       );
 
-      await tester.pumpWidget(_wrapApp(AdwDocumentView(controller: controller)));
+      await tester
+          .pumpWidget(_wrapApp(AdwDocumentView(controller: controller)));
       await tester.pumpAndSettle();
 
       expect(controller.activeHeadingId, 'intro');
@@ -442,7 +451,8 @@ void main() {
       );
       addTearDown(controller.dispose);
 
-      await tester.pumpWidget(_wrapApp(AdwDocumentView(controller: controller)));
+      await tester
+          .pumpWidget(_wrapApp(AdwDocumentView(controller: controller)));
       await tester.pumpAndSettle();
 
       controller.setShowSidebar(true);
