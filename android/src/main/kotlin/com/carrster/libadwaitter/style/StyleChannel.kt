@@ -4,7 +4,6 @@ import android.app.Activity
 import android.content.Context
 import android.graphics.drawable.ColorDrawable
 import android.os.Build
-import android.view.HapticFeedbackConstants
 import android.view.WindowInsets
 import android.view.WindowManager
 import io.flutter.plugin.common.BinaryMessenger
@@ -61,26 +60,6 @@ internal class StyleChannel(
                     false
                 }
                 result.success(inDesktopWindow)
-            }
-            "performSwitchHaptic" -> {
-                val checked = call.argument<Boolean>("checked") ?: true
-                val view = activityProvider()?.window?.decorView
-                if (view != null) {
-                    val effect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                        if (checked) {
-                            HapticFeedbackConstants.TOGGLE_ON
-                        } else {
-                            HapticFeedbackConstants.TOGGLE_OFF
-                        }
-                    } else {
-                        HapticFeedbackConstants.CONTEXT_CLICK
-                    }
-                    view.performHapticFeedback(
-                        effect,
-                        HapticFeedbackConstants.FLAG_IGNORE_VIEW_SETTING,
-                    )
-                }
-                result.success(null)
             }
             "setWindowBackground" -> {
                 val argb = (call.argument<Number>("color"))?.toInt()

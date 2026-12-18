@@ -184,7 +184,13 @@ class AdwDragAndDrop {
           'y': position.dy,
         },
       );
-      return result ?? false;
+      final started = result ?? false;
+      if (started &&
+          (defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform == TargetPlatform.iOS)) {
+        HapticFeedback.mediumImpact();
+      }
+      return started;
     } catch (_) {
       return false;
     }
@@ -368,11 +374,19 @@ class AdwDragSource extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bool isMobile = !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.android ||
+            defaultTargetPlatform == TargetPlatform.iOS);
     return MouseRegion(
       cursor: SystemMouseCursors.grab,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onPanStart: (details) => _beginDrag(details.globalPosition),
+        onPanStart: isMobile
+            ? null
+            : (details) => _beginDrag(details.globalPosition),
+        onLongPressStart: isMobile
+            ? (details) => _beginDrag(details.globalPosition)
+            : null,
         child: child,
       ),
     );

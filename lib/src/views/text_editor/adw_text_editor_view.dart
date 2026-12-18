@@ -247,15 +247,12 @@ class _AdwTextEditorViewState extends State<AdwTextEditorView> {
       ]),
       builder: (context, _) {
         final activeTab = controller.activeTab;
-        final bool interceptBack =
-            controller.overviewOpen.value || (activeTab?.findBarVisible ?? false);
+        final bool interceptBack = activeTab?.findBarVisible ?? false;
         return PopScope(
           canPop: !interceptBack,
           onPopInvokedWithResult: (didPop, _) {
             if (didPop) return;
-            if (controller.overviewOpen.value) {
-              controller.setOverviewOpen(false);
-            } else if (activeTab?.findBarVisible ?? false) {
+            if (activeTab?.findBarVisible ?? false) {
               activeTab!.closeFind();
             }
           },

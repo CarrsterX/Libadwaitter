@@ -199,26 +199,24 @@ class _AdwFileViewState extends State<AdwFileView> {
       listenable: Listenable.merge([
         controller,
         controller.overviewOpen,
-        if (controller.activeTab != null) controller.activeTab!,
+        controller.tabController,
       ]),
       builder: (context, _) {
-        final bool interceptBack =
-            controller.overviewOpen.value ||
-            controller.overlaySidebarOpen ||
-            (controller.activeTab?.canGoBack ?? false);
-        return PopScope(
-          canPop: !interceptBack,
-          onPopInvokedWithResult: (didPop, _) {
-            if (didPop) return;
-            if (controller.overviewOpen.value) {
-              controller.setOverviewOpen(false);
-            } else if (controller.overlaySidebarOpen) {
-              controller.setSidebarVisible(false, collapsed: true);
-            } else if (controller.activeTab?.canGoBack ?? false) {
-              controller.goBack();
-            }
-          },
-          child: AdwFileViewScope(
+        final activeTab = controller.activeTab;
+        Widget buildPopScoped(BuildContext context, Widget? _) {
+          final bool interceptBack =
+              controller.overlaySidebarOpen || (activeTab?.canGoBack ?? false);
+          return PopScope(
+            canPop: !interceptBack,
+            onPopInvokedWithResult: (didPop, _) {
+              if (didPop) return;
+              if (controller.overlaySidebarOpen) {
+                controller.setSidebarVisible(false, collapsed: true);
+              } else if (activeTab?.canGoBack ?? false) {
+                controller.goBack();
+              }
+            },
+            child: AdwFileViewScope(
         controller: controller,
         config: config,
         windowHandle: widget.windowHandle,
@@ -403,6 +401,14 @@ class _AdwFileViewState extends State<AdwFileView> {
           ),
         ),
         ),
+        );
+        }
+        if (activeTab == null) {
+          return buildPopScoped(context, null);
+        }
+        return ListenableBuilder(
+          listenable: activeTab,
+          builder: buildPopScoped,
         );
       },
     );
