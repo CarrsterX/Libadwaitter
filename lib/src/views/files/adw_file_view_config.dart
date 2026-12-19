@@ -586,6 +586,15 @@ class AdwFileViewLabels {
   final String cancelLabel;
   final String createLabel;
   final String saveLabel;
+  final String iconSizeLabel;
+  final String sortLabel;
+  final String openLabel;
+  final String openInNewTabLabel;
+  final String exportLabel;
+  final String selectAllLabel;
+  final String copyLabel;
+  final String cutLabel;
+  final String pasteLabel;
   final String placesLabel;
   final String sizeLabel;
   final String modifiedLabel;
@@ -626,6 +635,15 @@ class AdwFileViewLabels {
     this.cancelLabel = 'Cancel',
     this.createLabel = 'Create',
     this.saveLabel = 'Save',
+    this.iconSizeLabel = 'Icon Size',
+    this.sortLabel = 'Sort',
+    this.openLabel = 'Open',
+    this.openInNewTabLabel = 'Open in New Tab',
+    this.exportLabel = 'Export…',
+    this.selectAllLabel = 'Select All',
+    this.copyLabel = 'Copy',
+    this.cutLabel = 'Cut',
+    this.pasteLabel = 'Paste',
     this.placesLabel = 'Places',
     this.sizeLabel = 'Size',
     this.modifiedLabel = 'Modified',

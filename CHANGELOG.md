@@ -1,3 +1,10 @@
+## 1.0.0-alpha.26
+
+- Added Copy, Cut, and Paste file clipboard support in `AdwFileView` (`Ctrl+C`, `Ctrl+X`, `Ctrl+V` and context menus) with native bridges for Linux (`x-special/gnome-copied-files`), Windows (`CF_HDROP`), and Android (`ClipboardManager`).
+- Fixed Android `.apk` installer launching in `PortalChannel.kt` (explicit MIME type, `canRequestPackageInstalls()` check opening `ACTION_MANAGE_UNKNOWN_APP_SOURCES`, and `<queries>` intent).
+- Localized `AdwFileView` context/view-options menus (`en`/`es`) and added `extraShortcuts` + `Focus(autofocus: true)` across universal views (`Ctrl+T` / `Ctrl+W` in `AdwFileView`).
+- Bumped `adwaitter` dependency to `^1.0.0-alpha.26`.
+
 ## 1.0.0-alpha.25
 
 - Fixed Android Split-Screen `SafeArea` in `StyleChannel.kt` so top-pane headers respect the status bar while desktop/freeform windows omit extra top padding.

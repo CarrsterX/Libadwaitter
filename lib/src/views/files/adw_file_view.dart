@@ -55,6 +55,10 @@ class AdwFileView extends StatefulWidget {
   final List<Widget> extraHeaderStartActions;
   final List<Widget> extraHeaderEndActions;
 
+  /// Optional extra keyboard shortcuts merged into this view's
+  /// [CallbackShortcuts] bindings (overrides matching defaults).
+  final Map<ShortcutActivator, VoidCallback>? extraShortcuts;
+
   const AdwFileView({
     super.key,
     this.controller,
@@ -72,6 +76,7 @@ class AdwFileView extends StatefulWidget {
     this.volumeTileBuilder,
     this.extraHeaderStartActions = const [],
     this.extraHeaderEndActions = const [],
+    this.extraShortcuts,
   });
 
   @override
@@ -251,162 +256,184 @@ class _AdwFileViewState extends State<AdwFileView> {
                       controller.refresh,
                   const SingleActivator(LogicalKeyboardKey.keyR, control: true):
                       controller.refresh,
-                  if (config.enableTabs)
+                  if (config.enableTabs) ...{
+                    const SingleActivator(LogicalKeyboardKey.keyT,
+                        control: true): controller.openNewTab,
                     const SingleActivator(
                       LogicalKeyboardKey.keyO,
                       control: true,
                       shift: true,
                     ): controller.showAllTabs,
+                    const SingleActivator(LogicalKeyboardKey.keyW,
+                        control: true): () {
+                      final page = controller.tabController.selectedPage;
+                      if (page != null && controller.tabController.nPages > 1) {
+                        controller.tabController.closePage(page);
+                      }
+                    },
+                  },
+                  const SingleActivator(LogicalKeyboardKey.keyC, control: true):
+                      controller.copySelected,
+                  const SingleActivator(LogicalKeyboardKey.keyX, control: true):
+                      controller.cutSelected,
+                  const SingleActivator(LogicalKeyboardKey.keyV, control: true):
+                      controller.pasteIntoCurrentFolder,
                   const SingleActivator(LogicalKeyboardKey.equal,
                       control: true): controller.zoomIn,
                   const SingleActivator(LogicalKeyboardKey.minus,
                       control: true): controller.zoomOut,
                   const SingleActivator(LogicalKeyboardKey.digit0,
                       control: true): controller.resetZoom,
+                  ...?widget.extraShortcuts,
                 },
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final bool sidebarCollapsed =
-                        constraints.maxWidth < config.sidebarCollapseBreakpoint;
-                    final bool isMobileLayout = sidebarCollapsed;
-                    final activeTab = controller.activeTab;
-                    final isCollapsed =
-                        AdwNavigationSplitViewScope.maybeOf(context)
-                                ?.isCollapsed ??
-                            false;
+                child: Focus(
+                  autofocus: true,
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final bool sidebarCollapsed = constraints.maxWidth <
+                          config.sidebarCollapseBreakpoint;
+                      final bool isMobileLayout = sidebarCollapsed;
+                      final activeTab = controller.activeTab;
+                      final isCollapsed =
+                          AdwNavigationSplitViewScope.maybeOf(context)
+                                  ?.isCollapsed ??
+                              false;
 
-                    final viewSplitButton = AdwSplitButton(
-                      isFlat: true,
-                      icon: controller.viewMode == AdwItemViewMode.grid
-                          ? config.icons.resolveViewList(context)
-                          : config.icons.resolveViewGrid(context),
-                      onPressed: controller.toggleViewMode,
-                      menuBuilder: (popoverContext, handle) =>
-                          buildAdwFileViewOptionsMenu(
-                        popoverContext,
-                        handle,
-                        controller: controller,
-                        config: config,
-                      ),
-                    );
+                      final viewSplitButton = AdwSplitButton(
+                        isFlat: true,
+                        icon: controller.viewMode == AdwItemViewMode.grid
+                            ? config.icons.resolveViewList(context)
+                            : config.icons.resolveViewGrid(context),
+                        onPressed: controller.toggleViewMode,
+                        menuBuilder: (popoverContext, handle) =>
+                            buildAdwFileViewOptionsMenu(
+                          popoverContext,
+                          handle,
+                          controller: controller,
+                          config: config,
+                        ),
+                      );
 
-                    final bool hasSubWindow =
-                        widget.windowHandle != null || widget.onClose != null;
-                    final bool isNativeSubWindow =
-                        widget.windowHandle?.windowController != null;
-                    final bool showOverviewWindowControls =
-                        config.showWindowControls ??
-                            (hasSubWindow ? isNativeSubWindow : true);
-                    final bool effectiveShowSidebar =
-                        controller.isSidebarOpen(collapsed: sidebarCollapsed);
-                    final bool sidebarSideBySide = config.showSidebar &&
-                        effectiveShowSidebar &&
-                        !sidebarCollapsed;
+                      final bool hasSubWindow =
+                          widget.windowHandle != null || widget.onClose != null;
+                      final bool isNativeSubWindow =
+                          widget.windowHandle?.windowController != null;
+                      final bool showOverviewWindowControls =
+                          config.showWindowControls ??
+                              (hasSubWindow ? isNativeSubWindow : true);
+                      final bool effectiveShowSidebar =
+                          controller.isSidebarOpen(collapsed: sidebarCollapsed);
+                      final bool sidebarSideBySide = config.showSidebar &&
+                          effectiveShowSidebar &&
+                          !sidebarCollapsed;
 
-                    final toolbarView = AdwToolbarView(
-                      topBarStyle: config.isHeaderFlat
-                          ? AdwToolbarStyle.flat
-                          : AdwToolbarStyle.raised,
-                      bottomSafeArea: !isMobileLayout,
-                      topBar: config.showHeaderBar
-                          ? (widget.headerBar ??
-                              AdwFileHeaderBar(
-                                isMobileLayout: isMobileLayout,
-                                sidebarCollapsed: sidebarCollapsed,
-                                sidebarSideBySide: sidebarSideBySide,
-                                viewSplitButton: viewSplitButton,
-                                extraStartActions:
-                                    widget.extraHeaderStartActions,
-                                extraEndActions: widget.extraHeaderEndActions,
-                              ))
-                          : null,
-                      bottomBar: widget.bottomBar ??
-                          ((isMobileLayout && config.enableTabs)
-                              ? AdwTabBottomBar(
-                                  controller: controller.tabController,
-                                  onOverviewPressed: controller.showAllTabs,
-                                  startActions: [
-                                    AdwButton.flat(
-                                      width: 34,
-                                      height: 34,
-                                      padding: EdgeInsets.zero,
-                                      onPressed: (activeTab?.canGoBack ?? false)
-                                          ? controller.goBack
-                                          : null,
-                                      child: config.icons.resolveBack(context),
-                                    ),
-                                    AdwButton.flat(
-                                      width: 34,
-                                      height: 34,
-                                      padding: EdgeInsets.zero,
-                                      onPressed:
-                                          (activeTab?.canGoForward ?? false)
-                                              ? controller.goForward
-                                              : null,
-                                      child:
-                                          config.icons.resolveForward(context),
-                                    ),
-                                  ],
-                                  endActions: [
-                                    viewSplitButton,
-                                  ],
-                                )
-                              : null),
-                      content: AdwTabView(
-                        controller: controller.tabController,
-                        onNewTabShortcut: controller.openNewTab,
-                      ),
-                    );
+                      final toolbarView = AdwToolbarView(
+                        topBarStyle: config.isHeaderFlat
+                            ? AdwToolbarStyle.flat
+                            : AdwToolbarStyle.raised,
+                        bottomSafeArea: !isMobileLayout,
+                        topBar: config.showHeaderBar
+                            ? (widget.headerBar ??
+                                AdwFileHeaderBar(
+                                  isMobileLayout: isMobileLayout,
+                                  sidebarCollapsed: sidebarCollapsed,
+                                  sidebarSideBySide: sidebarSideBySide,
+                                  viewSplitButton: viewSplitButton,
+                                  extraStartActions:
+                                      widget.extraHeaderStartActions,
+                                  extraEndActions: widget.extraHeaderEndActions,
+                                ))
+                            : null,
+                        bottomBar: widget.bottomBar ??
+                            ((isMobileLayout && config.enableTabs)
+                                ? AdwTabBottomBar(
+                                    controller: controller.tabController,
+                                    onOverviewPressed: controller.showAllTabs,
+                                    startActions: [
+                                      AdwButton.flat(
+                                        width: 34,
+                                        height: 34,
+                                        padding: EdgeInsets.zero,
+                                        onPressed:
+                                            (activeTab?.canGoBack ?? false)
+                                                ? controller.goBack
+                                                : null,
+                                        child:
+                                            config.icons.resolveBack(context),
+                                      ),
+                                      AdwButton.flat(
+                                        width: 34,
+                                        height: 34,
+                                        padding: EdgeInsets.zero,
+                                        onPressed:
+                                            (activeTab?.canGoForward ?? false)
+                                                ? controller.goForward
+                                                : null,
+                                        child: config.icons
+                                            .resolveForward(context),
+                                      ),
+                                    ],
+                                    endActions: [
+                                      viewSplitButton,
+                                    ],
+                                  )
+                                : null),
+                        content: AdwTabView(
+                          controller: controller.tabController,
+                          onNewTabShortcut: controller.openNewTab,
+                        ),
+                      );
 
-                    final Widget mainContent = config.showSidebar
-                        ? AdwOverlaySplitView(
-                            showSidebar: effectiveShowSidebar,
-                            collapsed: sidebarCollapsed,
-                            collapseBreakpoint:
-                                config.sidebarCollapseBreakpoint,
-                            sidebarWidth: config.sidebarWidth,
-                            onShowSidebarChanged: (open) =>
-                                controller.setSidebarVisible(
-                              open,
+                      final Widget mainContent = config.showSidebar
+                          ? AdwOverlaySplitView(
+                              showSidebar: effectiveShowSidebar,
                               collapsed: sidebarCollapsed,
-                            ),
-                            sidebar: widget.sidebar ??
-                                AdwFileSidebar(
-                                  showWindowControls: !sidebarCollapsed &&
-                                      (hasSubWindow
-                                          ? showOverviewWindowControls
-                                          : isCollapsed),
-                                  isOverlay: sidebarCollapsed,
-                                  volumeTileBuilder: widget.volumeTileBuilder,
-                                ),
-                            content: toolbarView,
-                          )
-                        : toolbarView;
+                              collapseBreakpoint:
+                                  config.sidebarCollapseBreakpoint,
+                              sidebarWidth: config.sidebarWidth,
+                              onShowSidebarChanged: (open) =>
+                                  controller.setSidebarVisible(
+                                open,
+                                collapsed: sidebarCollapsed,
+                              ),
+                              sidebar: widget.sidebar ??
+                                  AdwFileSidebar(
+                                    showWindowControls: !sidebarCollapsed &&
+                                        (hasSubWindow
+                                            ? showOverviewWindowControls
+                                            : isCollapsed),
+                                    isOverlay: sidebarCollapsed,
+                                    volumeTileBuilder: widget.volumeTileBuilder,
+                                  ),
+                              content: toolbarView,
+                            )
+                          : toolbarView;
 
-                    if (widget.controller != null) {
-                      return mainContent;
-                    }
+                      if (widget.controller != null) {
+                        return mainContent;
+                      }
 
-                    return ValueListenableBuilder<bool>(
-                      valueListenable: controller.overviewOpen,
-                      builder: (context, overviewOpen, _) => AdwTabOverview(
-                        controller: controller.tabController,
-                        open: overviewOpen,
-                        onOpenChanged: controller.setOverviewOpen,
-                        enableNewTab: true,
-                        newTabLabel: config.labels.newTabLabel,
-                        tabCountLabelBuilder:
-                            config.labels.tabCountLabelBuilder,
-                        onCreateTab: controller.openNewTab,
-                        showThumbnailIcons: false,
-                        showStartWindowControls: hasSubWindow
-                            ? showOverviewWindowControls
-                            : isCollapsed,
-                        showEndWindowControls: showOverviewWindowControls,
-                        child: mainContent,
-                      ),
-                    );
-                  },
+                      return ValueListenableBuilder<bool>(
+                        valueListenable: controller.overviewOpen,
+                        builder: (context, overviewOpen, _) => AdwTabOverview(
+                          controller: controller.tabController,
+                          open: overviewOpen,
+                          onOpenChanged: controller.setOverviewOpen,
+                          enableNewTab: true,
+                          newTabLabel: config.labels.newTabLabel,
+                          tabCountLabelBuilder:
+                              config.labels.tabCountLabelBuilder,
+                          onCreateTab: controller.openNewTab,
+                          showThumbnailIcons: false,
+                          showStartWindowControls: hasSubWindow
+                              ? showOverviewWindowControls
+                              : isCollapsed,
+                          showEndWindowControls: showOverviewWindowControls,
+                          child: mainContent,
+                        ),
+                      );
+                    },
+                  ),
                 ),
               ),
             ),

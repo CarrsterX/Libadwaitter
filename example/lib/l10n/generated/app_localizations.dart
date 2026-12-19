@@ -2564,6 +2564,60 @@ abstract class AppLocalizations {
   /// **'Create'**
   String get filesCreate;
 
+  /// No description provided for @filesIconSize.
+  ///
+  /// In en, this message translates to:
+  /// **'Icon Size'**
+  String get filesIconSize;
+
+  /// No description provided for @filesSort.
+  ///
+  /// In en, this message translates to:
+  /// **'Sort'**
+  String get filesSort;
+
+  /// No description provided for @filesOpenAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get filesOpenAction;
+
+  /// No description provided for @filesOpenInNewTab.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in New Tab'**
+  String get filesOpenInNewTab;
+
+  /// No description provided for @filesExport.
+  ///
+  /// In en, this message translates to:
+  /// **'Export…'**
+  String get filesExport;
+
+  /// No description provided for @filesSelectAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Select All'**
+  String get filesSelectAll;
+
+  /// No description provided for @filesCopy.
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get filesCopy;
+
+  /// No description provided for @filesCut.
+  ///
+  /// In en, this message translates to:
+  /// **'Cut'**
+  String get filesCut;
+
+  /// No description provided for @filesPaste.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste'**
+  String get filesPaste;
+
   /// No description provided for @consoleCopy.
   ///
   /// In en, this message translates to:

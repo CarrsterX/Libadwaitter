@@ -235,12 +235,37 @@ internal class PortalChannel(
                     file,
                 )
                 val ext = file.extension.lowercase()
-                val mimeType = android.webkit.MimeTypeMap.getSingleton()
-                    .getMimeTypeFromExtension(ext) ?: "*/*"
+                val mimeType = if (ext == "apk") {
+                    "application/vnd.android.package-archive"
+                } else {
+                    android.webkit.MimeTypeMap.getSingleton()
+                        .getMimeTypeFromExtension(ext) ?: "*/*"
+                }
+                if (ext == "apk" &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
+                    !ctx.packageManager.canRequestPackageInstalls()
+                ) {
+                    val settingsIntent = Intent(
+                        android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                        Uri.parse("package:${ctx.packageName}"),
+                    ).apply {
+                        if (act == null) {
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                    }
+                    ctx.startActivity(settingsIntent)
+                    result.success(
+                        mapOf(
+                            "status" to "denied",
+                            "errorMessage" to "Permission required to install unknown apps.",
+                        ),
+                    )
+                    return
+                }
                 Intent(Intent.ACTION_VIEW).apply {
                     setDataAndType(contentUri, mimeType)
                     addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    if (act == null) {
+                    if (act == null || ext == "apk") {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     }
                 }

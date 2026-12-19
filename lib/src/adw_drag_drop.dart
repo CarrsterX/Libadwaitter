@@ -63,6 +63,26 @@ class AdwDropEvent {
 /// * **Web:** Bridges HTML5 Drag & Drop events.
 ///
 /// {@category Drag & Drop}
+/// Payload returned by [AdwDragAndDrop.getClipboardFiles].
+///
+/// {@category Drag & Drop}
+class AdwClipboardFiles {
+  /// Local file or directory paths currently on the system clipboard.
+  final List<String> files;
+
+  /// Whether the clipboard operation is a cut (move) rather than copy.
+  final bool isCut;
+
+  /// Creates a file clipboard payload.
+  const AdwClipboardFiles({
+    this.files = const <String>[],
+    this.isCut = false,
+  });
+
+  /// Whether the clipboard currently contains at least one file path.
+  bool get isNotEmpty => files.isNotEmpty;
+}
+
 class AdwDragAndDrop {
   AdwDragAndDrop._();
 
@@ -194,6 +214,68 @@ class AdwDragAndDrop {
     } catch (_) {
       return false;
     }
+  }
+
+  static List<String> _fallbackClipboardFiles = const <String>[];
+  static bool _fallbackClipboardIsCut = false;
+
+  /// Places [files] onto the native OS file clipboard (`x-special/gnome-copied-files`
+  /// on Linux, `CF_HDROP` + `Preferred DropEffect` on Windows, `ClipboardManager`
+  /// on Android) with an in-memory fallback on Web/virtual backends.
+  static Future<bool> setClipboardFiles(
+    List<String> files, {
+    bool isCut = false,
+  }) async {
+    if (files.isEmpty) return false;
+    _fallbackClipboardFiles = List<String>.unmodifiable(files);
+    _fallbackClipboardIsCut = isCut;
+    if (kIsWeb) return true;
+    try {
+      final ok = await _channel.invokeMethod<bool>(
+        'setClipboardFiles',
+        <String, Object>{
+          'files': files,
+          'isCut': isCut,
+        },
+      );
+      return ok ?? true;
+    } catch (_) {
+      return true;
+    }
+  }
+
+  /// Reads file paths and cut/copy intent from the native OS file clipboard,
+  /// falling back to the in-app clipboard when unavailable.
+  static Future<AdwClipboardFiles> getClipboardFiles() async {
+    if (!kIsWeb) {
+      try {
+        final raw = await _channel.invokeMapMethod<String, dynamic>(
+          'getClipboardFiles',
+        );
+        if (raw != null) {
+          final rawFiles = raw['files'];
+          final files = rawFiles is List
+              ? rawFiles.whereType<String>().where((s) => s.isNotEmpty).toList()
+              : const <String>[];
+          if (files.isNotEmpty) {
+            return AdwClipboardFiles(
+              files: files,
+              isCut: raw['isCut'] == true,
+            );
+          }
+        }
+      } catch (_) {}
+    }
+    return AdwClipboardFiles(
+      files: _fallbackClipboardFiles,
+      isCut: _fallbackClipboardIsCut,
+    );
+  }
+
+  /// Clears the in-app fallback file clipboard (e.g. after completing a cut).
+  static void clearFallbackClipboard() {
+    _fallbackClipboardFiles = const <String>[];
+    _fallbackClipboardIsCut = false;
   }
 
   @visibleForTesting

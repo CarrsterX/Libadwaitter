@@ -219,7 +219,8 @@ Widget buildAdwFileViewOptionsMenu(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               child: Row(
                 children: [
-                  Text('Icon Size', style: theme.typography.body),
+                  Text(config.labels.iconSizeLabel,
+                      style: theme.typography.body),
                   const Spacer(),
                   AdwButton.flat(
                     width: 28,
@@ -253,7 +254,7 @@ Widget buildAdwFileViewOptionsMenu(
             Padding(
               padding: const EdgeInsets.fromLTRB(10, 6, 10, 4),
               child: Text(
-                'Sort',
+                config.labels.sortLabel,
                 style: theme.typography.captionHeading.copyWith(
                   color: theme.colors.secondaryForeground,
                 ),
@@ -285,7 +286,7 @@ Widget buildAdwFileViewOptionsMenu(
               ),
             const AdwPopoverDivider(),
             AdwPopoverMenuItem(
-              label: 'Show Hidden Files',
+              label: config.labels.showHiddenLabel,
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -323,7 +324,7 @@ List<Widget> buildAdwFileItemContextMenu(
 }) {
   return [
     AdwPopoverMenuItem(
-      label: 'Open',
+      label: config.labels.openLabel,
       onTap: () {
         handle.dismiss();
         onOpenEntry();
@@ -331,12 +332,34 @@ List<Widget> buildAdwFileItemContextMenu(
     ),
     if (entry.isDirectory && config.enableTabs)
       AdwPopoverMenuItem(
-        label: 'Open in New Tab',
+        label: config.labels.openInNewTabLabel,
         onTap: () {
           handle.dismiss();
           controller.openNewTab(entry.path);
         },
       ),
+    const AdwPopoverDivider(),
+    AdwPopoverMenuItem(
+      label: config.labels.cutLabel,
+      onTap: () {
+        handle.dismiss();
+        final selected = tab.selectedKeys.whereType<String>().toList();
+        final paths =
+            selected.contains(entry.path) ? selected : <String>[entry.path];
+        controller.cutPaths(paths);
+      },
+    ),
+    AdwPopoverMenuItem(
+      label: config.labels.copyLabel,
+      onTap: () {
+        handle.dismiss();
+        final selected = tab.selectedKeys.whereType<String>().toList();
+        final paths =
+            selected.contains(entry.path) ? selected : <String>[entry.path];
+        controller.copyPaths(paths);
+      },
+    ),
+    const AdwPopoverDivider(),
     if (config.enableRename)
       AdwPopoverMenuItem(
         label: config.labels.renameLabel,
@@ -347,7 +370,7 @@ List<Widget> buildAdwFileItemContextMenu(
       ),
     if (!entry.isDirectory && config.enableImportExport)
       AdwPopoverMenuItem(
-        label: 'Export…',
+        label: config.labels.exportLabel,
         onTap: () {
           handle.dismiss();
           controller.exportFileWithPicker(entry);
@@ -405,21 +428,29 @@ List<Widget> buildAdwFileBackgroundContextMenu(
       ),
     if (config.enableImportExport)
       AdwPopoverMenuItem(
-        label: 'Import Files…',
+        label: config.labels.importFilesLabel,
         onTap: () {
           handle.dismiss();
           controller.importFilesWithPicker();
         },
       ),
     AdwPopoverMenuItem(
-      label: 'Refresh',
+      label: config.labels.pasteLabel,
+      onTap: () {
+        handle.dismiss();
+        controller.pasteIntoCurrentFolder();
+      },
+    ),
+    const AdwPopoverDivider(),
+    AdwPopoverMenuItem(
+      label: config.labels.reloadLabel,
       onTap: () {
         handle.dismiss();
         controller.refresh();
       },
     ),
     AdwPopoverMenuItem(
-      label: 'Select All',
+      label: config.labels.selectAllLabel,
       onTap: () {
         handle.dismiss();
         tab.selectedKeys = {for (final e in entries) e.path};
