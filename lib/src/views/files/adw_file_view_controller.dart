@@ -579,6 +579,73 @@ class AdwFileViewController extends ChangeNotifier {
     });
   }
 
+  Future<void> copyPaths(List<String> paths) async {
+    if (paths.isEmpty) return;
+    await AdwDragAndDrop.setClipboardFiles(paths, isCut: false);
+    showToast(
+      paths.length == 1 ? 'Copied 1 item' : 'Copied ${paths.length} items',
+    );
+  }
+
+  Future<void> cutPaths(List<String> paths) async {
+    if (paths.isEmpty) return;
+    await AdwDragAndDrop.setClipboardFiles(paths, isCut: true);
+    showToast(
+      paths.length == 1 ? 'Cut 1 item' : 'Cut ${paths.length} items',
+    );
+  }
+
+  Future<void> copySelected() async {
+    final tab = activeTab;
+    if (tab == null) return;
+    final paths = tab.selectedKeys.whereType<String>().toList(growable: false);
+    await copyPaths(paths);
+  }
+
+  Future<void> cutSelected() async {
+    final tab = activeTab;
+    if (tab == null) return;
+    final paths = tab.selectedKeys.whereType<String>().toList(growable: false);
+    await cutPaths(paths);
+  }
+
+  Future<void> pasteIntoCurrentFolder() async {
+    final tab = activeTab;
+    if (tab == null) return;
+    final payload = await AdwDragAndDrop.getClipboardFiles();
+    if (!payload.isNotEmpty) return;
+    final destDir = tab.currentPath;
+    final destLabel = tab.folderTitle(_backend);
+    try {
+      final int count;
+      if (payload.isCut) {
+        count = await _backend.movePaths(payload.files, destDir);
+        if (count > 0) {
+          AdwDragAndDrop.clearFallbackClipboard();
+          tab.selectedKeys = const <Object>{};
+          refresh();
+        }
+        showToast(
+          count > 0
+              ? 'Moved $count ${count == 1 ? 'item' : 'items'} to $destLabel'
+              : 'Already in this folder',
+        );
+      } else {
+        count = await _backend.importExternalPaths(payload.files, destDir);
+        if (count > 0) {
+          refresh();
+        }
+        showToast(
+          count > 0
+              ? 'Copied $count ${count == 1 ? 'item' : 'items'} to $destLabel'
+              : 'Nothing to paste',
+        );
+      }
+    } catch (e) {
+      showToast('Paste failed: $e');
+    }
+  }
+
   Future<void> handleDrop(
     AdwFileTabState tab,
     List<String> files,

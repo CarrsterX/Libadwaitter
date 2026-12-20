@@ -1041,6 +1041,115 @@ void DndBridge::HandleMethodCall(
   ResolveWindows();
   EnsureDropTargetRegistered();
 
+  if (call.method_name() == "setClipboardFiles") {
+    std::vector<std::wstring> wide_files;
+    bool is_cut = false;
+    if (const auto* map =
+            std::get_if<flutter::EncodableMap>(call.arguments())) {
+      const auto files_it = map->find(flutter::EncodableValue("files"));
+      if (files_it != map->end()) {
+        if (const auto* list =
+                std::get_if<flutter::EncodableList>(&files_it->second)) {
+          for (const auto& item : *list) {
+            if (const auto* s = std::get_if<std::string>(&item)) {
+              std::wstring w = NormalizeDragFilePath(*s);
+              if (!w.empty()) wide_files.push_back(std::move(w));
+            }
+          }
+        }
+      }
+      const auto cut_it = map->find(flutter::EncodableValue("isCut"));
+      if (cut_it != map->end()) {
+        if (const auto* b = std::get_if<bool>(&cut_it->second)) {
+          is_cut = *b;
+        }
+      }
+    }
+    bool ok = false;
+    if (!wide_files.empty() && ::OpenClipboard(top_level_hwnd_)) {
+      ::EmptyClipboard();
+      size_t total_chars = 1;
+      for (const auto& f : wide_files) total_chars += f.size() + 1;
+      const size_t bytes = sizeof(DROPFILES) + total_chars * sizeof(wchar_t);
+      HGLOBAL hdrop = ::GlobalAlloc(GHND | GMEM_SHARE, bytes);
+      if (hdrop != nullptr) {
+        auto* df = static_cast<DROPFILES*>(::GlobalLock(hdrop));
+        if (df != nullptr) {
+          df->pFiles = sizeof(DROPFILES);
+          df->fWide = TRUE;
+          auto* dst = reinterpret_cast<wchar_t*>(
+              reinterpret_cast<char*>(df) + sizeof(DROPFILES));
+          for (const auto& f : wide_files) {
+            std::memcpy(dst, f.c_str(), (f.size() + 1) * sizeof(wchar_t));
+            dst += f.size() + 1;
+          }
+          *dst = L'\0';
+          ::GlobalUnlock(hdrop);
+          ok = (::SetClipboardData(CF_HDROP, hdrop) != nullptr);
+        }
+        if (!ok) ::GlobalFree(hdrop);
+      }
+      if (ok) {
+        const UINT fmt = ::RegisterClipboardFormatW(CFSTR_PREFERREDDROPEFFECT);
+        HGLOBAL heffect = ::GlobalAlloc(GHND | GMEM_SHARE, sizeof(DWORD));
+        if (heffect != nullptr) {
+          auto* eff = static_cast<DWORD*>(::GlobalLock(heffect));
+          if (eff != nullptr) {
+            *eff = is_cut ? DROPEFFECT_MOVE : DROPEFFECT_COPY;
+            ::GlobalUnlock(heffect);
+            if (::SetClipboardData(fmt, heffect) == nullptr) {
+              ::GlobalFree(heffect);
+            }
+          } else {
+            ::GlobalFree(heffect);
+          }
+        }
+      }
+      ::CloseClipboard();
+    }
+    result->Success(flutter::EncodableValue(ok));
+    return;
+  }
+
+  if (call.method_name() == "getClipboardFiles") {
+    flutter::EncodableList files;
+    bool is_cut = false;
+    if (::OpenClipboard(top_level_hwnd_)) {
+      HANDLE hdrop = ::GetClipboardData(CF_HDROP);
+      if (hdrop != nullptr) {
+        const UINT count = ::DragQueryFileW(
+            static_cast<HDROP>(hdrop), 0xFFFFFFFF, nullptr, 0);
+        for (UINT i = 0; i < count; ++i) {
+          const UINT chars = ::DragQueryFileW(
+              static_cast<HDROP>(hdrop), i, nullptr, 0);
+          if (chars > 0) {
+            std::wstring buf(chars + 1, L'\0');
+            if (::DragQueryFileW(static_cast<HDROP>(hdrop), i, &buf[0],
+                                 chars + 1) > 0) {
+              buf.resize(chars);
+              files.push_back(flutter::EncodableValue(WideToUtf8(buf)));
+            }
+          }
+        }
+        const UINT fmt = ::RegisterClipboardFormatW(CFSTR_PREFERREDDROPEFFECT);
+        HANDLE heffect = ::GetClipboardData(fmt);
+        if (heffect != nullptr) {
+          auto* eff = static_cast<const DWORD*>(::GlobalLock(heffect));
+          if (eff != nullptr) {
+            is_cut = ((*eff) & DROPEFFECT_MOVE) != 0;
+            ::GlobalUnlock(heffect);
+          }
+        }
+      }
+      ::CloseClipboard();
+    }
+    flutter::EncodableMap map;
+    map[flutter::EncodableValue("files")] = flutter::EncodableValue(files);
+    map[flutter::EncodableValue("isCut")] = flutter::EncodableValue(is_cut);
+    result->Success(flutter::EncodableValue(map));
+    return;
+  }
+
   if (call.method_name() != "startDrag") {
     result->NotImplemented();
     return;

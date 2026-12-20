@@ -46,6 +46,10 @@ class AdwDocumentView extends StatefulWidget {
   final Widget Function(BuildContext context)? emptyStateBuilder;
   final List<Widget> extraHeaderStartActions;
   final List<Widget> extraHeaderEndActions;
+
+  /// Optional extra keyboard shortcuts merged into this view's
+  /// [CallbackShortcuts] bindings (overrides matching defaults).
+  final Map<ShortcutActivator, VoidCallback>? extraShortcuts;
   final ValueChanged<int>? onSelectPage;
   final Widget Function(
     BuildContext context,
@@ -73,6 +77,7 @@ class AdwDocumentView extends StatefulWidget {
     this.emptyStateBuilder,
     this.extraHeaderStartActions = const [],
     this.extraHeaderEndActions = const [],
+    this.extraShortcuts,
     this.onSelectPage,
     this.pageThumbnailBuilder,
   });
@@ -532,7 +537,10 @@ class _AdwDocumentViewState extends State<AdwDocumentView> {
 
     if (config.enableKeyboardShortcuts) {
       body = CallbackShortcuts(
-        bindings: _buildShortcuts(controller),
+        bindings: <ShortcutActivator, VoidCallback>{
+          ..._buildShortcuts(controller),
+          ...?widget.extraShortcuts,
+        },
         child: Focus(autofocus: true, child: body),
       );
     }

@@ -55,6 +55,10 @@ class AdwImageViewer extends StatefulWidget {
   final List<Widget> extraHeaderStartActions;
   final List<Widget> extraHeaderEndActions;
 
+  /// Optional extra keyboard shortcuts merged into this view's
+  /// [CallbackShortcuts] bindings (overrides matching defaults).
+  final Map<ShortcutActivator, VoidCallback>? extraShortcuts;
+
   const AdwImageViewer({
     super.key,
     this.controller,
@@ -73,6 +77,7 @@ class AdwImageViewer extends StatefulWidget {
     this.imageBuilder,
     this.extraHeaderStartActions = const [],
     this.extraHeaderEndActions = const [],
+    this.extraShortcuts,
   });
 
   @override
@@ -299,7 +304,10 @@ class _AdwImageViewerState extends State<AdwImageViewer> {
 
     if (config.enableKeyboardShortcuts) {
       viewer = CallbackShortcuts(
-        bindings: _buildShortcuts(controller),
+        bindings: <ShortcutActivator, VoidCallback>{
+          ..._buildShortcuts(controller),
+          ...?widget.extraShortcuts,
+        },
         child: Focus(autofocus: true, child: viewer),
       );
     }

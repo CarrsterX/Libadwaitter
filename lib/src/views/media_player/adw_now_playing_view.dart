@@ -47,6 +47,10 @@ class AdwNowPlayingView extends StatefulWidget {
   final List<Widget> extraHeaderStartActions;
   final List<Widget> extraHeaderEndActions;
 
+  /// Optional extra keyboard shortcuts merged into this view's
+  /// [CallbackShortcuts] bindings (overrides matching defaults).
+  final Map<ShortcutActivator, VoidCallback>? extraShortcuts;
+
   const AdwNowPlayingView({
     super.key,
     this.controller,
@@ -64,6 +68,7 @@ class AdwNowPlayingView extends StatefulWidget {
     this.emptyStateBuilder,
     this.extraHeaderStartActions = const [],
     this.extraHeaderEndActions = const [],
+    this.extraShortcuts,
   });
 
   @override
@@ -355,7 +360,10 @@ class _AdwNowPlayingViewState extends State<AdwNowPlayingView> {
 
     if (config.enableKeyboardShortcuts) {
       content = CallbackShortcuts(
-        bindings: _buildShortcuts(controller),
+        bindings: <ShortcutActivator, VoidCallback>{
+          ..._buildShortcuts(controller),
+          ...?widget.extraShortcuts,
+        },
         child: Focus(autofocus: true, child: content),
       );
     }

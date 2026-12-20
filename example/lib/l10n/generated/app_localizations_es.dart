@@ -1309,6 +1309,33 @@ class AppLocalizationsEs extends AppLocalizations {
   String get filesCreate => 'Crear';
 
   @override
+  String get filesIconSize => 'Tamaño de iconos';
+
+  @override
+  String get filesSort => 'Ordenar';
+
+  @override
+  String get filesOpenAction => 'Abrir';
+
+  @override
+  String get filesOpenInNewTab => 'Abrir en pestaña nueva';
+
+  @override
+  String get filesExport => 'Exportar…';
+
+  @override
+  String get filesSelectAll => 'Seleccionar todo';
+
+  @override
+  String get filesCopy => 'Copiar';
+
+  @override
+  String get filesCut => 'Cortar';
+
+  @override
+  String get filesPaste => 'Pegar';
+
+  @override
   String get consoleCopy => 'Copiar';
 
   @override

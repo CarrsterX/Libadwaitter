@@ -1302,6 +1302,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filesCreate => 'Create';
 
   @override
+  String get filesIconSize => 'Icon Size';
+
+  @override
+  String get filesSort => 'Sort';
+
+  @override
+  String get filesOpenAction => 'Open';
+
+  @override
+  String get filesOpenInNewTab => 'Open in New Tab';
+
+  @override
+  String get filesExport => 'Export…';
+
+  @override
+  String get filesSelectAll => 'Select All';
+
+  @override
+  String get filesCopy => 'Copy';
+
+  @override
+  String get filesCut => 'Cut';
+
+  @override
+  String get filesPaste => 'Paste';
+
+  @override
   String get consoleCopy => 'Copy';
 
   @override

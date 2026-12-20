@@ -3,6 +3,8 @@ package com.carrster.libadwaitter.dnd
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipDescription
+import android.content.ClipboardManager
+import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -35,12 +37,83 @@ internal class DndChannel(
         attachedActivity = null
     }
 
+    private var clipboardPaths: List<String> = emptyList()
+    private var clipboardIsCut: Boolean = false
+
     override fun onMethodCall(call: MethodCall, result: Result) {
-        if (call.method == "startDrag") {
-            result.success(startOutgoingDrag(call))
-        } else {
-            result.notImplemented()
+        when (call.method) {
+            "startDrag" -> result.success(startOutgoingDrag(call))
+            "setClipboardFiles" -> result.success(setClipboardFiles(call))
+            "getClipboardFiles" -> result.success(getClipboardFiles())
+            else -> result.notImplemented()
         }
+    }
+
+    private fun setClipboardFiles(call: MethodCall): Boolean {
+        val act = attachedActivity ?: return false
+        val filePaths = call.argument<List<String>>("files") ?: emptyList()
+        val isCut = call.argument<Boolean>("isCut") ?: false
+        if (filePaths.isEmpty()) return false
+        clipboardPaths = filePaths
+        clipboardIsCut = isCut
+        return try {
+            val cm = act.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                ?: return false
+            val authority = "${act.packageName}.libadwaitter.fileprovider"
+            val items = mutableListOf<ClipData.Item>()
+            val mimeTypes = mutableSetOf<String>()
+            for (path in filePaths) {
+                val file = File(path)
+                if (file.exists() && file.canRead()) {
+                    val uri = LibadwaitterFileProvider.registerFile(authority, file)
+                    items.add(ClipData.Item(uri))
+                    mimeTypes.add(if (file.isDirectory) "resource/folder" else "*/*")
+                }
+            }
+            if (items.isNotEmpty()) {
+                val clip = ClipData(
+                    ClipDescription(
+                        if (isCut) "libadwaitter:cut" else "libadwaitter:copy",
+                        mimeTypes.toTypedArray(),
+                    ),
+                    items.first(),
+                )
+                for (i in 1 until items.size) {
+                    clip.addItem(items[i])
+                }
+                cm.setPrimaryClip(clip)
+            }
+            true
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun getClipboardFiles(): Map<String, Any> {
+        val act = attachedActivity
+        val resolved = mutableListOf<String>()
+        var isCut = false
+        if (act != null) {
+            try {
+                val cm = act.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                val clip = cm?.primaryClip
+                if (clip != null && clip.itemCount > 0) {
+                    val label = clip.description?.label?.toString() ?: ""
+                    if (label == "libadwaitter:cut" || label == "libadwaitter:copy") {
+                        isCut = label == "libadwaitter:cut"
+                        resolved.addAll(clipboardPaths)
+                    } else {
+                        for (i in 0 until clip.itemCount) {
+                            val uri = clip.getItemAt(i)?.uri ?: continue
+                            val cached = UriCacheHelper.copyUriToCache(act, uri)
+                            if (cached != null) resolved.add(cached)
+                        }
+                    }
+                }
+            } catch (_: Throwable) {
+            }
+        }
+        return mapOf("files" to resolved, "isCut" to isCut)
     }
 
     private fun startOutgoingDrag(call: MethodCall): Boolean {
