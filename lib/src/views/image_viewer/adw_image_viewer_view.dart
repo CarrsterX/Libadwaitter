@@ -14,6 +14,39 @@ import 'adw_image_viewer_controller.dart';
 import 'adw_image_viewer_header_bar.dart';
 import 'adw_image_viewer_scope.dart';
 
+/// Configurable keyboard shortcuts for [AdwImageViewer].
+///
+/// Each field defaults to [adwDefaultShortcut], which uses the platform-aware
+/// GNOME Image Viewer default (`Cmd` on macOS, `Ctrl` elsewhere). Pass a custom
+/// [ShortcutActivator] to replace a binding, or `null` to disable it.
+class AdwImageViewerShortcuts {
+  final ShortcutActivator? previousImage;
+  final ShortcutActivator? nextImage;
+  final ShortcutActivator? rotateClockwise;
+  final ShortcutActivator? rotateCounterClockwise;
+  final ShortcutActivator? toggleProperties;
+  final ShortcutActivator? toggleFullscreen;
+  final ShortcutActivator? escape;
+  final ShortcutActivator? open;
+  final ShortcutActivator? zoomIn;
+  final ShortcutActivator? zoomOut;
+  final ShortcutActivator? resetZoom;
+
+  const AdwImageViewerShortcuts({
+    this.previousImage = adwDefaultShortcut,
+    this.nextImage = adwDefaultShortcut,
+    this.rotateClockwise = adwDefaultShortcut,
+    this.rotateCounterClockwise = adwDefaultShortcut,
+    this.toggleProperties = adwDefaultShortcut,
+    this.toggleFullscreen = adwDefaultShortcut,
+    this.escape = adwDefaultShortcut,
+    this.open = adwDefaultShortcut,
+    this.zoomIn = adwDefaultShortcut,
+    this.zoomOut = adwDefaultShortcut,
+    this.resetZoom = adwDefaultShortcut,
+  });
+}
+
 /// Universal ready-to-use GNOME Image Viewer (`Loupe`-style) built from atomic
 /// widgets.
 ///
@@ -55,8 +88,11 @@ class AdwImageViewer extends StatefulWidget {
   final List<Widget> extraHeaderStartActions;
   final List<Widget> extraHeaderEndActions;
 
+  /// Configurable keyboard shortcuts for built-in image viewer actions.
+  final AdwImageViewerShortcuts shortcuts;
+
   /// Optional extra keyboard shortcuts merged into this view's
-  /// [CallbackShortcuts] bindings (overrides matching defaults).
+  /// [AdwShortcutScope] bindings (overrides matching defaults).
   final Map<ShortcutActivator, VoidCallback>? extraShortcuts;
 
   const AdwImageViewer({
@@ -77,6 +113,7 @@ class AdwImageViewer extends StatefulWidget {
     this.imageBuilder,
     this.extraHeaderStartActions = const [],
     this.extraHeaderEndActions = const [],
+    this.shortcuts = const AdwImageViewerShortcuts(),
     this.extraShortcuts,
   });
 
@@ -195,36 +232,75 @@ class _AdwImageViewerState extends State<AdwImageViewer> {
   Map<ShortcutActivator, VoidCallback> _buildShortcuts(
     AdwImageViewerController controller,
   ) {
-    return <ShortcutActivator, VoidCallback>{
-      const SingleActivator(LogicalKeyboardKey.arrowLeft):
-          controller.previousImage,
-      const SingleActivator(LogicalKeyboardKey.arrowRight):
-          controller.nextImage,
-      const SingleActivator(LogicalKeyboardKey.equal): controller.zoomIn,
-      const SingleActivator(LogicalKeyboardKey.add): controller.zoomIn,
-      const SingleActivator(LogicalKeyboardKey.minus): controller.zoomOut,
-      const SingleActivator(LogicalKeyboardKey.numpadSubtract):
-          controller.zoomOut,
-      const SingleActivator(LogicalKeyboardKey.digit0): controller.resetZoom,
-      const SingleActivator(LogicalKeyboardKey.keyR):
-          controller.rotateClockwise,
-      const SingleActivator(LogicalKeyboardKey.keyR, shift: true):
-          controller.rotateCounterClockwise,
-      const SingleActivator(LogicalKeyboardKey.keyI):
-          controller.toggleProperties,
-      const SingleActivator(LogicalKeyboardKey.f11):
-          controller.toggleFullscreen,
-      const SingleActivator(LogicalKeyboardKey.escape): () {
+    final shortcuts = widget.shortcuts;
+    final bindings = <ShortcutActivator, VoidCallback>{};
+    addAdwShortcut(
+      bindings,
+      shortcuts.previousImage,
+      const SingleActivator(LogicalKeyboardKey.arrowLeft),
+      controller.previousImage,
+    );
+    addAdwShortcut(
+      bindings,
+      shortcuts.nextImage,
+      const SingleActivator(LogicalKeyboardKey.arrowRight),
+      controller.nextImage,
+    );
+    addAdwShortcut(
+      bindings,
+      shortcuts.rotateClockwise,
+      const SingleActivator(LogicalKeyboardKey.keyR),
+      controller.rotateClockwise,
+    );
+    addAdwShortcut(
+      bindings,
+      shortcuts.rotateCounterClockwise,
+      const SingleActivator(LogicalKeyboardKey.keyR, shift: true),
+      controller.rotateCounterClockwise,
+    );
+    addAdwShortcut(
+      bindings,
+      shortcuts.toggleProperties,
+      const SingleActivator(LogicalKeyboardKey.keyI),
+      controller.toggleProperties,
+    );
+    addAdwShortcut(
+      bindings,
+      shortcuts.toggleFullscreen,
+      const SingleActivator(LogicalKeyboardKey.f11),
+      controller.toggleFullscreen,
+    );
+    addAdwShortcut(
+      bindings,
+      shortcuts.escape,
+      const SingleActivator(LogicalKeyboardKey.escape),
+      () {
         if (controller.isFullscreen) {
           controller.setFullscreen(false);
         } else if (controller.showProperties) {
           controller.setShowProperties(false);
         }
       },
-      if (widget.config.enablePortalOpen)
-        const SingleActivator(LogicalKeyboardKey.keyO, control: true):
-            controller.openImagesFromPortal,
-    };
+    );
+    if (widget.config.enablePortalOpen) {
+      addAdwShortcut(
+        bindings,
+        shortcuts.open,
+        adwPrimaryActivator(LogicalKeyboardKey.keyO),
+        controller.openImagesFromPortal,
+      );
+    }
+    addAdwZoomShortcuts(
+      bindings,
+      onZoomIn: controller.zoomIn,
+      onZoomOut: controller.zoomOut,
+      onResetZoom: controller.resetZoom,
+      zoomIn: shortcuts.zoomIn,
+      zoomOut: shortcuts.zoomOut,
+      resetZoom: shortcuts.resetZoom,
+      requirePrimaryModifier: false,
+    );
+    return bindings;
   }
 
   @override
@@ -303,12 +379,11 @@ class _AdwImageViewerState extends State<AdwImageViewer> {
     }
 
     if (config.enableKeyboardShortcuts) {
-      viewer = CallbackShortcuts(
-        bindings: <ShortcutActivator, VoidCallback>{
-          ..._buildShortcuts(controller),
-          ...?widget.extraShortcuts,
-        },
-        child: Focus(autofocus: true, child: viewer),
+      viewer = AdwShortcutScope(
+        debugLabel: 'AdwImageViewer',
+        bindings: _buildShortcuts(controller),
+        extraShortcuts: widget.extraShortcuts,
+        child: viewer,
       );
     }
 

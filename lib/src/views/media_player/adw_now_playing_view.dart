@@ -13,6 +13,31 @@ import 'adw_media_track.dart';
 import 'adw_media_transport_controls.dart';
 import 'adw_media_volume_button.dart';
 
+/// Configurable keyboard shortcuts for [AdwNowPlayingView].
+///
+/// Each field defaults to [adwDefaultShortcut], which uses the platform-aware
+/// GNOME media player default (`Cmd` on macOS, `Ctrl` elsewhere). Pass a
+/// custom [ShortcutActivator] to replace a binding, or `null` to disable it.
+class AdwMediaPlayerShortcuts {
+  final ShortcutActivator? togglePlayPause;
+  final ShortcutActivator? seekForward;
+  final ShortcutActivator? seekBackward;
+  final ShortcutActivator? nextTrack;
+  final ShortcutActivator? previousTrack;
+  final ShortcutActivator? toggleMute;
+  final ShortcutActivator? toggleQueue;
+
+  const AdwMediaPlayerShortcuts({
+    this.togglePlayPause = adwDefaultShortcut,
+    this.seekForward = adwDefaultShortcut,
+    this.seekBackward = adwDefaultShortcut,
+    this.nextTrack = adwDefaultShortcut,
+    this.previousTrack = adwDefaultShortcut,
+    this.toggleMute = adwDefaultShortcut,
+    this.toggleQueue = adwDefaultShortcut,
+  });
+}
+
 /// Universal ready-to-use GNOME Now Playing view built from atomic widgets.
 ///
 /// Composes [AdwMediaPlayerScope], [AdwToolbarView], [AdwOverlaySplitView]
@@ -47,8 +72,11 @@ class AdwNowPlayingView extends StatefulWidget {
   final List<Widget> extraHeaderStartActions;
   final List<Widget> extraHeaderEndActions;
 
+  /// Configurable keyboard shortcuts for built-in media player actions.
+  final AdwMediaPlayerShortcuts shortcuts;
+
   /// Optional extra keyboard shortcuts merged into this view's
-  /// [CallbackShortcuts] bindings (overrides matching defaults).
+  /// [AdwShortcutScope] bindings (overrides matching defaults).
   final Map<ShortcutActivator, VoidCallback>? extraShortcuts;
 
   const AdwNowPlayingView({
@@ -68,6 +96,7 @@ class AdwNowPlayingView extends StatefulWidget {
     this.emptyStateBuilder,
     this.extraHeaderStartActions = const [],
     this.extraHeaderEndActions = const [],
+    this.shortcuts = const AdwMediaPlayerShortcuts(),
     this.extraShortcuts,
   });
 
@@ -123,20 +152,51 @@ class _AdwNowPlayingViewState extends State<AdwNowPlayingView> {
   Map<ShortcutActivator, VoidCallback> _buildShortcuts(
     AdwMediaPlayerController controller,
   ) {
-    return <ShortcutActivator, VoidCallback>{
-      const SingleActivator(LogicalKeyboardKey.space):
-          controller.togglePlayPause,
-      const SingleActivator(LogicalKeyboardKey.arrowRight): () =>
-          controller.seekRelative(widget.config.seekStep),
-      const SingleActivator(LogicalKeyboardKey.arrowLeft): () =>
-          controller.seekRelative(-widget.config.seekStep),
-      const SingleActivator(LogicalKeyboardKey.keyN, control: true):
-          controller.next,
-      const SingleActivator(LogicalKeyboardKey.keyP, control: true):
-          controller.previous,
-      const SingleActivator(LogicalKeyboardKey.keyM): controller.toggleMute,
-      const SingleActivator(LogicalKeyboardKey.keyQ): controller.toggleQueue,
-    };
+    final shortcuts = widget.shortcuts;
+    final bindings = <ShortcutActivator, VoidCallback>{};
+    addAdwShortcut(
+      bindings,
+      shortcuts.togglePlayPause,
+      const SingleActivator(LogicalKeyboardKey.space),
+      controller.togglePlayPause,
+    );
+    addAdwShortcut(
+      bindings,
+      shortcuts.seekForward,
+      const SingleActivator(LogicalKeyboardKey.arrowRight),
+      () => controller.seekRelative(widget.config.seekStep),
+    );
+    addAdwShortcut(
+      bindings,
+      shortcuts.seekBackward,
+      const SingleActivator(LogicalKeyboardKey.arrowLeft),
+      () => controller.seekRelative(-widget.config.seekStep),
+    );
+    addAdwShortcut(
+      bindings,
+      shortcuts.nextTrack,
+      adwPrimaryActivator(LogicalKeyboardKey.keyN),
+      controller.next,
+    );
+    addAdwShortcut(
+      bindings,
+      shortcuts.previousTrack,
+      adwPrimaryActivator(LogicalKeyboardKey.keyP),
+      controller.previous,
+    );
+    addAdwShortcut(
+      bindings,
+      shortcuts.toggleMute,
+      const SingleActivator(LogicalKeyboardKey.keyM),
+      controller.toggleMute,
+    );
+    addAdwShortcut(
+      bindings,
+      shortcuts.toggleQueue,
+      const SingleActivator(LogicalKeyboardKey.keyQ),
+      controller.toggleQueue,
+    );
+    return bindings;
   }
 
   @override
@@ -359,12 +419,11 @@ class _AdwNowPlayingViewState extends State<AdwNowPlayingView> {
     );
 
     if (config.enableKeyboardShortcuts) {
-      content = CallbackShortcuts(
-        bindings: <ShortcutActivator, VoidCallback>{
-          ..._buildShortcuts(controller),
-          ...?widget.extraShortcuts,
-        },
-        child: Focus(autofocus: true, child: content),
+      content = AdwShortcutScope(
+        debugLabel: 'AdwNowPlayingView',
+        bindings: _buildShortcuts(controller),
+        extraShortcuts: widget.extraShortcuts,
+        child: content,
       );
     }
 

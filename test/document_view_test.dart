@@ -226,10 +226,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(controller.sidebarMode, AdwDocumentSidebarMode.contents);
-    expect(find.text('Contents'), findsOneWidget);
-    expect(find.text('Pages'), findsOneWidget);
+    expect(find.bySemanticsLabel('Contents'), findsOneWidget);
+    expect(find.bySemanticsLabel('Pages'), findsOneWidget);
 
-    await tester.tap(find.text('Pages'));
+    await tester.tap(find.bySemanticsLabel('Pages'));
     await tester.pumpAndSettle();
 
     expect(controller.sidebarMode, AdwDocumentSidebarMode.pages);
@@ -459,11 +459,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(controller.sidebarMode, AdwDocumentSidebarMode.contents);
-      await tester.tap(find.text('Pages'));
+      await tester.tap(find.bySemanticsLabel('Pages'));
       await tester.pumpAndSettle();
       expect(controller.sidebarMode, AdwDocumentSidebarMode.pages);
 
-      await tester.tap(find.text('Contents'));
+      await tester.tap(find.bySemanticsLabel('Contents'));
       await tester.pumpAndSettle();
       expect(controller.sidebarMode, AdwDocumentSidebarMode.contents);
     },

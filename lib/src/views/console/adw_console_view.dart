@@ -1,4 +1,5 @@
 import 'package:adwaitter/adwaitter.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'adw_console_config.dart';
@@ -19,6 +20,29 @@ import 'adw_console_scope.dart';
 /// const AdwConsoleView()
 /// ```
 ///
+/// Configurable keyboard shortcuts for [AdwConsoleView].
+///
+/// Each field defaults to [adwDefaultShortcut], which uses the platform-aware
+/// GNOME Console default (`Cmd` on macOS, `Ctrl` elsewhere). Pass a custom
+/// [ShortcutActivator] to replace a binding, or `null` to disable it.
+class AdwConsoleShortcuts {
+  final ShortcutActivator? newTab;
+  final ShortcutActivator? showAllTabs;
+  final ShortcutActivator? closeTab;
+  final ShortcutActivator? zoomIn;
+  final ShortcutActivator? zoomOut;
+  final ShortcutActivator? resetZoom;
+
+  const AdwConsoleShortcuts({
+    this.newTab = adwDefaultShortcut,
+    this.showAllTabs = adwDefaultShortcut,
+    this.closeTab = adwDefaultShortcut,
+    this.zoomIn = adwDefaultShortcut,
+    this.zoomOut = adwDefaultShortcut,
+    this.resetZoom = adwDefaultShortcut,
+  });
+}
+
 /// {@category Universal Views}
 class AdwConsoleView extends StatefulWidget {
   final AdwConsoleController? controller;
@@ -35,6 +59,12 @@ class AdwConsoleView extends StatefulWidget {
   final List<Widget> extraHeaderStartActions;
   final List<Widget> extraHeaderEndActions;
 
+  /// Configurable keyboard shortcuts for built-in console actions.
+  final AdwConsoleShortcuts shortcuts;
+
+  /// Optional extra keyboard shortcuts merged into this view's bindings.
+  final Map<ShortcutActivator, VoidCallback>? extraShortcuts;
+
   const AdwConsoleView({
     super.key,
     this.controller,
@@ -46,6 +76,8 @@ class AdwConsoleView extends StatefulWidget {
     this.terminalBuilder,
     this.extraHeaderStartActions = const [],
     this.extraHeaderEndActions = const [],
+    this.shortcuts = const AdwConsoleShortcuts(),
+    this.extraShortcuts,
   });
 
   @override
@@ -276,22 +308,68 @@ class _AdwConsoleViewState extends State<AdwConsoleView> {
                 : _buildTerminalFor(context, controller),
           );
 
+          final shortcuts = widget.shortcuts;
+          final bindings = <ShortcutActivator, VoidCallback>{};
+          addAdwZoomShortcuts(
+            bindings,
+            onZoomIn: () => _effectiveController.zoomIn(),
+            onZoomOut: () => _effectiveController.zoomOut(),
+            onResetZoom: () => _effectiveController.resetZoom(),
+            zoomIn: shortcuts.zoomIn,
+            zoomOut: shortcuts.zoomOut,
+            resetZoom: shortcuts.resetZoom,
+          );
+
           if (!tabsEnabled) {
-            return mainContent;
+            return AdwShortcutScope(
+              debugLabel: 'AdwConsoleView',
+              bindings: bindings,
+              extraShortcuts: widget.extraShortcuts,
+              child: mainContent,
+            );
           }
 
-          return ValueListenableBuilder<bool>(
-            valueListenable: _overviewOpen,
-            builder: (context, overviewOpen, _) => AdwTabOverview(
-              controller: _tabController,
-              open: overviewOpen,
-              onOpenChanged: (v) => _overviewOpen.value = v,
-              enableNewTab: true,
-              newTabLabel: config.labels.newTabLabel,
-              tabCountLabelBuilder: config.labels.tabCountLabelBuilder,
-              onCreateTab: _openTab,
-              showThumbnailIcons: false,
-              child: mainContent,
+          addAdwShortcut(
+            bindings,
+            shortcuts.newTab,
+            adwPrimaryActivator(LogicalKeyboardKey.keyT, shift: true),
+            _openTab,
+          );
+          addAdwShortcut(
+            bindings,
+            shortcuts.showAllTabs,
+            adwPrimaryActivator(LogicalKeyboardKey.keyO, shift: true),
+            () => _overviewOpen.value = true,
+          );
+          addAdwShortcut(
+            bindings,
+            shortcuts.closeTab,
+            adwPrimaryActivator(LogicalKeyboardKey.keyW, shift: true),
+            () {
+              final page = _tabController.selectedPage;
+              if (page != null && _tabController.nPages > 1) {
+                _tabController.closePage(page);
+              }
+            },
+          );
+
+          return AdwShortcutScope(
+            debugLabel: 'AdwConsoleView',
+            bindings: bindings,
+            extraShortcuts: widget.extraShortcuts,
+            child: ValueListenableBuilder<bool>(
+              valueListenable: _overviewOpen,
+              builder: (context, overviewOpen, _) => AdwTabOverview(
+                controller: _tabController,
+                open: overviewOpen,
+                onOpenChanged: (v) => _overviewOpen.value = v,
+                enableNewTab: true,
+                newTabLabel: config.labels.newTabLabel,
+                tabCountLabelBuilder: config.labels.tabCountLabelBuilder,
+                onCreateTab: _openTab,
+                showThumbnailIcons: false,
+                child: mainContent,
+              ),
             ),
           );
         },
