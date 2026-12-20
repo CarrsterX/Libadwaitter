@@ -226,11 +226,14 @@ class AdwFileViewController extends ChangeNotifier {
     bool recordHistory = true,
   }) async {
     final gen = ++tab.loadGeneration;
+    final isSamePath = tab.currentPath == path && tab.hasLoadedOnce;
     tab.currentPath = path;
-    tab.loading = true;
+    tab.loading = !isSamePath || tab.errorMessage != null;
     tab.errorMessage = null;
-    tab.selectedKeys = const <Object>{};
-    tab.itemViewController.resetScroll();
+    if (!isSamePath) {
+      tab.selectedKeys = const <Object>{};
+      tab.itemViewController.resetScroll();
+    }
 
     if (recordHistory) {
       if (tab.historyIndex < tab.history.length - 1) {
@@ -256,6 +259,11 @@ class AdwFileViewController extends ChangeNotifier {
       final entries = await _backend.listDirectory(path);
       if (_disposed || gen != tab.loadGeneration) return;
       tab.rawEntries = entries;
+      if (isSamePath) {
+        final validPaths = entries.map((e) => e.path).toSet();
+        tab.selectedKeys =
+            tab.selectedKeys.where((k) => validPaths.contains(k)).toSet();
+      }
       tab.loading = false;
       tab.hasLoadedOnce = true;
       tab.errorMessage = null;
@@ -523,6 +531,24 @@ class AdwFileViewController extends ChangeNotifier {
       }
       return trashed;
     } catch (_) {
+      return false;
+    }
+  }
+
+  /// Restores [entry] from the OS trash/recycle bin to its original location.
+  Future<bool> restoreFromTrash(AdwFileEntry entry) async {
+    try {
+      final restored = await _backend.restoreFromTrash(entry);
+      if (restored) {
+        refresh();
+        unawaited(refreshTrashStatus());
+        showToast('Restored "${entry.name}"');
+      } else {
+        showToast('Unable to restore "${entry.name}"');
+      }
+      return restored;
+    } catch (e) {
+      showToast('Failed to restore "${entry.name}": $e');
       return false;
     }
   }

@@ -1535,6 +1535,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get filesTrash => 'Papelera';
 
   @override
+  String get filesRestoreFromTrash => 'Restaurar de la papelera';
+
+  @override
   String get filesEmptyTrash => 'Vaciar papelera';
 
   @override

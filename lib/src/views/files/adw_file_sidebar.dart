@@ -100,7 +100,8 @@ class _AdwFileSidebarState extends State<AdwFileSidebar> {
     final Widget rawIcon = place.icon ??
         switch (place.kind) {
           AdwFilePlaceKind.home => config.icons.resolveHome(context, size: 16),
-          AdwFilePlaceKind.drive => config.icons.resolveDrive(context, size: 16),
+          AdwFilePlaceKind.drive =>
+            config.icons.resolveDrive(context, size: 16),
           AdwFilePlaceKind.trash => config.icons.resolveTrash(
               context,
               full: controller.trashHasItems,

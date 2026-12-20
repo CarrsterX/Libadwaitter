@@ -561,7 +561,8 @@ class AdwPlatformStorageProvider implements AdwStorageProvider {
     }
     return const LineSplitter()
         .convert(decoded)
-        .map((line) => line.replaceAll('\uFEFF', '').replaceAll('\x00', '').trim())
+        .map((line) =>
+            line.replaceAll('\uFEFF', '').replaceAll('\x00', '').trim())
         .where((line) => line.isNotEmpty)
         .toList();
   }

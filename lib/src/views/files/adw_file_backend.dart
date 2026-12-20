@@ -33,6 +33,12 @@ abstract class AdwFileBackend {
   /// does not support trash (e.g., Android, Web, or Windows UNC/WSL paths).
   Future<bool> moveToTrash(AdwFileEntry entry);
 
+  /// Restores [entry] from the OS trash/recycle bin to its original location.
+  ///
+  /// Returns `true` if restored successfully, or `false` if unsupported or
+  /// the original location could not be determined.
+  Future<bool> restoreFromTrash(AdwFileEntry entry);
+
   /// Returns `true` when the OS trash/recycle bin currently contains items.
   Future<bool> hasTrashItems();
 

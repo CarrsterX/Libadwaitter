@@ -550,6 +550,7 @@
   "textEditorDiscard": "Discard",
   "filesPlaces": "Places",
   "filesTrash": "Trash",
+  "filesRestoreFromTrash": "Restore from Trash",
   "filesEmptyTrash": "Empty Trash",
   "filesEmptyTrashTitle": "Empty Trash?",
   "filesEmptyTrashBody": "All items in the Trash will be permanently deleted.",

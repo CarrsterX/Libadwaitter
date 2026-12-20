@@ -645,6 +645,7 @@ class AdwFileViewLabels {
   final String pasteLabel;
   final String placesLabel;
   final String trashLabel;
+  final String restoreFromTrashLabel;
   final String emptyTrashLabel;
   final String emptyTrashDialogTitle;
   final String emptyTrashDialogBody;
@@ -698,6 +699,7 @@ class AdwFileViewLabels {
     this.pasteLabel = 'Paste',
     this.placesLabel = 'Places',
     this.trashLabel = 'Trash',
+    this.restoreFromTrashLabel = 'Restore from Trash',
     this.emptyTrashLabel = 'Empty Trash',
     this.emptyTrashDialogTitle = 'Empty Trash?',
     this.emptyTrashDialogBody =

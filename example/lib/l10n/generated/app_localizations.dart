@@ -2996,6 +2996,12 @@ abstract class AppLocalizations {
   /// **'Trash'**
   String get filesTrash;
 
+  /// No description provided for @filesRestoreFromTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'Restore from Trash'**
+  String get filesRestoreFromTrash;
+
   /// No description provided for @filesEmptyTrash.
   ///
   /// In en, this message translates to:

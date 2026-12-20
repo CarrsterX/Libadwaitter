@@ -453,7 +453,8 @@ class AdwLocalFileBackend implements AdwFileBackend {
     if (Platform.isWindows) {
       final uncRoot = _uncRoot(norm);
       if (uncRoot != null) {
-        final rootParts = uncRoot.split('\\').where((p) => p.isNotEmpty).toList();
+        final rootParts =
+            uncRoot.split('\\').where((p) => p.isNotEmpty).toList();
         final shareLabel = rootParts.length >= 2 ? rootParts[1] : uncRoot;
         final segments = <AdwPathSegment>[
           AdwPathSegment(
@@ -572,6 +573,106 @@ class AdwLocalFileBackend implements AdwFileBackend {
       return _Win32ShellTrash.moveToTrash(norm);
     }
     return false;
+  }
+
+  @override
+  Future<bool> restoreFromTrash(AdwFileEntry entry) async {
+    if (entry.path == trashPath) return false;
+    if (Platform.isLinux) {
+      return _restoreLinuxTrashEntry(entry);
+    }
+    if (Platform.isWindows) {
+      return _restoreWindowsTrashEntry(entry);
+    }
+    return false;
+  }
+
+  Future<bool> _restoreLinuxTrashEntry(AdwFileEntry entry) async {
+    try {
+      final norm = _normalize(entry.path);
+      final name = _baseName(norm);
+      final filesDir = Directory(_linuxTrashFilesDir);
+      final trashRoot = filesDir.parent.path;
+      final infoFile = File('$trashRoot/info/$name.trashinfo');
+      if (!infoFile.existsSync()) return false;
+
+      String? originalPath;
+      for (final rawLine in infoFile.readAsLinesSync()) {
+        final line = rawLine.trim();
+        if (line.startsWith('Path=')) {
+          originalPath = Uri.decodeComponent(line.substring(5));
+          break;
+        }
+      }
+      if (originalPath == null || originalPath.isEmpty) return false;
+      if (!originalPath.startsWith('/')) {
+        originalPath = _normalize('$trashRoot/$originalPath');
+      } else {
+        originalPath = _normalize(originalPath);
+      }
+
+      final targetParent = parentPath(originalPath);
+      if (targetParent != null) {
+        final parentDir = Directory(targetParent);
+        if (!parentDir.existsSync()) {
+          await parentDir.create(recursive: true);
+        }
+      }
+
+      final targetName = _baseName(originalPath);
+      final destPath = targetParent != null
+          ? _uniqueDestinationPath(targetParent, targetName)
+          : originalPath;
+
+      final type = FileSystemEntity.typeSync(norm, followLinks: false);
+      if (type == FileSystemEntityType.notFound) return false;
+
+      try {
+        if (type == FileSystemEntityType.directory) {
+          await Directory(norm).rename(destPath);
+        } else if (type == FileSystemEntityType.link) {
+          await Link(norm).rename(destPath);
+        } else {
+          await File(norm).rename(destPath);
+        }
+      } on FileSystemException {
+        if (type == FileSystemEntityType.directory) {
+          await _copyDirectory(Directory(norm), Directory(destPath));
+          await Directory(norm).delete(recursive: true);
+        } else {
+          await File(norm).copy(destPath);
+          await File(norm).delete();
+        }
+      }
+
+      await infoFile.delete();
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  Future<bool> _restoreWindowsTrashEntry(AdwFileEntry entry) async {
+    try {
+      final res = await Process.run(
+        'powershell',
+        [
+          '-NoProfile',
+          '-Command',
+          r'$target = $env:ADW_RESTORE_PATH; '
+              r'$item = (New-Object -ComObject Shell.Application).Namespace(10).Items() | '
+              r'Where-Object { $_.Path -eq $target } | Select-Object -First 1; '
+              r'if (-not $item) { exit 1 }; '
+              r'$verb = $item.Verbs() | Where-Object { ($_.Name -replace "&", "") -match "^(Restore|Restaurar)$" } | Select-Object -First 1; '
+              r'if ($verb) { $verb.DoIt(); exit 0 }; '
+              r'$item.InvokeVerb("undelete"); exit 0',
+        ],
+        environment: {'ADW_RESTORE_PATH': entry.path},
+      );
+      return res.exitCode == 0;
+    } catch (_) {
+      return false;
+    }
   }
 
   @override
@@ -917,8 +1018,7 @@ abstract final class _Win32ShellTrash {
       _shQueryRecycleBinW = shell32.lookupFunction<
           ffi.Int32 Function(
               ffi.Pointer<ffi.Uint16>, ffi.Pointer<_ShQueryRbInfo>),
-          int Function(
-              ffi.Pointer<ffi.Uint16>, ffi.Pointer<_ShQueryRbInfo>)>(
+          int Function(ffi.Pointer<ffi.Uint16>, ffi.Pointer<_ShQueryRbInfo>)>(
         'SHQueryRecycleBinW',
       );
       _shEmptyRecycleBinW = shell32.lookupFunction<
@@ -1009,10 +1109,8 @@ abstract final class _Win32ShellTrash {
       opPtr.ref.wFunc = _foDelete;
       opPtr.ref.pFrom = fromPtr;
       opPtr.ref.pTo = ffi.nullptr;
-      opPtr.ref.fFlags = _fofAllowUndo |
-          _fofNoConfirmation |
-          _fofSilent |
-          _fofNoErrorUi;
+      opPtr.ref.fFlags =
+          _fofAllowUndo | _fofNoConfirmation | _fofSilent | _fofNoErrorUi;
 
       final result = shFileOperationW(opPtr);
       return result == 0 && opPtr.ref.fAnyOperationsAborted == 0;

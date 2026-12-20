@@ -94,7 +94,9 @@ class AdwFileContentArea extends StatelessWidget {
     AdwFileViewController controller,
     AdwFileEntry entry,
   ) async {
-    if (!controller.backend.isVirtual &&
+    final isInTrash = tab.currentPath == 'trash:///';
+    if (!isInTrash &&
+        !controller.backend.isVirtual &&
         (defaultTargetPlatform == TargetPlatform.linux ||
             defaultTargetPlatform == TargetPlatform.windows)) {
       final trashed = await controller.moveToTrash(entry);

@@ -484,6 +484,7 @@
   "textEditorDiscard": "Descartar",
   "filesPlaces": "Lugares",
   "filesTrash": "Papelera",
+  "filesRestoreFromTrash": "Restaurar de la papelera",
   "filesEmptyTrash": "Vaciar papelera",
   "filesEmptyTrashTitle": "¿Vaciar la papelera?",
   "filesEmptyTrashBody": "Todos los elementos de la papelera se eliminarán permanentemente.",

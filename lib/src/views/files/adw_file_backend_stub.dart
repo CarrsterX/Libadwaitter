@@ -325,6 +325,9 @@ class AdwMemoryFileBackend implements AdwFileBackend {
   Future<bool> moveToTrash(AdwFileEntry entry) async => false;
 
   @override
+  Future<bool> restoreFromTrash(AdwFileEntry entry) async => false;
+
+  @override
   Future<bool> hasTrashItems() async => false;
 
   @override

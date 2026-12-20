@@ -1,3 +1,13 @@
+## 1.0.0-alpha.28
+
+- Added **Restore from Trash** support (`AdwFileBackend.restoreFromTrash`, `AdwFileViewController.restoreFromTrash`, `AdwFileViewLabels.restoreFromTrashLabel`) for Linux (FreeDesktop `.trashinfo`) and Windows (Recycle Bin via `Shell.Application`), with context menu support inside `trash:///`.
+- Fixed `AdwFileView` permanent-delete confirmation flow inside `trash:///` so items are no longer re-trashed.
+- Preserved scroll position, valid selection keys, and avoided redundant loading spinner resets when refreshing the same directory in `AdwFileViewController.navigateTabTo`.
+- Included Windows fixes for `file://` URI conversion before `ShellExecuteW` in `OpenUri`, initial focus, hidden Win32 file filtering, WSL drives, native Recycle Bin integration, and completed menu localizations.
+- Changed Linux demo release CI runners in `.github/workflows/release.yml` to `ubuntu-22.04` and `ubuntu-22.04-arm` for GLib/glibc compatibility on Debian 12 / Crostini.
+- Formatted `adw_storage_io.dart`, `adw_file_backend_io.dart`, `adw_file_dialogs.dart`, and `adw_file_sidebar.dart`.
+- Bumped `adwaitter` dependency to `^1.0.0-alpha.28`.
+
 ## 1.0.0-alpha.27
 
 - Migrated all 6 universal views (`AdwConsoleView`, `AdwFileView`, `AdwTextEditorView`, `AdwImageViewer`, `AdwDocumentView`, `AdwNowPlayingView`) to the public `AdwShortcutScope` atom from `adwaitter`.

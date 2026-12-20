@@ -322,6 +322,44 @@ List<Widget> buildAdwFileItemContextMenu(
   required VoidCallback onDeleteEntry,
   required VoidCallback onShowProperties,
 }) {
+  final isInTrash = tab.currentPath == 'trash:///';
+  if (isInTrash) {
+    return [
+      AdwPopoverMenuItem(
+        label: config.labels.restoreFromTrashLabel,
+        onTap: () {
+          handle.dismiss();
+          final selected = tab.selectedKeys.whereType<String>().toSet();
+          final targets = selected.contains(entry.path)
+              ? tab.rawEntries.where((e) => selected.contains(e.path)).toList()
+              : <AdwFileEntry>[entry];
+          for (final target in targets) {
+            controller.restoreFromTrash(target);
+          }
+        },
+      ),
+      if (config.enableProperties) ...[
+        const AdwPopoverDivider(),
+        AdwPopoverMenuItem(
+          label: config.labels.propertiesLabel,
+          onTap: () {
+            handle.dismiss();
+            onShowProperties();
+          },
+        ),
+      ],
+      if (config.enableDelete) ...[
+        const AdwPopoverDivider(),
+        AdwPopoverMenuItem(
+          label: config.labels.deleteLabel,
+          onTap: () {
+            handle.dismiss();
+            onDeleteEntry();
+          },
+        ),
+      ],
+    ];
+  }
   return [
     AdwPopoverMenuItem(
       label: config.labels.openLabel,

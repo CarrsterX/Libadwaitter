@@ -72,6 +72,7 @@ class _FilesWindowContent extends StatelessWidget {
           renameLabel: l10n.filesRename,
           placesLabel: l10n.filesPlaces,
           trashLabel: l10n.filesTrash,
+          restoreFromTrashLabel: l10n.filesRestoreFromTrash,
           emptyTrashLabel: l10n.filesEmptyTrash,
           emptyTrashDialogTitle: l10n.filesEmptyTrashTitle,
           emptyTrashDialogBody: l10n.filesEmptyTrashBody,
