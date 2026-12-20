@@ -1525,6 +1525,22 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filesPlaces => 'Places';
 
   @override
+  String get filesTrash => 'Trash';
+
+  @override
+  String get filesRestoreFromTrash => 'Restore from Trash';
+
+  @override
+  String get filesEmptyTrash => 'Empty Trash';
+
+  @override
+  String get filesEmptyTrashTitle => 'Empty Trash?';
+
+  @override
+  String get filesEmptyTrashBody =>
+      'All items in the Trash will be permanently deleted.';
+
+  @override
   String get filesInternalStorage => 'Internal Storage';
 
   @override

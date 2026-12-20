@@ -9,6 +9,7 @@
 #pragma warning(pop)
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdio>
 #include <cwchar>
 
@@ -72,6 +73,86 @@ bool IsConsentStoreDenied(HKEY root) {
     return false;
   }
   return ::_wcsicmp(value, L"Deny") == 0;
+}
+
+bool IsHexDigit(char ch, uint8_t* out) {
+  if (ch >= '0' && ch <= '9') {
+    *out = static_cast<uint8_t>(ch - '0');
+    return true;
+  }
+  if (ch >= 'a' && ch <= 'f') {
+    *out = static_cast<uint8_t>(10 + (ch - 'a'));
+    return true;
+  }
+  if (ch >= 'A' && ch <= 'F') {
+    *out = static_cast<uint8_t>(10 + (ch - 'A'));
+    return true;
+  }
+  return false;
+}
+
+std::string PercentDecodeUtf8(const std::string& input) {
+  std::string out;
+  out.reserve(input.size());
+  for (size_t i = 0; i < input.size(); ++i) {
+    if (input[i] == '%' && i + 2 < input.size()) {
+      uint8_t hi = 0;
+      uint8_t lo = 0;
+      if (IsHexDigit(input[i + 1], &hi) && IsHexDigit(input[i + 2], &lo)) {
+        out.push_back(static_cast<char>((hi << 4) | lo));
+        i += 2;
+        continue;
+      }
+    }
+    out.push_back(input[i]);
+  }
+  return out;
+}
+
+bool TryFileUriToWindowsPath(const std::string& uri, std::wstring* path_out) {
+  if (path_out == nullptr || uri.size() < 7) {
+    return false;
+  }
+  std::string scheme = uri.substr(0, 7);
+  std::transform(scheme.begin(), scheme.end(), scheme.begin(),
+                 [](unsigned char c) {
+                   return static_cast<char>(c >= 'A' && c <= 'Z' ? c + 32 : c);
+                 });
+  if (scheme != "file://") {
+    return false;
+  }
+
+  std::string rest = PercentDecodeUtf8(uri.substr(7));
+  if (rest.size() >= 10) {
+    std::string host = rest.substr(0, 10);
+    std::transform(host.begin(), host.end(), host.begin(),
+                   [](unsigned char c) {
+                     return static_cast<char>(c >= 'A' && c <= 'Z' ? c + 32
+                                                                   : c);
+                   });
+    if (host == "localhost/") {
+      rest = rest.substr(9);
+    }
+  }
+
+  if (rest.size() >= 3 && rest[0] == '/' &&
+      ((rest[1] >= 'A' && rest[1] <= 'Z') ||
+       (rest[1] >= 'a' && rest[1] <= 'z')) &&
+      rest[2] == ':') {
+    // Local drive URI: file:///C:/path -> C:\path
+    rest = rest.substr(1);
+  } else if (!rest.empty() && rest[0] != '/') {
+    // UNC / WSL URI: file://wsl.localhost/Ubuntu/... -> \\wsl.localhost\Ubuntu\...
+    rest = "//" + rest;
+  }
+
+  std::replace(rest.begin(), rest.end(), '/', '\\');
+  const std::wstring wide = Utf8ToWide(rest);
+  if (wide.empty()) {
+    return false;
+  }
+  *path_out = wide;
+  return true;
 }
 
 std::string WindowsPathToFileUri(const std::wstring& path) {
@@ -205,17 +286,25 @@ bool SystemPortalService::OpenUri(HWND owner,
     }
     return false;
   }
-  const std::wstring wide_uri = Utf8ToWide(uri);
-  if (wide_uri.empty()) {
+  std::wstring wide_target;
+  if (!TryFileUriToWindowsPath(uri, &wide_target)) {
+    wide_target = Utf8ToWide(uri);
+  }
+  if (wide_target.empty()) {
     if (error_out) {
       *error_out = "Failed to encode URI as UTF-16.";
     }
     return false;
   }
 
-  const HINSTANCE result = ::ShellExecuteW(owner, L"open", wide_uri.c_str(),
-                                           nullptr, nullptr, SW_SHOWNORMAL);
-  const INT_PTR code = reinterpret_cast<INT_PTR>(result);
+  HINSTANCE result = ::ShellExecuteW(owner, L"open", wide_target.c_str(),
+                                     nullptr, nullptr, SW_SHOWNORMAL);
+  INT_PTR code = reinterpret_cast<INT_PTR>(result);
+  if (code <= 32) {
+    result = ::ShellExecuteW(owner, nullptr, wide_target.c_str(), nullptr,
+                             nullptr, SW_SHOWNORMAL);
+    code = reinterpret_cast<INT_PTR>(result);
+  }
   if (code <= 32) {
     if (error_out) {
       *error_out = FormatWin32Error("ShellExecuteW failed to open URI",

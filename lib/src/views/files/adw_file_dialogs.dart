@@ -328,6 +328,32 @@ Future<bool?> showAdwDeleteConfirmationDialog(
   );
 }
 
+/// Opens a destructive confirmation dialog for emptying the Trash.
+Future<bool?> showAdwEmptyTrashConfirmationDialog(BuildContext context) {
+  final labels =
+      (AdwFileViewScope.maybeOf(context)?.config ?? const AdwFileViewConfig())
+          .labels;
+  return showAdwAlertDialog<bool>(
+    context: context,
+    heading: Text(labels.emptyTrashDialogTitle),
+    body: Text(labels.emptyTrashDialogBody),
+    actions: [
+      AdwButton(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10.5),
+        borderRadius: BorderRadius.circular(12),
+        onPressed: () => Navigator.of(context, rootNavigator: true).pop(false),
+        child: Text(labels.cancelLabel),
+      ),
+      AdwButton.destructive(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10.5),
+        borderRadius: BorderRadius.circular(12),
+        onPressed: () => Navigator.of(context, rootNavigator: true).pop(true),
+        child: Text(labels.emptyTrashLabel),
+      ),
+    ],
+  );
+}
+
 /// Opens a GNOME-style file/folder properties dialog for [entry].
 Future<void> showAdwFilePropertiesDialog(
   BuildContext context, {

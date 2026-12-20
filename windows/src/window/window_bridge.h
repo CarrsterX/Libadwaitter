@@ -40,6 +40,7 @@ class WindowBridge {
     bool wake_frame_timer_active = false;
     bool ensure_visible_timer_active = false;
     bool initial_placement_applied = false;
+    bool initial_show_focus_applied = false;
     bool restore_maximized_on_show = false;
     bool has_normal_rect = false;
     RECT last_normal_rect{};

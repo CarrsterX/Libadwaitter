@@ -1050,6 +1050,19 @@ std::optional<LRESULT> WindowBridge::HandleEntryWindowProc(WindowEntry& entry,
           entry.restore_maximized_on_show = false;
           ::PostMessageW(hwnd, WM_SYSCOMMAND, SC_MAXIMIZE, 0);
         }
+        if (!entry.initial_show_focus_applied) {
+          entry.initial_show_focus_applied = true;
+          if (::GetForegroundWindow() != hwnd) {
+            ::SetForegroundWindow(hwnd);
+          }
+          if (entry.view_hwnd != nullptr && ::IsWindow(entry.view_hwnd) &&
+              ::GetForegroundWindow() == hwnd) {
+            ::SetFocus(entry.view_hwnd);
+          }
+          const bool is_active =
+              ::GetForegroundWindow() == hwnd || ::GetActiveWindow() == hwnd;
+          NotifyWindowActiveChanged(entry, is_active);
+        }
       }
       break;
 
@@ -1066,7 +1079,6 @@ std::optional<LRESULT> WindowBridge::HandleEntryWindowProc(WindowEntry& entry,
             ::InvalidateRect(entry.view_hwnd, nullptr, FALSE);
             ::PostMessageW(entry.view_hwnd, WM_PAINT, 0, 0);
           }
-          NotifyWindowActiveChanged(entry, false);
         }
         return 0;
       }

@@ -94,6 +94,14 @@ class AdwFileContentArea extends StatelessWidget {
     AdwFileViewController controller,
     AdwFileEntry entry,
   ) async {
+    final isInTrash = tab.currentPath == 'trash:///';
+    if (!isInTrash &&
+        !controller.backend.isVirtual &&
+        (defaultTargetPlatform == TargetPlatform.linux ||
+            defaultTargetPlatform == TargetPlatform.windows)) {
+      final trashed = await controller.moveToTrash(entry);
+      if (trashed || !context.mounted) return;
+    }
     final confirmed = await showAdwDeleteConfirmationDialog(
       context,
       entry: entry,
@@ -251,6 +259,13 @@ class AdwFileContentArea extends StatelessWidget {
                 ],
               ),
             ),
+          )
+        else if (tab.loading &&
+            (!tab.hasLoadedOnce ||
+                tab.currentPath.toLowerCase().startsWith(r'\\wsl.localhost\') ||
+                tab.currentPath.toLowerCase().startsWith(r'\\wsl$\')))
+          const Center(
+            child: AdwSpinner(size: 32),
           )
         else
           itemView,

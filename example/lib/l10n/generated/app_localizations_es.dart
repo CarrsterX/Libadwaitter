@@ -1532,6 +1532,22 @@ class AppLocalizationsEs extends AppLocalizations {
   String get filesPlaces => 'Lugares';
 
   @override
+  String get filesTrash => 'Papelera';
+
+  @override
+  String get filesRestoreFromTrash => 'Restaurar de la papelera';
+
+  @override
+  String get filesEmptyTrash => 'Vaciar papelera';
+
+  @override
+  String get filesEmptyTrashTitle => '¿Vaciar la papelera?';
+
+  @override
+  String get filesEmptyTrashBody =>
+      'Todos los elementos de la papelera se eliminarán permanentemente.';
+
+  @override
   String get filesInternalStorage => 'Almacenamiento';
 
   @override
