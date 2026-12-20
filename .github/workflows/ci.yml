@@ -20,6 +20,23 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Checkout sibling Adwaitter (dev branch only)
+        if: github.base_ref == 'dev' || github.ref == 'refs/heads/dev'
+        uses: actions/checkout@v4
+        with:
+          repository: CarrsterX/Adwaitter
+          ref: dev
+          path: .ci-deps/adwaitter
+
+      - name: Configure local adwaitter override (dev branch only)
+        if: github.base_ref == 'dev' || github.ref == 'refs/heads/dev'
+        run: |
+          cat <<'EOF' > pubspec_overrides.yaml
+          dependency_overrides:
+            adwaitter:
+              path: .ci-deps/adwaitter
+          EOF
+
       - uses: subosito/flutter-action@v2
         with:
           channel: 'stable'
@@ -27,6 +44,9 @@ jobs:
 
       - name: Install dependencies
         run: flutter pub get
+
+      - name: Check Dart formatting
+        run: dart format --output=none --set-exit-if-changed lib test bin
 
       - name: Analyze libadwaitter
         run: flutter analyze lib

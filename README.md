@@ -293,6 +293,64 @@ class _SettingsPageState extends State<SettingsPage> {
 
 ---
 
+## ⌨️ Keyboard Shortcuts & Focus Architecture
+
+Keyboard shortcuts and focus retention are organized in three layers so apps work cleanly whether built from scratch or using pre-built universal views:
+
+1. **Apps built from scratch (`package:adwaitter/adwaitter.dart`)**
+   Wrap each top-level view or screen in a **single `AdwShortcutScope`** (avoid creating a separate `Focus` node per button/action). It uses pure Flutter APIs across Linux, Windows, macOS, Android, iOS, and Web, and automatically restores focus when `AdwDialog` or `AdwPopover` closes or when the window regains focus.
+
+   ```dart
+   AdwWindow(
+     headerBar: const AdwHeaderBar(
+       titleWidget: AdwWindowTitle(title: 'My App'),
+     ),
+     child: AdwShortcutScope(
+       debugLabel: 'MainView',
+       bindings: {
+         adwPrimaryActivator(LogicalKeyboardKey.keyN): _createNew,
+         adwPrimaryActivator(LogicalKeyboardKey.keyF): _openSearch,
+       },
+       extraShortcuts: myCustomShortcuts,
+       child: const MyContent(),
+     ),
+   )
+   ```
+
+   * Use `adwPrimaryActivator(...)` for `Cmd` (macOS) / `Ctrl` (everywhere else).
+   * Use `addAdwZoomShortcuts(...)` to cover standard, shifted `+`, and numpad zoom keys on international layouts.
+   * Use `AdwShortcutsDialog` to present keyboard shortcuts to users.
+
+2. **Custom apps with native bridges (`package:libadwaitter/libadwaitter.dart`)**
+   `libadwaitter` re-exports all of `adwaitter`, so custom views keep the exact same `AdwShortcutScope` pattern while freely adding `AdwPortal`, `AdwDragAndDrop`, `AdwMediaSession`, `AdwSystemTray`, `AdwPty`, or `AdwStorage`.
+
+3. **Pre-built Universal GNOME Views (`libadwaitter`)**
+   Every universal view already embeds `AdwShortcutScope` with GNOME/Adwaita defaults and exposes a typed `shortcuts:` configuration plus `extraShortcuts:`:
+   * `AdwFileView` → `AdwFileViewShortcuts`
+   * `AdwTextEditorView` → `AdwTextEditorShortcuts`
+   * `AdwConsoleView` → `AdwConsoleShortcuts`
+   * `AdwImageViewer` → `AdwImageViewerShortcuts`
+   * `AdwDocumentView` → `AdwDocumentViewShortcuts`
+   * `AdwNowPlayingView` → `AdwMediaPlayerShortcuts`
+
+   Each slot defaults to `adwDefaultShortcut`. Pass a custom `ShortcutActivator` to **replace** a default binding, pass `null` to **disable** it, or add brand-new bindings via `extraShortcuts`:
+
+   ```dart
+   AdwFileView(
+     shortcuts: const AdwFileViewShortcuts(
+       newTab: SingleActivator(
+         LogicalKeyboardKey.keyT,
+         control: true,
+         shift: true,
+       ),
+       toggleHidden: null, // Disables Ctrl+H
+     ),
+     extraShortcuts: myExtraBindings,
+   )
+   ```
+
+---
+
 ## ⚠️ Known Limitations
 
 * **Mobile Web — Browser Edge Back/Forward Gestures (Won't Fix / Browser Sandbox Limitation):** On mobile web browsers (especially Chromium/Brave/Chrome on Android 14+ and Safari on iOS), swiping from the physical left or right screen edges is reserved by the browser/OS for its own Back/Forward history transitions (including Chromium's static tab-snapshot preview and History Manipulation Intervention). Web APIs do not allow JS/CSS/WASM applications to disable, intercept, or override these browser edge gestures or receive native predictive-back progress events.

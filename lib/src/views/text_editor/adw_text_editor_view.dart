@@ -11,6 +11,39 @@ import 'adw_text_editor_header_bar.dart';
 import 'adw_text_editor_scope.dart';
 import 'adw_text_editor_status_bar.dart';
 
+/// Configurable keyboard shortcuts for [AdwTextEditorView].
+///
+/// Each field defaults to [adwDefaultShortcut], which uses the platform-aware
+/// GNOME Text Editor default (`Cmd` on macOS, `Ctrl` elsewhere). Pass a custom
+/// [ShortcutActivator] to replace a binding, or `null` to disable it.
+class AdwTextEditorShortcuts {
+  final ShortcutActivator? newDocument;
+  final ShortcutActivator? showAllTabs;
+  final ShortcutActivator? open;
+  final ShortcutActivator? save;
+  final ShortcutActivator? saveAs;
+  final ShortcutActivator? find;
+  final ShortcutActivator? findReplace;
+  final ShortcutActivator? closeTab;
+  final ShortcutActivator? zoomIn;
+  final ShortcutActivator? zoomOut;
+  final ShortcutActivator? resetZoom;
+
+  const AdwTextEditorShortcuts({
+    this.newDocument = adwDefaultShortcut,
+    this.showAllTabs = adwDefaultShortcut,
+    this.open = adwDefaultShortcut,
+    this.save = adwDefaultShortcut,
+    this.saveAs = adwDefaultShortcut,
+    this.find = adwDefaultShortcut,
+    this.findReplace = adwDefaultShortcut,
+    this.closeTab = adwDefaultShortcut,
+    this.zoomIn = adwDefaultShortcut,
+    this.zoomOut = adwDefaultShortcut,
+    this.resetZoom = adwDefaultShortcut,
+  });
+}
+
 /// Universal ready-to-use GNOME Text Editor view built from atomic widgets.
 ///
 /// Composes [AdwTextEditorScope], [AdwToolbarView], [AdwTextEditorHeaderBar],
@@ -47,8 +80,11 @@ class AdwTextEditorView extends StatefulWidget {
   final List<Widget> extraHeaderStartActions;
   final List<Widget> extraHeaderEndActions;
 
+  /// Configurable keyboard shortcuts for built-in text editor actions.
+  final AdwTextEditorShortcuts shortcuts;
+
   /// Optional extra keyboard shortcuts merged into this view's
-  /// [CallbackShortcuts] bindings (overrides matching defaults).
+  /// [AdwShortcutScope] bindings (overrides matching defaults).
   final Map<ShortcutActivator, VoidCallback>? extraShortcuts;
 
   const AdwTextEditorView({
@@ -68,6 +104,7 @@ class AdwTextEditorView extends StatefulWidget {
     this.editorBuilder,
     this.extraHeaderStartActions = const [],
     this.extraHeaderEndActions = const [],
+    this.shortcuts = const AdwTextEditorShortcuts(),
     this.extraShortcuts,
   });
 
@@ -80,6 +117,89 @@ class _AdwTextEditorViewState extends State<AdwTextEditorView> {
 
   AdwTextEditorController get _effectiveController =>
       widget.controller ?? _ownedController!;
+
+  Map<ShortcutActivator, VoidCallback> _buildShortcuts(
+    AdwTextEditorController controller,
+    AdwTextEditorConfig config,
+    AdwTextDocumentTab? activeTab,
+  ) {
+    final shortcuts = widget.shortcuts;
+    final bindings = <ShortcutActivator, VoidCallback>{};
+    if (config.enableMultipleTabs) {
+      addAdwShortcut(
+        bindings,
+        shortcuts.newDocument,
+        adwPrimaryActivator(LogicalKeyboardKey.keyN),
+        () => controller.newDocument(),
+      );
+      addAdwShortcut(
+        bindings,
+        shortcuts.showAllTabs,
+        adwPrimaryActivator(LogicalKeyboardKey.keyO, shift: true),
+        controller.showAllTabs,
+      );
+    }
+    if (config.enablePortalOpenSave) {
+      addAdwShortcut(
+        bindings,
+        shortcuts.open,
+        adwPrimaryActivator(LogicalKeyboardKey.keyO),
+        controller.openWithPortal,
+      );
+    }
+    if (!config.readOnly && config.enablePortalOpenSave) {
+      addAdwShortcut(
+        bindings,
+        shortcuts.save,
+        adwPrimaryActivator(LogicalKeyboardKey.keyS),
+        controller.saveActiveDocument,
+      );
+      addAdwShortcut(
+        bindings,
+        shortcuts.saveAs,
+        adwPrimaryActivator(LogicalKeyboardKey.keyS, shift: true),
+        controller.saveActiveDocumentAs,
+      );
+    }
+    if (config.enableFindReplace) {
+      addAdwShortcut(
+        bindings,
+        shortcuts.find,
+        adwPrimaryActivator(LogicalKeyboardKey.keyF),
+        () => controller.activeTab?.openFind(),
+      );
+    }
+    if (config.enableFindReplace && !config.readOnly) {
+      addAdwShortcut(
+        bindings,
+        shortcuts.findReplace,
+        adwPrimaryActivator(LogicalKeyboardKey.keyH),
+        () => controller.activeTab?.openFind(withReplace: true),
+      );
+    }
+    if (config.enableMultipleTabs) {
+      addAdwShortcut(
+        bindings,
+        shortcuts.closeTab,
+        adwPrimaryActivator(LogicalKeyboardKey.keyW),
+        () {
+          if (activeTab != null) {
+            _requestCloseTab(activeTab);
+          }
+        },
+      );
+    }
+    addAdwZoomShortcuts(
+      bindings,
+      onZoomIn: controller.zoomIn,
+      onZoomOut: controller.zoomOut,
+      onResetZoom: controller.resetZoom,
+      zoomIn: shortcuts.zoomIn,
+      zoomOut: shortcuts.zoomOut,
+      resetZoom: shortcuts.resetZoom,
+    );
+    return bindings;
+  }
 
   @override
   void initState() {
@@ -266,157 +386,111 @@ class _AdwTextEditorViewState extends State<AdwTextEditorView> {
             config: config,
             windowHandle: widget.windowHandle,
             onClose: widget.onClose,
-            child: CallbackShortcuts(
-              bindings: <ShortcutActivator, VoidCallback>{
-                if (config.enableMultipleTabs)
-                  const SingleActivator(LogicalKeyboardKey.keyN, control: true):
-                      () => controller.newDocument(),
-                if (config.enableMultipleTabs)
-                  const SingleActivator(
-                    LogicalKeyboardKey.keyO,
-                    control: true,
-                    shift: true,
-                  ): controller.showAllTabs,
-                if (config.enablePortalOpenSave)
-                  const SingleActivator(LogicalKeyboardKey.keyO, control: true):
-                      controller.openWithPortal,
-                if (!config.readOnly && config.enablePortalOpenSave)
-                  const SingleActivator(LogicalKeyboardKey.keyS, control: true):
-                      controller.saveActiveDocument,
-                if (!config.readOnly && config.enablePortalOpenSave)
-                  const SingleActivator(
-                    LogicalKeyboardKey.keyS,
-                    control: true,
-                    shift: true,
-                  ): controller.saveActiveDocumentAs,
-                if (config.enableFindReplace)
-                  const SingleActivator(LogicalKeyboardKey.keyF, control: true):
-                      () => controller.activeTab?.openFind(),
-                if (config.enableFindReplace && !config.readOnly)
-                  const SingleActivator(LogicalKeyboardKey.keyH, control: true):
-                      () => controller.activeTab?.openFind(withReplace: true),
-                if (config.enableMultipleTabs)
-                  const SingleActivator(LogicalKeyboardKey.keyW, control: true):
-                      () {
-                    if (activeTab != null) {
-                      _requestCloseTab(activeTab);
-                    }
-                  },
-                const SingleActivator(LogicalKeyboardKey.equal, control: true):
-                    controller.zoomIn,
-                const SingleActivator(LogicalKeyboardKey.minus, control: true):
-                    controller.zoomOut,
-                const SingleActivator(LogicalKeyboardKey.digit0, control: true):
-                    controller.resetZoom,
-                ...?widget.extraShortcuts,
-              },
-              child: Focus(
-                autofocus: true,
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final isMobileLayout = constraints.maxWidth <= 600.0;
-                    final isCollapsed = AdwNavigationSplitViewScope.maybeOf(
-                          context,
-                        )?.isCollapsed ??
-                        false;
+            child: AdwShortcutScope(
+              debugLabel: 'AdwTextEditorView',
+              bindings: _buildShortcuts(controller, config, activeTab),
+              extraShortcuts: widget.extraShortcuts,
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final isMobileLayout = constraints.maxWidth <= 600.0;
+                  final isCollapsed = AdwNavigationSplitViewScope.maybeOf(
+                        context,
+                      )?.isCollapsed ??
+                      false;
 
-                    final Widget? resolvedStatusBar = config.showStatusBar
-                        ? (widget.statusBar ?? const AdwTextEditorStatusBar())
-                        : null;
-                    final Widget? resolvedFindBar = config.enableFindReplace
-                        ? (widget.findBar ?? const AdwTextEditorFindBar())
-                        : null;
+                  final Widget? resolvedStatusBar = config.showStatusBar
+                      ? (widget.statusBar ?? const AdwTextEditorStatusBar())
+                      : null;
+                  final Widget? resolvedFindBar = config.enableFindReplace
+                      ? (widget.findBar ?? const AdwTextEditorFindBar())
+                      : null;
 
-                    final Widget? bottomBar = widget.bottomBar ??
-                        ((isMobileLayout && config.enableMultipleTabs)
-                            ? Column(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (resolvedStatusBar != null)
-                                    resolvedStatusBar,
-                                  AdwTabBottomBar(
-                                    controller: controller.tabController,
-                                    onOverviewPressed: controller.showAllTabs,
-                                    showNewTabButton: true,
-                                    onNewTabPressed: () =>
-                                        controller.newDocument(),
-                                    respectBottomSafeArea: false,
-                                  ),
-                                ],
-                              )
-                            : resolvedStatusBar);
+                  final Widget? bottomBar = widget.bottomBar ??
+                      ((isMobileLayout && config.enableMultipleTabs)
+                          ? Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (resolvedStatusBar != null)
+                                  resolvedStatusBar,
+                                AdwTabBottomBar(
+                                  controller: controller.tabController,
+                                  onOverviewPressed: controller.showAllTabs,
+                                  showNewTabButton: true,
+                                  onNewTabPressed: () =>
+                                      controller.newDocument(),
+                                  respectBottomSafeArea: false,
+                                ),
+                              ],
+                            )
+                          : resolvedStatusBar);
 
-                    final toolbarView = AdwToolbarView(
-                      bottomSafeArea: true,
-                      bottomBarBackgroundColor:
-                          (isMobileLayout && config.enableMultipleTabs)
-                              ? AdwTheme.of(context).colors.headerBarBackground
-                              : null,
-                      topBar: config.showHeaderBar
-                          ? (widget.headerBar ??
-                              AdwTextEditorHeaderBar(
-                                isMobileLayout: isMobileLayout,
-                                extraStartActions:
-                                    widget.extraHeaderStartActions,
-                                extraEndActions: widget.extraHeaderEndActions,
-                              ))
-                          : null,
-                      bottomBar: bottomBar,
-                      content: Column(
-                        children: [
-                          if (resolvedFindBar != null &&
-                              config.findBarPosition == AdwFindBarPosition.top)
-                            resolvedFindBar,
-                          Expanded(
-                            child: activeTab == null
-                                ? const SizedBox.shrink()
-                                : (config.enableMultipleTabs
-                                    ? AdwTabView(
-                                        controller: controller.tabController,
-                                      )
-                                    : _buildTabEditor(activeTab)),
-                          ),
-                          if (resolvedFindBar != null &&
-                              config.findBarPosition ==
-                                  AdwFindBarPosition.bottom)
-                            resolvedFindBar,
-                        ],
-                      ),
-                    );
+                  final toolbarView = AdwToolbarView(
+                    bottomSafeArea: true,
+                    bottomBarBackgroundColor:
+                        (isMobileLayout && config.enableMultipleTabs)
+                            ? AdwTheme.of(context).colors.headerBarBackground
+                            : null,
+                    topBar: config.showHeaderBar
+                        ? (widget.headerBar ??
+                            AdwTextEditorHeaderBar(
+                              isMobileLayout: isMobileLayout,
+                              extraStartActions: widget.extraHeaderStartActions,
+                              extraEndActions: widget.extraHeaderEndActions,
+                            ))
+                        : null,
+                    bottomBar: bottomBar,
+                    content: Column(
+                      children: [
+                        if (resolvedFindBar != null &&
+                            config.findBarPosition == AdwFindBarPosition.top)
+                          resolvedFindBar,
+                        Expanded(
+                          child: activeTab == null
+                              ? const SizedBox.shrink()
+                              : (config.enableMultipleTabs
+                                  ? AdwTabView(
+                                      controller: controller.tabController,
+                                    )
+                                  : _buildTabEditor(activeTab)),
+                        ),
+                        if (resolvedFindBar != null &&
+                            config.findBarPosition == AdwFindBarPosition.bottom)
+                          resolvedFindBar,
+                      ],
+                    ),
+                  );
 
-                    if (widget.controller != null) {
-                      return toolbarView;
-                    }
+                  if (widget.controller != null) {
+                    return toolbarView;
+                  }
 
-                    final bool hasSubWindow =
-                        widget.windowHandle != null || widget.onClose != null;
-                    final bool isNativeSubWindow =
-                        widget.windowHandle?.windowController != null;
-                    final bool showOverviewWindowControls =
-                        config.showWindowControls ??
-                            (hasSubWindow ? isNativeSubWindow : true);
+                  final bool hasSubWindow =
+                      widget.windowHandle != null || widget.onClose != null;
+                  final bool isNativeSubWindow =
+                      widget.windowHandle?.windowController != null;
+                  final bool showOverviewWindowControls =
+                      config.showWindowControls ??
+                          (hasSubWindow ? isNativeSubWindow : true);
 
-                    return ValueListenableBuilder<bool>(
-                      valueListenable: controller.overviewOpen,
-                      builder: (context, overviewOpen, _) => AdwTabOverview(
-                        controller: controller.tabController,
-                        open: overviewOpen,
-                        onOpenChanged: controller.setOverviewOpen,
-                        enableNewTab: true,
-                        newTabLabel: config.labels.newTabLabel,
-                        tabCountLabelBuilder:
-                            config.labels.tabCountLabelBuilder,
-                        onCreateTab: () => controller.newDocument(),
-                        showThumbnailIcons: false,
-                        showStartWindowControls: hasSubWindow
-                            ? showOverviewWindowControls
-                            : isCollapsed,
-                        showEndWindowControls: showOverviewWindowControls,
-                        child: toolbarView,
-                      ),
-                    );
-                  },
-                ),
+                  return ValueListenableBuilder<bool>(
+                    valueListenable: controller.overviewOpen,
+                    builder: (context, overviewOpen, _) => AdwTabOverview(
+                      controller: controller.tabController,
+                      open: overviewOpen,
+                      onOpenChanged: controller.setOverviewOpen,
+                      enableNewTab: true,
+                      newTabLabel: config.labels.newTabLabel,
+                      tabCountLabelBuilder: config.labels.tabCountLabelBuilder,
+                      onCreateTab: () => controller.newDocument(),
+                      showThumbnailIcons: false,
+                      showStartWindowControls: hasSubWindow
+                          ? showOverviewWindowControls
+                          : isCollapsed,
+                      showEndWindowControls: showOverviewWindowControls,
+                      child: toolbarView,
+                    ),
+                  );
+                },
               ),
             ),
           ),

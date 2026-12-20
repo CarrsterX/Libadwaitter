@@ -12,6 +12,35 @@ import 'adw_document_view_config.dart';
 import 'adw_document_view_controller.dart';
 import 'adw_document_view_scope.dart';
 
+/// Configurable keyboard shortcuts for [AdwDocumentView].
+///
+/// Each field defaults to [adwDefaultShortcut], which uses the platform-aware
+/// GNOME Document Viewer default (`Cmd` on macOS, `Ctrl` elsewhere). Pass a
+/// custom [ShortcutActivator] to replace a binding, or `null` to disable it.
+class AdwDocumentViewShortcuts {
+  final ShortcutActivator? search;
+  final ShortcutActivator? escape;
+  final ShortcutActivator? open;
+  final ShortcutActivator? toggleSidebar;
+  final ShortcutActivator? previousPage;
+  final ShortcutActivator? nextPage;
+  final ShortcutActivator? zoomIn;
+  final ShortcutActivator? zoomOut;
+  final ShortcutActivator? resetZoom;
+
+  const AdwDocumentViewShortcuts({
+    this.search = adwDefaultShortcut,
+    this.escape = adwDefaultShortcut,
+    this.open = adwDefaultShortcut,
+    this.toggleSidebar = adwDefaultShortcut,
+    this.previousPage = adwDefaultShortcut,
+    this.nextPage = adwDefaultShortcut,
+    this.zoomIn = adwDefaultShortcut,
+    this.zoomOut = adwDefaultShortcut,
+    this.resetZoom = adwDefaultShortcut,
+  });
+}
+
 /// Universal ready-to-use GNOME Document / Help Viewer built from atomic
 /// widgets ([AdwMarkdownView], [AdwZoomView], [AdwDocumentPageCanvas],
 /// [AdwDocumentSidebar], [AdwDocumentSearchBar], [AdwOverlaySplitView], and
@@ -47,8 +76,11 @@ class AdwDocumentView extends StatefulWidget {
   final List<Widget> extraHeaderStartActions;
   final List<Widget> extraHeaderEndActions;
 
+  /// Configurable keyboard shortcuts for built-in document viewer actions.
+  final AdwDocumentViewShortcuts shortcuts;
+
   /// Optional extra keyboard shortcuts merged into this view's
-  /// [CallbackShortcuts] bindings (overrides matching defaults).
+  /// [AdwShortcutScope] bindings (overrides matching defaults).
   final Map<ShortcutActivator, VoidCallback>? extraShortcuts;
   final ValueChanged<int>? onSelectPage;
   final Widget Function(
@@ -77,6 +109,7 @@ class AdwDocumentView extends StatefulWidget {
     this.emptyStateBuilder,
     this.extraHeaderStartActions = const [],
     this.extraHeaderEndActions = const [],
+    this.shortcuts = const AdwDocumentViewShortcuts(),
     this.extraShortcuts,
     this.onSelectPage,
     this.pageThumbnailBuilder,
@@ -239,28 +272,60 @@ class _AdwDocumentViewState extends State<AdwDocumentView> {
   Map<ShortcutActivator, VoidCallback> _buildShortcuts(
     AdwDocumentViewController controller,
   ) {
-    return <ShortcutActivator, VoidCallback>{
-      const SingleActivator(LogicalKeyboardKey.keyF, control: true): () =>
-          controller.setSearchOpen(true),
-      const SingleActivator(LogicalKeyboardKey.escape): () {
+    final shortcuts = widget.shortcuts;
+    final bindings = <ShortcutActivator, VoidCallback>{};
+    addAdwShortcut(
+      bindings,
+      shortcuts.search,
+      adwPrimaryActivator(LogicalKeyboardKey.keyF),
+      () => controller.setSearchOpen(true),
+    );
+    addAdwShortcut(
+      bindings,
+      shortcuts.escape,
+      const SingleActivator(LogicalKeyboardKey.escape),
+      () {
         if (controller.searchOpen) {
           controller.setSearchOpen(false);
         }
       },
-      const SingleActivator(LogicalKeyboardKey.equal, control: true):
-          controller.zoomIn,
-      const SingleActivator(LogicalKeyboardKey.minus, control: true):
-          controller.zoomOut,
-      const SingleActivator(LogicalKeyboardKey.digit0, control: true):
-          controller.resetZoom,
-      const SingleActivator(LogicalKeyboardKey.keyO, control: true): () =>
-          controller.openDocumentWithBackend(
-            title: widget.config.labels.openFileAction,
-          ),
-      const SingleActivator(LogicalKeyboardKey.f9): controller.toggleSidebar,
-      const SingleActivator(LogicalKeyboardKey.pageUp): controller.previousPage,
-      const SingleActivator(LogicalKeyboardKey.pageDown): controller.nextPage,
-    };
+    );
+    addAdwShortcut(
+      bindings,
+      shortcuts.open,
+      adwPrimaryActivator(LogicalKeyboardKey.keyO),
+      () => controller.openDocumentWithBackend(
+        title: widget.config.labels.openFileAction,
+      ),
+    );
+    addAdwShortcut(
+      bindings,
+      shortcuts.toggleSidebar,
+      const SingleActivator(LogicalKeyboardKey.f9),
+      controller.toggleSidebar,
+    );
+    addAdwShortcut(
+      bindings,
+      shortcuts.previousPage,
+      const SingleActivator(LogicalKeyboardKey.pageUp),
+      controller.previousPage,
+    );
+    addAdwShortcut(
+      bindings,
+      shortcuts.nextPage,
+      const SingleActivator(LogicalKeyboardKey.pageDown),
+      controller.nextPage,
+    );
+    addAdwZoomShortcuts(
+      bindings,
+      onZoomIn: controller.zoomIn,
+      onZoomOut: controller.zoomOut,
+      onResetZoom: controller.resetZoom,
+      zoomIn: shortcuts.zoomIn,
+      zoomOut: shortcuts.zoomOut,
+      resetZoom: shortcuts.resetZoom,
+    );
+    return bindings;
   }
 
   @override
@@ -536,12 +601,11 @@ class _AdwDocumentViewState extends State<AdwDocumentView> {
     );
 
     if (config.enableKeyboardShortcuts) {
-      body = CallbackShortcuts(
-        bindings: <ShortcutActivator, VoidCallback>{
-          ..._buildShortcuts(controller),
-          ...?widget.extraShortcuts,
-        },
-        child: Focus(autofocus: true, child: body),
+      body = AdwShortcutScope(
+        debugLabel: 'AdwDocumentView',
+        bindings: _buildShortcuts(controller),
+        extraShortcuts: widget.extraShortcuts,
+        child: body,
       );
     }
 

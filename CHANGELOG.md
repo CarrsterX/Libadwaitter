@@ -1,3 +1,12 @@
+## 1.0.0-alpha.27
+
+- Migrated all 6 universal views (`AdwConsoleView`, `AdwFileView`, `AdwTextEditorView`, `AdwImageViewer`, `AdwDocumentView`, `AdwNowPlayingView`) to the public `AdwShortcutScope` atom from `adwaitter`.
+- Exposed typed shortcut configuration classes (`AdwConsoleShortcuts`, `AdwFileViewShortcuts`, `AdwTextEditorShortcuts`, `AdwImageViewerShortcuts`, `AdwDocumentViewShortcuts`, `AdwMediaPlayerShortcuts`) allowing callers to keep platform defaults, replace bindings, or pass `null` to disable any default shortcut alongside `extraShortcuts`.
+- Added `Ctrl+Shift+T`, `Ctrl+Shift+O`, `Ctrl+Shift+W`, and zoom shortcuts (`Ctrl+=`/`+`/`-`/`0`, numpad variants) to `AdwConsoleView`.
+- Fixed `AdwImageViewerController.resetZoom()` so zoom reset always notifies listeners and resets the view transform even when `_zoom` was already `1.0`.
+- Documented the 3-level keyboard shortcuts and focus architecture in `README.md`.
+- Bumped `adwaitter` dependency to `^1.0.0-alpha.27`.
+
 ## 1.0.0-alpha.26
 
 - Added Copy, Cut, and Paste file clipboard support in `AdwFileView` (`Ctrl+C`, `Ctrl+X`, `Ctrl+V` and context menus) with native bridges for Linux (`x-special/gnome-copied-files`), Windows (`CF_HDROP`), and Android (`ClipboardManager`).

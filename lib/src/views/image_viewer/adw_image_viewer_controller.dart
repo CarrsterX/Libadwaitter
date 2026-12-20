@@ -154,7 +154,13 @@ class AdwImageViewerController extends ChangeNotifier {
   }
 
   void resetZoom() {
-    setZoom(1.0);
+    _zoom = 1.0;
+    final current = currentImage;
+    if (current != null) {
+      _zoomById[current.id] = 1.0;
+    }
+    _transformVersion++;
+    notifyListeners();
   }
 
   void setZoom(double value) {
