@@ -2990,6 +2990,30 @@ abstract class AppLocalizations {
   /// **'Places'**
   String get filesPlaces;
 
+  /// No description provided for @filesTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'Trash'**
+  String get filesTrash;
+
+  /// No description provided for @filesEmptyTrash.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty Trash'**
+  String get filesEmptyTrash;
+
+  /// No description provided for @filesEmptyTrashTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Empty Trash?'**
+  String get filesEmptyTrashTitle;
+
+  /// No description provided for @filesEmptyTrashBody.
+  ///
+  /// In en, this message translates to:
+  /// **'All items in the Trash will be permanently deleted.'**
+  String get filesEmptyTrashBody;
+
   /// No description provided for @filesInternalStorage.
   ///
   /// In en, this message translates to:

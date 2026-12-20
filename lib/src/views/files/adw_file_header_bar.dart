@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../adw_drag_drop.dart';
 import '../../adw_portal.dart';
+import 'adw_file_dialogs.dart';
 import 'adw_file_menus.dart';
 import 'adw_file_view_config.dart';
 import 'adw_file_view_controller.dart';
@@ -456,6 +457,21 @@ class _AdwFileHeaderBarState extends State<AdwFileHeaderBar>
             buttonLabel: config.labels.limitedStorageBannerAction,
             onButtonPressed: () {
               AdwPortal.requestAllFilesAccess();
+            },
+            revealed: true,
+          ),
+        if (!controller.backend.isVirtual &&
+            controller.activeTab?.currentPath == 'trash:///' &&
+            controller.trashHasItems)
+          AdwBanner(
+            title: const SizedBox.shrink(),
+            buttonLabel: config.labels.emptyTrashLabel,
+            onButtonPressed: () async {
+              final confirmed =
+                  await showAdwEmptyTrashConfirmationDialog(context);
+              if (confirmed == true) {
+                await controller.emptyTrash();
+              }
             },
             revealed: true,
           ),

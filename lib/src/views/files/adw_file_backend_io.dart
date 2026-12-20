@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'dart:ffi' as ffi;
 import 'dart:io';
 
 import 'package:adwaitter/adwaitter.dart';
@@ -12,6 +14,16 @@ AdwFileBackend createVirtualBackend() => AdwMemoryFileBackend();
 
 /// Native `dart:io` filesystem backend for Linux, Windows, macOS, and Android.
 class AdwLocalFileBackend implements AdwFileBackend {
+  static const String trashPath = 'trash:///';
+
+  String get _linuxTrashFilesDir {
+    final dataHome = Platform.environment['XDG_DATA_HOME'];
+    if (dataHome != null && dataHome.isNotEmpty) {
+      return '$dataHome/Trash/files';
+    }
+    return '$homePath/.local/share/Trash/files';
+  }
+
   @override
   bool get isVirtual => false;
 
@@ -42,6 +54,13 @@ class AdwLocalFileBackend implements AdwFileBackend {
   @override
   String get homeLabel => Platform.isAndroid ? 'Internal Storage' : 'Home';
 
+  String? _uncRoot(String path) {
+    if (!Platform.isWindows) return null;
+    final match = RegExp(r'^(\\\\[^\\]+\\[^\\]+)(?:\\|$)').firstMatch(path);
+    if (match == null) return null;
+    return '${match.group(1)}\\';
+  }
+
   String _normalize(String path) {
     if (path.isEmpty) return homePath;
     if (Platform.isWindows) {
@@ -49,6 +68,16 @@ class AdwLocalFileBackend implements AdwFileBackend {
         return '${path.substring(0, 2)}\\';
       }
       var p = path.replaceAll('/', '\\');
+      final uncRoot = _uncRoot(p);
+      if (uncRoot != null) {
+        while (p.length > uncRoot.length && p.endsWith('\\')) {
+          p = p.substring(0, p.length - 1);
+        }
+        if (p.length + 1 == uncRoot.length && uncRoot.startsWith(p)) {
+          return uncRoot;
+        }
+        return p;
+      }
       while (p.length > 3 && p.endsWith('\\')) {
         p = p.substring(0, p.length - 1);
       }
@@ -95,6 +124,9 @@ class AdwLocalFileBackend implements AdwFileBackend {
 
   @override
   Future<List<AdwFileEntry>> listDirectory(String path) async {
+    if (path == trashPath) {
+      return _listTrashDirectory();
+    }
     final dir = Directory(_normalize(path));
     final result = <AdwFileEntry>[];
     await for (final entity in dir.list(followLinks: false)) {
@@ -156,8 +188,16 @@ class AdwLocalFileBackend implements AdwFileBackend {
 
   @override
   String? parentPath(String path) {
+    if (path == trashPath) return null;
     final norm = _normalize(path);
     if (Platform.isWindows) {
+      final uncRoot = _uncRoot(norm);
+      if (uncRoot != null) {
+        if (norm.toLowerCase() == uncRoot.toLowerCase()) return null;
+        final idx = norm.lastIndexOf('\\');
+        if (idx <= uncRoot.length - 1) return uncRoot;
+        return norm.substring(0, idx);
+      }
       if (RegExp(r'^[A-Za-z]:\\$').hasMatch(norm)) return null;
       final idx = norm.lastIndexOf('\\');
       if (idx == -1) return null;
@@ -235,7 +275,65 @@ class AdwLocalFileBackend implements AdwFileBackend {
         ),
       );
     }
+    if (Platform.isLinux || Platform.isWindows) {
+      places.add(
+        const AdwFilePlace(
+          label: 'Trash',
+          path: trashPath,
+          kind: AdwFilePlaceKind.trash,
+        ),
+      );
+    }
     return places;
+  }
+
+  Future<List<AdwFileEntry>> _listTrashDirectory() async {
+    if (Platform.isLinux) {
+      final dir = Directory(_linuxTrashFilesDir);
+      if (!dir.existsSync()) return const [];
+      return listDirectory(dir.path);
+    }
+    if (Platform.isWindows) {
+      try {
+        final res = await Process.run(
+          'powershell',
+          [
+            '-NoProfile',
+            '-Command',
+            r'(New-Object -ComObject Shell.Application).Namespace(10).Items() | ForEach-Object { [PSCustomObject]@{ Name = $_.Name; Path = $_.Path; IsFolder = $_.IsFolder; Size = $_.Size; ModifyDate = $_.ModifyDate.ToString("o") } } | ConvertTo-Json -Compress',
+          ],
+        );
+        if (res.exitCode != 0) return const [];
+        final raw = res.stdout.toString().trim();
+        if (raw.isEmpty) return const [];
+        final decoded = jsonDecode(raw);
+        final items = decoded is List ? decoded : [decoded];
+        final result = <AdwFileEntry>[];
+        for (final item in items) {
+          if (item is! Map<String, dynamic>) continue;
+          final name = (item['Name'] ?? '').toString();
+          final itemPath = (item['Path'] ?? '').toString();
+          if (name.isEmpty || itemPath.isEmpty) continue;
+          final isDir = item['IsFolder'] == true;
+          final size = item['Size'] is num ? (item['Size'] as num).toInt() : 0;
+          final modified =
+              DateTime.tryParse((item['ModifyDate'] ?? '').toString());
+          result.add(
+            AdwFileEntry(
+              path: itemPath,
+              name: name,
+              isDirectory: isDir,
+              sizeBytes: size,
+              modified: modified,
+            ),
+          );
+        }
+        return result;
+      } catch (_) {
+        return const [];
+      }
+    }
+    return const [];
   }
 
   void _addCandidatePlaces(
@@ -310,6 +408,16 @@ class AdwLocalFileBackend implements AdwFileBackend {
     String path,
     Widget Function(String path, bool isHome) iconBuilder,
   ) {
+    if (path == trashPath) {
+      return [
+        AdwPathSegment(
+          label: 'Trash',
+          value: trashPath,
+          isRoot: true,
+          icon: iconBuilder(trashPath, false),
+        ),
+      ];
+    }
     final norm = _normalize(path);
     final home = homePath;
     final sep = pathSeparator;
@@ -343,6 +451,28 @@ class AdwLocalFileBackend implements AdwFileBackend {
     }
 
     if (Platform.isWindows) {
+      final uncRoot = _uncRoot(norm);
+      if (uncRoot != null) {
+        final rootParts = uncRoot.split('\\').where((p) => p.isNotEmpty).toList();
+        final shareLabel = rootParts.length >= 2 ? rootParts[1] : uncRoot;
+        final segments = <AdwPathSegment>[
+          AdwPathSegment(
+            label: shareLabel,
+            value: uncRoot,
+            isRoot: true,
+            icon: iconBuilder(uncRoot, false),
+          ),
+        ];
+        if (norm.length > uncRoot.length) {
+          final rel = norm.substring(uncRoot.length);
+          var acc = uncRoot.substring(0, uncRoot.length - 1);
+          for (final part in rel.split('\\').where((p) => p.isNotEmpty)) {
+            acc = '$acc\\$part';
+            segments.add(AdwPathSegment(label: part, value: acc));
+          }
+        }
+        return segments;
+      }
       final parts = norm.split('\\').where((p) => p.isNotEmpty).toList();
       if (parts.isEmpty) {
         return [
@@ -421,6 +551,69 @@ class AdwLocalFileBackend implements AdwFileBackend {
     } else {
       await File(norm).delete();
     }
+  }
+
+  @override
+  Future<bool> moveToTrash(AdwFileEntry entry) async {
+    if (entry.path == trashPath) return false;
+    final norm = _normalize(entry.path);
+    if (Platform.isLinux) {
+      try {
+        final res = await Process.run('gio', ['trash', norm]);
+        return res.exitCode == 0;
+      } catch (_) {
+        return false;
+      }
+    }
+    if (Platform.isWindows) {
+      if (_uncRoot(norm) != null) {
+        return false;
+      }
+      return _Win32ShellTrash.moveToTrash(norm);
+    }
+    return false;
+  }
+
+  @override
+  Future<bool> hasTrashItems() async {
+    if (Platform.isLinux) {
+      try {
+        final dir = Directory(_linuxTrashFilesDir);
+        if (!dir.existsSync()) return false;
+        return await dir.list(followLinks: false).isEmpty.then((e) => !e);
+      } catch (_) {
+        return false;
+      }
+    }
+    if (Platform.isWindows) {
+      return _Win32ShellTrash.hasItems();
+    }
+    return false;
+  }
+
+  @override
+  Future<bool> emptyTrash() async {
+    if (Platform.isLinux) {
+      try {
+        final filesDir = Directory(_linuxTrashFilesDir);
+        final infoDir = Directory(
+          filesDir.parent.path + pathSeparator + 'info',
+        );
+        for (final dir in [filesDir, infoDir]) {
+          if (!dir.existsSync()) continue;
+          await for (final entity in dir.list(followLinks: false)) {
+            await entity.delete(recursive: true);
+          }
+        }
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+    if (Platform.isWindows) {
+      return _Win32ShellTrash.emptyTrash();
+    }
+    return false;
   }
 
   @override
@@ -561,5 +754,273 @@ class AdwLocalFileBackend implements AdwFileBackend {
 }
 
 abstract final class _Win32FileAttributes {
-  static bool isHidden(String path) => false;
+  static const int _invalidFileAttributes = 0xFFFFFFFF;
+  static const int _fileAttributeHidden = 0x00000002;
+  static const int _fileAttributeSystem = 0x00000004;
+
+  static bool _initialized = false;
+  static ffi.Pointer<ffi.Void>? _processHeap;
+  static int Function(ffi.Pointer<ffi.Uint16>)? _getFileAttributesW;
+  static ffi.Pointer<ffi.Void> Function(ffi.Pointer<ffi.Void>, int, int)?
+      _heapAlloc;
+  static int Function(ffi.Pointer<ffi.Void>, int, ffi.Pointer<ffi.Void>)?
+      _heapFree;
+
+  static bool _ensureInitialized() {
+    if (_initialized) {
+      return _getFileAttributesW != null &&
+          _processHeap != null &&
+          _heapAlloc != null &&
+          _heapFree != null;
+    }
+    _initialized = true;
+    try {
+      final kernel32 = ffi.DynamicLibrary.open('kernel32.dll');
+      final getProcessHeap = kernel32.lookupFunction<
+          ffi.Pointer<ffi.Void> Function(),
+          ffi.Pointer<ffi.Void> Function()>('GetProcessHeap');
+      final heap = getProcessHeap();
+      if (heap == ffi.nullptr) return false;
+      _processHeap = heap;
+      _getFileAttributesW = kernel32.lookupFunction<
+          ffi.Uint32 Function(ffi.Pointer<ffi.Uint16>),
+          int Function(ffi.Pointer<ffi.Uint16>)>('GetFileAttributesW');
+      _heapAlloc = kernel32.lookupFunction<
+          ffi.Pointer<ffi.Void> Function(
+              ffi.Pointer<ffi.Void>, ffi.Uint32, ffi.Size),
+          ffi.Pointer<ffi.Void> Function(
+              ffi.Pointer<ffi.Void>, int, int)>('HeapAlloc');
+      _heapFree = kernel32.lookupFunction<
+          ffi.Int32 Function(
+              ffi.Pointer<ffi.Void>, ffi.Uint32, ffi.Pointer<ffi.Void>),
+          int Function(
+              ffi.Pointer<ffi.Void>, int, ffi.Pointer<ffi.Void>)>('HeapFree');
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static bool isHidden(String path) {
+    if (path.isEmpty || !_ensureInitialized()) return false;
+    final heap = _processHeap!;
+    final heapAlloc = _heapAlloc!;
+    final heapFree = _heapFree!;
+    final getFileAttributesW = _getFileAttributesW!;
+
+    final units = path.codeUnits;
+    final byteLength = (units.length + 1) * 2;
+    final rawPtr = heapAlloc(heap, 0, byteLength);
+    if (rawPtr == ffi.nullptr) return false;
+    final ptr = rawPtr.cast<ffi.Uint16>();
+    try {
+      final buffer = ptr.asTypedList(units.length + 1);
+      buffer.setAll(0, units);
+      buffer[units.length] = 0;
+      final attrs = getFileAttributesW(ptr);
+      if (attrs == _invalidFileAttributes) return false;
+      return (attrs & (_fileAttributeHidden | _fileAttributeSystem)) != 0;
+    } finally {
+      heapFree(heap, 0, rawPtr);
+    }
+  }
+}
+
+final class _ShFileOpStructW extends ffi.Struct {
+  external ffi.Pointer<ffi.Void> hwnd;
+
+  @ffi.Uint32()
+  external int wFunc;
+
+  external ffi.Pointer<ffi.Uint16> pFrom;
+  external ffi.Pointer<ffi.Uint16> pTo;
+
+  @ffi.Uint16()
+  external int fFlags;
+
+  @ffi.Int32()
+  external int fAnyOperationsAborted;
+
+  external ffi.Pointer<ffi.Void> hNameMappings;
+  external ffi.Pointer<ffi.Uint16> lpszProgressTitle;
+}
+
+final class _ShQueryRbInfo extends ffi.Struct {
+  @ffi.Uint32()
+  external int cbSize;
+
+  @ffi.Int64()
+  external int i64Size;
+
+  @ffi.Int64()
+  external int i64NumItems;
+}
+
+abstract final class _Win32ShellTrash {
+  static const int _heapZeroMemory = 0x00000008;
+  static const int _foDelete = 0x0003;
+  static const int _fofSilent = 0x0004;
+  static const int _fofNoConfirmation = 0x0010;
+  static const int _fofAllowUndo = 0x0040;
+  static const int _fofNoErrorUi = 0x0400;
+  static const int _sherbNoConfirmation = 0x00000001;
+  static const int _sherbNoProgressUi = 0x00000002;
+  static const int _sherbNoSound = 0x00000004;
+
+  static bool _initialized = false;
+  static ffi.Pointer<ffi.Void>? _processHeap;
+  static ffi.Pointer<ffi.Void> Function(ffi.Pointer<ffi.Void>, int, int)?
+      _heapAlloc;
+  static int Function(ffi.Pointer<ffi.Void>, int, ffi.Pointer<ffi.Void>)?
+      _heapFree;
+  static int Function(ffi.Pointer<_ShFileOpStructW>)? _shFileOperationW;
+  static int Function(ffi.Pointer<ffi.Uint16>, ffi.Pointer<_ShQueryRbInfo>)?
+      _shQueryRecycleBinW;
+  static int Function(
+    ffi.Pointer<ffi.Void>,
+    ffi.Pointer<ffi.Uint16>,
+    int,
+  )? _shEmptyRecycleBinW;
+
+  static bool _ensureInitialized() {
+    if (_initialized) {
+      return _shFileOperationW != null &&
+          _processHeap != null &&
+          _heapAlloc != null &&
+          _heapFree != null;
+    }
+    _initialized = true;
+    // Only use the natural-aligned struct layout on 64-bit Windows.
+    if (ffi.sizeOf<ffi.IntPtr>() != 8) return false;
+    try {
+      final kernel32 = ffi.DynamicLibrary.open('kernel32.dll');
+      final shell32 = ffi.DynamicLibrary.open('shell32.dll');
+      final getProcessHeap = kernel32.lookupFunction<
+          ffi.Pointer<ffi.Void> Function(),
+          ffi.Pointer<ffi.Void> Function()>('GetProcessHeap');
+      final heap = getProcessHeap();
+      if (heap == ffi.nullptr) return false;
+      _processHeap = heap;
+      _heapAlloc = kernel32.lookupFunction<
+          ffi.Pointer<ffi.Void> Function(
+              ffi.Pointer<ffi.Void>, ffi.Uint32, ffi.Size),
+          ffi.Pointer<ffi.Void> Function(
+              ffi.Pointer<ffi.Void>, int, int)>('HeapAlloc');
+      _heapFree = kernel32.lookupFunction<
+          ffi.Int32 Function(
+              ffi.Pointer<ffi.Void>, ffi.Uint32, ffi.Pointer<ffi.Void>),
+          int Function(
+              ffi.Pointer<ffi.Void>, int, ffi.Pointer<ffi.Void>)>('HeapFree');
+      _shFileOperationW = shell32.lookupFunction<
+          ffi.Int32 Function(ffi.Pointer<_ShFileOpStructW>),
+          int Function(ffi.Pointer<_ShFileOpStructW>)>('SHFileOperationW');
+      _shQueryRecycleBinW = shell32.lookupFunction<
+          ffi.Int32 Function(
+              ffi.Pointer<ffi.Uint16>, ffi.Pointer<_ShQueryRbInfo>),
+          int Function(
+              ffi.Pointer<ffi.Uint16>, ffi.Pointer<_ShQueryRbInfo>)>(
+        'SHQueryRecycleBinW',
+      );
+      _shEmptyRecycleBinW = shell32.lookupFunction<
+          ffi.Int32 Function(
+            ffi.Pointer<ffi.Void>,
+            ffi.Pointer<ffi.Uint16>,
+            ffi.Uint32,
+          ),
+          int Function(
+            ffi.Pointer<ffi.Void>,
+            ffi.Pointer<ffi.Uint16>,
+            int,
+          )>('SHEmptyRecycleBinW');
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static bool emptyTrash() {
+    if (!_ensureInitialized()) return false;
+    final shEmptyRecycleBinW = _shEmptyRecycleBinW;
+    if (shEmptyRecycleBinW == null) return false;
+    try {
+      final hr = shEmptyRecycleBinW(
+        ffi.nullptr,
+        ffi.nullptr,
+        _sherbNoConfirmation | _sherbNoProgressUi | _sherbNoSound,
+      );
+      return hr == 0;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  static bool hasItems() {
+    if (!_ensureInitialized()) return false;
+    final shQueryRecycleBinW = _shQueryRecycleBinW;
+    if (shQueryRecycleBinW == null) return false;
+    final heap = _processHeap!;
+    final heapAlloc = _heapAlloc!;
+    final heapFree = _heapFree!;
+
+    final structSize = ffi.sizeOf<_ShQueryRbInfo>();
+    final infoRaw = heapAlloc(heap, _heapZeroMemory, structSize);
+    if (infoRaw == ffi.nullptr) return false;
+    try {
+      final infoPtr = infoRaw.cast<_ShQueryRbInfo>();
+      infoPtr.ref.cbSize = structSize;
+      final hr = shQueryRecycleBinW(ffi.nullptr, infoPtr);
+      return hr == 0 && infoPtr.ref.i64NumItems > 0;
+    } catch (_) {
+      return false;
+    } finally {
+      heapFree(heap, 0, infoRaw);
+    }
+  }
+
+  static bool moveToTrash(String path) {
+    if (path.isEmpty || !_ensureInitialized()) return false;
+    final heap = _processHeap!;
+    final heapAlloc = _heapAlloc!;
+    final heapFree = _heapFree!;
+    final shFileOperationW = _shFileOperationW!;
+
+    final units = path.codeUnits;
+    // SHFILEOPSTRUCTW.pFrom must be double null-terminated.
+    final fromBytes = (units.length + 2) * 2;
+    final fromRaw = heapAlloc(heap, _heapZeroMemory, fromBytes);
+    if (fromRaw == ffi.nullptr) return false;
+
+    final opRaw =
+        heapAlloc(heap, _heapZeroMemory, ffi.sizeOf<_ShFileOpStructW>());
+    if (opRaw == ffi.nullptr) {
+      heapFree(heap, 0, fromRaw);
+      return false;
+    }
+
+    try {
+      final fromPtr = fromRaw.cast<ffi.Uint16>();
+      final buffer = fromPtr.asTypedList(units.length + 2);
+      buffer.setAll(0, units);
+      buffer[units.length] = 0;
+      buffer[units.length + 1] = 0;
+
+      final opPtr = opRaw.cast<_ShFileOpStructW>();
+      opPtr.ref.hwnd = ffi.nullptr;
+      opPtr.ref.wFunc = _foDelete;
+      opPtr.ref.pFrom = fromPtr;
+      opPtr.ref.pTo = ffi.nullptr;
+      opPtr.ref.fFlags = _fofAllowUndo |
+          _fofNoConfirmation |
+          _fofSilent |
+          _fofNoErrorUi;
+
+      final result = shFileOperationW(opPtr);
+      return result == 0 && opPtr.ref.fAnyOperationsAborted == 0;
+    } catch (_) {
+      return false;
+    } finally {
+      heapFree(heap, 0, opRaw);
+      heapFree(heap, 0, fromRaw);
+    }
+  }
 }

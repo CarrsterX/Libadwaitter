@@ -83,6 +83,7 @@ class AdwFileViewController extends ChangeNotifier {
 
   List<AdwStorageVolume> _volumes = const <AdwStorageVolume>[];
   bool _loadingVolumes = false;
+  bool _trashHasItems = false;
   StreamSubscription<List<AdwStorageVolume>>? _volumesSub;
 
   Set<String> activeDraggedPaths = const <String>{};
@@ -120,6 +121,7 @@ class AdwFileViewController extends ChangeNotifier {
       openNewTab(initialPath);
       _initialized = true;
       _startVolumeWatch();
+      unawaited(refreshTrashStatus());
     }
   }
 
@@ -136,6 +138,7 @@ class AdwFileViewController extends ChangeNotifier {
       collapsed ? _overlaySidebarOpen : _sidebarVisible;
   List<AdwStorageVolume> get volumes => _volumes;
   bool get loadingVolumes => _loadingVolumes;
+  bool get trashHasItems => _trashHasItems;
 
   AdwFileTabState? get activeTab =>
       tabController.selectedPage?.userData as AdwFileTabState?;
@@ -149,6 +152,19 @@ class AdwFileViewController extends ChangeNotifier {
       openNewTab(initialPath);
     }
     _startVolumeWatch();
+    unawaited(refreshTrashStatus());
+  }
+
+  /// Checks whether the OS trash/recycle bin currently contains any items.
+  Future<void> refreshTrashStatus() async {
+    if (_disposed || _backend.isVirtual) return;
+    try {
+      final hasItems = await _backend.hasTrashItems();
+      if (!_disposed && hasItems != _trashHasItems) {
+        _trashHasItems = hasItems;
+        notifyListeners();
+      }
+    } catch (_) {}
   }
 
   void _onTabControllerChanged() {
@@ -486,9 +502,45 @@ class AdwFileViewController extends ChangeNotifier {
     try {
       await _backend.deleteEntry(entry);
       refresh();
+      unawaited(refreshTrashStatus());
       showToast('Deleted "${entry.name}"');
     } catch (e) {
       showToast('Delete failed: $e');
+    }
+  }
+
+  /// Attempts to move [entry] to the OS trash/recycle bin.
+  ///
+  /// Returns `true` if moved to trash, or `false` if the platform/path does not
+  /// support trash and permanent deletion should be confirmed explicitly.
+  Future<bool> moveToTrash(AdwFileEntry entry) async {
+    try {
+      final trashed = await _backend.moveToTrash(entry);
+      if (trashed) {
+        refresh();
+        unawaited(refreshTrashStatus());
+        showToast('Moved "${entry.name}" to Trash');
+      }
+      return trashed;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Permanently deletes all items inside the OS trash/recycle bin.
+  Future<bool> emptyTrash() async {
+    try {
+      final emptied = await _backend.emptyTrash();
+      if (emptied) {
+        _trashHasItems = false;
+        refresh();
+        notifyListeners();
+        showToast('Trash emptied');
+      }
+      return emptied;
+    } catch (e) {
+      showToast('Failed to empty Trash: $e');
+      return false;
     }
   }
 
@@ -730,11 +782,13 @@ class AdwFileViewController extends ChangeNotifier {
         notifyListeners();
       }
     }
+    unawaited(refreshTrashStatus());
   }
 
   Future<bool> mountAndOpenVolume(AdwStorageVolume volume) async {
+    final isWslVolume = volume.devicePath?.startsWith('wsl:') ?? false;
     String? targetMount = volume.mountPoint;
-    if (!volume.isMounted) {
+    if (!volume.isMounted && !isWslVolume) {
       final res = await _storageProvider.mountVolume(volume);
       if (!res.success) {
         showToast(res.message ?? 'Could not mount ${volume.name}');
@@ -755,6 +809,9 @@ class AdwFileViewController extends ChangeNotifier {
       await navigateTabTo(page, tab, targetMount);
     } else {
       openNewTab(targetMount);
+    }
+    if (isWslVolume && !volume.isMounted) {
+      unawaited(refreshVolumes());
     }
     return true;
   }

@@ -95,12 +95,17 @@ class _AdwFileSidebarState extends State<AdwFileSidebar> {
     BuildContext context,
     AdwFilePlace place,
     AdwFileViewConfig config,
+    AdwFileViewController controller,
   ) {
     final Widget rawIcon = place.icon ??
         switch (place.kind) {
           AdwFilePlaceKind.home => config.icons.resolveHome(context, size: 16),
-          AdwFilePlaceKind.drive =>
-            config.icons.resolveDrive(context, size: 16),
+          AdwFilePlaceKind.drive => config.icons.resolveDrive(context, size: 16),
+          AdwFilePlaceKind.trash => config.icons.resolveTrash(
+              context,
+              full: controller.trashHasItems,
+              size: 16,
+            ),
           _ => config.icons.resolveFolder(context, size: 16),
         };
     return SizedBox(
@@ -170,15 +175,19 @@ class _AdwFileSidebarState extends State<AdwFileSidebar> {
                   controller: controller,
                   config: config,
                   targetPath: place.path,
-                  label: place.label == 'Internal Storage'
-                      ? config.labels.internalStorageLabel
-                      : place.label,
-                  child: AdwSidebarItem(
-                    icon: _resolvePlaceIcon(context, place, config),
-                    title: Text(
-                      place.label == 'Internal Storage'
+                  label: place.kind == AdwFilePlaceKind.trash
+                      ? config.labels.trashLabel
+                      : place.label == 'Internal Storage'
                           ? config.labels.internalStorageLabel
                           : place.label,
+                  child: AdwSidebarItem(
+                    icon: _resolvePlaceIcon(context, place, config, controller),
+                    title: Text(
+                      place.kind == AdwFilePlaceKind.trash
+                          ? config.labels.trashLabel
+                          : place.label == 'Internal Storage'
+                              ? config.labels.internalStorageLabel
+                              : place.label,
                     ),
                     isSelected: activePath == place.path,
                     onTap: () {

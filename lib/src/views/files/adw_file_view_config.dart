@@ -44,6 +44,8 @@ class AdwFileViewIcons {
   final Widget? opticalIcon;
   final Widget? networkIcon;
   final Widget? refreshIcon;
+  final Widget? trashIcon;
+  final Widget? trashFullIcon;
 
   /// Optional builder for file/folder icons in the grid, list, and properties.
   final Widget Function(BuildContext context, AdwFileEntry entry, double size)?
@@ -75,6 +77,8 @@ class AdwFileViewIcons {
     this.opticalIcon,
     this.networkIcon,
     this.refreshIcon,
+    this.trashIcon,
+    this.trashFullIcon,
     this.entryIconBuilder,
   });
 
@@ -104,6 +108,8 @@ class AdwFileViewIcons {
     Widget? opticalIcon,
     Widget? networkIcon,
     Widget? refreshIcon,
+    Widget? trashIcon,
+    Widget? trashFullIcon,
     Widget Function(BuildContext context, AdwFileEntry entry, double size)?
         entryIconBuilder,
   }) {
@@ -133,6 +139,8 @@ class AdwFileViewIcons {
       opticalIcon: opticalIcon ?? this.opticalIcon,
       networkIcon: networkIcon ?? this.networkIcon,
       refreshIcon: refreshIcon ?? this.refreshIcon,
+      trashIcon: trashIcon ?? this.trashIcon,
+      trashFullIcon: trashFullIcon ?? this.trashFullIcon,
       entryIconBuilder: entryIconBuilder ?? this.entryIconBuilder,
     );
   }
@@ -216,6 +224,15 @@ class AdwFileViewIcons {
   Widget resolveRefresh(BuildContext context, {double size = 15}) =>
       refreshIcon ?? _fallback(context, _FileIconKind.refresh, size);
 
+  Widget resolveTrash(
+    BuildContext context, {
+    bool full = false,
+    double size = 15,
+  }) =>
+      full
+          ? (trashFullIcon ?? _fallback(context, _FileIconKind.trashFull, size))
+          : (trashIcon ?? _fallback(context, _FileIconKind.trash, size));
+
   Widget resolveEntryIcon(
     BuildContext context,
     AdwFileEntry entry,
@@ -270,6 +287,8 @@ enum _FileIconKind {
   optical,
   network,
   refresh,
+  trash,
+  trashFull,
 }
 
 class _FileFallbackIconPainter extends CustomPainter {
@@ -499,6 +518,35 @@ class _FileFallbackIconPainter extends CustomPainter {
             ..lineTo(w * 0.58, h * 0.36),
           paint,
         );
+      case _FileIconKind.trash:
+      case _FileIconKind.trashFull:
+        canvas.drawLine(
+          Offset(w * 0.2, h * 0.28),
+          Offset(w * 0.8, h * 0.28),
+          paint,
+        );
+        canvas.drawPath(
+          Path()
+            ..moveTo(w * 0.38, h * 0.28)
+            ..lineTo(w * 0.42, h * 0.16)
+            ..lineTo(w * 0.58, h * 0.16)
+            ..lineTo(w * 0.62, h * 0.28),
+          paint,
+        );
+        final body = RRect.fromRectAndRadius(
+          Rect.fromLTWH(w * 0.26, h * 0.28, w * 0.48, h * 0.56),
+          Radius.circular(w * 0.08),
+        );
+        if (kind == _FileIconKind.trashFull) {
+          canvas.drawRRect(
+            body,
+            Paint()
+              ..color = color
+              ..style = PaintingStyle.fill,
+          );
+        } else {
+          canvas.drawRRect(body, paint);
+        }
     }
   }
 
@@ -596,6 +644,10 @@ class AdwFileViewLabels {
   final String cutLabel;
   final String pasteLabel;
   final String placesLabel;
+  final String trashLabel;
+  final String emptyTrashLabel;
+  final String emptyTrashDialogTitle;
+  final String emptyTrashDialogBody;
   final String sizeLabel;
   final String modifiedLabel;
   final String newFolderTitle;
@@ -645,6 +697,11 @@ class AdwFileViewLabels {
     this.cutLabel = 'Cut',
     this.pasteLabel = 'Paste',
     this.placesLabel = 'Places',
+    this.trashLabel = 'Trash',
+    this.emptyTrashLabel = 'Empty Trash',
+    this.emptyTrashDialogTitle = 'Empty Trash?',
+    this.emptyTrashDialogBody =
+        'All items in the Trash will be permanently deleted.',
     this.sizeLabel = 'Size',
     this.modifiedLabel = 'Modified',
     this.newFolderTitle = 'New Folder',

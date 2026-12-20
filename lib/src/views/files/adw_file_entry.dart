@@ -32,6 +32,7 @@ enum AdwFilePlaceKind {
   pictures,
   videos,
   drive,
+  trash,
   folder,
 }
 

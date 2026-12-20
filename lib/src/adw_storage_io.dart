@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show listEquals;
 
@@ -60,6 +61,12 @@ class AdwPlatformStorageProvider implements AdwStorageProvider {
         return AdwStorageActionResult.error('Mount failed: $e');
       }
     }
+    if (Platform.isWindows && dev.startsWith('wsl:')) {
+      final mountPoint = volume.mountPoint;
+      if (mountPoint != null && mountPoint.isNotEmpty) {
+        return AdwStorageActionResult.ok(mountPoint: mountPoint);
+      }
+    }
     return const AdwStorageActionResult.unsupported();
   }
 
@@ -102,6 +109,24 @@ class AdwPlatformStorageProvider implements AdwStorageProvider {
       }
       return const AdwStorageActionResult.error(
           'Missing device or mount point');
+    }
+    if (Platform.isWindows && dev != null && dev.startsWith('wsl:')) {
+      final distro = dev.substring(4).trim();
+      if (distro.isEmpty) {
+        return const AdwStorageActionResult.error('Invalid WSL distribution');
+      }
+      try {
+        final res = await Process.run('wsl.exe', ['--terminate', distro]);
+        if (res.exitCode == 0) {
+          return AdwStorageActionResult.ok(message: 'Stopped ${volume.name}');
+        }
+        final err = res.stderr.toString().trim();
+        return AdwStorageActionResult.error(
+          err.isEmpty ? 'Failed to stop ${volume.name}' : err,
+        );
+      } catch (e) {
+        return AdwStorageActionResult.error('Failed to stop WSL: $e');
+      }
     }
     if (Platform.isMacOS && mountPoint != null && mountPoint.isNotEmpty) {
       try {
@@ -457,7 +482,88 @@ class AdwPlatformStorageProvider implements AdwStorageProvider {
         ),
       );
     }
+    volumes.addAll(await _listWslVolumes());
     return volumes;
+  }
+
+  Future<List<AdwStorageVolume>> _listWslVolumes() async {
+    try {
+      final listRes = await Process.run(
+        'wsl.exe',
+        ['-l', '-q'],
+        stdoutEncoding: null,
+      );
+      if (listRes.exitCode != 0) return const [];
+      final rawBytes = listRes.stdout;
+      if (rawBytes is! List<int> || rawBytes.isEmpty) return const [];
+      final distros = _decodeWslLines(rawBytes);
+      if (distros.isEmpty) return const [];
+
+      final running = <String>{};
+      try {
+        final runRes = await Process.run(
+          'wsl.exe',
+          ['-l', '-q', '--running'],
+          stdoutEncoding: null,
+        );
+        if (runRes.exitCode == 0 && runRes.stdout is List<int>) {
+          for (final name in _decodeWslLines(runRes.stdout as List<int>)) {
+            running.add(name.toLowerCase());
+          }
+        }
+      } catch (_) {}
+
+      final volumes = <AdwStorageVolume>[];
+      for (final distro in distros) {
+        if (distro.toLowerCase() == 'docker-desktop-data') continue;
+        final isRunning = running.contains(distro.toLowerCase());
+        volumes.add(
+          AdwStorageVolume(
+            id: 'wsl:$distro',
+            name: '$distro (WSL)',
+            devicePath: 'wsl:$distro',
+            mountPoint: '\\\\wsl.localhost\\$distro\\',
+            fileSystem: 'WSL',
+            kind: AdwStorageVolumeKind.virtual,
+            isMounted: isRunning,
+            isRemovable: false,
+            isSystem: false,
+          ),
+        );
+      }
+      return volumes;
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  static List<String> _decodeWslLines(List<int> bytes) {
+    if (bytes.isEmpty) return const [];
+    String decoded;
+    final hasBom = bytes.length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE;
+    final looksUtf16 = hasBom || bytes.contains(0);
+    if (looksUtf16) {
+      final offset = hasBom ? 2 : 0;
+      final evenLen = (bytes.length - offset) & ~1;
+      final data = ByteData.sublistView(
+        Uint8List.fromList(bytes),
+        offset,
+        offset + evenLen,
+      );
+      final units = List<int>.generate(
+        evenLen ~/ 2,
+        (i) => data.getUint16(i * 2, Endian.little),
+        growable: false,
+      );
+      decoded = String.fromCharCodes(units);
+    } else {
+      decoded = utf8.decode(bytes, allowMalformed: true);
+    }
+    return const LineSplitter()
+        .convert(decoded)
+        .map((line) => line.replaceAll('\uFEFF', '').replaceAll('\x00', '').trim())
+        .where((line) => line.isNotEmpty)
+        .toList();
   }
 
   Future<List<AdwStorageVolume>> _listMacVolumes() async {

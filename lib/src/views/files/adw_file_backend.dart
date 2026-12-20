@@ -26,6 +26,18 @@ abstract class AdwFileBackend {
   Future<void> createFolder(String parentPath, String name);
   Future<void> renameEntry(String oldPath, String newName);
   Future<void> deleteEntry(AdwFileEntry entry);
+
+  /// Moves [entry] to the OS trash/recycle bin when supported.
+  ///
+  /// Returns `true` if moved to trash, or `false` if the platform or path
+  /// does not support trash (e.g., Android, Web, or Windows UNC/WSL paths).
+  Future<bool> moveToTrash(AdwFileEntry entry);
+
+  /// Returns `true` when the OS trash/recycle bin currently contains items.
+  Future<bool> hasTrashItems();
+
+  /// Permanently deletes all items inside the OS trash/recycle bin.
+  Future<bool> emptyTrash();
   Future<int> importExternalPaths(
     List<String> sourcePaths,
     String destinationDir,
