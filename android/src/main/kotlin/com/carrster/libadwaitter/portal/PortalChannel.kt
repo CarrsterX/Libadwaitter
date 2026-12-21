@@ -459,7 +459,7 @@ internal class PortalChannel(
             val uris = ArrayList<Uri>()
             for (path in filePaths) {
                 val file = File(path)
-                if (file.exists() && file.canRead()) {
+                if (file.exists() && file.isFile && file.canRead()) {
                     uris.add(LibadwaitterFileProvider.registerFile(authority, file))
                 }
             }

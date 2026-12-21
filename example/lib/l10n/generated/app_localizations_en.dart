@@ -1317,6 +1317,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filesExport => 'Export…';
 
   @override
+  String get filesShare => 'Share…';
+
+  @override
   String get filesSelectAll => 'Select All';
 
   @override
@@ -1613,6 +1616,24 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get filesOpenWith => 'Open With…';
+
+  @override
+  String get filesSystemActions => 'System Actions';
+
+  @override
+  String get filesOpenInTerminal => 'Open in Terminal';
+
+  @override
+  String get filesShowInFileManager => 'Show in File Manager';
+
+  @override
+  String get filesLoadingActions => 'Loading…';
+
+  @override
+  String get filesNoAppsAvailable => 'No applications found';
+
+  @override
+  String get filesNoSystemActions => 'No actions found';
 
   @override
   String get filesReload => 'Reload';

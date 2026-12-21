@@ -2594,6 +2594,12 @@ abstract class AppLocalizations {
   /// **'Export…'**
   String get filesExport;
 
+  /// No description provided for @filesShare.
+  ///
+  /// In en, this message translates to:
+  /// **'Share…'**
+  String get filesShare;
+
   /// No description provided for @filesSelectAll.
   ///
   /// In en, this message translates to:
@@ -3163,6 +3169,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open With…'**
   String get filesOpenWith;
+
+  /// No description provided for @filesSystemActions.
+  ///
+  /// In en, this message translates to:
+  /// **'System Actions'**
+  String get filesSystemActions;
+
+  /// No description provided for @filesOpenInTerminal.
+  ///
+  /// In en, this message translates to:
+  /// **'Open in Terminal'**
+  String get filesOpenInTerminal;
+
+  /// No description provided for @filesShowInFileManager.
+  ///
+  /// In en, this message translates to:
+  /// **'Show in File Manager'**
+  String get filesShowInFileManager;
+
+  /// No description provided for @filesLoadingActions.
+  ///
+  /// In en, this message translates to:
+  /// **'Loading…'**
+  String get filesLoadingActions;
+
+  /// No description provided for @filesNoAppsAvailable.
+  ///
+  /// In en, this message translates to:
+  /// **'No applications found'**
+  String get filesNoAppsAvailable;
+
+  /// No description provided for @filesNoSystemActions.
+  ///
+  /// In en, this message translates to:
+  /// **'No actions found'**
+  String get filesNoSystemActions;
 
   /// No description provided for @filesReload.
   ///

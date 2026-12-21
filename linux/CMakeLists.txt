@@ -20,6 +20,7 @@ add_library(${PLUGIN_NAME} SHARED
   "src/media/mpris_bridge.cc"
   "src/tray/tray_bridge.cc"
   "src/dnd/dnd_bridge.cc"
+  "src/file_actions/file_actions_bridge.cc"
   "src/text_actions/text_actions_bridge.cc"
 )
 

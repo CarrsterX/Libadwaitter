@@ -505,6 +505,9 @@ class _AdwFileViewState extends State<AdwFileView> {
                             collapseBreakpoint:
                                 config.sidebarCollapseBreakpoint,
                             sidebarWidth: config.sidebarWidth,
+                            minSidebarWidth: config.minSidebarWidth,
+                            maxSidebarWidth: config.maxSidebarWidth,
+                            sidebarWidthFraction: config.sidebarWidthFraction,
                             onShowSidebarChanged: (open) =>
                                 controller.setSidebarVisible(
                               open,
