@@ -112,7 +112,7 @@ class _AccentColorSwatchState extends State<_AccentColorSwatch> {
                   ),
                   child: widget.isSelected
                       ? Center(
-                          child: Icon(
+                          child: AdwIcon(
                             AdwIcons.object_select_symbolic,
                             size: widget.size * 0.5,
                             color: widget.checkColor,

@@ -159,7 +159,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                     _volumeNotifier.value =
                         (_volumeNotifier.value + 0.1).clamp(0.0, 1.0);
                   },
-                  child: const Icon(AdwIcons.list_add_symbolic, size: 16.0),
+                  child: const AdwIcon(AdwIcons.list_add_symbolic, size: 16.0),
                 ),
                 const SizedBox(height: 6.0),
                 SizedBox(
@@ -182,7 +182,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                     _volumeNotifier.value =
                         (_volumeNotifier.value - 0.1).clamp(0.0, 1.0);
                   },
-                  child: const Icon(AdwIcons.list_remove_symbolic, size: 16.0),
+                  child: const AdwIcon(AdwIcons.list_remove_symbolic, size: 16.0),
                 ),
               ],
             ),
@@ -389,7 +389,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                             width: 34.0,
                             height: 34.0,
                             onPressed: () {},
-                            child: const Icon(
+                            child: const AdwIcon(
                               AdwIcons.list_add_symbolic,
                               size: 16.0,
                             ),
@@ -432,7 +432,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                         children: [
                           AdwButton.osd(
                             onPressed: () {},
-                            child: const Icon(
+                            child: const AdwIcon(
                               AdwIcons.go_previous_symbolic,
                               size: 16.0,
                             ),
@@ -440,7 +440,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                           const SizedBox(width: 6.0),
                           AdwButton.osd(
                             onPressed: () {},
-                            child: const Icon(
+                            child: const AdwIcon(
                               AdwIcons.go_next_symbolic,
                               size: 16.0,
                             ),
@@ -462,7 +462,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
     final regularEntry = AdwEntry(
       controller: _entryRegular,
       placeholder: 'Regular',
-      suffix: const Icon(AdwIcons.edit_copy_symbolic),
+      suffix: const AdwIcon(AdwIcons.edit_copy_symbolic),
     );
     final successEntry = AdwTooltip(
       message: 'success',
@@ -470,7 +470,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
         controller: _entrySuccess,
         placeholder: 'Success',
         style: AdwEntryStyle.success,
-        suffix: const Icon(AdwIcons.edit_copy_symbolic),
+        suffix: const AdwIcon(AdwIcons.edit_copy_symbolic),
       ),
     );
     final warningEntry = AdwTooltip(
@@ -479,7 +479,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
         controller: _entryWarning,
         placeholder: 'Warning',
         style: AdwEntryStyle.warning,
-        suffix: const Icon(AdwIcons.edit_copy_symbolic),
+        suffix: const AdwIcon(AdwIcons.edit_copy_symbolic),
       ),
     );
     final errorEntry = AdwTooltip(
@@ -488,7 +488,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
         controller: _entryError,
         placeholder: 'Error',
         style: AdwEntryStyle.error,
-        suffix: const Icon(AdwIcons.edit_copy_symbolic),
+        suffix: const AdwIcon(AdwIcons.edit_copy_symbolic),
       ),
     );
 
@@ -642,7 +642,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                         isChecked: _linkedViewToggle == 1,
                         borderRadius: BorderRadius.zero,
                         onPressed: () => setState(() => _linkedViewToggle = 1),
-                        child: const Icon(AdwIcons.view_list_symbolic, size: 16.0),
+                        child: const AdwIcon(AdwIcons.view_list_symbolic, size: 16.0),
                       ),
                     ],
                   ),
@@ -700,7 +700,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                         borderRadius: BorderRadius.zero,
                         onPressed: () {},
                         child:
-                            const Icon(AdwIcons.edit_cut_symbolic, size: 16.0),
+                            const AdwIcon(AdwIcons.edit_cut_symbolic, size: 16.0),
                       ),
                       AdwButton(
                         width: 34.0,
@@ -708,7 +708,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                         padding: EdgeInsets.zero,
                         borderRadius: BorderRadius.zero,
                         onPressed: () {},
-                        child: const Icon(AdwIcons.edit_copy_symbolic,
+                        child: const AdwIcon(AdwIcons.edit_copy_symbolic,
                             size: 16.0),
                       ),
                       AdwButton(
@@ -717,7 +717,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                         padding: EdgeInsets.zero,
                         borderRadius: BorderRadius.zero,
                         onPressed: () {},
-                        child: const Icon(AdwIcons.edit_paste_symbolic,
+                        child: const AdwIcon(AdwIcons.edit_paste_symbolic,
                             size: 16.0),
                       ),
                     ],
@@ -1168,7 +1168,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                         children: const [
                           Text('Open'),
                           SizedBox(width: 4.0),
-                          Icon(AdwIcons.pan_down_symbolic, size: 16.0),
+                          AdwIcon(AdwIcons.pan_down_symbolic, size: 16.0),
                         ],
                       ),
                     ),
@@ -1187,7 +1187,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                       padding: EdgeInsets.zero,
                       onPressed: () {},
                       child:
-                          const Icon(AdwIcons.edit_undo_symbolic, size: 16.0),
+                          const AdwIcon(AdwIcons.edit_undo_symbolic, size: 16.0),
                     ),
                     const SizedBox(width: 6.0),
                     AdwButton.flat(
@@ -1196,7 +1196,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                       padding: EdgeInsets.zero,
                       onPressed: () {},
                       child:
-                          const Icon(AdwIcons.edit_redo_symbolic, size: 16.0),
+                          const AdwIcon(AdwIcons.edit_redo_symbolic, size: 16.0),
                     ),
                     const SizedBox(width: 18.0),
                     AdwButton.flat(
@@ -1206,7 +1206,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                       padding: EdgeInsets.zero,
                       onPressed: () => _showDemoPopoverMenu(_moreMenuBtnKey),
                       child:
-                          const Icon(AdwIcons.view_more_symbolic, size: 16.0),
+                          const AdwIcon(AdwIcons.view_more_symbolic, size: 16.0),
                     ),
                   ],
                 ),
@@ -1222,7 +1222,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                     AdwButton.osd(
                       isFlat: true,
                       onPressed: () {},
-                      child: const Icon(
+                      child: const AdwIcon(
                         AdwIcons.media_skip_backward_symbolic,
                         size: 16.0,
                       ),
@@ -1231,7 +1231,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                     AdwButton.osd(
                       isFlat: true,
                       onPressed: () => setState(() => _isPlaying = !_isPlaying),
-                      child: Icon(
+                      child: AdwIcon(
                         _isPlaying
                             ? AdwIcons.media_playback_pause_symbolic
                             : AdwIcons.media_playback_start_symbolic,
@@ -1242,7 +1242,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                     AdwButton.osd(
                       isFlat: true,
                       onPressed: () {},
-                      child: const Icon(
+                      child: const AdwIcon(
                         AdwIcons.media_skip_forward_symbolic,
                         size: 16.0,
                       ),
@@ -1262,7 +1262,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                         key: _volumeBtnKey,
                         isFlat: true,
                         onPressed: _showVolumePopover,
-                        child: Icon(_volumeIcon(vol), size: 16.0),
+                        child: AdwIcon(_volumeIcon(vol), size: 16.0),
                       ),
                     ),
                   ],
@@ -1353,7 +1353,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
         AdwActionRow(
           title: const Text('Status Pages'),
           onPressed: () => _openStatusPagesDialog(context),
-          trailing: Icon(
+          trailing: AdwIcon(
             AdwIcons.go_next_symbolic,
             size: 16.0,
             color: theme.colors.windowForeground.withValues(alpha: 0.55),
@@ -1362,7 +1362,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
         AdwActionRow(
           title: const Text('Sidebar'),
           onPressed: () => _openSidebarDialog(context),
-          trailing: Icon(
+          trailing: AdwIcon(
             AdwIcons.go_next_symbolic,
             size: 16.0,
             color: theme.colors.windowForeground.withValues(alpha: 0.55),

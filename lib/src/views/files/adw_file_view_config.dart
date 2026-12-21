@@ -1,6 +1,7 @@
 import 'package:adwaitter/adwaitter.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../adw_icon_bridge.dart';
 import 'adw_file_entry.dart';
 import 'adw_file_view_controller.dart';
 
@@ -266,12 +267,46 @@ class AdwFileViewIcons {
         : (kind == _FileIconKind.warning
             ? theme.colors.statusIconColor
             : theme.colors.foreground);
-    return SizedBox(
+    final fallback = SizedBox(
       width: size,
       height: size,
       child: CustomPaint(
         painter: _FileFallbackIconPainter(kind: kind, color: color),
       ),
+    );
+    final xdgName = switch (kind) {
+      _FileIconKind.back => 'go-previous-symbolic',
+      _FileIconKind.forward => 'go-next-symbolic',
+      _FileIconKind.menu => 'open-menu-symbolic',
+      _FileIconKind.more => 'view-more-symbolic',
+      _FileIconKind.search => 'edit-find-symbolic',
+      _FileIconKind.grid => 'view-grid-symbolic',
+      _FileIconKind.list => 'view-list-symbolic',
+      _FileIconKind.folder => 'folder-symbolic',
+      _FileIconKind.document => 'text-x-generic-symbolic',
+      _FileIconKind.home => 'user-home-symbolic',
+      _FileIconKind.drive => 'drive-harddisk-symbolic',
+      _FileIconKind.check => 'object-select-symbolic',
+      _FileIconKind.warning => 'dialog-warning-symbolic',
+      _FileIconKind.plus => 'zoom-in-symbolic',
+      _FileIconKind.minus => 'zoom-out-symbolic',
+      _FileIconKind.tabs => 'tab-new-symbolic',
+      _FileIconKind.close => 'window-close-symbolic',
+      _FileIconKind.sidebar => 'sidebar-show-symbolic',
+      _FileIconKind.usb => 'drive-removable-media-symbolic',
+      _FileIconKind.eject => 'media-eject-symbolic',
+      _FileIconKind.optical => 'drive-optical-symbolic',
+      _FileIconKind.network => 'network-server-symbolic',
+      _FileIconKind.refresh => 'view-refresh-symbolic',
+      _FileIconKind.trash => 'user-trash-symbolic',
+      _FileIconKind.trashFull => 'user-trash-full-symbolic',
+    };
+    return AdwIconBridge.resolveByXdgName(
+      context,
+      xdgName,
+      size: size,
+      color: color,
+      fallback: fallback,
     );
   }
 }

@@ -458,7 +458,7 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
                                 padding: EdgeInsets.zero,
                                 onPressed: () =>
                                     Navigator.of(context).maybePop(),
-                                child: Icon(
+                                child: AdwIcon(
                                   AdwIcons.go_previous_symbolic,
                                   size: 16,
                                   color: fg,

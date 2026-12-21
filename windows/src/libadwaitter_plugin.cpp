@@ -19,6 +19,7 @@ LibadwaitterPlugin::LibadwaitterPlugin(
       portal_bridge_(std::make_unique<PortalBridge>(registrar)),
       smtc_bridge_(std::make_unique<SmtcBridge>(registrar)),
       dnd_bridge_(std::make_unique<DndBridge>(registrar)),
+      icons_bridge_(std::make_unique<IconsBridge>(registrar)),
       tray_bridge_(std::make_unique<TrayBridge>(registrar)),
       pty_bridge_(std::make_unique<PtyBridge>(registrar)) {}
 

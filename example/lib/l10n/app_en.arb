@@ -608,5 +608,11 @@
   "shortcutsSearchPlaceholder": "Search shortcuts",
   "aboutLegalNoWarrantyPrefix": "This application comes with absolutely no warranty. See the ",
   "aboutLegalNoWarrantySuffix": " for details.",
-  "aboutWhatsNew": "What's New"
+  "aboutWhatsNew": "What's New",
+  "iconSourceTitle": "Icons",
+  "iconSourceRowTitle": "Icon Theme",
+  "iconSourceRowDesc": "Choose between system icons and Adwaitter Icons",
+  "iconSourceAuto": "Automatic",
+  "iconSourceSystem": "System Icons",
+  "iconSourceAdwaitter": "Adwaitter Icons"
 }

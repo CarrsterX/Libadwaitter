@@ -157,7 +157,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
       builder: (toastContext) => AdwPreferencesPage(
           children: [
             AdwStatusPage(
-              icon: const Icon(
+              icon: const AdwIcon(
                 AdwIcons.preferences_system_notifications_symbolic,
                 size: 128,
               ),

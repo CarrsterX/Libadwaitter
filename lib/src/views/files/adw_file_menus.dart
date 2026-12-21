@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../adw_file_actions.dart';
 import '../../adw_portal.dart';
+import '../../adw_system_icons.dart';
 import 'adw_file_dialogs.dart';
 import 'adw_file_entry.dart';
 import 'adw_file_view_config.dart';
@@ -994,6 +995,12 @@ class _AdwOpenWithAppsPageState extends State<_AdwOpenWithAppsPage> {
         for (final app in apps.take(12))
           AdwPopoverMenuItem(
             label: app.name,
+            leading: (app.iconName != null &&
+                    app.iconName!.isNotEmpty &&
+                    AdwSystemIcons.isSupported &&
+                    AdwSystemIcons.mode != AdwSystemIconMode.adwaitter)
+                ? AdwSystemIcon(app.iconName!, size: 16)
+                : null,
             trailing: app.isDefault
                 ? Container(
                     width: 6,
@@ -1172,6 +1179,12 @@ List<Widget> _buildSystemActionRows(
                 for (final action in entry.value)
                   AdwPopoverMenuItem(
                     label: action.label,
+                    leading: (action.iconName != null &&
+                            action.iconName!.isNotEmpty &&
+                            AdwSystemIcons.isSupported &&
+                            AdwSystemIcons.mode != AdwSystemIconMode.adwaitter)
+                        ? AdwSystemIcon(action.iconName!, size: 16)
+                        : null,
                     onTap: () {
                       handle.dismiss();
                       AdwFileActions.runSystemAction(
@@ -1189,6 +1202,12 @@ List<Widget> _buildSystemActionRows(
     for (final action in ungrouped)
       AdwPopoverMenuItem(
         label: action.label,
+        leading: (action.iconName != null &&
+                action.iconName!.isNotEmpty &&
+                AdwSystemIcons.isSupported &&
+                AdwSystemIcons.mode != AdwSystemIconMode.adwaitter)
+            ? AdwSystemIcon(action.iconName!, size: 16)
+            : null,
         onTap: () {
           handle.dismiss();
           AdwFileActions.runSystemAction(

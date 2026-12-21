@@ -86,7 +86,7 @@ class _WrapBoxPageState extends State<WrapBoxPage> {
               isCircular: true,
               padding: const EdgeInsets.all(9.0),
               onPressed: _addTag,
-              child: const Icon(
+              child: const AdwIcon(
                 AdwIcons.list_add_symbolic,
                 size: 16.0,
               ),
@@ -144,7 +144,7 @@ class _TagChip extends StatelessWidget {
               isCircular: true,
               padding: const EdgeInsets.all(6.0),
               onPressed: onRemove,
-              child: const Icon(
+              child: const AdwIcon(
                 AdwIcons.window_close_symbolic,
                 size: 16.0,
               ),

@@ -30,7 +30,7 @@ class ConsolePage extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = AdwTheme.of(context);
     return AdwStatusPage(
-      icon: Icon(
+      icon: AdwIcon(
         AdwIcons.utilities_terminal_symbolic,
         size: 128,
         color: theme.colors.statusIconColor,
@@ -89,12 +89,12 @@ class _ConsoleWindowContentState extends State<_ConsoleWindowContent> {
         ),
         icons: const AdwConsoleIcons(
           newTabIcon: AdwIcon(AdwIcons.tab_new_symbolic, size: 16),
-          backIcon: Icon(AdwIcons.go_previous_symbolic, size: 16),
-          restartIcon: Icon(AdwIcons.view_refresh_symbolic, size: 16),
-          menuIcon: Icon(AdwIcons.open_menu_symbolic, size: 16),
-          zoomInIcon: Icon(AdwIcons.zoom_in_symbolic, size: 16),
-          zoomOutIcon: Icon(AdwIcons.zoom_out_symbolic, size: 16),
-          selectedCheckIcon: Icon(AdwIcons.object_select_symbolic, size: 16),
+          backIcon: AdwIcon(AdwIcons.go_previous_symbolic, size: 16),
+          restartIcon: AdwIcon(AdwIcons.view_refresh_symbolic, size: 16),
+          menuIcon: AdwIcon(AdwIcons.open_menu_symbolic, size: 16),
+          zoomInIcon: AdwIcon(AdwIcons.zoom_in_symbolic, size: 16),
+          zoomOutIcon: AdwIcon(AdwIcons.zoom_out_symbolic, size: 16),
+          selectedCheckIcon: AdwIcon(AdwIcons.object_select_symbolic, size: 16),
         ),
         extraMenuItems: (context, controller, popover) => [
           AdwPopoverMenuItem(

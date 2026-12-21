@@ -24,7 +24,7 @@ class _ProgressBarPageState extends State<ProgressBarPage> {
     final theme = AdwTheme.of(context);
 
     return AdwPreferencesPage(
-      icon: const Icon(AdwIcons.content_loading_symbolic),
+      icon: const AdwIcon(AdwIcons.content_loading_symbolic),
       title: Text(l10n.pageProgressBar),
       description: Text(l10n.progressBarDesc),
       children: [

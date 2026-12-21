@@ -28,7 +28,7 @@ class DocumentViewerPage extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = AdwTheme.of(context);
     return AdwStatusPage(
-      icon: Icon(
+      icon: AdwIcon(
         AdwIcons.help_contents_symbolic,
         size: 128,
         color: theme.colors.statusIconColor,

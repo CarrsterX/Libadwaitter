@@ -81,14 +81,14 @@ class _BannerPageState extends State<BannerPage> {
                     title: Text(l10n.bannerTitle),
                     controller: _titleController,
                     editIcon:
-                        const Icon(AdwIcons.document_edit_symbolic, size: 16),
+                        const AdwIcon(AdwIcons.document_edit_symbolic, size: 16),
                     onChanged: (_) => setState(() {}),
                   ),
                   AdwEntryRow(
                     title: Text(l10n.bannerButton),
                     controller: _buttonController,
                     editIcon:
-                        const Icon(AdwIcons.document_edit_symbolic, size: 16),
+                        const AdwIcon(AdwIcons.document_edit_symbolic, size: 16),
                     onChanged: (_) => setState(() {}),
                     suffix: AdwSwitch(
                       value: _showButton,

@@ -28,7 +28,7 @@ class FileExplorerPage extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = AdwTheme.of(context);
     return AdwStatusPage(
-      icon: Icon(
+      icon: AdwIcon(
         AdwIcons.folder_symbolic,
         size: 128,
         color: theme.colors.statusIconColor,
@@ -123,37 +123,44 @@ class _FilesWindowContent extends StatelessWidget {
           pasteLabel: l10n.filesPaste,
         ),
         icons: AdwFileViewIcons(
-          backIcon: const Icon(AdwIcons.go_previous_symbolic, size: 16),
-          forwardIcon: const Icon(AdwIcons.go_next_symbolic, size: 16),
-          menuIcon: const Icon(AdwIcons.open_menu_symbolic, size: 16),
-          moreIcon: const Icon(AdwIcons.view_more_symbolic, size: 15),
+          backIcon: const AdwIcon(AdwIcons.go_previous_symbolic, size: 16),
+          forwardIcon: const AdwIcon(AdwIcons.go_next_symbolic, size: 16),
+          menuIcon: const AdwIcon(AdwIcons.open_menu_symbolic, size: 16),
+          moreIcon: const AdwIcon(AdwIcons.view_more_symbolic, size: 15),
           sidebarIcon: const AdwSidebarIcon(size: 16),
-          closeIcon: const Icon(AdwIcons.window_close_symbolic, size: 16),
-          zoomInIcon: const Icon(AdwIcons.zoom_in_symbolic, size: 15),
-          zoomOutIcon: const Icon(AdwIcons.zoom_out_symbolic, size: 15),
+          closeIcon: const AdwIcon(AdwIcons.window_close_symbolic, size: 16),
+          zoomInIcon: const AdwIcon(AdwIcons.zoom_in_symbolic, size: 15),
+          zoomOutIcon: const AdwIcon(AdwIcons.zoom_out_symbolic, size: 15),
           usbIcon:
-              const Icon(AdwIcons.drive_removable_media_symbolic, size: 15),
-          ejectIcon: const Icon(AdwIcons.media_eject_symbolic, size: 14),
-          opticalIcon: const Icon(AdwIcons.drive_optical_symbolic, size: 15),
-          networkIcon: const Icon(AdwIcons.network_server_symbolic, size: 15),
-          refreshIcon: const Icon(AdwIcons.view_refresh_symbolic, size: 15),
-          trashIcon: const Icon(AdwIcons.user_trash_symbolic, size: 16),
-          trashFullIcon: const Icon(AdwIcons.user_trash_full_symbolic, size: 16),
+              const AdwIcon(AdwIcons.drive_removable_media_symbolic, size: 15),
+          ejectIcon: const AdwIcon(AdwIcons.media_eject_symbolic, size: 14),
+          opticalIcon: const AdwIcon(AdwIcons.drive_optical_symbolic, size: 15),
+          networkIcon: const AdwIcon(AdwIcons.network_server_symbolic, size: 15),
+          refreshIcon: const AdwIcon(AdwIcons.view_refresh_symbolic, size: 15),
+          trashIcon: const AdwIcon(AdwIcons.user_trash_symbolic, size: 16),
+          trashFullIcon:
+              const AdwIcon(AdwIcons.user_trash_full_symbolic, size: 16),
           viewGridIcon: const AdwViewGridIcon(size: 16),
-          viewListIcon: const Icon(AdwIcons.view_list_symbolic, size: 16),
-          folderIcon: const Icon(AdwIcons.folder_symbolic, size: 72),
-          homeIcon: const Icon(AdwIcons.user_home_symbolic, size: 15),
-          phoneIcon: const Icon(AdwIcons.phone_symbolic, size: 15),
-          driveIcon: const Icon(AdwIcons.drive_harddisk_symbolic, size: 15),
-          checkIcon: const Icon(AdwIcons.object_select_symbolic, size: 15),
-          warningIcon: const Icon(AdwIcons.dialog_warning_symbolic, size: 72),
-          entryIconBuilder: (context, entry, size) => AdwFullColorIcon(
-            AdwFullColorIcons.forFileName(
-              entry.name,
-              isDirectory: entry.isDirectory,
-              isSymlink: entry.isSymlink,
-            ),
+          viewListIcon: const AdwIcon(AdwIcons.view_list_symbolic, size: 16),
+          folderIcon: const AdwIcon(AdwIcons.folder_symbolic, size: 72),
+          homeIcon: const AdwIcon(AdwIcons.user_home_symbolic, size: 15),
+          phoneIcon: const AdwIcon(AdwIcons.phone_symbolic, size: 15),
+          driveIcon: const AdwIcon(AdwIcons.drive_harddisk_symbolic, size: 15),
+          checkIcon: const AdwIcon(AdwIcons.object_select_symbolic, size: 15),
+          warningIcon:
+              const AdwIcon(AdwIcons.dialog_warning_symbolic, size: 72),
+          entryIconBuilder: (context, entry, size) => AdwSystemIcon.file(
+            entry.path,
+            isDirectory: entry.isDirectory,
             size: size,
+            fallback: AdwFullColorIcon(
+              AdwFullColorIcons.forFileName(
+                entry.name,
+                isDirectory: entry.isDirectory,
+                isSymlink: entry.isSymlink,
+              ),
+              size: size,
+            ),
           ),
         ),
       ),

@@ -542,5 +542,11 @@
   "shortcutsSearchPlaceholder": "Buscar atajos",
   "aboutLegalNoWarrantyPrefix": "Esta aplicación se distribuye sin ninguna garantía. Consulta la ",
   "aboutLegalNoWarrantySuffix": " para más detalles.",
-  "aboutWhatsNew": "Novedades"
+  "aboutWhatsNew": "Novedades",
+  "iconSourceTitle": "Iconos",
+  "iconSourceRowTitle": "Tema de iconos",
+  "iconSourceRowDesc": "Elige entre los iconos del sistema y los de Adwaitter",
+  "iconSourceAuto": "Automático",
+  "iconSourceSystem": "Iconos del sistema",
+  "iconSourceAdwaitter": "Iconos de Adwaitter"
 }

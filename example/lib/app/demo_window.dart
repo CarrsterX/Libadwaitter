@@ -283,7 +283,7 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
                 height: 34,
                 padding: EdgeInsets.zero,
                 onPressed: _toggleSidebarSearch,
-                child: const Icon(AdwIcons.edit_find_symbolic, size: 16),
+                child: const AdwIcon(AdwIcons.edit_find_symbolic, size: 16),
               ),
               title: Text(l10n.appTitle),
               end: AdwButton.flat(
@@ -292,7 +292,7 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
                 height: 34,
                 padding: EdgeInsets.zero,
                 onPressed: () => _showMainMenu(sidebarContext),
-                child: const Icon(AdwIcons.open_menu_symbolic, size: 16),
+                child: const AdwIcon(AdwIcons.open_menu_symbolic, size: 16),
               ),
             );
           },
@@ -322,7 +322,7 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
               !hasDemoCatalogResults(catalogSections, _searchFilter)) {
             return AdwStatusPage(
               compact: true,
-              icon: const Icon(AdwIcons.edit_find_symbolic),
+              icon: const AdwIcon(AdwIcons.edit_find_symbolic),
               title: Text(l10n.searchNoResultsTitle),
               description: Text(l10n.searchNoResultsDescription),
             );
@@ -360,7 +360,7 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
                                   ),
                                   prefix: entry.resolveIcon(size: 16),
                                   title: Text(entry.title),
-                                  trailing: const Icon(
+                                  trailing: const AdwIcon(
                                     AdwIcons.go_next_symbolic,
                                     size: 16,
                                   ),

@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:adwaitter/adwaitter.dart';
 
+import '../../adw_icon_bridge.dart';
 import 'adw_console_controller.dart';
 
 /// Icon configuration for [AdwConsoleView] and its atomic sub-widgets.
@@ -111,12 +112,27 @@ class _ConsoleFallbackIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
+    final fallback = SizedBox(
       width: 16,
       height: 16,
       child: CustomPaint(
         painter: _ConsoleFallbackIconPainter(kind: kind, color: color),
       ),
+    );
+    final xdgName = switch (kind) {
+      _ConsoleFallbackIconKind.back => 'go-previous-symbolic',
+      _ConsoleFallbackIconKind.restart => 'view-refresh-symbolic',
+      _ConsoleFallbackIconKind.menu => 'open-menu-symbolic',
+      _ConsoleFallbackIconKind.zoomIn => 'zoom-in-symbolic',
+      _ConsoleFallbackIconKind.zoomOut => 'zoom-out-symbolic',
+      _ConsoleFallbackIconKind.check => 'object-select-symbolic',
+    };
+    return AdwIconBridge.resolveByXdgName(
+      context,
+      xdgName,
+      size: 16,
+      color: color,
+      fallback: fallback,
     );
   }
 }

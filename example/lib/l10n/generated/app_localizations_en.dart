@@ -1707,4 +1707,23 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get aboutWhatsNew => 'What\'s New';
+
+  @override
+  String get iconSourceTitle => 'Icons';
+
+  @override
+  String get iconSourceRowTitle => 'Icon Theme';
+
+  @override
+  String get iconSourceRowDesc =>
+      'Choose between system icons and Adwaitter Icons';
+
+  @override
+  String get iconSourceAuto => 'Automatic';
+
+  @override
+  String get iconSourceSystem => 'System Icons';
+
+  @override
+  String get iconSourceAdwaitter => 'Adwaitter Icons';
 }

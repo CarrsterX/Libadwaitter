@@ -27,7 +27,7 @@ class DemoCatalogEntry {
 
   Widget? resolveIcon({double? size}) {
     if (iconWidget != null) return iconWidget;
-    if (icon != null) return Icon(icon, size: size);
+    if (icon != null) return AdwIcon(icon!, size: size);
     return null;
   }
 }

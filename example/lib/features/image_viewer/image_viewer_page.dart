@@ -30,7 +30,7 @@ class ImageViewerPage extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = AdwTheme.of(context);
     return AdwStatusPage(
-      icon: Icon(
+      icon: AdwIcon(
         AdwIcons.image_x_generic_symbolic,
         size: 128,
         color: theme.colors.statusIconColor,
@@ -89,27 +89,27 @@ class _ImageViewerWindowContent extends StatelessWidget {
           bestFitLabel: l10n.imageViewerBestFit,
         ),
         icons: const AdwImageViewerIcons(
-          backIcon: Icon(AdwIcons.go_previous_symbolic, size: 16),
-          openIcon: Icon(AdwIcons.document_open_symbolic, size: 16),
-          previousIcon: Icon(AdwIcons.go_previous_symbolic, size: 16),
-          nextIcon: Icon(AdwIcons.go_next_symbolic, size: 16),
-          zoomInIcon: Icon(AdwIcons.zoom_in_symbolic, size: 16),
-          zoomOutIcon: Icon(AdwIcons.zoom_out_symbolic, size: 16),
-          zoomFitIcon: Icon(AdwIcons.zoom_fit_best_symbolic, size: 16),
-          zoomOriginalIcon: Icon(AdwIcons.zoom_original_symbolic, size: 16),
-          rotateLeftIcon: Icon(AdwIcons.object_rotate_left_symbolic, size: 16),
-          rotateRightIcon: Icon(AdwIcons.object_rotate_right_symbolic, size: 16),
-          fullscreenIcon: Icon(AdwIcons.view_fullscreen_symbolic, size: 16),
-          unfullscreenIcon: Icon(AdwIcons.view_restore_symbolic, size: 16),
-          infoIcon: Icon(AdwIcons.help_about_symbolic, size: 16),
-          menuIcon: Icon(AdwIcons.open_menu_symbolic, size: 16),
-          closeIcon: Icon(AdwIcons.window_close_symbolic, size: 16),
-          dropdownIcon: Icon(AdwIcons.pan_down_symbolic, size: 16),
-          imagePlaceholderIcon: Icon(
+          backIcon: AdwIcon(AdwIcons.go_previous_symbolic, size: 16),
+          openIcon: AdwIcon(AdwIcons.document_open_symbolic, size: 16),
+          previousIcon: AdwIcon(AdwIcons.go_previous_symbolic, size: 16),
+          nextIcon: AdwIcon(AdwIcons.go_next_symbolic, size: 16),
+          zoomInIcon: AdwIcon(AdwIcons.zoom_in_symbolic, size: 16),
+          zoomOutIcon: AdwIcon(AdwIcons.zoom_out_symbolic, size: 16),
+          zoomFitIcon: AdwIcon(AdwIcons.zoom_fit_best_symbolic, size: 16),
+          zoomOriginalIcon: AdwIcon(AdwIcons.zoom_original_symbolic, size: 16),
+          rotateLeftIcon: AdwIcon(AdwIcons.object_rotate_left_symbolic, size: 16),
+          rotateRightIcon: AdwIcon(AdwIcons.object_rotate_right_symbolic, size: 16),
+          fullscreenIcon: AdwIcon(AdwIcons.view_fullscreen_symbolic, size: 16),
+          unfullscreenIcon: AdwIcon(AdwIcons.view_restore_symbolic, size: 16),
+          infoIcon: AdwIcon(AdwIcons.help_about_symbolic, size: 16),
+          menuIcon: AdwIcon(AdwIcons.open_menu_symbolic, size: 16),
+          closeIcon: AdwIcon(AdwIcons.window_close_symbolic, size: 16),
+          dropdownIcon: AdwIcon(AdwIcons.pan_down_symbolic, size: 16),
+          imagePlaceholderIcon: AdwIcon(
             AdwIcons.image_x_generic_symbolic,
             size: 96,
           ),
-          errorIcon: Icon(AdwIcons.image_missing_symbolic, size: 72),
+          errorIcon: AdwIcon(AdwIcons.image_missing_symbolic, size: 72),
         ),
       ),
     );

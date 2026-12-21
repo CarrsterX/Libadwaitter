@@ -28,7 +28,7 @@ class _StatusPageDemoDialogState extends State<StatusPageDemoDialog> {
             isChecked: _showSidebar,
             padding: const EdgeInsets.all(6.0),
             onPressed: () => setState(() => _showSidebar = !_showSidebar),
-            child: const Icon(AdwIcons.sidebar_show_symbolic, size: 16.0),
+            child: const AdwIcon(AdwIcons.sidebar_show_symbolic, size: 16.0),
           ),
         ),
         content: AdwOverlaySplitView(

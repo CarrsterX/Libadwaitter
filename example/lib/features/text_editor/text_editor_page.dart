@@ -28,7 +28,7 @@ class TextEditorPage extends StatelessWidget {
     final l10n = AppLocalizations.of(context)!;
     final theme = AdwTheme.of(context);
     return AdwStatusPage(
-      icon: Icon(
+      icon: AdwIcon(
         AdwIcons.accessories_text_editor_symbolic,
         size: 128,
         color: theme.colors.statusIconColor,
@@ -93,20 +93,20 @@ Try editing this text, pressing Ctrl+F to search, or Ctrl+N for a new tab.
           modifiedLabel: l10n.editorModified,
         ),
         icons: const AdwTextEditorIcons(
-          backIcon: Icon(AdwIcons.go_previous_symbolic, size: 16),
-          openIcon: Icon(AdwIcons.document_open_symbolic, size: 16),
+          backIcon: AdwIcon(AdwIcons.go_previous_symbolic, size: 16),
+          openIcon: AdwIcon(AdwIcons.document_open_symbolic, size: 16),
           newTabIcon: AdwTabNewIcon(size: 16),
-          saveIcon: Icon(AdwIcons.document_save_symbolic, size: 16),
-          searchIcon: Icon(AdwIcons.edit_find_symbolic, size: 16),
-          menuIcon: Icon(AdwIcons.open_menu_symbolic, size: 16),
-          closeIcon: Icon(AdwIcons.window_close_symbolic, size: 16),
-          replaceIcon: Icon(AdwIcons.edit_find_replace_symbolic, size: 16),
-          previousMatchIcon: Icon(AdwIcons.go_up_symbolic, size: 16),
-          nextMatchIcon: Icon(AdwIcons.go_down_symbolic, size: 16),
-          zoomInIcon: Icon(AdwIcons.zoom_in_symbolic, size: 16),
-          zoomOutIcon: Icon(AdwIcons.zoom_out_symbolic, size: 16),
+          saveIcon: AdwIcon(AdwIcons.document_save_symbolic, size: 16),
+          searchIcon: AdwIcon(AdwIcons.edit_find_symbolic, size: 16),
+          menuIcon: AdwIcon(AdwIcons.open_menu_symbolic, size: 16),
+          closeIcon: AdwIcon(AdwIcons.window_close_symbolic, size: 16),
+          replaceIcon: AdwIcon(AdwIcons.edit_find_replace_symbolic, size: 16),
+          previousMatchIcon: AdwIcon(AdwIcons.go_up_symbolic, size: 16),
+          nextMatchIcon: AdwIcon(AdwIcons.go_down_symbolic, size: 16),
+          zoomInIcon: AdwIcon(AdwIcons.zoom_in_symbolic, size: 16),
+          zoomOutIcon: AdwIcon(AdwIcons.zoom_out_symbolic, size: 16),
           sidebarIcon: AdwSidebarIcon(size: 16),
-          checkIcon: Icon(AdwIcons.object_select_symbolic, size: 16),
+          checkIcon: AdwIcon(AdwIcons.object_select_symbolic, size: 16),
         ),
       ),
     );

@@ -123,20 +123,106 @@ static std::string ExtractThemedIconName(GIcon* icon) {
   return "";
 }
 
-static bool MimeMatchesList(const std::string& mime,
-                            gchar** patterns,
-                            gsize count,
-                            bool all_are_dirs,
-                            bool any_is_dir) {
-  if (count == 0 || patterns == nullptr) {
+static std::string TrimString(const std::string& input) {
+  size_t start = 0;
+  while (start < input.size() &&
+         g_ascii_isspace(static_cast<gchar>(input[start]))) {
+    ++start;
+  }
+  size_t end = input.size();
+  while (end > start &&
+         g_ascii_isspace(static_cast<gchar>(input[end - 1]))) {
+    --end;
+  }
+  return input.substr(start, end - start);
+}
+
+static std::string AsciiLower(const std::string& input) {
+  std::string out = input;
+  for (char& ch : out) {
+    ch = static_cast<char>(g_ascii_tolower(static_cast<gchar>(ch)));
+  }
+  return out;
+}
+
+static std::vector<std::string> SplitDesktopList(GKeyFile* key_file,
+                                                 const char* group,
+                                                 const char* key) {
+  std::vector<std::string> out;
+  g_autofree gchar* raw = g_key_file_get_string(key_file, group, key, nullptr);
+  if (raw == nullptr || raw[0] == '\0') {
+    return out;
+  }
+  std::string current;
+  for (const char* p = raw; *p != '\0'; ++p) {
+    if (*p == ';' || *p == ',') {
+      std::string token = TrimString(current);
+      if (!token.empty()) {
+        out.push_back(std::move(token));
+      }
+      current.clear();
+    } else {
+      current.push_back(*p);
+    }
+  }
+  std::string token = TrimString(current);
+  if (!token.empty()) {
+    out.push_back(std::move(token));
+  }
+  return out;
+}
+
+static bool IsMimePattern(const std::string& token) {
+  if (token.empty() || token.find('/') == std::string::npos) {
+    return false;
+  }
+  const std::string lower = AsciiLower(token);
+  if (lower.rfind("konqpopupmenu/", 0) == 0 ||
+      lower.rfind("kfileitemaction/", 0) == 0 ||
+      lower.rfind("kparts/", 0) == 0 ||
+      lower.rfind("kdedmodule/", 0) == 0 ||
+      lower.rfind("kcmodule/", 0) == 0) {
+    return false;
+  }
+  return true;
+}
+
+static bool IsTryExecAvailable(GKeyFile* key_file, const char* group) {
+  g_autofree gchar* try_exec =
+      g_key_file_get_string(key_file, group, "TryExec", nullptr);
+  if (try_exec == nullptr || try_exec[0] == '\0') {
     return true;
   }
-  for (gsize i = 0; i < count; ++i) {
-    const char* pat = patterns[i];
-    if (pat == nullptr || pat[0] == '\0') {
+  if (g_path_is_absolute(try_exec)) {
+    return g_file_test(try_exec, G_FILE_TEST_IS_EXECUTABLE) == TRUE;
+  }
+  g_autofree gchar* found = g_find_program_in_path(try_exec);
+  return found != nullptr;
+}
+
+static bool IsDesktopGroupHidden(GKeyFile* key_file, const char* group) {
+  if (g_key_file_has_key(key_file, group, "Hidden", nullptr) &&
+      g_key_file_get_boolean(key_file, group, "Hidden", nullptr)) {
+    return true;
+  }
+  if (g_key_file_has_key(key_file, group, "NoDisplay", nullptr) &&
+      g_key_file_get_boolean(key_file, group, "NoDisplay", nullptr)) {
+    return true;
+  }
+  return false;
+}
+
+static bool MimeMatchesPatterns(const std::string& mime,
+                                const std::vector<std::string>& patterns,
+                                bool all_are_dirs,
+                                bool any_is_dir) {
+  if (patterns.empty()) {
+    return true;
+  }
+  for (const std::string& p : patterns) {
+    if (p.empty()) {
       continue;
     }
-    std::string p(pat);
     if (p == "all/all") {
       return true;
     }
@@ -152,6 +238,12 @@ static bool MimeMatchesList(const std::string& mime,
       }
       continue;
     }
+    if (p == "application/octet-stream") {
+      if (!any_is_dir) {
+        return true;
+      }
+      continue;
+    }
     if (p == mime) {
       return true;
     }
@@ -161,11 +253,29 @@ static bool MimeMatchesList(const std::string& mime,
         return true;
       }
     }
-    if (g_content_type_is_a(mime.c_str(), pat)) {
+    if (g_content_type_is_a(mime.c_str(), p.c_str())) {
       return true;
     }
   }
   return false;
+}
+
+static bool MimeMatchesList(const std::string& mime,
+                            gchar** patterns,
+                            gsize count,
+                            bool all_are_dirs,
+                            bool any_is_dir) {
+  if (count == 0 || patterns == nullptr) {
+    return true;
+  }
+  std::vector<std::string> vec;
+  vec.reserve(count);
+  for (gsize i = 0; i < count; ++i) {
+    if (patterns[i] != nullptr && patterns[i][0] != '\0') {
+      vec.emplace_back(patterns[i]);
+    }
+  }
+  return MimeMatchesPatterns(mime, vec, all_are_dirs, any_is_dir);
 }
 
 static FlValue* BuildOpenWithApps(const std::vector<std::string>& paths) {
@@ -321,6 +431,7 @@ static void ScanKdeServiceMenusDir(const std::string& dir_path,
                                    const std::string& mime,
                                    bool all_are_dirs,
                                    bool any_is_dir,
+                                   size_t path_count,
                                    std::set<std::string>& seen_ids,
                                    FlValue* out_list) {
   if (!g_file_test(dir_path.c_str(), G_FILE_TEST_IS_DIR)) {
@@ -348,14 +459,73 @@ static void ScanKdeServiceMenusDir(const std::string& dir_path,
     if (!g_key_file_has_group(key_file, "Desktop Entry")) {
       continue;
     }
+    if (IsDesktopGroupHidden(key_file, "Desktop Entry") ||
+        !IsTryExecAvailable(key_file, "Desktop Entry")) {
+      continue;
+    }
 
-    gsize mime_count = 0;
-    gchar** mime_list = g_key_file_get_string_list(
-        key_file, "Desktop Entry", "MimeType", &mime_count, nullptr);
-    const bool mime_ok =
-        MimeMatchesList(mime, mime_list, mime_count, all_are_dirs, any_is_dir);
-    g_strfreev(mime_list);
-    if (!mime_ok) {
+    if (g_key_file_has_key(key_file, "Desktop Entry", "X-KDE-Protocols",
+                           nullptr)) {
+      const auto protocols =
+          SplitDesktopList(key_file, "Desktop Entry", "X-KDE-Protocols");
+      if (!protocols.empty() &&
+          std::find(protocols.begin(), protocols.end(), "file") ==
+              protocols.end()) {
+        continue;
+      }
+    }
+
+    if (g_key_file_has_key(key_file, "Desktop Entry", "X-KDE-MinNumberOfUrls",
+                           nullptr)) {
+      const gint min_urls = g_key_file_get_integer(
+          key_file, "Desktop Entry", "X-KDE-MinNumberOfUrls", nullptr);
+      if (min_urls > 0 && path_count < static_cast<size_t>(min_urls)) {
+        continue;
+      }
+    }
+    if (g_key_file_has_key(key_file, "Desktop Entry", "X-KDE-MaxNumberOfUrls",
+                           nullptr)) {
+      const gint max_urls = g_key_file_get_integer(
+          key_file, "Desktop Entry", "X-KDE-MaxNumberOfUrls", nullptr);
+      if (max_urls > 0 && path_count > static_cast<size_t>(max_urls)) {
+        continue;
+      }
+    }
+    if (g_key_file_has_key(key_file, "Desktop Entry",
+                           "X-KDE-RequiredNumberOfUrls", nullptr)) {
+      const gint req_urls = g_key_file_get_integer(
+          key_file, "Desktop Entry", "X-KDE-RequiredNumberOfUrls", nullptr);
+      if (req_urls > 0 && path_count != static_cast<size_t>(req_urls)) {
+        continue;
+      }
+    }
+
+    std::vector<std::string> mime_patterns =
+        SplitDesktopList(key_file, "Desktop Entry", "MimeType");
+    for (const char* st_key : {"X-KDE-ServiceTypes", "ServiceTypes"}) {
+      for (const std::string& token :
+           SplitDesktopList(key_file, "Desktop Entry", st_key)) {
+        if (IsMimePattern(token)) {
+          mime_patterns.push_back(token);
+        }
+      }
+    }
+    if (!MimeMatchesPatterns(mime, mime_patterns, all_are_dirs, any_is_dir)) {
+      continue;
+    }
+
+    std::vector<std::string> exclude_patterns;
+    for (const char* ex_key :
+         {"ExcludeServiceTypes", "X-KDE-ExcludeServiceTypes"}) {
+      for (const std::string& token :
+           SplitDesktopList(key_file, "Desktop Entry", ex_key)) {
+        if (IsMimePattern(token)) {
+          exclude_patterns.push_back(token);
+        }
+      }
+    }
+    if (!exclude_patterns.empty() &&
+        MimeMatchesPatterns(mime, exclude_patterns, all_are_dirs, any_is_dir)) {
       continue;
     }
 
@@ -378,6 +548,10 @@ static void ScanKdeServiceMenusDir(const std::string& dir_path,
       }
       const std::string group_key = std::string("Desktop Action ") + action_key;
       if (!g_key_file_has_group(key_file, group_key.c_str())) {
+        continue;
+      }
+      if (IsDesktopGroupHidden(key_file, group_key.c_str()) ||
+          !IsTryExecAvailable(key_file, group_key.c_str())) {
         continue;
       }
       g_autofree gchar* label = g_key_file_get_locale_string(
@@ -411,6 +585,197 @@ static void ScanKdeServiceMenusDir(const std::string& dir_path,
     g_strfreev(actions);
   }
   g_dir_close(dir);
+}
+
+static bool IsDbusNameOwned(GDBusConnection* conn, const char* bus_name) {
+  g_autoptr(GError) err = nullptr;
+  g_autoptr(GVariant) res = g_dbus_connection_call_sync(
+      conn, "org.freedesktop.DBus", "/org/freedesktop/DBus",
+      "org.freedesktop.DBus", "NameHasOwner", g_variant_new("(s)", bus_name),
+      G_VARIANT_TYPE("(b)"), G_DBUS_CALL_FLAGS_NONE, 300, nullptr, &err);
+  if (res == nullptr) {
+    return false;
+  }
+  gboolean owned = FALSE;
+  g_variant_get(res, "(b)", &owned);
+  return owned == TRUE;
+}
+
+static bool KdeConnectDeviceHasSharePlugin(GDBusConnection* conn,
+                                           const std::string& device_path) {
+  g_autoptr(GError) err = nullptr;
+  g_autoptr(GVariant) res = g_dbus_connection_call_sync(
+      conn, "org.kde.kdeconnect", device_path.c_str(),
+      "org.freedesktop.DBus.Properties", "Get",
+      g_variant_new("(ss)", "org.kde.kdeconnect.device", "loadedPlugins"),
+      G_VARIANT_TYPE("(v)"), G_DBUS_CALL_FLAGS_NONE, 300, nullptr, &err);
+  if (res != nullptr) {
+    g_autoptr(GVariant) inner = nullptr;
+    g_variant_get(res, "(v)", &inner);
+    if (inner != nullptr &&
+        g_variant_is_of_type(inner, G_VARIANT_TYPE_STRING_ARRAY)) {
+      GVariantIter iter;
+      const gchar* plugin = nullptr;
+      g_variant_iter_init(&iter, inner);
+      while (g_variant_iter_next(&iter, "&s", &plugin)) {
+        if (plugin != nullptr && std::strcmp(plugin, "kdeconnect_share") == 0) {
+          return true;
+        }
+      }
+      return false;
+    }
+  }
+  // Fallback for older KDE Connect versions exposing hasPlugin(s).
+  g_autoptr(GError) fallback_err = nullptr;
+  g_autoptr(GVariant) has_res = g_dbus_connection_call_sync(
+      conn, "org.kde.kdeconnect", device_path.c_str(),
+      "org.kde.kdeconnect.device", "hasPlugin",
+      g_variant_new("(s)", "kdeconnect_share"), G_VARIANT_TYPE("(b)"),
+      G_DBUS_CALL_FLAGS_NONE, 300, nullptr, &fallback_err);
+  if (has_res == nullptr) {
+    return false;
+  }
+  gboolean has_plugin = FALSE;
+  g_variant_get(has_res, "(b)", &has_plugin);
+  return has_plugin == TRUE;
+}
+
+static std::string KdeConnectDeviceName(GDBusConnection* conn,
+                                        const std::string& device_path) {
+  g_autoptr(GError) err = nullptr;
+  g_autoptr(GVariant) res = g_dbus_connection_call_sync(
+      conn, "org.kde.kdeconnect", device_path.c_str(),
+      "org.freedesktop.DBus.Properties", "Get",
+      g_variant_new("(ss)", "org.kde.kdeconnect.device", "name"),
+      G_VARIANT_TYPE("(v)"), G_DBUS_CALL_FLAGS_NONE, 300, nullptr, &err);
+  if (res == nullptr) {
+    return "";
+  }
+  g_autoptr(GVariant) inner = nullptr;
+  g_variant_get(res, "(v)", &inner);
+  if (inner != nullptr && g_variant_is_of_type(inner, G_VARIANT_TYPE_STRING)) {
+    const gchar* name = g_variant_get_string(inner, nullptr);
+    if (name != nullptr) {
+      return std::string(name);
+    }
+  }
+  return "";
+}
+
+static void ScanKdeConnectActions(const std::vector<std::string>& paths,
+                                  bool is_background,
+                                  bool any_is_dir,
+                                  FlValue* out_list) {
+  if (is_background || paths.empty() || any_is_dir) {
+    return;
+  }
+  g_autoptr(GDBusConnection) conn =
+      g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, nullptr);
+  if (conn == nullptr || !IsDbusNameOwned(conn, "org.kde.kdeconnect")) {
+    return;
+  }
+
+  g_autoptr(GError) err = nullptr;
+  g_autoptr(GVariant) res = g_dbus_connection_call_sync(
+      conn, "org.kde.kdeconnect", "/modules/kdeconnect",
+      "org.kde.kdeconnect.daemon", "devices", g_variant_new("(bb)", TRUE, TRUE),
+      G_VARIANT_TYPE("(as)"), G_DBUS_CALL_FLAGS_NONE, 500, nullptr, &err);
+  if (res == nullptr) {
+    return;
+  }
+
+  struct DeviceEntry {
+    std::string id;
+    std::string name;
+  };
+  std::vector<DeviceEntry> devices;
+
+  g_autoptr(GVariant) list_var = g_variant_get_child_value(res, 0);
+  if (list_var != nullptr) {
+    GVariantIter iter;
+    const gchar* device_id = nullptr;
+    g_variant_iter_init(&iter, list_var);
+    while (g_variant_iter_next(&iter, "&s", &device_id)) {
+      if (device_id == nullptr || device_id[0] == '\0') {
+        continue;
+      }
+      const std::string device_path =
+          std::string("/modules/kdeconnect/devices/") + device_id;
+      if (!KdeConnectDeviceHasSharePlugin(conn, device_path)) {
+        continue;
+      }
+      std::string device_name = KdeConnectDeviceName(conn, device_path);
+      if (device_name.empty()) {
+        device_name = device_id;
+      }
+      devices.push_back({std::string(device_id), std::move(device_name)});
+    }
+  }
+
+  const bool multiple = devices.size() > 1;
+  for (const DeviceEntry& dev : devices) {
+    const std::string id = std::string("kdeconnect:") + dev.id;
+    const std::string label =
+        multiple ? dev.name
+                 : (std::string("Send to '") + dev.name + "' via KDE Connect");
+    const std::string group = multiple ? "KDE Connect" : "";
+
+    g_autoptr(FlValue) item = fl_value_new_map();
+    fl_value_set_string_take(item, "id", fl_value_new_string(id.c_str()));
+    fl_value_set_string_take(item, "label", fl_value_new_string(label.c_str()));
+    fl_value_set_string_take(item, "source", fl_value_new_string("system"));
+    fl_value_set_string_take(item, "group", fl_value_new_string(group.c_str()));
+    fl_value_set_string_take(item, "command", fl_value_new_string(id.c_str()));
+    fl_value_set_string_take(item, "iconName",
+                             fl_value_new_string("kdeconnect"));
+    fl_value_append(out_list, item);
+  }
+}
+
+static bool RunKdeConnectAction(const std::string& device_id,
+                                const std::vector<std::string>& paths) {
+  if (device_id.empty() || paths.empty()) {
+    return false;
+  }
+  g_autoptr(GDBusConnection) conn =
+      g_bus_get_sync(G_BUS_TYPE_SESSION, nullptr, nullptr);
+  if (conn == nullptr) {
+    return false;
+  }
+  const std::string share_path =
+      std::string("/modules/kdeconnect/devices/") + device_id + "/share";
+
+  GVariantBuilder builder;
+  g_variant_builder_init(&builder, G_VARIANT_TYPE("as"));
+  std::string first_uri;
+  for (const std::string& p : paths) {
+    const std::string uri = ToFileUri(p);
+    if (first_uri.empty()) {
+      first_uri = uri;
+    }
+    g_variant_builder_add(&builder, "s", uri.c_str());
+  }
+
+  g_autoptr(GError) err = nullptr;
+  g_autoptr(GVariant) res = g_dbus_connection_call_sync(
+      conn, "org.kde.kdeconnect", share_path.c_str(),
+      "org.kde.kdeconnect.device.share", "shareUrls",
+      g_variant_new("(as)", &builder), nullptr, G_DBUS_CALL_FLAGS_NONE, 2000,
+      nullptr, &err);
+  if (res != nullptr) {
+    return true;
+  }
+
+  if (paths.size() == 1 && !first_uri.empty()) {
+    g_autoptr(GError) single_err = nullptr;
+    g_autoptr(GVariant) single_res = g_dbus_connection_call_sync(
+        conn, "org.kde.kdeconnect", share_path.c_str(),
+        "org.kde.kdeconnect.device.share", "shareUrl",
+        g_variant_new("(s)", first_uri.c_str()), nullptr,
+        G_DBUS_CALL_FLAGS_NONE, 2000, nullptr, &single_err);
+    return single_res != nullptr;
+  }
+  return false;
 }
 
 static void ScanFileManagerActionsDir(const std::string& dir_path,
@@ -920,6 +1285,7 @@ static FlValue* BuildSystemActions(const std::vector<std::string>& paths,
     }
   }
 
+  const size_t effective_path_count = is_background ? 1 : paths.size();
   std::set<std::string> seen_kde_ids;
   std::set<std::string> seen_fma_ids;
   if (data_home != nullptr && data_home[0] != '\0') {
@@ -932,11 +1298,11 @@ static FlValue* BuildSystemActions(const std::vector<std::string>& paths,
     g_autofree gchar* fma_user =
         g_build_filename(data_home, "file-manager", "actions", nullptr);
     ScanKdeServiceMenusDir(kio_user, mime, all_are_dirs, any_is_dir,
-                           seen_kde_ids, result);
+                           effective_path_count, seen_kde_ids, result);
     ScanKdeServiceMenusDir(k5_user, mime, all_are_dirs, any_is_dir,
-                           seen_kde_ids, result);
+                           effective_path_count, seen_kde_ids, result);
     ScanKdeServiceMenusDir(k6_user, mime, all_are_dirs, any_is_dir,
-                           seen_kde_ids, result);
+                           effective_path_count, seen_kde_ids, result);
     ScanFileManagerActionsDir(fma_user, mime, all_are_dirs, any_is_dir,
                               is_background, seen_fma_ids, result);
   }
@@ -952,16 +1318,17 @@ static FlValue* BuildSystemActions(const std::vector<std::string>& paths,
       g_autofree gchar* fma_sys = g_build_filename(
           system_dirs[i], "file-manager", "actions", nullptr);
       ScanKdeServiceMenusDir(kio_sys, mime, all_are_dirs, any_is_dir,
-                             seen_kde_ids, result);
+                             effective_path_count, seen_kde_ids, result);
       ScanKdeServiceMenusDir(k5_sys, mime, all_are_dirs, any_is_dir,
-                             seen_kde_ids, result);
+                             effective_path_count, seen_kde_ids, result);
       ScanKdeServiceMenusDir(k6_sys, mime, all_are_dirs, any_is_dir,
-                             seen_kde_ids, result);
+                             effective_path_count, seen_kde_ids, result);
       ScanFileManagerActionsDir(fma_sys, mime, all_are_dirs, any_is_dir,
                                 is_background, seen_fma_ids, result);
     }
   }
 
+  ScanKdeConnectActions(paths, is_background, any_is_dir, result);
   ScanNautilusPythonExtensions(paths, is_background, result);
 
   return result;
@@ -1149,6 +1516,11 @@ static bool RunSystemAction(const std::string& source,
     return g_spawn_async(work_dir.empty() ? nullptr : work_dir.c_str(),
                          argv.data(), nullptr, G_SPAWN_DEFAULT, nullptr,
                          nullptr, nullptr, &spawn_err) == TRUE;
+  }
+
+  if (source == "system" && command.rfind("kdeconnect:", 0) == 0) {
+    return RunKdeConnectAction(command.substr(std::strlen("kdeconnect:")),
+                               paths);
   }
 
   return false;

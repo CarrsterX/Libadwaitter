@@ -1,6 +1,7 @@
 import 'package:adwaitter/adwaitter.dart';
 import 'package:flutter/widgets.dart';
 
+import '../../adw_icon_bridge.dart';
 import 'adw_text_editor_controller.dart';
 
 /// Icon-agnostic overrides for [AdwTextEditorView] with built-in fallbacks.
@@ -150,12 +151,35 @@ class _EditorFallbackIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
+    final fallback = SizedBox(
       width: 16,
       height: 16,
       child: CustomPaint(
         painter: _EditorFallbackIconPainter(kind: kind, color: color),
       ),
+    );
+    final xdgName = switch (kind) {
+      _EditorIconKind.back => 'go-previous-symbolic',
+      _EditorIconKind.open => 'document-open-symbolic',
+      _EditorIconKind.newTab => 'tab-new-symbolic',
+      _EditorIconKind.save => 'document-save-symbolic',
+      _EditorIconKind.search => 'edit-find-symbolic',
+      _EditorIconKind.menu => 'open-menu-symbolic',
+      _EditorIconKind.close => 'window-close-symbolic',
+      _EditorIconKind.replace => 'edit-find-replace-symbolic',
+      _EditorIconKind.previousMatch => 'go-up-symbolic',
+      _EditorIconKind.nextMatch => 'go-down-symbolic',
+      _EditorIconKind.zoomIn => 'zoom-in-symbolic',
+      _EditorIconKind.zoomOut => 'zoom-out-symbolic',
+      _EditorIconKind.sidebar => 'sidebar-show-symbolic',
+      _EditorIconKind.check => 'object-select-symbolic',
+    };
+    return AdwIconBridge.resolveByXdgName(
+      context,
+      xdgName,
+      size: 16,
+      color: color,
+      fallback: fallback,
     );
   }
 }

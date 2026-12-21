@@ -3349,6 +3349,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'What\'s New'**
   String get aboutWhatsNew;
+
+  /// No description provided for @iconSourceTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Icons'**
+  String get iconSourceTitle;
+
+  /// No description provided for @iconSourceRowTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Icon Theme'**
+  String get iconSourceRowTitle;
+
+  /// No description provided for @iconSourceRowDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose between system icons and Adwaitter Icons'**
+  String get iconSourceRowDesc;
+
+  /// No description provided for @iconSourceAuto.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic'**
+  String get iconSourceAuto;
+
+  /// No description provided for @iconSourceSystem.
+  ///
+  /// In en, this message translates to:
+  /// **'System Icons'**
+  String get iconSourceSystem;
+
+  /// No description provided for @iconSourceAdwaitter.
+  ///
+  /// In en, this message translates to:
+  /// **'Adwaitter Icons'**
+  String get iconSourceAdwaitter;
 }
 
 class _AppLocalizationsDelegate

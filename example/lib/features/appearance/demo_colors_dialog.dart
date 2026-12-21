@@ -48,6 +48,15 @@ class _DemoColorsDialogState extends State<_DemoColorsDialog> {
   late AdwThemeMode _themeMode = widget.initialThemeMode;
   late AdwAccentColor? _accent = widget.initialAccent;
 
+  @override
+  void initState() {
+    super.initState();
+    if (AdwSystemIcons.isSupported &&
+        AdwSystemIcons.themeNameNotifier.value == null) {
+      AdwSystemIcons.getIconThemeName();
+    }
+  }
+
   void _selectThemeMode(AdwThemeMode mode) {
     setState(() => _themeMode = mode);
     widget.onThemeModeChanged(mode);
@@ -66,11 +75,17 @@ class _DemoColorsDialogState extends State<_DemoColorsDialog> {
     final bool showSwitchIconsOption = kIsWeb ||
         defaultTargetPlatform == TargetPlatform.android ||
         defaultTargetPlatform == TargetPlatform.windows;
+    final bool showSystemIconsOption = AdwSystemIcons.isSupported;
+    final double dialogHeight = kIsWeb
+        ? 540
+        : (showSwitchIconsOption && showSystemIconsOption
+            ? 680
+            : (showSwitchIconsOption || showSystemIconsOption ? 620 : 520));
 
     return AdwDialog(
       title: l10n.menuTheme,
       contentWidth: 480,
-      contentHeight: kIsWeb ? 540 : (showSwitchIconsOption ? 620 : 520),
+      contentHeight: dialogHeight,
       child: AdwToolbarView(
         topBar: AdwHeaderBar(
           isFlat: true,
@@ -138,7 +153,7 @@ class _DemoColorsDialogState extends State<_DemoColorsDialog> {
                               shape: BoxShape.circle,
                             ),
                             child: Center(
-                              child: Icon(
+                              child: AdwIcon(
                                 AdwIcons.object_select_symbolic,
                                 size: 14,
                                 color: theme.colors.accentForeground,
@@ -173,6 +188,45 @@ class _DemoColorsDialogState extends State<_DemoColorsDialog> {
                 ),
               ],
             ),
+            if (showSystemIconsOption)
+              AdwPreferencesGroup(
+                title: Text(l10n.iconSourceTitle),
+                children: [
+                  ValueListenableBuilder<AdwSystemIconMode>(
+                    valueListenable: AdwSystemIcons.modeNotifier,
+                    builder: (context, iconMode, _) {
+                      return ValueListenableBuilder<String?>(
+                        valueListenable: AdwSystemIcons.themeNameNotifier,
+                        builder: (context, themeName, _) {
+                          final subtitle = (themeName != null &&
+                                  themeName.isNotEmpty)
+                              ? '${l10n.iconSourceRowDesc} ($themeName)'
+                              : l10n.iconSourceRowDesc;
+                          return AdwComboRow<AdwSystemIconMode>(
+                            title: Text(l10n.iconSourceRowTitle),
+                            subtitle: Text(subtitle),
+                            selectedItem: iconMode,
+                            items: const [
+                              AdwSystemIconMode.auto,
+                              AdwSystemIconMode.system,
+                              AdwSystemIconMode.adwaitter,
+                            ],
+                            itemTitleBuilder: (mode) => switch (mode) {
+                              AdwSystemIconMode.auto => l10n.iconSourceAuto,
+                              AdwSystemIconMode.system => l10n.iconSourceSystem,
+                              AdwSystemIconMode.adwaitter =>
+                                l10n.iconSourceAdwaitter,
+                            },
+                            onSelected: (mode) {
+                              AdwSystemIcons.mode = mode;
+                            },
+                          );
+                        },
+                      );
+                    },
+                  ),
+                ],
+              ),
             if (showSwitchIconsOption)
               AdwPreferencesGroup(
                 title: Text(l10n.accessibilityTitle),
@@ -309,7 +363,7 @@ class _ThemeSwatchState extends State<_ThemeSwatch> {
                             shape: BoxShape.circle,
                           ),
                           child: const Center(
-                            child: Icon(
+                            child: AdwIcon(
                               AdwIcons.object_select_symbolic,
                               size: 14,
                               color: Color(0xFFFFFFFF),
@@ -456,7 +510,7 @@ class _AccentSwatchState extends State<_AccentSwatch> {
                   ),
                   child: widget.selected
                       ? const Center(
-                          child: Icon(
+                          child: AdwIcon(
                             AdwIcons.object_select_symbolic,
                             size: 14,
                             color: Color(0xFFFFFFFF),

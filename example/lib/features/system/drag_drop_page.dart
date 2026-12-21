@@ -136,7 +136,7 @@ class _DragDropPageState extends State<DragDropPage> {
       builder: (toastContext) => AdwPreferencesPage(
       children: [
         AdwStatusPage(
-          icon: const Icon(AdwIcons.folder_download_symbolic, size: 128),
+          icon: const AdwIcon(AdwIcons.folder_download_symbolic, size: 128),
           title: Text(AppLocalizations.of(context)!.pageDragDrop),
           description: Text(AppLocalizations.of(context)!.dragDropDesc),
         ),
@@ -256,7 +256,7 @@ class _DragDropPageState extends State<DragDropPage> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(
+              AdwIcon(
                 AdwIcons.folder_download_symbolic,
                 size: 36,
                 color: theme.colors.accentColor,
