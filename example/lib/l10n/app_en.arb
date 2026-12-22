@@ -614,5 +614,8 @@
   "iconSourceRowDesc": "Choose between system icons and Adwaitter Icons",
   "iconSourceAuto": "Automatic",
   "iconSourceSystem": "System Icons",
-  "iconSourceAdwaitter": "Adwaitter Icons"
+  "iconSourceAdwaitter": "Adwaitter Icons",
+  "iconSourceMaterial": "Material Icons",
+  "iconSourceCupertino": "Cupertino Icons",
+  "iconSourceAndroidRowDesc": "Choose between Adwaitter, Material, and Cupertino icons"
 }

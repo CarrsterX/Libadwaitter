@@ -3385,6 +3385,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Adwaitter Icons'**
   String get iconSourceAdwaitter;
+
+  /// No description provided for @iconSourceMaterial.
+  ///
+  /// In en, this message translates to:
+  /// **'Material Icons'**
+  String get iconSourceMaterial;
+
+  /// No description provided for @iconSourceCupertino.
+  ///
+  /// In en, this message translates to:
+  /// **'Cupertino Icons'**
+  String get iconSourceCupertino;
+
+  /// No description provided for @iconSourceAndroidRowDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Choose between Adwaitter, Material, and Cupertino icons'**
+  String get iconSourceAndroidRowDesc;
 }
 
 class _AppLocalizationsDelegate

@@ -1,45 +1,14 @@
-import 'package:adwaitter_icons/adwaitter_icons.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:libadwaitter/libadwaitter.dart';
 
+import 'app/demo_icon_theme.dart';
 import 'app/demo_window.dart';
 import 'l10n/generated/app_localizations.dart';
 
 void main() {
-  if (AdwSystemIcons.isSupported) {
-    AdwIcon.systemResolver = (
-      context,
-      iconName, {
-      size,
-      color,
-      required fallback,
-    }) {
-      return AdwIconBridge.resolveByXdgName(
-        context,
-        iconName,
-        size: size,
-        color: color,
-        fallback: fallback,
-      );
-    };
-    AdwWindowControlButton.iconResolver = (
-      context,
-      iconName, {
-      required size,
-      required color,
-      required fallback,
-    }) {
-      return AdwIconBridge.resolveByXdgName(
-        context,
-        iconName,
-        size: size,
-        color: color,
-        fallback: fallback,
-      );
-    };
-  }
+  DemoIconTheme.install();
   runApp(const AdwaitaDemoApplication());
 }
 
