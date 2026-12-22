@@ -19,6 +19,8 @@
 #include <variant>
 #include <vector>
 
+#include "common/win32_utils.h"
+
 namespace libadwaitter {
 namespace {
 
@@ -375,12 +377,93 @@ flutter::EncodableList GetOpenWithAppsImpl(
   return results;
 }
 
+bool BuildDataObjectForPaths(const std::vector<std::string>& raw_paths,
+                             ComPtr<IDataObject>* out_data_object) {
+  if (raw_paths.empty() || out_data_object == nullptr) {
+    return false;
+  }
+  std::vector<PIDLIST_ABSOLUTE> pidls;
+  pidls.reserve(raw_paths.size());
+  for (const auto& raw : raw_paths) {
+    const std::wstring wide = NormalizeWinPath(raw);
+    if (wide.empty()) {
+      continue;
+    }
+    PIDLIST_ABSOLUTE pidl = nullptr;
+    if (SUCCEEDED(::SHParseDisplayName(wide.c_str(), nullptr, &pidl, 0,
+                                       nullptr)) &&
+        pidl != nullptr) {
+      pidls.push_back(pidl);
+    }
+  }
+  if (pidls.empty()) {
+    return false;
+  }
+
+  std::vector<PCIDLIST_ABSOLUTE> const_pidls(pidls.begin(), pidls.end());
+  ComPtr<IShellItemArray> item_array;
+  HRESULT hr = ::SHCreateShellItemArrayFromIDLists(
+      static_cast<UINT>(const_pidls.size()), const_pidls.data(), &item_array);
+  for (PIDLIST_ABSOLUTE pidl : pidls) {
+    ::CoTaskMemFree(pidl);
+  }
+  if (FAILED(hr) || !item_array) {
+    return false;
+  }
+
+  return SUCCEEDED(item_array->BindToHandler(
+      nullptr, BHID_DataObject, IID_PPV_ARGS(out_data_object->GetAddressOf())));
+}
+
 bool OpenWithAppImpl(const std::string& app_id,
                      const std::vector<std::string>& raw_paths) {
   if (app_id.empty() || raw_paths.empty()) {
     return false;
   }
+  ScopedComInit com;
   const std::wstring wide_app = Utf8ToWide(app_id);
+  const std::wstring target_id_lower = ToLowerWide(wide_app);
+  const std::wstring first_path = NormalizeWinPath(raw_paths.front());
+  const std::wstring ext =
+      std::filesystem::path(first_path).extension().wstring();
+
+  // Official Windows Shell API path: supports both classic Win32 EXEs and
+  // modern UWP / Microsoft Store / MSIX packaged apps (AUMIDs).
+  if (!ext.empty()) {
+    ComPtr<IDataObject> data_object;
+    if (BuildDataObjectForPaths(raw_paths, &data_object) && data_object) {
+      for (ASSOC_FILTER filter :
+           {ASSOC_FILTER_RECOMMENDED, ASSOC_FILTER_NONE}) {
+        ComPtr<IEnumAssocHandlers> enumerator;
+        if (FAILED(::SHAssocEnumHandlers(ext.c_str(), filter, &enumerator)) ||
+            !enumerator) {
+          continue;
+        }
+        IAssocHandler* raw_handler = nullptr;
+        ULONG fetched = 0;
+        while (enumerator->Next(1, &raw_handler, &fetched) == S_OK &&
+               fetched == 1) {
+          ComPtr<IAssocHandler> handler;
+          handler.Attach(raw_handler);
+          LPWSTR id_ptr = nullptr;
+          if (FAILED(handler->GetName(&id_ptr)) || id_ptr == nullptr) {
+            if (id_ptr) ::CoTaskMemFree(id_ptr);
+            continue;
+          }
+          const std::wstring id_lower = ToLowerWide(std::wstring(id_ptr));
+          ::CoTaskMemFree(id_ptr);
+          if (id_lower == target_id_lower) {
+            if (SUCCEEDED(handler->Invoke(data_object.Get()))) {
+              return true;
+            }
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  // Fallback for classic Win32 executable paths.
   std::wstring params;
   for (size_t i = 0; i < raw_paths.size(); ++i) {
     if (i > 0) {
@@ -833,7 +916,8 @@ std::string CreateShortcutImpl(const std::string& raw_target,
 }  // namespace
 
 FileActionsBridge::FileActionsBridge(
-    flutter::PluginRegistrarWindows* registrar) {
+    flutter::PluginRegistrarWindows* registrar)
+    : registrar_(registrar) {
   channel_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
       registrar->messenger(), kFileActionsChannelName,
       &flutter::StandardMethodCodec::GetInstance());
@@ -873,6 +957,36 @@ void FileActionsBridge::HandleMethodCall(
     const std::string app_id = ExtractString(*args, "appId");
     const auto paths = ExtractStringList(*args, "paths");
     result->Success(flutter::EncodableValue(OpenWithAppImpl(app_id, paths)));
+    return;
+  }
+
+  if (method == "showOpenWithDialog") {
+    if (args == nullptr) {
+      result->Success(flutter::EncodableValue(false));
+      return;
+    }
+    const auto paths = ExtractStringList(*args, "paths");
+    if (paths.empty()) {
+      result->Success(flutter::EncodableValue(false));
+      return;
+    }
+    const std::wstring target = NormalizeWinPath(paths.front());
+    if (target.empty()) {
+      result->Success(flutter::EncodableValue(false));
+      return;
+    }
+    HWND hwnd = nullptr;
+    if (registrar_ != nullptr && registrar_->GetView() != nullptr) {
+      hwnd = GetTopLevelWindowForView(registrar_->GetView()->GetNativeWindow());
+    }
+    OPENASINFO info = {};
+    info.pcszFile = target.c_str();
+    info.pcszClass = nullptr;
+    info.oaifInFlags = OAIF_ALLOW_REGISTRATION | OAIF_EXEC;
+    const HRESULT hr = ::SHOpenWithDialog(hwnd, &info);
+    // HRESULT_FROM_WIN32(ERROR_CANCELLED) means user closed dialog cleanly.
+    const bool ok = SUCCEEDED(hr) || hr == HRESULT_FROM_WIN32(ERROR_CANCELLED);
+    result->Success(flutter::EncodableValue(ok));
     return;
   }
 

@@ -417,12 +417,12 @@ List<Widget> buildAdwFileItemContextMenu(
       },
     ),
     if (showNativeActions && config.enableOpenWithSystem)
-      _AdwOpenWithAppsSection(
-        paths: selectedPaths,
+      AdwPopoverMenuItem(
         label: config.labels.openWithLabel,
-        loadingLabel: config.labels.loadingActionsLabel,
-        emptyLabel: config.labels.noAppsAvailableLabel,
-        handle: handle,
+        onTap: () {
+          handle.dismiss();
+          AdwFileActions.showOpenWithDialog(selectedPaths);
+        },
       ),
     if (entry.isDirectory && config.enableTabs)
       AdwPopoverMenuItem(

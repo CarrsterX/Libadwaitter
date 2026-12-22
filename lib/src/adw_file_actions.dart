@@ -161,6 +161,25 @@ class AdwFileActions {
     }
   }
 
+  /// Opens the operating system's native "Open With…" dialog for [paths]:
+  /// * Windows 10/11: `SHOpenWithDialog` (supports Win32 EXEs and Store/MSIX
+  ///   apps, plus "Always use this app").
+  /// * Linux (GNOME/KDE): `GtkAppChooserDialog`.
+  static Future<bool> showOpenWithDialog(List<String> paths) async {
+    if (!isSupported || paths.isEmpty) return false;
+    try {
+      final ok = await _channel.invokeMethod<bool>(
+        'showOpenWithDialog',
+        {'paths': paths},
+      );
+      return ok ?? false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
   /// Discovers system context-menu actions matching [paths].
   ///
   /// On Linux, this scans GNOME Nautilus scripts

@@ -1693,73 +1693,6 @@ static void RevealWorker(GTask* task,
   g_task_return_boolean(task, RevealInFileManager(req->path) ? TRUE : FALSE);
 }
 
-static void file_actions_method_call_handler(FlMethodChannel* channel,
-                                             FlMethodCall* method_call,
-                                             gpointer user_data) {
-  GtkWindow* parent_window = GTK_WINDOW(user_data);
-  const gchar* method = fl_method_call_get_name(method_call);
-  FlValue* args = fl_method_call_get_args(method_call);
-
-  if (std::strcmp(method, "isSupported") == 0) {
-    g_autoptr(FlValue) ok = fl_value_new_bool(TRUE);
-    fl_method_call_respond_success(method_call, ok, nullptr);
-  } else if (std::strcmp(method, "getOpenWithApps") == 0) {
-    auto* req = new AsyncFileActionsRequest();
-    req->method_call = FL_METHOD_CALL(g_object_ref(method_call));
-    req->paths = ExtractStringList(args, "paths");
-    g_autoptr(GTask) task =
-        g_task_new(nullptr, nullptr, RespondAsyncFlValue, req);
-    g_task_set_task_data(task, req, nullptr);
-    g_task_run_in_thread(task, OpenWithAppsWorker);
-  } else if (std::strcmp(method, "openWithApp") == 0) {
-    const std::string app_id = ExtractString(args, "appId");
-    const auto paths = ExtractStringList(args, "paths");
-    g_autoptr(FlValue) ok =
-        fl_value_new_bool(LaunchWithApp(parent_window, app_id, paths));
-    fl_method_call_respond_success(method_call, ok, nullptr);
-  } else if (std::strcmp(method, "getSystemActions") == 0) {
-    auto* req = new AsyncFileActionsRequest();
-    req->method_call = FL_METHOD_CALL(g_object_ref(method_call));
-    req->paths = ExtractStringList(args, "paths");
-    req->is_background = ExtractBool(args, "isBackground", false);
-    g_autoptr(GTask) task =
-        g_task_new(nullptr, nullptr, RespondAsyncFlValue, req);
-    g_task_set_task_data(task, req, nullptr);
-    g_task_run_in_thread(task, SystemActionsWorker);
-  } else if (std::strcmp(method, "runSystemAction") == 0) {
-    const std::string source = ExtractString(args, "source");
-    const std::string command = ExtractString(args, "command");
-    const auto paths = ExtractStringList(args, "paths");
-    const std::string current_dir = ExtractString(args, "currentDirectory");
-    g_autoptr(FlValue) ok = fl_value_new_bool(
-        RunSystemAction(source, command, paths, current_dir));
-    fl_method_call_respond_success(method_call, ok, nullptr);
-  } else if (std::strcmp(method, "openInTerminal") == 0) {
-    const std::string path = ExtractString(args, "path");
-    g_autoptr(FlValue) ok = fl_value_new_bool(OpenInTerminal(path));
-    fl_method_call_respond_success(method_call, ok, nullptr);
-  } else if (std::strcmp(method, "revealInFileManager") == 0) {
-    auto* req = new AsyncFileActionsRequest();
-    req->method_call = FL_METHOD_CALL(g_object_ref(method_call));
-    req->path = ExtractString(args, "path");
-    g_autoptr(GTask) task = g_task_new(nullptr, nullptr, RespondAsyncBool, req);
-    g_task_set_task_data(task, req, nullptr);
-    g_task_run_in_thread(task, RevealWorker);
-  } else if (std::strcmp(method, "createShortcut") == 0) {
-    const std::string path = ExtractString(args, "path");
-    const std::string dest_dir = ExtractString(args, "destinationDir");
-    const std::string created = CreateDesktopShortcut(path, dest_dir);
-    if (created.empty()) {
-      fl_method_call_respond_success(method_call, nullptr, nullptr);
-    } else {
-      g_autoptr(FlValue) val = fl_value_new_string(created.c_str());
-      fl_method_call_respond_success(method_call, val, nullptr);
-    }
-  } else {
-    fl_method_call_respond_not_implemented(method_call, nullptr);
-  }
-}
-
 static std::string EscapeDesktopExecArg(const std::string& arg) {
   std::string out = "\"";
   for (char ch : arg) {
@@ -1838,6 +1771,117 @@ static std::string CreateDesktopShortcut(const std::string& path_or_uri,
   }
   ::chmod(desktop_path.c_str(), 0755);
   return desktop_path;
+}
+
+static bool ShowOpenWithDialog(GtkWindow* parent_window,
+                               const std::vector<std::string>& paths) {
+  if (paths.empty()) {
+    return false;
+  }
+  const std::string native_path = ToNativePath(paths.front());
+  if (native_path.empty()) {
+    return false;
+  }
+  g_autoptr(GFile) file = g_file_new_for_path(native_path.c_str());
+  GtkWidget* dialog =
+      gtk_app_chooser_dialog_new(parent_window, GTK_DIALOG_MODAL, file);
+  if (dialog == nullptr) {
+    return false;
+  }
+  const gint response = gtk_dialog_run(GTK_DIALOG(dialog));
+  bool launched = false;
+  if (response == GTK_RESPONSE_OK) {
+    g_autoptr(GAppInfo) app_info =
+        gtk_app_chooser_get_app_info(GTK_APP_CHOOSER(dialog));
+    if (app_info != nullptr) {
+      GList* files = nullptr;
+      for (const auto& p : paths) {
+        const std::string target = ToNativePath(p);
+        if (!target.empty()) {
+          files = g_list_append(files, g_file_new_for_path(target.c_str()));
+        }
+      }
+      if (files != nullptr) {
+        launched = g_app_info_launch(app_info, files, nullptr, nullptr) == TRUE;
+        g_list_free_full(files, g_object_unref);
+      }
+    }
+  }
+  gtk_widget_destroy(dialog);
+  return launched || response == GTK_RESPONSE_CANCEL ||
+         response == GTK_RESPONSE_DELETE_EVENT;
+}
+
+static void file_actions_method_call_handler(FlMethodChannel* channel,
+                                             FlMethodCall* method_call,
+                                             gpointer user_data) {
+  GtkWindow* parent_window = GTK_WINDOW(user_data);
+  const gchar* method = fl_method_call_get_name(method_call);
+  FlValue* args = fl_method_call_get_args(method_call);
+
+  if (std::strcmp(method, "isSupported") == 0) {
+    g_autoptr(FlValue) ok = fl_value_new_bool(TRUE);
+    fl_method_call_respond_success(method_call, ok, nullptr);
+  } else if (std::strcmp(method, "getOpenWithApps") == 0) {
+    auto* req = new AsyncFileActionsRequest();
+    req->method_call = FL_METHOD_CALL(g_object_ref(method_call));
+    req->paths = ExtractStringList(args, "paths");
+    g_autoptr(GTask) task =
+        g_task_new(nullptr, nullptr, RespondAsyncFlValue, req);
+    g_task_set_task_data(task, req, nullptr);
+    g_task_run_in_thread(task, OpenWithAppsWorker);
+  } else if (std::strcmp(method, "openWithApp") == 0) {
+    const std::string app_id = ExtractString(args, "appId");
+    const auto paths = ExtractStringList(args, "paths");
+    g_autoptr(FlValue) ok =
+        fl_value_new_bool(LaunchWithApp(parent_window, app_id, paths));
+    fl_method_call_respond_success(method_call, ok, nullptr);
+  } else if (std::strcmp(method, "showOpenWithDialog") == 0) {
+    const auto paths = ExtractStringList(args, "paths");
+    g_autoptr(FlValue) ok =
+        fl_value_new_bool(ShowOpenWithDialog(parent_window, paths));
+    fl_method_call_respond_success(method_call, ok, nullptr);
+  } else if (std::strcmp(method, "getSystemActions") == 0) {
+    auto* req = new AsyncFileActionsRequest();
+    req->method_call = FL_METHOD_CALL(g_object_ref(method_call));
+    req->paths = ExtractStringList(args, "paths");
+    req->is_background = ExtractBool(args, "isBackground", false);
+    g_autoptr(GTask) task =
+        g_task_new(nullptr, nullptr, RespondAsyncFlValue, req);
+    g_task_set_task_data(task, req, nullptr);
+    g_task_run_in_thread(task, SystemActionsWorker);
+  } else if (std::strcmp(method, "runSystemAction") == 0) {
+    const std::string source = ExtractString(args, "source");
+    const std::string command = ExtractString(args, "command");
+    const auto paths = ExtractStringList(args, "paths");
+    const std::string current_dir = ExtractString(args, "currentDirectory");
+    g_autoptr(FlValue) ok = fl_value_new_bool(
+        RunSystemAction(source, command, paths, current_dir));
+    fl_method_call_respond_success(method_call, ok, nullptr);
+  } else if (std::strcmp(method, "openInTerminal") == 0) {
+    const std::string path = ExtractString(args, "path");
+    g_autoptr(FlValue) ok = fl_value_new_bool(OpenInTerminal(path));
+    fl_method_call_respond_success(method_call, ok, nullptr);
+  } else if (std::strcmp(method, "revealInFileManager") == 0) {
+    auto* req = new AsyncFileActionsRequest();
+    req->method_call = FL_METHOD_CALL(g_object_ref(method_call));
+    req->path = ExtractString(args, "path");
+    g_autoptr(GTask) task = g_task_new(nullptr, nullptr, RespondAsyncBool, req);
+    g_task_set_task_data(task, req, nullptr);
+    g_task_run_in_thread(task, RevealWorker);
+  } else if (std::strcmp(method, "createShortcut") == 0) {
+    const std::string path = ExtractString(args, "path");
+    const std::string dest_dir = ExtractString(args, "destinationDir");
+    const std::string created = CreateDesktopShortcut(path, dest_dir);
+    if (created.empty()) {
+      fl_method_call_respond_success(method_call, nullptr, nullptr);
+    } else {
+      g_autoptr(FlValue) val = fl_value_new_string(created.c_str());
+      fl_method_call_respond_success(method_call, val, nullptr);
+    }
+  } else {
+    fl_method_call_respond_not_implemented(method_call, nullptr);
+  }
 }
 
 }  // namespace
