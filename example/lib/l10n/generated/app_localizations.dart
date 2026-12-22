@@ -3403,6 +3403,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No drives detected'**
   String get filesNoDrivesDetected;
+
+  /// No description provided for @filesCreateShortcut.
+  ///
+  /// In en, this message translates to:
+  /// **'Create Shortcut'**
+  String get filesCreateShortcut;
 }
 
 class _AppLocalizationsDelegate

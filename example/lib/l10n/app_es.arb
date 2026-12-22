@@ -551,5 +551,6 @@
   "iconSourceAndroidRowDesc": "Elige entre iconos de Adwaitter, Material y Cupertino",
   "filesDevices": "Dispositivos",
   "filesScanningDrives": "Buscando unidades…",
-  "filesNoDrivesDetected": "No se detectaron unidades"
+  "filesNoDrivesDetected": "No se detectaron unidades",
+  "filesCreateShortcut": "Crear acceso directo"
 }

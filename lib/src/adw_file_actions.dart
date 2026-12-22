@@ -106,9 +106,10 @@ class AdwFileSystemAction {
 /// Cross-platform bridge for native desktop file actions and "Open With…" apps.
 ///
 /// Currently implemented on Linux (GNOME `GAppInfo` / Nautilus scripts and KDE
-/// KIO Service Menus, plus `org.freedesktop.FileManager1` and terminal launch).
-/// Safely returns empty lists / `false` on unsupported platforms (Android, iOS,
-/// macOS, Web, and Windows until the Windows shell bridge is added).
+/// KIO Service Menus, plus `org.freedesktop.FileManager1` and terminal launch)
+/// and Windows (`SHAssocEnumHandlers` / Registry shell verbs / `SendTo` /
+/// Windows Terminal / `explorer.exe /select,`). Safely returns empty lists /
+/// `false` on unsupported platforms (Android, iOS, macOS, Web).
 class AdwFileActions {
   AdwFileActions._();
 
@@ -117,7 +118,9 @@ class AdwFileActions {
 
   /// Whether native desktop file actions are supported on the current platform.
   static bool get isSupported =>
-      !kIsWeb && defaultTargetPlatform == TargetPlatform.linux;
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.linux ||
+          defaultTargetPlatform == TargetPlatform.windows);
 
   /// Returns installed applications capable of opening [paths].
   static Future<List<AdwOpenWithApp>> getOpenWithApps(
@@ -232,7 +235,8 @@ class AdwFileActions {
   }
 
   /// Reveals [path] in the system file manager via
-  /// `org.freedesktop.FileManager1.ShowItems` (with parent-URI fallback).
+  /// `org.freedesktop.FileManager1.ShowItems` (with parent-URI fallback) on
+  /// Linux, or `explorer.exe /select,` on Windows.
   static Future<bool> revealInFileManager(String path) async {
     if (!isSupported || path.isEmpty) return false;
     try {
@@ -245,6 +249,34 @@ class AdwFileActions {
       return false;
     } on MissingPluginException {
       return false;
+    }
+  }
+
+  /// Creates a native desktop shortcut for [targetPath]:
+  /// * Windows: `.lnk` shell link via `IShellLinkW` / `IPersistFile`.
+  /// * Linux: executable Freedesktop `.desktop` launcher.
+  ///
+  /// When [destinationDir] is omitted, the shortcut is placed next to
+  /// [targetPath]. Returns the created shortcut path, or `null` on failure or
+  /// unsupported platforms.
+  static Future<String?> createShortcut(
+    String targetPath, {
+    String? destinationDir,
+  }) async {
+    if (!isSupported || targetPath.isEmpty) return null;
+    try {
+      return await _channel.invokeMethod<String>(
+        'createShortcut',
+        {
+          'path': targetPath,
+          if (destinationDir != null && destinationDir.isNotEmpty)
+            'destinationDir': destinationDir,
+        },
+      );
+    } on PlatformException {
+      return null;
+    } on MissingPluginException {
+      return null;
     }
   }
 }

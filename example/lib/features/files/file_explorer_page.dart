@@ -103,6 +103,7 @@ class _FilesWindowContent extends StatelessWidget {
           systemActionsLabel: l10n.filesSystemActions,
           openInTerminalLabel: l10n.filesOpenInTerminal,
           showInFileManagerLabel: l10n.filesShowInFileManager,
+          createShortcutLabel: l10n.filesCreateShortcut,
           loadingActionsLabel: l10n.filesLoadingActions,
           noAppsAvailableLabel: l10n.filesNoAppsAvailable,
           noSystemActionsLabel: l10n.filesNoSystemActions,

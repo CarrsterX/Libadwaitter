@@ -392,9 +392,13 @@ List<Widget> buildAdwFileItemContextMenu(
   }();
   final showNativeActions =
       !controller.backend.isVirtual && AdwFileActions.isSupported;
-  final isAndroid = !kIsWeb && defaultTargetPlatform == TargetPlatform.android;
+  final supportsNativeShare = !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.windows);
   final shareFilePaths = () {
-    if (!isAndroid || controller.backend.isVirtual || !config.enableShare) {
+    if (!supportsNativeShare ||
+        controller.backend.isVirtual ||
+        !config.enableShare) {
       return const <String>[];
     }
     final selected = tab.selectedKeys.whereType<String>().toSet();
@@ -442,6 +446,17 @@ List<Widget> buildAdwFileItemContextMenu(
         onTap: () {
           handle.dismiss();
           AdwFileActions.revealInFileManager(entry.path);
+        },
+      ),
+    if (showNativeActions)
+      AdwPopoverMenuItem(
+        label: config.labels.createShortcutLabel,
+        onTap: () async {
+          handle.dismiss();
+          final created = await AdwFileActions.createShortcut(entry.path);
+          if (created != null) {
+            controller.refresh();
+          }
         },
       ),
     const AdwPopoverDivider(),
@@ -1047,12 +1062,7 @@ class _AdwSystemActionsSectionState extends State<_AdwSystemActionsSection> {
   @override
   void initState() {
     super.initState();
-    // Only auto-load inline actions when the user explicitly opts into inline
-    // mode. Submenu mode stays fixed in the main menu and loads on demand so
-    // the popover never jumps or resizes after opening.
-    if (widget.mode == AdwFileSystemMenuMode.inline) {
-      _ensureLoaded();
-    }
+    _ensureLoaded();
   }
 
   Future<List<AdwFileSystemAction>> _ensureLoaded() {
@@ -1098,6 +1108,11 @@ class _AdwSystemActionsSectionState extends State<_AdwSystemActionsSection> {
           ),
         ],
       );
+    }
+
+    final actions = _actions;
+    if (actions == null || actions.isEmpty) {
+      return const SizedBox.shrink();
     }
 
     return Column(

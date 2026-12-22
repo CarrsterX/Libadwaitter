@@ -691,6 +691,7 @@ class AdwFileViewLabels {
   final String systemActionsLabel;
   final String openInTerminalLabel;
   final String showInFileManagerLabel;
+  final String createShortcutLabel;
   final String loadingActionsLabel;
   final String noAppsAvailableLabel;
   final String noSystemActionsLabel;
@@ -757,6 +758,7 @@ class AdwFileViewLabels {
     this.systemActionsLabel = 'System Actions',
     this.openInTerminalLabel = 'Open in Terminal',
     this.showInFileManagerLabel = 'Show in File Manager',
+    this.createShortcutLabel = 'Create Shortcut',
     this.loadingActionsLabel = 'Loading…',
     this.noAppsAvailableLabel = 'No applications found',
     this.noSystemActionsLabel = 'No actions found',

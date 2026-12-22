@@ -1735,4 +1735,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get filesNoDrivesDetected => 'No drives detected';
+
+  @override
+  String get filesCreateShortcut => 'Create Shortcut';
 }

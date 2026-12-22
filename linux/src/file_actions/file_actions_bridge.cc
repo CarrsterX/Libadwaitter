@@ -8,6 +8,7 @@
 #include <cstring>
 #include <set>
 #include <string>
+#include <sys/stat.h>
 #include <vector>
 
 namespace {
@@ -1744,9 +1745,99 @@ static void file_actions_method_call_handler(FlMethodChannel* channel,
     g_autoptr(GTask) task = g_task_new(nullptr, nullptr, RespondAsyncBool, req);
     g_task_set_task_data(task, req, nullptr);
     g_task_run_in_thread(task, RevealWorker);
+  } else if (std::strcmp(method, "createShortcut") == 0) {
+    const std::string path = ExtractString(args, "path");
+    const std::string dest_dir = ExtractString(args, "destinationDir");
+    const std::string created = CreateDesktopShortcut(path, dest_dir);
+    if (created.empty()) {
+      fl_method_call_respond_success(method_call, nullptr, nullptr);
+    } else {
+      g_autoptr(FlValue) val = fl_value_new_string(created.c_str());
+      fl_method_call_respond_success(method_call, val, nullptr);
+    }
   } else {
     fl_method_call_respond_not_implemented(method_call, nullptr);
   }
+}
+
+static std::string EscapeDesktopExecArg(const std::string& arg) {
+  std::string out = "\"";
+  for (char ch : arg) {
+    if (ch == '"' || ch == '\\' || ch == '$' || ch == '`') {
+      out.push_back('\\');
+    }
+    out.push_back(ch);
+  }
+  out.push_back('"');
+  return out;
+}
+
+static std::string CreateDesktopShortcut(const std::string& path_or_uri,
+                                         const std::string& dest_dir_raw) {
+  const std::string target = ToNativePath(path_or_uri);
+  if (target.empty() || !g_file_test(target.c_str(), G_FILE_TEST_EXISTS)) {
+    return "";
+  }
+  const bool is_dir = g_file_test(target.c_str(), G_FILE_TEST_IS_DIR);
+  const bool is_exec =
+      !is_dir && g_file_test(target.c_str(), G_FILE_TEST_IS_EXECUTABLE);
+
+  g_autofree gchar* target_dir = g_path_get_dirname(target.c_str());
+  const std::string dest_dir = dest_dir_raw.empty()
+                                   ? std::string(target_dir ? target_dir : "")
+                                   : ToNativePath(dest_dir_raw);
+  if (dest_dir.empty()) {
+    return "";
+  }
+
+  g_autofree gchar* base_c = g_path_get_basename(target.c_str());
+  const std::string base = (base_c && base_c[0] != '\0') ? base_c : "Shortcut";
+
+  g_autofree gchar* initial_path =
+      g_build_filename(dest_dir.c_str(), (base + ".desktop").c_str(), nullptr);
+  std::string desktop_path = initial_path ? initial_path : "";
+  int suffix = 2;
+  while (!desktop_path.empty() &&
+         g_file_test(desktop_path.c_str(), G_FILE_TEST_EXISTS) &&
+         suffix < 1000) {
+    const std::string candidate_name =
+        base + " (" + std::to_string(suffix++) + ").desktop";
+    g_autofree gchar* candidate =
+        g_build_filename(dest_dir.c_str(), candidate_name.c_str(), nullptr);
+    desktop_path = candidate ? candidate : "";
+  }
+  if (desktop_path.empty()) {
+    return "";
+  }
+
+  const std::string exec_line =
+      is_exec ? EscapeDesktopExecArg(target)
+              : ("xdg-open " + EscapeDesktopExecArg(target));
+  const char* icon =
+      is_dir ? "folder" : (is_exec ? "application-x-executable"
+                                   : "text-x-generic");
+
+  std::string content = "[Desktop Entry]\n";
+  content += "Version=1.0\n";
+  content += "Type=Application\n";
+  content += "Name=" + base + "\n";
+  content += "Exec=" + exec_line + "\n";
+  if (target_dir && target_dir[0] != '\0') {
+    content += "Path=" + std::string(target_dir) + "\n";
+  }
+  content += "Icon=" + std::string(icon) + "\n";
+  content += "Terminal=false\n";
+
+  GError* err = nullptr;
+  if (!g_file_set_contents(desktop_path.c_str(), content.c_str(),
+                           static_cast<gssize>(content.size()), &err)) {
+    if (err) {
+      g_error_free(err);
+    }
+    return "";
+  }
+  ::chmod(desktop_path.c_str(), 0755);
+  return desktop_path;
 }
 
 }  // namespace

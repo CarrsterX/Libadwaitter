@@ -617,5 +617,6 @@
   "iconSourceAndroidRowDesc": "Choose between Adwaitter, Material, and Cupertino icons",
   "filesDevices": "Devices",
   "filesScanningDrives": "Scanning drives…",
-  "filesNoDrivesDetected": "No drives detected"
+  "filesNoDrivesDetected": "No drives detected",
+  "filesCreateShortcut": "Create Shortcut"
 }

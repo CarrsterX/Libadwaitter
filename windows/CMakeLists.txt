@@ -11,6 +11,7 @@ add_library(${PLUGIN_NAME} SHARED
   "src/admin/elevation_service.cpp"
   "src/dnd/dnd_bridge.cpp"
   "src/emoji/emoji_bridge.cpp"
+  "src/file_actions/file_actions_bridge.cpp"
   "src/media/smtc_bridge.cpp"
   "src/portal/notification_service.cpp"
   "src/portal/portal_bridge.cpp"
@@ -47,6 +48,7 @@ target_link_libraries(${PLUGIN_NAME} PRIVATE
   propsys.lib
   runtimeobject.lib
   shell32.lib
+  shlwapi.lib
   windowscodecs.lib)
 
 set(libadwaitter_bundled_libraries

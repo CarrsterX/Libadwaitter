@@ -1742,4 +1742,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get filesNoDrivesDetected => 'No se detectaron unidades';
+
+  @override
+  String get filesCreateShortcut => 'Crear acceso directo';
 }
