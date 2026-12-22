@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:adwaitter/adwaitter.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../adw_icon_bridge.dart';
 import '../../adw_media_session.dart';
 
 /// Icon-agnostic overrides for [AdwMediaPlayerBar] and [AdwNowPlayingView]
@@ -163,36 +162,12 @@ class AdwMediaPlayerIcons {
     final resolvedColor = color ??
         IconTheme.of(context).color ??
         AdwTheme.of(context).colors.foreground;
-    final fallback = SizedBox(
+    return SizedBox(
       width: size,
       height: size,
       child: CustomPaint(
         painter: _MediaFallbackIconPainter(kind: kind, color: resolvedColor),
       ),
-    );
-    final xdgName = switch (kind) {
-      _MediaIconKind.play => 'media-playback-start-symbolic',
-      _MediaIconKind.pause => 'media-playback-pause-symbolic',
-      _MediaIconKind.stop => 'media-playback-stop-symbolic',
-      _MediaIconKind.next => 'media-skip-forward-symbolic',
-      _MediaIconKind.previous => 'media-skip-backward-symbolic',
-      _MediaIconKind.shuffle => 'media-playlist-shuffle-symbolic',
-      _MediaIconKind.repeat => 'media-playlist-repeat-symbolic',
-      _MediaIconKind.repeatOne => 'media-playlist-repeat-song-symbolic',
-      _MediaIconKind.volumeHigh => 'audio-volume-high-symbolic',
-      _MediaIconKind.volumeMuted => 'audio-volume-muted-symbolic',
-      _MediaIconKind.queue => 'view-list-symbolic',
-      _MediaIconKind.back => 'go-previous-symbolic',
-      _MediaIconKind.close => 'window-close-symbolic',
-      _MediaIconKind.menu => 'open-menu-symbolic',
-      _MediaIconKind.musicNote => 'audio-x-generic-symbolic',
-    };
-    return AdwIconBridge.resolveByXdgName(
-      context,
-      xdgName,
-      size: size,
-      color: resolvedColor,
-      fallback: fallback,
     );
   }
 }

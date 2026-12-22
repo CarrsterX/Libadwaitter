@@ -22,8 +22,7 @@ enum DemoIconThemeMode {
 
 /// Complete icon mapping layer for the Demo app, providing 100% coverage of
 /// all 83 symbolic icons used across every view for both **Material Icons** and
-/// **Cupertino Icons** on Android, while delegating to [AdwIconBridge] on Linux
-/// and Windows.
+/// **Cupertino Icons** on Android using precompiled Flutter icon fonts.
 class DemoIconTheme {
   DemoIconTheme._();
 
@@ -219,38 +218,6 @@ class DemoIconTheme {
 
   /// Installs the global icon resolver for the Demo app.
   static void install() {
-    if (AdwSystemIcons.isSupported) {
-      AdwIcon.systemResolver = (
-        context,
-        iconName, {
-        size,
-        color,
-        required fallback,
-      }) =>
-          AdwIconBridge.resolveByXdgName(
-            context,
-            iconName,
-            size: size,
-            color: color,
-            fallback: fallback,
-          );
-      AdwWindowControlButton.iconResolver = (
-        context,
-        iconName, {
-        required size,
-        required color,
-        required fallback,
-      }) =>
-          AdwIconBridge.resolveByXdgName(
-            context,
-            iconName,
-            size: size,
-            color: color,
-            fallback: fallback,
-          );
-      return;
-    }
-
     if (isAndroidChoiceSupported) {
       AdwIcon.systemResolver = (
         context,
@@ -282,15 +249,6 @@ class DemoIconTheme {
       ),
       size: size,
     );
-
-    if (AdwSystemIcons.isSupported) {
-      return AdwSystemIcon.file(
-        entry.path,
-        isDirectory: entry.isDirectory,
-        size: size,
-        fallback: adwaitterFallback,
-      );
-    }
 
     if (isAndroidChoiceSupported) {
       return ValueListenableBuilder<DemoIconThemeMode>(

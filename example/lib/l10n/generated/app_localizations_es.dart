@@ -1722,16 +1722,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get iconSourceRowTitle => 'Tema de iconos';
 
   @override
-  String get iconSourceRowDesc =>
-      'Elige entre los iconos del sistema y los de Adwaitter';
-
-  @override
-  String get iconSourceAuto => 'Automático';
-
-  @override
-  String get iconSourceSystem => 'Iconos del sistema';
-
-  @override
   String get iconSourceAdwaitter => 'Iconos de Adwaitter';
 
   @override
@@ -1743,4 +1733,13 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get iconSourceAndroidRowDesc =>
       'Elige entre iconos de Adwaitter, Material y Cupertino';
+
+  @override
+  String get filesDevices => 'Dispositivos';
+
+  @override
+  String get filesScanningDrives => 'Buscando unidades…';
+
+  @override
+  String get filesNoDrivesDetected => 'No se detectaron unidades';
 }

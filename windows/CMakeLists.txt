@@ -11,7 +11,6 @@ add_library(${PLUGIN_NAME} SHARED
   "src/admin/elevation_service.cpp"
   "src/dnd/dnd_bridge.cpp"
   "src/emoji/emoji_bridge.cpp"
-  "src/icons/icons_bridge.cpp"
   "src/media/smtc_bridge.cpp"
   "src/portal/notification_service.cpp"
   "src/portal/portal_bridge.cpp"

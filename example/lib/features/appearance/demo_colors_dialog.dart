@@ -49,15 +49,6 @@ class _DemoColorsDialogState extends State<_DemoColorsDialog> {
   late AdwThemeMode _themeMode = widget.initialThemeMode;
   late AdwAccentColor? _accent = widget.initialAccent;
 
-  @override
-  void initState() {
-    super.initState();
-    if (AdwSystemIcons.isSupported &&
-        AdwSystemIcons.themeNameNotifier.value == null) {
-      AdwSystemIcons.getIconThemeName();
-    }
-  }
-
   void _selectThemeMode(AdwThemeMode mode) {
     setState(() => _themeMode = mode);
     widget.onThemeModeChanged(mode);
@@ -76,14 +67,12 @@ class _DemoColorsDialogState extends State<_DemoColorsDialog> {
     final bool showSwitchIconsOption = kIsWeb ||
         defaultTargetPlatform == TargetPlatform.android ||
         defaultTargetPlatform == TargetPlatform.windows;
-    final bool showSystemIconsOption = AdwSystemIcons.isSupported;
     final bool showAndroidIconsOption = DemoIconTheme.isAndroidChoiceSupported;
-    final bool showAnyIconsOption = showSystemIconsOption || showAndroidIconsOption;
     final double dialogHeight = kIsWeb
         ? 540
-        : (showSwitchIconsOption && showAnyIconsOption
+        : (showSwitchIconsOption && showAndroidIconsOption
             ? 680
-            : (showSwitchIconsOption || showAnyIconsOption ? 620 : 520));
+            : (showSwitchIconsOption || showAndroidIconsOption ? 620 : 520));
 
     return AdwDialog(
       title: l10n.menuTheme,
@@ -191,45 +180,6 @@ class _DemoColorsDialogState extends State<_DemoColorsDialog> {
                 ),
               ],
             ),
-            if (showSystemIconsOption)
-              AdwPreferencesGroup(
-                title: Text(l10n.iconSourceTitle),
-                children: [
-                  ValueListenableBuilder<AdwSystemIconMode>(
-                    valueListenable: AdwSystemIcons.modeNotifier,
-                    builder: (context, iconMode, _) {
-                      return ValueListenableBuilder<String?>(
-                        valueListenable: AdwSystemIcons.themeNameNotifier,
-                        builder: (context, themeName, _) {
-                          final subtitle = (themeName != null &&
-                                  themeName.isNotEmpty)
-                              ? '${l10n.iconSourceRowDesc} ($themeName)'
-                              : l10n.iconSourceRowDesc;
-                          return AdwComboRow<AdwSystemIconMode>(
-                            title: Text(l10n.iconSourceRowTitle),
-                            subtitle: Text(subtitle),
-                            selectedItem: iconMode,
-                            items: const [
-                              AdwSystemIconMode.auto,
-                              AdwSystemIconMode.system,
-                              AdwSystemIconMode.adwaitter,
-                            ],
-                            itemTitleBuilder: (mode) => switch (mode) {
-                              AdwSystemIconMode.auto => l10n.iconSourceAuto,
-                              AdwSystemIconMode.system => l10n.iconSourceSystem,
-                              AdwSystemIconMode.adwaitter =>
-                                l10n.iconSourceAdwaitter,
-                            },
-                            onSelected: (mode) {
-                              AdwSystemIcons.mode = mode;
-                            },
-                          );
-                        },
-                      );
-                    },
-                  ),
-                ],
-              ),
             if (showAndroidIconsOption)
               AdwPreferencesGroup(
                 title: Text(l10n.iconSourceTitle),

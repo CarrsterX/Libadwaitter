@@ -3,8 +3,6 @@ import 'dart:math' as math;
 import 'package:adwaitter/adwaitter.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../adw_icon_bridge.dart';
-
 /// Active mode of [AdwDocumentSidebar].
 enum AdwDocumentSidebarMode {
   /// Shows the document list and Table of Contents outline.
@@ -145,33 +143,12 @@ class AdwDocumentViewIcons {
     final resolvedColor = color ??
         IconTheme.of(context).color ??
         AdwTheme.of(context).colors.foreground;
-    final fallback = SizedBox(
+    return SizedBox(
       width: size,
       height: size,
       child: CustomPaint(
         painter: _DocFallbackIconPainter(kind: kind, color: resolvedColor),
       ),
-    );
-    final xdgName = switch (kind) {
-      _DocIconKind.back => 'go-previous-symbolic',
-      _DocIconKind.sidebar => 'sidebar-show-symbolic',
-      _DocIconKind.toc => 'view-list-symbolic',
-      _DocIconKind.pages => 'view-grid-symbolic',
-      _DocIconKind.search => 'edit-find-symbolic',
-      _DocIconKind.open => 'document-open-symbolic',
-      _DocIconKind.zoomIn => 'zoom-in-symbolic',
-      _DocIconKind.zoomOut => 'zoom-out-symbolic',
-      _DocIconKind.zoomReset => 'zoom-original-symbolic',
-      _DocIconKind.close => 'window-close-symbolic',
-      _DocIconKind.menu => 'open-menu-symbolic',
-      _DocIconKind.document => 'help-contents-symbolic',
-    };
-    return AdwIconBridge.resolveByXdgName(
-      context,
-      xdgName,
-      size: size,
-      color: resolvedColor,
-      fallback: fallback,
     );
   }
 }

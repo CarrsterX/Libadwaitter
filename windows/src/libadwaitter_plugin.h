@@ -6,7 +6,6 @@
 #include <memory>
 
 #include "dnd/dnd_bridge.h"
-#include "icons/icons_bridge.h"
 #include "media/smtc_bridge.h"
 #include "portal/portal_bridge.h"
 #include "pty/pty_bridge.h"
@@ -35,7 +34,6 @@ class LibadwaitterPlugin : public flutter::Plugin {
   std::unique_ptr<PortalBridge> portal_bridge_;
   std::unique_ptr<SmtcBridge> smtc_bridge_;
   std::unique_ptr<DndBridge> dnd_bridge_;
-  std::unique_ptr<IconsBridge> icons_bridge_;
   std::unique_ptr<TrayBridge> tray_bridge_;
   std::unique_ptr<PtyBridge> pty_bridge_;
 };

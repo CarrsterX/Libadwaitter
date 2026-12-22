@@ -3,8 +3,6 @@ import 'dart:math' as math;
 import 'package:adwaitter/adwaitter.dart';
 import 'package:flutter/widgets.dart';
 
-import '../../adw_icon_bridge.dart';
-
 /// Icon-agnostic overrides for [AdwImageViewer] with built-in vector fallbacks.
 @immutable
 class AdwImageViewerIcons {
@@ -165,7 +163,7 @@ class AdwImageViewerIcons {
     final resolvedColor = color ??
         IconTheme.of(context).color ??
         AdwTheme.of(context).colors.foreground;
-    final fallback = SizedBox(
+    return SizedBox(
       width: size,
       height: size,
       child: CustomPaint(
@@ -174,33 +172,6 @@ class AdwImageViewerIcons {
           color: resolvedColor,
         ),
       ),
-    );
-    final xdgName = switch (kind) {
-      _ImageViewerIconKind.back => 'go-previous-symbolic',
-      _ImageViewerIconKind.open => 'document-open-symbolic',
-      _ImageViewerIconKind.previous => 'go-previous-symbolic',
-      _ImageViewerIconKind.next => 'go-next-symbolic',
-      _ImageViewerIconKind.zoomIn => 'zoom-in-symbolic',
-      _ImageViewerIconKind.zoomOut => 'zoom-out-symbolic',
-      _ImageViewerIconKind.zoomFit => 'zoom-fit-best-symbolic',
-      _ImageViewerIconKind.zoomOriginal => 'zoom-original-symbolic',
-      _ImageViewerIconKind.rotateLeft => 'object-rotate-left-symbolic',
-      _ImageViewerIconKind.rotateRight => 'object-rotate-right-symbolic',
-      _ImageViewerIconKind.fullscreen => 'view-fullscreen-symbolic',
-      _ImageViewerIconKind.unfullscreen => 'view-restore-symbolic',
-      _ImageViewerIconKind.info => 'help-about-symbolic',
-      _ImageViewerIconKind.menu => 'open-menu-symbolic',
-      _ImageViewerIconKind.close => 'window-close-symbolic',
-      _ImageViewerIconKind.dropdown => 'pan-down-symbolic',
-      _ImageViewerIconKind.imagePlaceholder => 'image-x-generic-symbolic',
-      _ImageViewerIconKind.error => 'image-missing-symbolic',
-    };
-    return AdwIconBridge.resolveByXdgName(
-      context,
-      xdgName,
-      size: size,
-      color: resolvedColor,
-      fallback: fallback,
     );
   }
 }

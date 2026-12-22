@@ -611,11 +611,11 @@
   "aboutWhatsNew": "What's New",
   "iconSourceTitle": "Icons",
   "iconSourceRowTitle": "Icon Theme",
-  "iconSourceRowDesc": "Choose between system icons and Adwaitter Icons",
-  "iconSourceAuto": "Automatic",
-  "iconSourceSystem": "System Icons",
   "iconSourceAdwaitter": "Adwaitter Icons",
   "iconSourceMaterial": "Material Icons",
   "iconSourceCupertino": "Cupertino Icons",
-  "iconSourceAndroidRowDesc": "Choose between Adwaitter, Material, and Cupertino icons"
+  "iconSourceAndroidRowDesc": "Choose between Adwaitter, Material, and Cupertino icons",
+  "filesDevices": "Devices",
+  "filesScanningDrives": "Scanning drives…",
+  "filesNoDrivesDetected": "No drives detected"
 }

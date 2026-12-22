@@ -3362,24 +3362,6 @@ abstract class AppLocalizations {
   /// **'Icon Theme'**
   String get iconSourceRowTitle;
 
-  /// No description provided for @iconSourceRowDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose between system icons and Adwaitter Icons'**
-  String get iconSourceRowDesc;
-
-  /// No description provided for @iconSourceAuto.
-  ///
-  /// In en, this message translates to:
-  /// **'Automatic'**
-  String get iconSourceAuto;
-
-  /// No description provided for @iconSourceSystem.
-  ///
-  /// In en, this message translates to:
-  /// **'System Icons'**
-  String get iconSourceSystem;
-
   /// No description provided for @iconSourceAdwaitter.
   ///
   /// In en, this message translates to:
@@ -3403,6 +3385,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Choose between Adwaitter, Material, and Cupertino icons'**
   String get iconSourceAndroidRowDesc;
+
+  /// No description provided for @filesDevices.
+  ///
+  /// In en, this message translates to:
+  /// **'Devices'**
+  String get filesDevices;
+
+  /// No description provided for @filesScanningDrives.
+  ///
+  /// In en, this message translates to:
+  /// **'Scanning drives…'**
+  String get filesScanningDrives;
+
+  /// No description provided for @filesNoDrivesDetected.
+  ///
+  /// In en, this message translates to:
+  /// **'No drives detected'**
+  String get filesNoDrivesDetected;
 }
 
 class _AppLocalizationsDelegate
