@@ -1,5 +1,6 @@
 #include "icons/icons_bridge.h"
 
+#include <flutter/standard_method_codec.h>
 #include <windows.h>
 #include <objbase.h>
 #include <shellapi.h>

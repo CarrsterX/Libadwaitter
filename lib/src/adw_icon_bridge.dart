@@ -20,10 +20,19 @@ class AdwIconSpec {
   /// Windows when system icons are enabled.
   final int? windowsFluentCodePoint;
 
+  /// Relative font-size multiplier applied to [windowsFluentCodePoint].
+  ///
+  /// Defaults to `1.0`. Windows caption glyphs (`ChromeClose`,
+  /// `ChromeMinimize`, `ChromeMaximize`, `ChromeRestore`) fill their entire
+  /// em-square and are designed for ~10px rendering inside 24px Adwaita window
+  /// control circles (`10.0 / 16.0`).
+  final double windowsFluentSizeScale;
+
   const AdwIconSpec(
     this.xdgName, {
     this.xdgFallbacks = const [],
     this.windowsFluentCodePoint,
+    this.windowsFluentSizeScale = 1.0,
   });
 }
 
@@ -82,18 +91,22 @@ class AdwIconBridge {
     'window-close-symbolic': AdwIconSpec(
       'window-close-symbolic',
       windowsFluentCodePoint: 0xE8BB,
+      windowsFluentSizeScale: 10.0 / 16.0,
     ),
     'window-minimize-symbolic': AdwIconSpec(
       'window-minimize-symbolic',
       windowsFluentCodePoint: 0xE921,
+      windowsFluentSizeScale: 10.0 / 16.0,
     ),
     'window-maximize-symbolic': AdwIconSpec(
       'window-maximize-symbolic',
       windowsFluentCodePoint: 0xE922,
+      windowsFluentSizeScale: 10.0 / 16.0,
     ),
     'window-restore-symbolic': AdwIconSpec(
       'window-restore-symbolic',
       windowsFluentCodePoint: 0xE923,
+      windowsFluentSizeScale: 10.0 / 16.0,
     ),
     'sidebar-show-symbolic': AdwIconSpec(
       'sidebar-show-symbolic',
@@ -444,6 +457,7 @@ class AdwIconBridge {
       return _AdwWindowsFluentIcon(
         codePoint: spec.windowsFluentCodePoint!,
         size: effectiveSize,
+        fontSizeScale: spec.windowsFluentSizeScale,
         color: color,
         fallback: fallback,
       );
@@ -466,12 +480,14 @@ class AdwIconBridge {
 class _AdwWindowsFluentIcon extends StatelessWidget {
   final int codePoint;
   final double size;
+  final double fontSizeScale;
   final Color? color;
   final Widget fallback;
 
   const _AdwWindowsFluentIcon({
     required this.codePoint,
     required this.size,
+    this.fontSizeScale = 1.0,
     this.color,
     required this.fallback,
   });
@@ -485,16 +501,22 @@ class _AdwWindowsFluentIcon extends StatelessWidget {
           return fallback;
         }
         final resolvedColor = color ?? IconTheme.of(context).color;
-        return Text(
-          String.fromCharCode(codePoint),
-          style: TextStyle(
-            fontFamily: AdwIconBridge._windowsIconFont,
-            fontFamilyFallback: AdwIconBridge._windowsIconFontFallback,
-            fontSize: size,
-            height: 1.0,
-            color: resolvedColor,
+        return SizedBox(
+          width: size,
+          height: size,
+          child: Center(
+            child: Text(
+              String.fromCharCode(codePoint),
+              style: TextStyle(
+                fontFamily: AdwIconBridge._windowsIconFont,
+                fontFamilyFallback: AdwIconBridge._windowsIconFontFallback,
+                fontSize: size * fontSizeScale,
+                height: 1.0,
+                color: resolvedColor,
+              ),
+              textAlign: TextAlign.center,
+            ),
           ),
-          textAlign: TextAlign.center,
         );
       },
     );
