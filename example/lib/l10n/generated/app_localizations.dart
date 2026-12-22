@@ -3350,42 +3350,6 @@ abstract class AppLocalizations {
   /// **'What\'s New'**
   String get aboutWhatsNew;
 
-  /// No description provided for @iconSourceTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Icons'**
-  String get iconSourceTitle;
-
-  /// No description provided for @iconSourceRowTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Icon Theme'**
-  String get iconSourceRowTitle;
-
-  /// No description provided for @iconSourceAdwaitter.
-  ///
-  /// In en, this message translates to:
-  /// **'Adwaitter Icons'**
-  String get iconSourceAdwaitter;
-
-  /// No description provided for @iconSourceMaterial.
-  ///
-  /// In en, this message translates to:
-  /// **'Material Icons'**
-  String get iconSourceMaterial;
-
-  /// No description provided for @iconSourceCupertino.
-  ///
-  /// In en, this message translates to:
-  /// **'Cupertino Icons'**
-  String get iconSourceCupertino;
-
-  /// No description provided for @iconSourceAndroidRowDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose between Adwaitter, Material, and Cupertino icons'**
-  String get iconSourceAndroidRowDesc;
-
   /// No description provided for @filesDevices.
   ///
   /// In en, this message translates to:

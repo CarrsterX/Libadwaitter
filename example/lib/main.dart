@@ -3,12 +3,10 @@ import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 import 'package:libadwaitter/libadwaitter.dart';
 
-import 'app/demo_icon_theme.dart';
 import 'app/demo_window.dart';
 import 'l10n/generated/app_localizations.dart';
 
 void main() {
-  DemoIconTheme.install();
   runApp(const AdwaitaDemoApplication());
 }
 

@@ -4,7 +4,6 @@ import 'package:adwaitter_icons/adwaitter_icons.dart';
 import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
-import '../../app/demo_icon_theme.dart';
 import '../../l10n/generated/app_localizations.dart';
 import 'accent_color_picker.dart';
 
@@ -67,12 +66,9 @@ class _DemoColorsDialogState extends State<_DemoColorsDialog> {
     final bool showSwitchIconsOption = kIsWeb ||
         defaultTargetPlatform == TargetPlatform.android ||
         defaultTargetPlatform == TargetPlatform.windows;
-    final bool showAndroidIconsOption = DemoIconTheme.isAndroidChoiceSupported;
     final double dialogHeight = kIsWeb
         ? 540
-        : (showSwitchIconsOption && showAndroidIconsOption
-            ? 680
-            : (showSwitchIconsOption || showAndroidIconsOption ? 620 : 520));
+        : (showSwitchIconsOption ? 620 : 520);
 
     return AdwDialog(
       title: l10n.menuTheme,
@@ -180,37 +176,6 @@ class _DemoColorsDialogState extends State<_DemoColorsDialog> {
                 ),
               ],
             ),
-            if (showAndroidIconsOption)
-              AdwPreferencesGroup(
-                title: Text(l10n.iconSourceTitle),
-                children: [
-                  ValueListenableBuilder<DemoIconThemeMode>(
-                    valueListenable: DemoIconTheme.modeNotifier,
-                    builder: (context, iconMode, _) {
-                      return AdwComboRow<DemoIconThemeMode>(
-                        title: Text(l10n.iconSourceRowTitle),
-                        subtitle: Text(l10n.iconSourceAndroidRowDesc),
-                        selectedItem: iconMode,
-                        items: const [
-                          DemoIconThemeMode.adwaitter,
-                          DemoIconThemeMode.material,
-                          DemoIconThemeMode.cupertino,
-                        ],
-                        itemTitleBuilder: (mode) => switch (mode) {
-                          DemoIconThemeMode.adwaitter =>
-                            l10n.iconSourceAdwaitter,
-                          DemoIconThemeMode.material => l10n.iconSourceMaterial,
-                          DemoIconThemeMode.cupertino =>
-                            l10n.iconSourceCupertino,
-                        },
-                        onSelected: (mode) {
-                          DemoIconTheme.mode = mode;
-                        },
-                      );
-                    },
-                  ),
-                ],
-              ),
             if (showSwitchIconsOption)
               AdwPreferencesGroup(
                 title: Text(l10n.accessibilityTitle),

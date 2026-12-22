@@ -1709,25 +1709,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get aboutWhatsNew => 'What\'s New';
 
   @override
-  String get iconSourceTitle => 'Icons';
-
-  @override
-  String get iconSourceRowTitle => 'Icon Theme';
-
-  @override
-  String get iconSourceAdwaitter => 'Adwaitter Icons';
-
-  @override
-  String get iconSourceMaterial => 'Material Icons';
-
-  @override
-  String get iconSourceCupertino => 'Cupertino Icons';
-
-  @override
-  String get iconSourceAndroidRowDesc =>
-      'Choose between Adwaitter, Material, and Cupertino icons';
-
-  @override
   String get filesDevices => 'Devices';
 
   @override
