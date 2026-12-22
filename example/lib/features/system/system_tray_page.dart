@@ -139,7 +139,7 @@ class _SystemTrayPageState extends State<SystemTrayPage> {
     return AdwPreferencesPage(
       children: [
         AdwStatusPage(
-          icon: const Icon(AdwIcons.applications_system_symbolic, size: 128),
+          icon: const AdwIcon(AdwIcons.applications_system_symbolic, size: 128),
           title: Text(AppLocalizations.of(context)!.pageSystemTray),
           description: Text(AppLocalizations.of(context)!.systemTrayDesc),
         ),

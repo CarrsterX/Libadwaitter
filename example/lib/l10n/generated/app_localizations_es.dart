@@ -1324,6 +1324,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get filesExport => 'Exportar…';
 
   @override
+  String get filesShare => 'Compartir…';
+
+  @override
   String get filesSelectAll => 'Seleccionar todo';
 
   @override
@@ -1622,6 +1625,24 @@ class AppLocalizationsEs extends AppLocalizations {
   String get filesOpenWith => 'Abrir con…';
 
   @override
+  String get filesSystemActions => 'Acciones del sistema';
+
+  @override
+  String get filesOpenInTerminal => 'Abrir en la terminal';
+
+  @override
+  String get filesShowInFileManager => 'Mostrar en el gestor de archivos';
+
+  @override
+  String get filesLoadingActions => 'Cargando…';
+
+  @override
+  String get filesNoAppsAvailable => 'No se encontraron aplicaciones';
+
+  @override
+  String get filesNoSystemActions => 'No se encontraron opciones';
+
+  @override
   String get filesReload => 'Recargar';
 
   @override
@@ -1693,4 +1714,16 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get aboutWhatsNew => 'Novedades';
+
+  @override
+  String get filesDevices => 'Dispositivos';
+
+  @override
+  String get filesScanningDrives => 'Buscando unidades…';
+
+  @override
+  String get filesNoDrivesDetected => 'No se detectaron unidades';
+
+  @override
+  String get filesCreateShortcut => 'Crear acceso directo';
 }

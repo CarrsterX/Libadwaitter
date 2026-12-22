@@ -232,7 +232,7 @@ class _AvatarPageState extends State<AvatarPage> {
                     AdwEntryRow(
                       title: Text(l10n.avatarText),
                       controller: _textController,
-                      editIcon: const Icon(
+                      editIcon: const AdwIcon(
                         AdwIcons.document_edit_symbolic,
                         size: 16,
                       ),
@@ -256,7 +256,7 @@ class _AvatarPageState extends State<AvatarPage> {
                               child: Row(
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
-                                  const Icon(
+                                  const AdwIcon(
                                     AdwIcons.document_open_symbolic,
                                     size: 16,
                                   ),
@@ -289,7 +289,7 @@ class _AvatarPageState extends State<AvatarPage> {
                                       _customImageWebUrl = null;
                                       _customImageWebName = null;
                                     }),
-                            child: const Icon(
+                            child: const AdwIcon(
                               AdwIcons.user_trash_symbolic,
                               size: 16,
                             ),
@@ -313,7 +313,7 @@ class _AvatarPageState extends State<AvatarPage> {
                                 _customImageWebUrl == null)
                             ? null
                             : _exportAvatarToFile,
-                        child: const Icon(
+                        child: const AdwIcon(
                           AdwIcons.document_save_symbolic,
                           size: 16,
                         ),

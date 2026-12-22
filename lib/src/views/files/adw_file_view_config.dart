@@ -12,6 +12,19 @@ enum AdwFileSortColumn {
   type,
 }
 
+/// Controls how discovered desktop system actions (e.g. GNOME Nautilus scripts,
+/// KDE KIO Service Menus) are surfaced inside [AdwFileView] context menus.
+enum AdwFileSystemMenuMode {
+  /// Do not automatically show discovered system actions in menus.
+  none,
+
+  /// Group discovered system actions under a collapsible "System Actions" section.
+  submenu,
+
+  /// Show discovered system actions directly inline in the context menu.
+  inline,
+}
+
 /// Icon configuration for [AdwFileView] and its atomic sub-widgets.
 ///
 /// Any [Widget] (such as an `Icon` from `adwaitter_icons`, `Icons`, or a
@@ -639,11 +652,15 @@ class AdwFileViewLabels {
   final String openLabel;
   final String openInNewTabLabel;
   final String exportLabel;
+  final String shareLabel;
   final String selectAllLabel;
   final String copyLabel;
   final String cutLabel;
   final String pasteLabel;
   final String placesLabel;
+  final String devicesLabel;
+  final String scanningDrivesLabel;
+  final String noDrivesDetectedLabel;
   final String trashLabel;
   final String restoreFromTrashLabel;
   final String emptyTrashLabel;
@@ -671,6 +688,13 @@ class AdwFileViewLabels {
   final String internalStorageLabel;
   final String limitedStorageBannerTitle;
   final String limitedStorageBannerAction;
+  final String systemActionsLabel;
+  final String openInTerminalLabel;
+  final String showInFileManagerLabel;
+  final String createShortcutLabel;
+  final String loadingActionsLabel;
+  final String noAppsAvailableLabel;
+  final String noSystemActionsLabel;
   final String Function(int count)? tabCountLabelBuilder;
 
   const AdwFileViewLabels({
@@ -693,11 +717,15 @@ class AdwFileViewLabels {
     this.openLabel = 'Open',
     this.openInNewTabLabel = 'Open in New Tab',
     this.exportLabel = 'Export…',
+    this.shareLabel = 'Share…',
     this.selectAllLabel = 'Select All',
     this.copyLabel = 'Copy',
     this.cutLabel = 'Cut',
     this.pasteLabel = 'Paste',
     this.placesLabel = 'Places',
+    this.devicesLabel = 'Devices',
+    this.scanningDrivesLabel = 'Scanning drives…',
+    this.noDrivesDetectedLabel = 'No drives detected',
     this.trashLabel = 'Trash',
     this.restoreFromTrashLabel = 'Restore from Trash',
     this.emptyTrashLabel = 'Empty Trash',
@@ -727,6 +755,13 @@ class AdwFileViewLabels {
     this.limitedStorageBannerTitle =
         'Limited storage access — only folders are visible',
     this.limitedStorageBannerAction = 'Grant Access',
+    this.systemActionsLabel = 'System Actions',
+    this.openInTerminalLabel = 'Open in Terminal',
+    this.showInFileManagerLabel = 'Show in File Manager',
+    this.createShortcutLabel = 'Create Shortcut',
+    this.loadingActionsLabel = 'Loading…',
+    this.noAppsAvailableLabel = 'No applications found',
+    this.noSystemActionsLabel = 'No actions found',
     this.tabCountLabelBuilder,
   });
 }
@@ -748,7 +783,10 @@ class AdwFileViewConfig {
   final bool enableStorageVolumes;
   final bool showVolumeCapacity;
   final bool showVolumeSpaceBar;
-  final double sidebarWidth;
+  final double? sidebarWidth;
+  final double minSidebarWidth;
+  final double maxSidebarWidth;
+  final double sidebarWidthFraction;
   final double sidebarCollapseBreakpoint;
   final bool enableTabs;
   final bool enableDragAndDrop;
@@ -760,7 +798,12 @@ class AdwFileViewConfig {
   final bool enableRename;
   final bool enableDelete;
   final bool enableImportExport;
+  final bool enableShare;
   final bool enableProperties;
+  final AdwFileSystemMenuMode systemMenuMode;
+  final bool enableOpenWithSystem;
+  final bool enableOpenInTerminal;
+  final bool enableShowInFileManager;
   final String searchPlaceholder;
   final String untitledDocumentName;
   final AdwFileViewLabels labels;
@@ -800,7 +843,10 @@ class AdwFileViewConfig {
     this.enableStorageVolumes = true,
     this.showVolumeCapacity = false,
     this.showVolumeSpaceBar = false,
-    this.sidebarWidth = 240.0,
+    this.sidebarWidth,
+    this.minSidebarWidth = 180.0,
+    this.maxSidebarWidth = 280.0,
+    this.sidebarWidthFraction = 0.25,
     this.sidebarCollapseBreakpoint = 600.0,
     this.enableTabs = true,
     this.enableDragAndDrop = true,
@@ -812,7 +858,12 @@ class AdwFileViewConfig {
     this.enableRename = true,
     this.enableDelete = true,
     this.enableImportExport = true,
+    this.enableShare = true,
     this.enableProperties = true,
+    this.systemMenuMode = AdwFileSystemMenuMode.submenu,
+    this.enableOpenWithSystem = true,
+    this.enableOpenInTerminal = true,
+    this.enableShowInFileManager = true,
     this.searchPlaceholder = 'Search current folder…',
     this.untitledDocumentName = 'Untitled Document',
     this.labels = const AdwFileViewLabels(),
@@ -840,6 +891,9 @@ class AdwFileViewConfig {
     bool? showVolumeCapacity,
     bool? showVolumeSpaceBar,
     double? sidebarWidth,
+    double? minSidebarWidth,
+    double? maxSidebarWidth,
+    double? sidebarWidthFraction,
     double? sidebarCollapseBreakpoint,
     bool? enableTabs,
     bool? enableDragAndDrop,
@@ -851,9 +905,15 @@ class AdwFileViewConfig {
     bool? enableRename,
     bool? enableDelete,
     bool? enableImportExport,
+    bool? enableShare,
     bool? enableProperties,
+    AdwFileSystemMenuMode? systemMenuMode,
+    bool? enableOpenWithSystem,
+    bool? enableOpenInTerminal,
+    bool? enableShowInFileManager,
     String? searchPlaceholder,
     String? untitledDocumentName,
+    AdwFileViewLabels? labels,
     AdwFileViewIcons? icons,
     void Function(BuildContext context, AdwFileEntry entry)? onFileOpen,
     List<Widget> Function(
@@ -892,6 +952,9 @@ class AdwFileViewConfig {
       showVolumeCapacity: showVolumeCapacity ?? this.showVolumeCapacity,
       showVolumeSpaceBar: showVolumeSpaceBar ?? this.showVolumeSpaceBar,
       sidebarWidth: sidebarWidth ?? this.sidebarWidth,
+      minSidebarWidth: minSidebarWidth ?? this.minSidebarWidth,
+      maxSidebarWidth: maxSidebarWidth ?? this.maxSidebarWidth,
+      sidebarWidthFraction: sidebarWidthFraction ?? this.sidebarWidthFraction,
       sidebarCollapseBreakpoint:
           sidebarCollapseBreakpoint ?? this.sidebarCollapseBreakpoint,
       enableTabs: enableTabs ?? this.enableTabs,
@@ -906,9 +969,16 @@ class AdwFileViewConfig {
       enableRename: enableRename ?? this.enableRename,
       enableDelete: enableDelete ?? this.enableDelete,
       enableImportExport: enableImportExport ?? this.enableImportExport,
+      enableShare: enableShare ?? this.enableShare,
       enableProperties: enableProperties ?? this.enableProperties,
+      systemMenuMode: systemMenuMode ?? this.systemMenuMode,
+      enableOpenWithSystem: enableOpenWithSystem ?? this.enableOpenWithSystem,
+      enableOpenInTerminal: enableOpenInTerminal ?? this.enableOpenInTerminal,
+      enableShowInFileManager:
+          enableShowInFileManager ?? this.enableShowInFileManager,
       searchPlaceholder: searchPlaceholder ?? this.searchPlaceholder,
       untitledDocumentName: untitledDocumentName ?? this.untitledDocumentName,
+      labels: labels ?? this.labels,
       icons: icons ?? this.icons,
       onFileOpen: onFileOpen ?? this.onFileOpen,
       extraItemMenuItems: extraItemMenuItems ?? this.extraItemMenuItems,

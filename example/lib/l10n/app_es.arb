@@ -417,6 +417,7 @@
   "filesOpenAction": "Abrir",
   "filesOpenInNewTab": "Abrir en pestaña nueva",
   "filesExport": "Exportar…",
+  "filesShare": "Compartir…",
   "filesSelectAll": "Seleccionar todo",
   "filesCopy": "Copiar",
   "filesCut": "Cortar",
@@ -512,6 +513,12 @@
   "filesImportFiles": "Importar archivos…",
   "filesOpenFolder": "Abrir carpeta…",
   "filesOpenWith": "Abrir con…",
+  "filesSystemActions": "Acciones del sistema",
+  "filesOpenInTerminal": "Abrir en la terminal",
+  "filesShowInFileManager": "Mostrar en el gestor de archivos",
+  "filesLoadingActions": "Cargando…",
+  "filesNoAppsAvailable": "No se encontraron aplicaciones",
+  "filesNoSystemActions": "No se encontraron opciones",
   "filesReload": "Recargar",
   "filesLastModified": "Última modificación",
   "filesFirstModified": "Primera modificación",
@@ -535,5 +542,9 @@
   "shortcutsSearchPlaceholder": "Buscar atajos",
   "aboutLegalNoWarrantyPrefix": "Esta aplicación se distribuye sin ninguna garantía. Consulta la ",
   "aboutLegalNoWarrantySuffix": " para más detalles.",
-  "aboutWhatsNew": "Novedades"
+  "aboutWhatsNew": "Novedades",
+  "filesDevices": "Dispositivos",
+  "filesScanningDrives": "Buscando unidades…",
+  "filesNoDrivesDetected": "No se detectaron unidades",
+  "filesCreateShortcut": "Crear acceso directo"
 }

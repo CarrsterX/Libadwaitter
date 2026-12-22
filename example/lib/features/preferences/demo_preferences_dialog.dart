@@ -115,12 +115,12 @@ Future<void> showAdwDemoPreferencesDialog(BuildContext context) {
               children: [
                 AdwActionRow(
                   title: Text(l10n.prefsOpenSubpage),
-                  trailing: const Icon(AdwIcons.go_next_symbolic, size: 16),
+                  trailing: const AdwIcon(AdwIcons.go_next_symbolic, size: 16),
                   onPressed: () => _pushSubpage1(subpageContext),
                 ),
                 AdwActionRow(
                   title: Text(l10n.prefsOpenAnotherSubpage),
-                  trailing: const Icon(AdwIcons.go_next_symbolic, size: 16),
+                  trailing: const AdwIcon(AdwIcons.go_next_symbolic, size: 16),
                   onPressed: () => _pushSubpage2(subpageContext),
                 ),
               ],
@@ -130,7 +130,7 @@ Future<void> showAdwDemoPreferencesDialog(BuildContext context) {
       ),
       AdwPreferencesDialogPage(
         title: l10n.prefsPageSearch,
-        icon: const Icon(AdwIcons.edit_find_symbolic, size: 16),
+        icon: const AdwIcon(AdwIcons.edit_find_symbolic, size: 16),
         children: [
           AdwPreferencesGroup(
             title: Text(l10n.prefsGroupSearching),

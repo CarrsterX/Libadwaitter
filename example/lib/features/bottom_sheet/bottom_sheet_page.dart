@@ -33,7 +33,7 @@ class BottomSheetPage extends StatelessWidget {
       sheet: AdwToolbarView(
         topBar: const AdwHeaderBar(isFlat: true),
         content: Center(
-          child: Icon(
+          child: AdwIcon(
             AdwIcons.go_down_symbolic,
             size: 128,
             color: theme.colors.statusIconColor,

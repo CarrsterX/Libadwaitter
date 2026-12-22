@@ -66,11 +66,14 @@ class _DemoColorsDialogState extends State<_DemoColorsDialog> {
     final bool showSwitchIconsOption = kIsWeb ||
         defaultTargetPlatform == TargetPlatform.android ||
         defaultTargetPlatform == TargetPlatform.windows;
+    final double dialogHeight = kIsWeb
+        ? 540
+        : (showSwitchIconsOption ? 620 : 520);
 
     return AdwDialog(
       title: l10n.menuTheme,
       contentWidth: 480,
-      contentHeight: kIsWeb ? 540 : (showSwitchIconsOption ? 620 : 520),
+      contentHeight: dialogHeight,
       child: AdwToolbarView(
         topBar: AdwHeaderBar(
           isFlat: true,
@@ -138,7 +141,7 @@ class _DemoColorsDialogState extends State<_DemoColorsDialog> {
                               shape: BoxShape.circle,
                             ),
                             child: Center(
-                              child: Icon(
+                              child: AdwIcon(
                                 AdwIcons.object_select_symbolic,
                                 size: 14,
                                 color: theme.colors.accentForeground,
@@ -309,7 +312,7 @@ class _ThemeSwatchState extends State<_ThemeSwatch> {
                             shape: BoxShape.circle,
                           ),
                           child: const Center(
-                            child: Icon(
+                            child: AdwIcon(
                               AdwIcons.object_select_symbolic,
                               size: 14,
                               color: Color(0xFFFFFFFF),
@@ -456,7 +459,7 @@ class _AccentSwatchState extends State<_AccentSwatch> {
                   ),
                   child: widget.selected
                       ? const Center(
-                          child: Icon(
+                          child: AdwIcon(
                             AdwIcons.object_select_symbolic,
                             size: 14,
                             color: Color(0xFFFFFFFF),

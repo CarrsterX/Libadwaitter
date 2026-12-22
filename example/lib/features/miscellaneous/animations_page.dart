@@ -287,7 +287,7 @@ class _AnimationsPageState extends State<AnimationsPage>
                       width: 34.0,
                       height: 34.0,
                       onPressed: canReset ? _resetAnimation : null,
-                      child: const Icon(
+                      child: const AdwIcon(
                         AdwIcons.media_skip_backward_symbolic,
                         size: 16.0,
                       ),
@@ -299,7 +299,7 @@ class _AnimationsPageState extends State<AnimationsPage>
                       width: 48.0,
                       height: 48.0,
                       onPressed: _playPauseAnimation,
-                      child: Icon(
+                      child: AdwIcon(
                         isPlaying
                             ? AdwIcons.media_playback_pause_symbolic
                             : AdwIcons.media_playback_start_symbolic,
@@ -313,7 +313,7 @@ class _AnimationsPageState extends State<AnimationsPage>
                       width: 34.0,
                       height: 34.0,
                       onPressed: canSkip ? _skipAnimation : null,
-                      child: const Icon(
+                      child: const AdwIcon(
                         AdwIcons.media_skip_forward_symbolic,
                         size: 16.0,
                       ),

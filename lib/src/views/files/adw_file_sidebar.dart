@@ -207,7 +207,7 @@ class _AdwFileSidebarState extends State<AdwFileSidebar> {
           ),
           if (config.enableStorageVolumes)
             AdwSidebarSection(
-              title: 'Devices',
+              title: config.labels.devicesLabel,
               items: controller.volumes.isEmpty
                   ? [
                       Padding(
@@ -217,8 +217,8 @@ class _AdwFileSidebarState extends State<AdwFileSidebar> {
                         ),
                         child: Text(
                           controller.loadingVolumes
-                              ? 'Scanning drives…'
-                              : 'No drives detected',
+                              ? config.labels.scanningDrivesLabel
+                              : config.labels.noDrivesDetectedLabel,
                           style: theme.typography.caption.copyWith(
                             color: theme.colors.secondaryForeground,
                           ),

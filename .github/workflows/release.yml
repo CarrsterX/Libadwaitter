@@ -535,6 +535,17 @@ jobs:
           )
 
           parts.append(
+              "> [!NOTE]\n"
+              "> **Android (Google Play Protect):** When sideloading the demo APK from GitHub, "
+              "Google Play Protect may display a false-positive warning (*\"App may be harmful\"* / "
+              "*\"Unknown app\"*). This happens because the demo app is distributed outside Google Play "
+              "and requests `MANAGE_EXTERNAL_STORAGE` and `REQUEST_INSTALL_PACKAGES` to demonstrate "
+              "the built-in file manager (browsing device storage and launching `.apk` installers). "
+              "The app is open source and built directly by GitHub Actions — tap **More details → Install anyway** "
+              "if you wish to install it."
+          )
+
+          parts.append(
               "### 🌐 WebAssembly Demo App\n"
               "- **Web:** https://carrsterx.github.io/Libadwaitter/"
           )

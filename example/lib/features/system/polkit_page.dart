@@ -174,7 +174,7 @@ class _PolkitPageState extends State<PolkitPage> {
       builder: (toastContext) => AdwPreferencesPage(
         children: [
             AdwStatusPage(
-              icon: const Icon(AdwIcons.security_high_symbolic, size: 128),
+              icon: const AdwIcon(AdwIcons.security_high_symbolic, size: 128),
               title: Text(
                 _isWindows
                     ? AppLocalizations.of(context)!.pageAdminUac
@@ -194,7 +194,7 @@ class _PolkitPageState extends State<PolkitPage> {
               ),
               children: [
                 AdwActionRow(
-                  prefix: const Icon(AdwIcons.dialog_password_symbolic, size: 18),
+                  prefix: const AdwIcon(AdwIcons.dialog_password_symbolic, size: 18),
                   title: Text(l10n.polkitAdminAuth),
                   subtitle: Text(_authStatus),
                   trailing: Row(
@@ -237,7 +237,7 @@ class _PolkitPageState extends State<PolkitPage> {
               children: _isWindows
                   ? [
                       AdwActionRow(
-                        prefix: const Icon(
+                        prefix: const AdwIcon(
                           AdwIcons.utilities_terminal_symbolic,
                           size: 18,
                         ),
@@ -254,7 +254,7 @@ class _PolkitPageState extends State<PolkitPage> {
                         ),
                       ),
                       AdwActionRow(
-                        prefix: const Icon(
+                        prefix: const AdwIcon(
                           AdwIcons.utilities_terminal_symbolic,
                           size: 18,
                         ),
@@ -272,7 +272,7 @@ class _PolkitPageState extends State<PolkitPage> {
                         ),
                       ),
                       AdwActionRow(
-                        prefix: const Icon(
+                        prefix: const AdwIcon(
                           AdwIcons.security_high_symbolic,
                           size: 18,
                         ),
@@ -295,7 +295,7 @@ class _PolkitPageState extends State<PolkitPage> {
                     ]
                   : [
                       AdwActionRow(
-                        prefix: const Icon(
+                        prefix: const AdwIcon(
                           AdwIcons.utilities_terminal_symbolic,
                           size: 18,
                         ),
@@ -313,7 +313,7 @@ class _PolkitPageState extends State<PolkitPage> {
                         ),
                       ),
                       AdwActionRow(
-                        prefix: const Icon(
+                        prefix: const AdwIcon(
                           AdwIcons.utilities_terminal_symbolic,
                           size: 18,
                         ),
@@ -331,7 +331,7 @@ class _PolkitPageState extends State<PolkitPage> {
                         ),
                       ),
                       AdwActionRow(
-                        prefix: const Icon(
+                        prefix: const AdwIcon(
                           AdwIcons.security_high_symbolic,
                           size: 18,
                         ),

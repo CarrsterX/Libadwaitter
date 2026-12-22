@@ -4,6 +4,7 @@
 #include <gtk/gtk.h>
 
 #include "dnd/dnd_bridge.h"
+#include "file_actions/file_actions_bridge.h"
 #include "media/mpris_bridge.h"
 #include "portal/portal_bridge.h"
 #include "pty/pty_bridge.h"
@@ -59,6 +60,7 @@ void libadwaitter_plugin_register_with_registrar(FlPluginRegistrar* registrar) {
     libadwaitter::RegisterPtyBridge(registrar, window);
     libadwaitter::RegisterMprisBridge(registrar, window);
     libadwaitter::RegisterTrayBridge(registrar, window);
+    libadwaitter::RegisterFileActionsBridge(registrar, window);
     libadwaitter::RegisterTextActionsBridge(registrar, window);
 
     GtkApplication* app = gtk_window_get_application(window);

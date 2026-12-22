@@ -84,12 +84,12 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
           children: [
             AdwEntryRow(
               title: Text(l10n.boxedEntryRow),
-              editIcon: const Icon(AdwIcons.document_edit_symbolic, size: 16),
+              editIcon: const AdwIcon(AdwIcons.document_edit_symbolic, size: 16),
             ),
             AdwEntryRow(
               title: Text(l10n.boxedEntryConfirm),
               showApplyButton: true,
-              editIcon: const Icon(AdwIcons.document_edit_symbolic, size: 16),
+              editIcon: const AdwIcon(AdwIcons.document_edit_symbolic, size: 16),
               onApply: (val) {
                 AdwToastOverlay.of(context).addToast(
                   AdwToast(title: Text(l10n.boxedEntryApplied(val))),
@@ -98,7 +98,7 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
             ),
             AdwEntryRow(
               title: Text(l10n.boxedEntrySuffix),
-              editIcon: const Icon(AdwIcons.document_edit_symbolic, size: 16),
+              editIcon: const AdwIcon(AdwIcons.document_edit_symbolic, size: 16),
               suffix: AdwButton.flat(
                 padding: const EdgeInsets.all(6),
                 onPressed: () {
@@ -106,7 +106,7 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
                     AdwToast(title: Text(l10n.boxedEntrySuffixTriggered)),
                   );
                 },
-                child: const Icon(
+                child: const AdwIcon(
                   AdwIcons.edit_copy_symbolic,
                   size: 16,
                 ),
@@ -114,9 +114,9 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
             ),
             AdwPasswordEntryRow(
               title: Text(l10n.boxedPasswordEntry),
-              editIcon: const Icon(AdwIcons.document_edit_symbolic, size: 16),
-              revealIcon: const Icon(AdwIcons.view_reveal_symbolic, size: 16),
-              concealIcon: const Icon(AdwIcons.view_conceal_symbolic, size: 16),
+              editIcon: const AdwIcon(AdwIcons.document_edit_symbolic, size: 16),
+              revealIcon: const AdwIcon(AdwIcons.view_reveal_symbolic, size: 16),
+              concealIcon: const AdwIcon(AdwIcons.view_conceal_symbolic, size: 16),
             ),
           ],
         ),
@@ -201,7 +201,7 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
                     AdwToast(title: Text(l10n.boxedExpanderActionTriggered)),
                   );
                 },
-                child: const Icon(
+                child: const AdwIcon(
                   AdwIcons.edit_copy_symbolic,
                   size: 16,
                 ),
@@ -236,7 +236,7 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
           headerSuffix: AdwButton.flat(
             onPressed: () => _showToast(context, l10n.boxedGroupSuffixClicked),
             child: AdwButtonContent(
-              icon: const Icon(AdwIcons.list_add_symbolic, size: 16),
+              icon: const AdwIcon(AdwIcons.list_add_symbolic, size: 16),
               label: l10n.boxedSuffixLabel,
             ),
           ),
@@ -252,7 +252,7 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
           separatedSpacing: 14.0,
           children: [
             AdwButtonRow(
-              startIcon: const Icon(AdwIcons.list_add_symbolic, size: 16),
+              startIcon: const AdwIcon(AdwIcons.list_add_symbolic, size: 16),
               title: Text(l10n.boxedAddInputSource),
               onPressed: () {
                 AdwToastOverlay.of(context).addToast(
@@ -262,7 +262,7 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
             ),
             AdwButtonRow(
               title: Text(l10n.boxedAddCalendar),
-              endIcon: const Icon(AdwIcons.go_next_symbolic, size: 16),
+              endIcon: const AdwIcon(AdwIcons.go_next_symbolic, size: 16),
               onPressed: () {
                 AdwToastOverlay.of(context).addToast(
                   AdwToast(title: Text(l10n.boxedAddCalendar)),

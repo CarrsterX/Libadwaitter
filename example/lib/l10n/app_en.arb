@@ -469,6 +469,7 @@
   "filesOpenAction": "Open",
   "filesOpenInNewTab": "Open in New Tab",
   "filesExport": "Export…",
+  "filesShare": "Share…",
   "filesSelectAll": "Select All",
   "filesCopy": "Copy",
   "filesCut": "Cut",
@@ -578,6 +579,12 @@
   "filesImportFiles": "Import Files…",
   "filesOpenFolder": "Open Folder…",
   "filesOpenWith": "Open With…",
+  "filesSystemActions": "System Actions",
+  "filesOpenInTerminal": "Open in Terminal",
+  "filesShowInFileManager": "Show in File Manager",
+  "filesLoadingActions": "Loading…",
+  "filesNoAppsAvailable": "No applications found",
+  "filesNoSystemActions": "No actions found",
   "filesReload": "Reload",
   "filesLastModified": "Last Modified",
   "filesFirstModified": "First Modified",
@@ -601,5 +608,9 @@
   "shortcutsSearchPlaceholder": "Search shortcuts",
   "aboutLegalNoWarrantyPrefix": "This application comes with absolutely no warranty. See the ",
   "aboutLegalNoWarrantySuffix": " for details.",
-  "aboutWhatsNew": "What's New"
+  "aboutWhatsNew": "What's New",
+  "filesDevices": "Devices",
+  "filesScanningDrives": "Scanning drives…",
+  "filesNoDrivesDetected": "No drives detected",
+  "filesCreateShortcut": "Create Shortcut"
 }

@@ -30,22 +30,22 @@ const List<AdwMediaTrack> _demoTracks = [
 
 const AdwMediaPlayerConfig _demoMediaConfig = AdwMediaPlayerConfig(
   icons: AdwMediaPlayerIcons(
-    playIcon: Icon(AdwIcons.media_playback_start_symbolic, size: 18),
-    pauseIcon: Icon(AdwIcons.media_playback_pause_symbolic, size: 18),
-    stopIcon: Icon(AdwIcons.media_playback_stop_symbolic, size: 16),
-    nextIcon: Icon(AdwIcons.media_skip_forward_symbolic, size: 16),
-    previousIcon: Icon(AdwIcons.media_skip_backward_symbolic, size: 16),
-    shuffleIcon: Icon(AdwIcons.media_playlist_shuffle_symbolic, size: 16),
-    repeatNoneIcon: Icon(AdwIcons.media_playlist_repeat_symbolic, size: 16),
-    repeatPlaylistIcon: Icon(AdwIcons.media_playlist_repeat_symbolic, size: 16),
-    repeatTrackIcon: Icon(AdwIcons.media_playlist_repeat_song_symbolic, size: 16),
-    volumeHighIcon: Icon(AdwIcons.audio_volume_high_symbolic, size: 16),
-    volumeMutedIcon: Icon(AdwIcons.audio_volume_muted_symbolic, size: 16),
-    queueIcon: Icon(AdwIcons.view_list_symbolic, size: 16),
-    backIcon: Icon(AdwIcons.go_previous_symbolic, size: 16),
-    closeIcon: Icon(AdwIcons.window_close_symbolic, size: 16),
-    menuIcon: Icon(AdwIcons.open_menu_symbolic, size: 16),
-    artworkPlaceholderIcon: Icon(AdwIcons.audio_x_generic_symbolic),
+    playIcon: AdwIcon(AdwIcons.media_playback_start_symbolic, size: 18),
+    pauseIcon: AdwIcon(AdwIcons.media_playback_pause_symbolic, size: 18),
+    stopIcon: AdwIcon(AdwIcons.media_playback_stop_symbolic, size: 16),
+    nextIcon: AdwIcon(AdwIcons.media_skip_forward_symbolic, size: 16),
+    previousIcon: AdwIcon(AdwIcons.media_skip_backward_symbolic, size: 16),
+    shuffleIcon: AdwIcon(AdwIcons.media_playlist_shuffle_symbolic, size: 16),
+    repeatNoneIcon: AdwIcon(AdwIcons.media_playlist_repeat_symbolic, size: 16),
+    repeatPlaylistIcon: AdwIcon(AdwIcons.media_playlist_repeat_symbolic, size: 16),
+    repeatTrackIcon: AdwIcon(AdwIcons.media_playlist_repeat_song_symbolic, size: 16),
+    volumeHighIcon: AdwIcon(AdwIcons.audio_volume_high_symbolic, size: 16),
+    volumeMutedIcon: AdwIcon(AdwIcons.audio_volume_muted_symbolic, size: 16),
+    queueIcon: AdwIcon(AdwIcons.view_list_symbolic, size: 16),
+    backIcon: AdwIcon(AdwIcons.go_previous_symbolic, size: 16),
+    closeIcon: AdwIcon(AdwIcons.window_close_symbolic, size: 16),
+    menuIcon: AdwIcon(AdwIcons.open_menu_symbolic, size: 16),
+    artworkPlaceholderIcon: AdwIcon(AdwIcons.audio_x_generic_symbolic),
   ),
 );
 
@@ -135,7 +135,7 @@ class _MediaPlayerPageState extends State<MediaPlayerPage> {
           content: AdwPreferencesPage(
             children: [
               AdwStatusPage(
-                icon: const Icon(AdwIcons.audio_x_generic_symbolic, size: 128),
+                icon: const AdwIcon(AdwIcons.audio_x_generic_symbolic, size: 128),
                 title: Text(AppLocalizations.of(context)!.pageMediaPlayer),
                 description: Text(AppLocalizations.of(context)!.mediaPlayerDesc),
                 child: Center(

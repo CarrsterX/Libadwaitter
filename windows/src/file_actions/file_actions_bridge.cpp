@@ -1,0 +1,1058 @@
+#include "file_actions/file_actions_bridge.h"
+
+#include <flutter/standard_method_codec.h>
+#include <windows.h>
+#include <objbase.h>
+#include <shellapi.h>
+#include <shlobj.h>
+#include <shlwapi.h>
+#include <shobjidl.h>
+#include <wrl/client.h>
+
+#include <algorithm>
+#include <cctype>
+#include <cwctype>
+#include <filesystem>
+#include <set>
+#include <string>
+#include <utility>
+#include <variant>
+#include <vector>
+
+#include "common/win32_utils.h"
+
+namespace libadwaitter {
+namespace {
+
+using Microsoft::WRL::ComPtr;
+
+constexpr char kFileActionsChannelName[] = "libadwaitter/file_actions";
+
+class ScopedComInit {
+ public:
+  ScopedComInit() {
+    const HRESULT hr = ::CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+    should_uninit_ = (hr == S_OK || hr == S_FALSE);
+  }
+  ~ScopedComInit() {
+    if (should_uninit_) {
+      ::CoUninitialize();
+    }
+  }
+
+ private:
+  bool should_uninit_ = false;
+};
+
+std::wstring Utf8ToWide(const std::string& utf8) {
+  if (utf8.empty()) {
+    return L"";
+  }
+  const int len = ::MultiByteToWideChar(
+      CP_UTF8, 0, utf8.data(), static_cast<int>(utf8.size()), nullptr, 0);
+  if (len <= 0) {
+    return L"";
+  }
+  std::wstring out(static_cast<size_t>(len), L'\0');
+  ::MultiByteToWideChar(CP_UTF8, 0, utf8.data(), static_cast<int>(utf8.size()),
+                        out.data(), len);
+  return out;
+}
+
+std::string WideToUtf8(const std::wstring& wide) {
+  if (wide.empty()) {
+    return "";
+  }
+  const int len = ::WideCharToMultiByte(
+      CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()), nullptr, 0,
+      nullptr, nullptr);
+  if (len <= 0) {
+    return "";
+  }
+  std::string out(static_cast<size_t>(len), '\0');
+  ::WideCharToMultiByte(CP_UTF8, 0, wide.data(), static_cast<int>(wide.size()),
+                        out.data(), len, nullptr, nullptr);
+  return out;
+}
+
+std::wstring NormalizeWinPath(const std::string& raw) {
+  std::string s = raw;
+  if (s.rfind("file:///", 0) == 0) {
+    s = s.substr(8);
+  } else if (s.rfind("file://", 0) == 0) {
+    s = s.substr(7);
+  }
+  for (char& ch : s) {
+    if (ch == '/') {
+      ch = '\\';
+    }
+  }
+  return Utf8ToWide(s);
+}
+
+std::wstring ToLowerWide(std::wstring s) {
+  std::transform(s.begin(), s.end(), s.begin(),
+                 [](wchar_t c) { return static_cast<wchar_t>(::towlower(c)); });
+  return s;
+}
+
+std::wstring StripMnemonic(const std::wstring& input) {
+  std::wstring out;
+  out.reserve(input.size());
+  for (size_t i = 0; i < input.size(); ++i) {
+    if (input[i] == L'&' && i + 1 < input.size()) {
+      if (input[i + 1] == L'&') {
+        out.push_back(L'&');
+        ++i;
+      }
+      continue;
+    }
+    out.push_back(input[i]);
+  }
+  return out;
+}
+
+std::wstring QuoteArg(const std::wstring& arg) {
+  if (arg.empty()) {
+    return L"\"\"";
+  }
+  std::wstring out = L"\"";
+  for (wchar_t ch : arg) {
+    if (ch == L'"') {
+      out.push_back(L'\\');
+    }
+    out.push_back(ch);
+  }
+  out.push_back(L'"');
+  return out;
+}
+
+std::vector<std::string> ExtractStringList(const flutter::EncodableMap& args,
+                                           const char* key) {
+  std::vector<std::string> result;
+  const auto it = args.find(flutter::EncodableValue(key));
+  if (it == args.end()) {
+    return result;
+  }
+  const auto* list = std::get_if<flutter::EncodableList>(&it->second);
+  if (list == nullptr) {
+    return result;
+  }
+  for (const auto& item : *list) {
+    if (const auto* s = std::get_if<std::string>(&item)) {
+      if (!s->empty()) {
+        result.push_back(*s);
+      }
+    }
+  }
+  return result;
+}
+
+std::string ExtractString(const flutter::EncodableMap& args, const char* key) {
+  const auto it = args.find(flutter::EncodableValue(key));
+  if (it == args.end()) {
+    return "";
+  }
+  if (const auto* s = std::get_if<std::string>(&it->second)) {
+    return *s;
+  }
+  return "";
+}
+
+bool ExtractBool(const flutter::EncodableMap& args,
+                 const char* key,
+                 bool fallback = false) {
+  const auto it = args.find(flutter::EncodableValue(key));
+  if (it == args.end()) {
+    return fallback;
+  }
+  if (const auto* b = std::get_if<bool>(&it->second)) {
+    return *b;
+  }
+  return fallback;
+}
+
+std::wstring ReadRegString(HKEY root,
+                           const std::wstring& subkey,
+                           const wchar_t* value_name) {
+  HKEY key = nullptr;
+  if (::RegOpenKeyExW(root, subkey.c_str(), 0, KEY_READ, &key) !=
+      ERROR_SUCCESS) {
+    return L"";
+  }
+  DWORD type = 0;
+  DWORD size = 0;
+  const LONG probe =
+      ::RegQueryValueExW(key, value_name, nullptr, &type, nullptr, &size);
+  if (probe != ERROR_SUCCESS ||
+      (type != REG_SZ && type != REG_EXPAND_SZ) || size < sizeof(wchar_t)) {
+    ::RegCloseKey(key);
+    return L"";
+  }
+  std::wstring buf(size / sizeof(wchar_t), L'\0');
+  if (::RegQueryValueExW(key, value_name, nullptr, &type,
+                         reinterpret_cast<LPBYTE>(buf.data()),
+                         &size) != ERROR_SUCCESS) {
+    ::RegCloseKey(key);
+    return L"";
+  }
+  ::RegCloseKey(key);
+  while (!buf.empty() && buf.back() == L'\0') {
+    buf.pop_back();
+  }
+  if (type == REG_EXPAND_SZ && !buf.empty()) {
+    const DWORD needed = ::ExpandEnvironmentStringsW(buf.c_str(), nullptr, 0);
+    if (needed > 0) {
+      std::wstring expanded(needed, L'\0');
+      ::ExpandEnvironmentStringsW(buf.c_str(), expanded.data(), needed);
+      while (!expanded.empty() && expanded.back() == L'\0') {
+        expanded.pop_back();
+      }
+      return expanded;
+    }
+  }
+  return buf;
+}
+
+bool RegValueExists(HKEY root,
+                    const std::wstring& subkey,
+                    const wchar_t* value_name) {
+  HKEY key = nullptr;
+  if (::RegOpenKeyExW(root, subkey.c_str(), 0, KEY_READ, &key) !=
+      ERROR_SUCCESS) {
+    return false;
+  }
+  const LONG status =
+      ::RegQueryValueExW(key, value_name, nullptr, nullptr, nullptr, nullptr);
+  ::RegCloseKey(key);
+  return status == ERROR_SUCCESS;
+}
+
+std::wstring ResolveIndirectString(const std::wstring& value) {
+  if (value.empty() || value[0] != L'@') {
+    return value;
+  }
+  wchar_t resolved[512] = {};
+  if (SUCCEEDED(::SHLoadIndirectString(value.c_str(), resolved, 512, nullptr)) &&
+      resolved[0] != L'\0') {
+    return std::wstring(resolved);
+  }
+  return L"";
+}
+
+std::wstring ResolveVerbLabel(HKEY root,
+                              const std::wstring& verb_key_path,
+                              const std::wstring& fallback_verb) {
+  std::wstring label = ReadRegString(root, verb_key_path, L"MUIVerb");
+  if (!label.empty() && label[0] == L'@') {
+    label = ResolveIndirectString(label);
+  }
+  if (label.empty()) {
+    std::wstring raw_default = ReadRegString(root, verb_key_path, nullptr);
+    if (!raw_default.empty() && raw_default[0] == L'@') {
+      label = ResolveIndirectString(raw_default);
+    } else {
+      label = raw_default;
+    }
+  }
+  if (label.empty()) {
+    label = fallback_verb;
+  }
+  return StripMnemonic(label);
+}
+
+std::wstring ResolveProgIdForExtension(const std::wstring& ext) {
+  if (ext.empty()) {
+    return L"";
+  }
+  std::wstring user_choice = ReadRegString(
+      HKEY_CURRENT_USER,
+      L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\FileExts\\" +
+          ext + L"\\UserChoice",
+      L"ProgId");
+  if (!user_choice.empty()) {
+    return user_choice;
+  }
+  return ReadRegString(HKEY_CLASSES_ROOT, ext, nullptr);
+}
+
+std::wstring QueryDefaultHandlerExe(const std::wstring& ext) {
+  if (ext.empty()) {
+    return L"";
+  }
+  DWORD len = 0;
+  HRESULT hr = ::AssocQueryStringW(ASSOCF_NONE, ASSOCSTR_EXECUTABLE,
+                                   ext.c_str(), L"open", nullptr, &len);
+  if (FAILED(hr) && len == 0) {
+    return L"";
+  }
+  std::wstring buf(len, L'\0');
+  hr = ::AssocQueryStringW(ASSOCF_NONE, ASSOCSTR_EXECUTABLE, ext.c_str(),
+                           L"open", buf.data(), &len);
+  if (FAILED(hr)) {
+    return L"";
+  }
+  while (!buf.empty() && buf.back() == L'\0') {
+    buf.pop_back();
+  }
+  return ToLowerWide(buf);
+}
+
+flutter::EncodableList GetOpenWithAppsImpl(
+    const std::vector<std::string>& raw_paths) {
+  flutter::EncodableList results;
+  if (raw_paths.empty()) {
+    return results;
+  }
+
+  ScopedComInit com;
+  const std::wstring first_path = NormalizeWinPath(raw_paths.front());
+  std::error_code ec;
+  if (std::filesystem::is_directory(first_path, ec)) {
+    return results;
+  }
+
+  const std::wstring ext = std::filesystem::path(first_path).extension().wstring();
+  if (ext.empty()) {
+    return results;
+  }
+
+  const std::wstring default_exe = QueryDefaultHandlerExe(ext);
+  std::set<std::wstring> seen_ids;
+
+  auto enumerate_with_filter = [&](ASSOC_FILTER filter) {
+    ComPtr<IEnumAssocHandlers> enumerator;
+    if (FAILED(::SHAssocEnumHandlers(ext.c_str(), filter, &enumerator)) ||
+        !enumerator) {
+      return;
+    }
+    IAssocHandler* raw_handler = nullptr;
+    ULONG fetched = 0;
+    while (enumerator->Next(1, &raw_handler, &fetched) == S_OK && fetched == 1) {
+      ComPtr<IAssocHandler> handler;
+      handler.Attach(raw_handler);
+
+      LPWSTR id_ptr = nullptr;
+      LPWSTR ui_name_ptr = nullptr;
+      if (FAILED(handler->GetName(&id_ptr)) || id_ptr == nullptr) {
+        if (id_ptr) ::CoTaskMemFree(id_ptr);
+        continue;
+      }
+      std::wstring id(id_ptr);
+      ::CoTaskMemFree(id_ptr);
+
+      std::wstring id_lower = ToLowerWide(id);
+      if (id_lower.empty() || !seen_ids.insert(id_lower).second) {
+        continue;
+      }
+
+      std::wstring ui_name;
+      if (SUCCEEDED(handler->GetUIName(&ui_name_ptr)) && ui_name_ptr != nullptr) {
+        ui_name = ui_name_ptr;
+        ::CoTaskMemFree(ui_name_ptr);
+      }
+      if (ui_name.empty()) {
+        ui_name = std::filesystem::path(id).stem().wstring();
+      }
+
+      const bool is_default = !default_exe.empty() && id_lower == default_exe;
+
+      flutter::EncodableMap entry;
+      entry[flutter::EncodableValue("id")] =
+          flutter::EncodableValue(WideToUtf8(id));
+      entry[flutter::EncodableValue("name")] =
+          flutter::EncodableValue(WideToUtf8(ui_name));
+      entry[flutter::EncodableValue("description")] =
+          flutter::EncodableValue(std::string());
+      entry[flutter::EncodableValue("isDefault")] =
+          flutter::EncodableValue(is_default);
+      results.push_back(flutter::EncodableValue(entry));
+    }
+  };
+
+  enumerate_with_filter(ASSOC_FILTER_RECOMMENDED);
+  if (results.empty()) {
+    enumerate_with_filter(ASSOC_FILTER_NONE);
+  }
+  return results;
+}
+
+bool BuildDataObjectForPaths(const std::vector<std::string>& raw_paths,
+                             ComPtr<IDataObject>* out_data_object) {
+  if (raw_paths.empty() || out_data_object == nullptr) {
+    return false;
+  }
+  std::vector<PIDLIST_ABSOLUTE> pidls;
+  pidls.reserve(raw_paths.size());
+  for (const auto& raw : raw_paths) {
+    const std::wstring wide = NormalizeWinPath(raw);
+    if (wide.empty()) {
+      continue;
+    }
+    PIDLIST_ABSOLUTE pidl = nullptr;
+    if (SUCCEEDED(::SHParseDisplayName(wide.c_str(), nullptr, &pidl, 0,
+                                       nullptr)) &&
+        pidl != nullptr) {
+      pidls.push_back(pidl);
+    }
+  }
+  if (pidls.empty()) {
+    return false;
+  }
+
+  std::vector<PCIDLIST_ABSOLUTE> const_pidls(pidls.begin(), pidls.end());
+  ComPtr<IShellItemArray> item_array;
+  HRESULT hr = ::SHCreateShellItemArrayFromIDLists(
+      static_cast<UINT>(const_pidls.size()), const_pidls.data(), &item_array);
+  for (PIDLIST_ABSOLUTE pidl : pidls) {
+    ::CoTaskMemFree(pidl);
+  }
+  if (FAILED(hr) || !item_array) {
+    return false;
+  }
+
+  return SUCCEEDED(item_array->BindToHandler(
+      nullptr, BHID_DataObject, IID_PPV_ARGS(out_data_object->GetAddressOf())));
+}
+
+bool OpenWithAppImpl(const std::string& app_id,
+                     const std::vector<std::string>& raw_paths) {
+  if (app_id.empty() || raw_paths.empty()) {
+    return false;
+  }
+  ScopedComInit com;
+  const std::wstring wide_app = Utf8ToWide(app_id);
+  const std::wstring target_id_lower = ToLowerWide(wide_app);
+  const std::wstring first_path = NormalizeWinPath(raw_paths.front());
+  const std::wstring ext =
+      std::filesystem::path(first_path).extension().wstring();
+
+  // Official Windows Shell API path: supports both classic Win32 EXEs and
+  // modern UWP / Microsoft Store / MSIX packaged apps (AUMIDs).
+  if (!ext.empty()) {
+    ComPtr<IDataObject> data_object;
+    if (BuildDataObjectForPaths(raw_paths, &data_object) && data_object) {
+      for (ASSOC_FILTER filter :
+           {ASSOC_FILTER_RECOMMENDED, ASSOC_FILTER_NONE}) {
+        ComPtr<IEnumAssocHandlers> enumerator;
+        if (FAILED(::SHAssocEnumHandlers(ext.c_str(), filter, &enumerator)) ||
+            !enumerator) {
+          continue;
+        }
+        IAssocHandler* raw_handler = nullptr;
+        ULONG fetched = 0;
+        while (enumerator->Next(1, &raw_handler, &fetched) == S_OK &&
+               fetched == 1) {
+          ComPtr<IAssocHandler> handler;
+          handler.Attach(raw_handler);
+          LPWSTR id_ptr = nullptr;
+          if (FAILED(handler->GetName(&id_ptr)) || id_ptr == nullptr) {
+            if (id_ptr) ::CoTaskMemFree(id_ptr);
+            continue;
+          }
+          const std::wstring id_lower = ToLowerWide(std::wstring(id_ptr));
+          ::CoTaskMemFree(id_ptr);
+          if (id_lower == target_id_lower) {
+            if (SUCCEEDED(handler->Invoke(data_object.Get()))) {
+              return true;
+            }
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  // Fallback for classic Win32 executable paths.
+  std::wstring params;
+  for (size_t i = 0; i < raw_paths.size(); ++i) {
+    if (i > 0) {
+      params.push_back(L' ');
+    }
+    params += QuoteArg(NormalizeWinPath(raw_paths[i]));
+  }
+  const INT_PTR rc = reinterpret_cast<INT_PTR>(::ShellExecuteW(
+      nullptr, L"open", wide_app.c_str(), params.c_str(), nullptr,
+      SW_SHOWNORMAL));
+  return rc > 32;
+}
+
+void AppendRegistryVerbs(HKEY root,
+                         const std::wstring& shell_subkey,
+                         const std::string& group,
+                         std::set<std::string>& seen_ids,
+                         flutter::EncodableList& out,
+                         int depth = 0) {
+  if (depth > 2) {
+    return;
+  }
+  HKEY shell_key = nullptr;
+  if (::RegOpenKeyExW(root, shell_subkey.c_str(), 0,
+                      KEY_ENUMERATE_SUB_KEYS | KEY_READ,
+                      &shell_key) != ERROR_SUCCESS) {
+    return;
+  }
+
+  DWORD index = 0;
+  wchar_t verb_name[256];
+  while (true) {
+    DWORD name_len = 256;
+    const LONG status = ::RegEnumKeyExW(shell_key, index++, verb_name, &name_len,
+                                        nullptr, nullptr, nullptr, nullptr);
+    if (status != ERROR_SUCCESS) {
+      break;
+    }
+
+    const std::wstring verb(verb_name, name_len);
+    const std::wstring verb_lower = ToLowerWide(verb);
+    if (depth == 0 &&
+        (verb_lower == L"open" || verb_lower == L"opennewprocess" ||
+         verb_lower == L"openas" || verb_lower == L"opennewwindow" ||
+         verb_lower == L"edit" || verb_lower == L"print" ||
+         verb_lower == L"printto" || verb_lower == L"explore" ||
+         verb_lower == L"find" || verb_lower == L"properties")) {
+      continue;
+    }
+
+    const std::wstring verb_key_path = shell_subkey + L"\\" + verb;
+    if (RegValueExists(root, verb_key_path, L"LegacyDisable") ||
+        RegValueExists(root, verb_key_path, L"ProgrammaticAccessOnly")) {
+      continue;
+    }
+
+    const bool is_set_wallpaper = (verb_lower == L"setdesktopwallpaper");
+    const std::wstring cmd_key_path = verb_key_path + L"\\command";
+    // Skip verbs that rely on COM DelegateExecute / DropTarget (their default
+    // command is often a placeholder like Explorer.exe), except
+    // setdesktopwallpaper which we execute natively via SystemParametersInfoW.
+    if (!is_set_wallpaper &&
+        (RegValueExists(root, cmd_key_path, L"DelegateExecute") ||
+         RegValueExists(root, cmd_key_path, L"DropTarget"))) {
+      continue;
+    }
+
+    const std::wstring label = ResolveVerbLabel(root, verb_key_path, verb);
+    if (label.empty()) {
+      continue;
+    }
+
+    // Check for cascading submenus via ExtendedSubCommandsKey or nested \shell
+    const std::wstring ext_sub_key =
+        ReadRegString(root, verb_key_path, L"ExtendedSubCommandsKey");
+    if (!ext_sub_key.empty()) {
+      const std::string sub_group =
+          group.empty() ? WideToUtf8(label) : group;
+      AppendRegistryVerbs(HKEY_CLASSES_ROOT, ext_sub_key + L"\\shell",
+                          sub_group, seen_ids, out, depth + 1);
+      continue;
+    }
+
+    // Check for CommandStore SubCommands list (semicolon-separated)
+    const std::wstring sub_commands =
+        ReadRegString(root, verb_key_path, L"SubCommands");
+    if (!sub_commands.empty()) {
+      const std::string sub_group =
+          group.empty() ? WideToUtf8(label) : group;
+      size_t start = 0;
+      while (start < sub_commands.size()) {
+        size_t semi = sub_commands.find(L';', start);
+        std::wstring token = sub_commands.substr(
+            start, semi == std::wstring::npos ? std::wstring::npos
+                                              : semi - start);
+        while (!token.empty() && token.front() == L' ') {
+          token.erase(token.begin());
+        }
+        while (!token.empty() && token.back() == L' ') {
+          token.pop_back();
+        }
+        if (!token.empty()) {
+          const std::wstring store_key =
+              L"SOFTWARE\\Microsoft\\Windows\\CurrentVersion\\Explorer\\"
+              L"CommandStore\\shell\\" +
+              token;
+          const std::wstring cmd =
+              ReadRegString(HKEY_LOCAL_MACHINE, store_key + L"\\command",
+                            nullptr);
+          if (!cmd.empty()) {
+            const std::wstring sub_label =
+                ResolveVerbLabel(HKEY_LOCAL_MACHINE, store_key, token);
+            const std::string sub_id =
+                "winverb:cmdstore:" + WideToUtf8(ToLowerWide(token));
+            if (!sub_label.empty() && seen_ids.insert(sub_id).second) {
+              flutter::EncodableMap entry;
+              entry[flutter::EncodableValue("id")] =
+                  flutter::EncodableValue(sub_id);
+              entry[flutter::EncodableValue("label")] =
+                  flutter::EncodableValue(WideToUtf8(sub_label));
+              entry[flutter::EncodableValue("source")] =
+                  flutter::EncodableValue(std::string("system"));
+              entry[flutter::EncodableValue("group")] =
+                  flutter::EncodableValue(sub_group);
+              entry[flutter::EncodableValue("command")] =
+                  flutter::EncodableValue(WideToUtf8(cmd));
+              out.push_back(flutter::EncodableValue(entry));
+            }
+          }
+        }
+        if (semi == std::wstring::npos) {
+          break;
+        }
+        start = semi + 1;
+      }
+      continue;
+    }
+
+    const std::wstring command =
+        is_set_wallpaper ? std::wstring(L"builtin:setdesktopwallpaper")
+                         : ReadRegString(root, cmd_key_path, nullptr);
+    if (command.empty()) {
+      continue;
+    }
+
+    const std::string id =
+        "winverb:" + WideToUtf8(ToLowerWide(verb_key_path));
+    if (!seen_ids.insert(id).second) {
+      continue;
+    }
+
+    flutter::EncodableMap entry;
+    entry[flutter::EncodableValue("id")] = flutter::EncodableValue(id);
+    entry[flutter::EncodableValue("label")] =
+        flutter::EncodableValue(WideToUtf8(label));
+    entry[flutter::EncodableValue("source")] =
+        flutter::EncodableValue(std::string("system"));
+    entry[flutter::EncodableValue("group")] = flutter::EncodableValue(group);
+    entry[flutter::EncodableValue("command")] =
+        flutter::EncodableValue(WideToUtf8(command));
+    out.push_back(flutter::EncodableValue(entry));
+  }
+
+  ::RegCloseKey(shell_key);
+}
+
+flutter::EncodableList GetSystemActionsImpl(
+    const std::vector<std::string>& raw_paths,
+    bool is_background) {
+  flutter::EncodableList results;
+  std::set<std::string> seen_ids;
+
+  if (is_background) {
+    AppendRegistryVerbs(HKEY_CURRENT_USER,
+                        L"Software\\Classes\\Directory\\Background\\shell", "",
+                        seen_ids, results);
+    AppendRegistryVerbs(HKEY_CLASSES_ROOT, L"Directory\\Background\\shell", "",
+                        seen_ids, results);
+    return results;
+  }
+
+  if (raw_paths.empty()) {
+    return results;
+  }
+
+  const std::wstring first_path = NormalizeWinPath(raw_paths.front());
+  std::error_code ec;
+  const bool is_dir = std::filesystem::is_directory(first_path, ec);
+
+  if (is_dir) {
+    AppendRegistryVerbs(HKEY_CURRENT_USER,
+                        L"Software\\Classes\\Directory\\shell", "", seen_ids,
+                        results);
+    AppendRegistryVerbs(HKEY_CLASSES_ROOT, L"Directory\\shell", "", seen_ids,
+                        results);
+  } else {
+    const std::wstring ext =
+        ToLowerWide(std::filesystem::path(first_path).extension().wstring());
+    if (!ext.empty()) {
+      const std::wstring prog_id = ResolveProgIdForExtension(ext);
+      if (!prog_id.empty()) {
+        AppendRegistryVerbs(HKEY_CURRENT_USER,
+                            L"Software\\Classes\\" + prog_id + L"\\shell", "",
+                            seen_ids, results);
+        AppendRegistryVerbs(HKEY_CLASSES_ROOT, prog_id + L"\\shell", "",
+                            seen_ids, results);
+      }
+      AppendRegistryVerbs(HKEY_CURRENT_USER,
+                          L"Software\\Classes\\SystemFileAssociations\\" + ext +
+                              L"\\shell",
+                          "", seen_ids, results);
+      AppendRegistryVerbs(HKEY_CLASSES_ROOT,
+                          L"SystemFileAssociations\\" + ext + L"\\shell", "",
+                          seen_ids, results);
+    }
+    AppendRegistryVerbs(HKEY_CURRENT_USER, L"Software\\Classes\\*\\shell", "",
+                        seen_ids, results);
+    AppendRegistryVerbs(HKEY_CLASSES_ROOT, L"*\\shell", "", seen_ids, results);
+  }
+
+  AppendRegistryVerbs(HKEY_CURRENT_USER,
+                      L"Software\\Classes\\AllFilesystemObjects\\shell", "",
+                      seen_ids, results);
+  AppendRegistryVerbs(HKEY_CLASSES_ROOT, L"AllFilesystemObjects\\shell", "",
+                      seen_ids, results);
+  return results;
+}
+
+std::wstring ExpandCommandTemplate(const std::wstring& tmpl,
+                                   const std::wstring& target,
+                                   const std::wstring& cwd) {
+  std::wstring out;
+  out.reserve(tmpl.size() + target.size() + 16);
+  bool replaced = false;
+  for (size_t i = 0; i < tmpl.size(); ++i) {
+    if (tmpl[i] == L'%' && i + 1 < tmpl.size()) {
+      const wchar_t next = tmpl[i + 1];
+      if (next == L'1' || next == L'L' || next == L'l') {
+        out += target;
+        replaced = true;
+        ++i;
+        continue;
+      }
+      if (next == L'V' || next == L'v' || next == L'W' || next == L'w') {
+        out += cwd.empty() ? target : cwd;
+        replaced = true;
+        ++i;
+        continue;
+      }
+      if (next == L'%') {
+        out.push_back(L'%');
+        ++i;
+        continue;
+      }
+    }
+    out.push_back(tmpl[i]);
+  }
+  if (!replaced && !target.empty()) {
+    out.push_back(L' ');
+    out += QuoteArg(target);
+  }
+  return out;
+}
+
+bool RunCommandLine(std::wstring cmd_line, const std::wstring& cwd) {
+  STARTUPINFOW si = {};
+  si.cb = sizeof(si);
+  PROCESS_INFORMATION pi = {};
+  const wchar_t* cwd_ptr = cwd.empty() ? nullptr : cwd.c_str();
+  if (::CreateProcessW(nullptr, cmd_line.data(), nullptr, nullptr, FALSE, 0,
+                       nullptr, cwd_ptr, &si, &pi)) {
+    ::CloseHandle(pi.hThread);
+    ::CloseHandle(pi.hProcess);
+    return true;
+  }
+  return false;
+}
+
+bool RunSystemActionImpl(const std::string& id,
+                         const std::string& raw_command,
+                         const std::vector<std::string>& raw_paths,
+                         const std::string& raw_cwd) {
+  (void)id;
+  if (raw_command.empty()) {
+    return false;
+  }
+
+  const std::wstring cwd =
+      raw_cwd.empty() ? L"" : NormalizeWinPath(raw_cwd);
+  const std::wstring target =
+      raw_paths.empty() ? cwd : NormalizeWinPath(raw_paths.front());
+
+  if (raw_command == "builtin:setdesktopwallpaper") {
+    if (target.empty()) {
+      return false;
+    }
+    return ::SystemParametersInfoW(
+               SPI_SETDESKWALLPAPER, 0,
+               const_cast<wchar_t*>(target.c_str()),
+               SPIF_UPDATEINIFILE | SPIF_SENDCHANGE) != FALSE;
+  }
+
+  const std::wstring command = Utf8ToWide(raw_command);
+  std::wstring effective_cwd = cwd;
+  if (effective_cwd.empty() && !target.empty()) {
+    std::error_code ec;
+    if (std::filesystem::is_directory(target, ec)) {
+      effective_cwd = target;
+    } else {
+      effective_cwd = std::filesystem::path(target).parent_path().wstring();
+    }
+  }
+
+  const std::wstring expanded =
+      ExpandCommandTemplate(command, target, effective_cwd);
+  return RunCommandLine(expanded, effective_cwd);
+}
+
+bool OpenInTerminalImpl(const std::string& raw_path) {
+  if (raw_path.empty()) {
+    return false;
+  }
+  const std::wstring dir = NormalizeWinPath(raw_path);
+
+  // 1. Prefer Windows Terminal (wt.exe)
+  wchar_t local_app_data[MAX_PATH] = {};
+  if (::GetEnvironmentVariableW(L"LOCALAPPDATA", local_app_data, MAX_PATH) >
+      0) {
+    const std::wstring wt_path =
+        std::wstring(local_app_data) + L"\\Microsoft\\WindowsApps\\wt.exe";
+    std::error_code ec;
+    if (std::filesystem::exists(wt_path, ec)) {
+      const std::wstring params = L"-d " + QuoteArg(dir);
+      const INT_PTR rc = reinterpret_cast<INT_PTR>(::ShellExecuteW(
+          nullptr, L"open", wt_path.c_str(), params.c_str(), dir.c_str(),
+          SW_SHOWNORMAL));
+      if (rc > 32) {
+        return true;
+      }
+    }
+  }
+  {
+    const std::wstring params = L"-d " + QuoteArg(dir);
+    const INT_PTR rc = reinterpret_cast<INT_PTR>(::ShellExecuteW(
+        nullptr, L"open", L"wt.exe", params.c_str(), dir.c_str(),
+        SW_SHOWNORMAL));
+    if (rc > 32) {
+      return true;
+    }
+  }
+
+  // 2. Fallback to PowerShell
+  {
+    std::wstring escaped_dir;
+    escaped_dir.reserve(dir.size() + 4);
+    for (wchar_t ch : dir) {
+      if (ch == L'\'') {
+        escaped_dir += L"''";
+      } else {
+        escaped_dir.push_back(ch);
+      }
+    }
+    std::wstring ps_cmd =
+        L"powershell.exe -NoExit -Command \"Set-Location -LiteralPath '" +
+        escaped_dir + L"'\"";
+    if (RunCommandLine(ps_cmd, dir)) {
+      return true;
+    }
+  }
+
+  // 3. Final fallback to cmd.exe
+  std::wstring cmd = L"cmd.exe /K cd /d " + QuoteArg(dir);
+  return RunCommandLine(cmd, dir);
+}
+
+bool RevealInFileManagerImpl(const std::string& raw_path) {
+  if (raw_path.empty()) {
+    return false;
+  }
+  const std::wstring target = NormalizeWinPath(raw_path);
+  std::error_code ec;
+  const bool is_dir = std::filesystem::is_directory(target, ec);
+  const std::wstring params =
+      is_dir ? QuoteArg(target) : (L"/select," + QuoteArg(target));
+  const INT_PTR rc = reinterpret_cast<INT_PTR>(::ShellExecuteW(
+      nullptr, L"open", L"explorer.exe", params.c_str(), nullptr,
+      SW_SHOWNORMAL));
+  return rc > 32;
+}
+
+std::string CreateShortcutImpl(const std::string& raw_target,
+                               const std::string& raw_dest_dir) {
+  if (raw_target.empty()) {
+    return "";
+  }
+  ScopedComInit com;
+  const std::filesystem::path target_path(NormalizeWinPath(raw_target));
+  std::error_code ec;
+  if (!std::filesystem::exists(target_path, ec)) {
+    return "";
+  }
+
+  const bool is_dir = std::filesystem::is_directory(target_path, ec);
+  std::filesystem::path dest_dir = raw_dest_dir.empty()
+                                       ? target_path.parent_path()
+                                       : std::filesystem::path(
+                                             NormalizeWinPath(raw_dest_dir));
+  if (dest_dir.empty()) {
+    return "";
+  }
+
+  const std::wstring base_name = target_path.filename().wstring().empty()
+                                     ? L"Shortcut"
+                                     : target_path.filename().wstring();
+  std::filesystem::path link_path = dest_dir / (base_name + L".lnk");
+  int suffix = 2;
+  while (std::filesystem::exists(link_path, ec) && suffix < 1000) {
+    link_path = dest_dir /
+                (base_name + L" (" + std::to_wstring(suffix++) + L").lnk");
+  }
+
+  ComPtr<IShellLinkW> shell_link;
+  HRESULT hr = ::CoCreateInstance(CLSID_ShellLink, nullptr,
+                                  CLSCTX_INPROC_SERVER,
+                                  IID_PPV_ARGS(&shell_link));
+  if (FAILED(hr) || !shell_link) {
+    return "";
+  }
+
+  shell_link->SetPath(target_path.wstring().c_str());
+  const std::wstring working_dir =
+      is_dir ? target_path.wstring() : target_path.parent_path().wstring();
+  if (!working_dir.empty()) {
+    shell_link->SetWorkingDirectory(working_dir.c_str());
+  }
+
+  ComPtr<IPersistFile> persist_file;
+  hr = shell_link.As(&persist_file);
+  if (FAILED(hr) || !persist_file) {
+    return "";
+  }
+
+  hr = persist_file->Save(link_path.wstring().c_str(), TRUE);
+  if (FAILED(hr)) {
+    return "";
+  }
+  return WideToUtf8(link_path.wstring());
+}
+
+}  // namespace
+
+FileActionsBridge::FileActionsBridge(
+    flutter::PluginRegistrarWindows* registrar)
+    : registrar_(registrar) {
+  channel_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+      registrar->messenger(), kFileActionsChannelName,
+      &flutter::StandardMethodCodec::GetInstance());
+  channel_->SetMethodCallHandler(
+      [this](const flutter::MethodCall<flutter::EncodableValue>& call,
+             std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
+                 result) { HandleMethodCall(call, std::move(result)); });
+}
+
+FileActionsBridge::~FileActionsBridge() {
+  if (channel_) {
+    channel_->SetMethodCallHandler(nullptr);
+  }
+}
+
+void FileActionsBridge::HandleMethodCall(
+    const flutter::MethodCall<flutter::EncodableValue>& call,
+    std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
+  const std::string& method = call.method_name();
+  const auto* args = std::get_if<flutter::EncodableMap>(call.arguments());
+
+  if (method == "getOpenWithApps") {
+    if (args == nullptr) {
+      result->Success(flutter::EncodableValue(flutter::EncodableList()));
+      return;
+    }
+    const auto paths = ExtractStringList(*args, "paths");
+    result->Success(flutter::EncodableValue(GetOpenWithAppsImpl(paths)));
+    return;
+  }
+
+  if (method == "openWithApp") {
+    if (args == nullptr) {
+      result->Success(flutter::EncodableValue(false));
+      return;
+    }
+    const std::string app_id = ExtractString(*args, "appId");
+    const auto paths = ExtractStringList(*args, "paths");
+    result->Success(flutter::EncodableValue(OpenWithAppImpl(app_id, paths)));
+    return;
+  }
+
+  if (method == "showOpenWithDialog") {
+    if (args == nullptr) {
+      result->Success(flutter::EncodableValue(false));
+      return;
+    }
+    const auto paths = ExtractStringList(*args, "paths");
+    if (paths.empty()) {
+      result->Success(flutter::EncodableValue(false));
+      return;
+    }
+    const std::wstring target = NormalizeWinPath(paths.front());
+    if (target.empty()) {
+      result->Success(flutter::EncodableValue(false));
+      return;
+    }
+    HWND hwnd = nullptr;
+    if (registrar_ != nullptr && registrar_->GetView() != nullptr) {
+      hwnd = GetTopLevelWindowForView(registrar_->GetView()->GetNativeWindow());
+    }
+    OPENASINFO info = {};
+    info.pcszFile = target.c_str();
+    info.pcszClass = nullptr;
+    info.oaifInFlags = OAIF_ALLOW_REGISTRATION | OAIF_EXEC;
+    const HRESULT hr = ::SHOpenWithDialog(hwnd, &info);
+    // HRESULT_FROM_WIN32(ERROR_CANCELLED) means user closed dialog cleanly.
+    const bool ok = SUCCEEDED(hr) || hr == HRESULT_FROM_WIN32(ERROR_CANCELLED);
+    result->Success(flutter::EncodableValue(ok));
+    return;
+  }
+
+  if (method == "getSystemActions") {
+    if (args == nullptr) {
+      result->Success(flutter::EncodableValue(flutter::EncodableList()));
+      return;
+    }
+    const auto paths = ExtractStringList(*args, "paths");
+    const bool is_background = ExtractBool(*args, "isBackground", false);
+    result->Success(
+        flutter::EncodableValue(GetSystemActionsImpl(paths, is_background)));
+    return;
+  }
+
+  if (method == "runSystemAction") {
+    if (args == nullptr) {
+      result->Success(flutter::EncodableValue(false));
+      return;
+    }
+    const std::string id = ExtractString(*args, "id");
+    const std::string command = ExtractString(*args, "command");
+    const auto paths = ExtractStringList(*args, "paths");
+    const std::string cwd = ExtractString(*args, "currentDirectory");
+    result->Success(
+        flutter::EncodableValue(RunSystemActionImpl(id, command, paths, cwd)));
+    return;
+  }
+
+  if (method == "openInTerminal") {
+    if (args == nullptr) {
+      result->Success(flutter::EncodableValue(false));
+      return;
+    }
+    const std::string path = ExtractString(*args, "path");
+    result->Success(flutter::EncodableValue(OpenInTerminalImpl(path)));
+    return;
+  }
+
+  if (method == "revealInFileManager") {
+    if (args == nullptr) {
+      result->Success(flutter::EncodableValue(false));
+      return;
+    }
+    const std::string path = ExtractString(*args, "path");
+    result->Success(flutter::EncodableValue(RevealInFileManagerImpl(path)));
+    return;
+  }
+
+  if (method == "createShortcut") {
+    if (args == nullptr) {
+      result->Success();
+      return;
+    }
+    const std::string path = ExtractString(*args, "path");
+    const std::string dest_dir = ExtractString(*args, "destinationDir");
+    const std::string created = CreateShortcutImpl(path, dest_dir);
+    if (created.empty()) {
+      result->Success();
+    } else {
+      result->Success(flutter::EncodableValue(created));
+    }
+    return;
+  }
+
+  result->NotImplemented();
+}
+
+}  // namespace libadwaitter

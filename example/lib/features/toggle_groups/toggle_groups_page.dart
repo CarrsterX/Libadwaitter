@@ -60,7 +60,7 @@ class _ToggleGroupsPageState extends State<ToggleGroupsPage> {
                   ),
                   AdwToggleItem(
                     value: 'list',
-                    icon: const Icon(AdwIcons.view_list_symbolic),
+                    icon: const AdwIcon(AdwIcons.view_list_symbolic),
                     tooltip: l10n.toggleGroupListView,
                   ),
                   AdwToggleItem(
@@ -80,22 +80,22 @@ class _ToggleGroupsPageState extends State<ToggleGroupsPage> {
                 items: [
                   AdwToggleItem(
                     value: 'left',
-                    icon: const Icon(AdwIcons.format_justify_left_symbolic),
+                    icon: const AdwIcon(AdwIcons.format_justify_left_symbolic),
                     tooltip: l10n.toggleGroupLeftAlign,
                   ),
                   AdwToggleItem(
                     value: 'center',
-                    icon: const Icon(AdwIcons.format_justify_center_symbolic),
+                    icon: const AdwIcon(AdwIcons.format_justify_center_symbolic),
                     tooltip: l10n.toggleGroupCenterAlign,
                   ),
                   AdwToggleItem(
                     value: 'right',
-                    icon: const Icon(AdwIcons.format_justify_right_symbolic),
+                    icon: const AdwIcon(AdwIcons.format_justify_right_symbolic),
                     tooltip: l10n.toggleGroupRightAlign,
                   ),
                   AdwToggleItem(
                     value: 'fill',
-                    icon: const Icon(AdwIcons.format_justify_fill_symbolic),
+                    icon: const AdwIcon(AdwIcons.format_justify_fill_symbolic),
                     tooltip: l10n.toggleGroupJustify,
                   ),
                 ],
@@ -110,12 +110,12 @@ class _ToggleGroupsPageState extends State<ToggleGroupsPage> {
                 items: [
                   AdwToggleItem(
                     value: 'picture',
-                    icon: const Icon(AdwIcons.camera_photo_symbolic),
+                    icon: const AdwIcon(AdwIcons.camera_photo_symbolic),
                     tooltip: l10n.toggleGroupPictureMode,
                   ),
                   AdwToggleItem(
                     value: 'recording',
-                    icon: const Icon(AdwIcons.camera_video_symbolic),
+                    icon: const AdwIcon(AdwIcons.camera_video_symbolic),
                     tooltip: l10n.toggleGroupRecordingMode,
                   ),
                 ],

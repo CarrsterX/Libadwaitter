@@ -308,9 +308,17 @@ class _AdwFileHeaderBarState extends State<AdwFileHeaderBar>
         ? false
         : (hasSubWindow ? showWindowControls : isCollapsed);
     final bool showEndWindowControls = showWindowControls;
+    final bool showMobileBackClose = widget.isMobileLayout &&
+        hasSubWindow &&
+        !showWindowControls &&
+        closeAction != null;
+    final bool showOverlayCloseButton = !widget.isMobileLayout &&
+        hasSubWindow &&
+        !showWindowControls &&
+        closeAction != null;
 
     final mobileStartActions = <Widget>[
-      if (hasSubWindow && !showWindowControls && closeAction != null)
+      if (showMobileBackClose)
         AdwButton.flat(
           width: 34,
           height: 34,
@@ -357,19 +365,6 @@ class _AdwFileHeaderBarState extends State<AdwFileHeaderBar>
               : Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (!isMobilePlatform &&
-                        hasSubWindow &&
-                        !showWindowControls &&
-                        closeAction != null) ...[
-                      AdwButton.flat(
-                        width: 34,
-                        height: 34,
-                        padding: EdgeInsets.zero,
-                        onPressed: closeAction,
-                        child: config.icons.resolveClose(context),
-                      ),
-                      const SizedBox(width: 2),
-                    ],
                     if (config.showSidebar && !widget.sidebarSideBySide) ...[
                       AdwButton.flat(
                         width: 34,
@@ -428,6 +423,13 @@ class _AdwFileHeaderBarState extends State<AdwFileHeaderBar>
                         onPressed: () =>
                             _showPrimaryMenu(context, controller, config),
                         child: config.icons.resolveMenu(context),
+                      ),
+                    ],
+                    if (showOverlayCloseButton) ...[
+                      const SizedBox(width: AdwMetrics.spacingSmall),
+                      AdwWindowControlButton(
+                        type: AdwWindowButtonType.close,
+                        onPressed: closeAction,
                       ),
                     ],
                   ],

@@ -114,7 +114,7 @@ class _OverlaySplitViewDemoDialogState
       padding: EdgeInsets.zero,
       isChecked: _showSidebar,
       onPressed: () => setState(() => _showSidebar = !_showSidebar),
-      child: Icon(
+      child: AdwIcon(
         _sidebarPosition == AdwSplitViewPosition.end
             ? AdwIcons.sidebar_show_right_symbolic
             : AdwIcons.sidebar_show_symbolic,
