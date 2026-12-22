@@ -1,3 +1,13 @@
+## 1.0.0-alpha.29
+
+- Added native file actions bridges (`AdwFileActions`) for Linux (desktop actions, KDE Connect/service menus, drill-down context menus) and Windows (context actions, modern Share Sheet, cross-platform shortcuts).
+- Integrated native OS "Open With" dialogs on Linux and Windows (including fixing `IAssocHandler::Invoke` on Windows) and Android share support.
+- Updated `AdwFileHeaderBar` to display the circular `AdwWindowControlButton` close button on the right in wide/landscape non-native sub-windows (Web, mobile landscape) while preserving the back arrow in narrow/portrait mobile layouts.
+- Localized the `Devices` section, drive status labels, and `Create Shortcut` action in `AdwFileView` (`en`/`es`).
+- Added a Google Play Protect note to the Android release body in `.github/workflows/release.yml`.
+- Moved experimental system icon bridge and Android Material/Cupertino icon themes to the `experimental/system-icons` branch.
+- Bumped `adwaitter` dependency to `^1.0.0-alpha.29`.
+
 ## 1.0.0-alpha.28
 
 - Added **Restore from Trash** support (`AdwFileBackend.restoreFromTrash`, `AdwFileViewController.restoreFromTrash`, `AdwFileViewLabels.restoreFromTrashLabel`) for Linux (FreeDesktop `.trashinfo`) and Windows (Recycle Bin via `Shell.Application`), with context menu support inside `trash:///`.
