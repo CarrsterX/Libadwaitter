@@ -123,8 +123,9 @@ class _AvatarPageState extends State<AvatarPage> {
     final lower = path.toLowerCase();
     const imageExts = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'];
     if (!imageExts.any(lower.endsWith)) {
+      final l10n = AppLocalizations.of(context)!;
       AdwToastOverlay.of(context).addToast(
-        const AdwToast(title: Text('Please select a valid image file')),
+        AdwToast(title: Text(l10n.avatarInvalidImage)),
       );
       return;
     }
@@ -151,8 +152,9 @@ class _AvatarPageState extends State<AvatarPage> {
       );
       if (!mounted) return;
       if (res.isGranted) {
+        final l10n = AppLocalizations.of(context)!;
         AdwToastOverlay.of(context).addToast(
-          const AdwToast(title: Text('Exported to avatar.png')),
+          AdwToast(title: Text(l10n.avatarExportedTo('avatar.png'))),
         );
       }
       return;
@@ -181,8 +183,9 @@ class _AvatarPageState extends State<AvatarPage> {
     final fileName = targetPath.startsWith('content://')
         ? 'avatar.png'
         : AdwPortal.displayFileName(targetPath);
+    final l10n = AppLocalizations.of(context)!;
     AdwToastOverlay.of(context).addToast(
-      AdwToast(title: Text('Exported to $fileName')),
+      AdwToast(title: Text(l10n.avatarExportedTo(fileName))),
     );
   }
 

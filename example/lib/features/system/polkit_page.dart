@@ -118,14 +118,17 @@ class _PolkitPageState extends State<PolkitPage> {
     String stderrText = '';
 
     if (res.isGranted && res.value != null) {
+      final l10n = toastContext.mounted
+          ? AppLocalizations.of(toastContext)!
+          : AppLocalizations.of(context)!;
       exitCode = res.value!.exitCode;
       stdoutText = res.value!.stdout.trimRight();
       stderrText = res.value!.stderr.trimRight();
       statusText = detached
-          ? 'Launched detached process'
+          ? l10n.polkitDetachedToast
           : (res.value!.isSuccess
-              ? 'Completed successfully (exit 0)'
-              : 'Exited with code $exitCode');
+              ? l10n.polkitExitSuccessToast
+              : l10n.polkitExitCodeToast(exitCode));
     } else {
       statusText =
           '${res.status.name}${res.errorMessage != null ? ' — ${res.errorMessage}' : ''}';

@@ -74,12 +74,13 @@ class _DragDropPageState extends State<DragDropPage> {
       text: 'Shared from Adwaitter Demo — https://github.com/CarrsterX/Libadwaitter',
     );
     if (!mounted || !toastContext.mounted) return;
+    final l10n = AppLocalizations.of(toastContext)!;
     AdwToastOverlay.maybeOf(toastContext)?.addToast(
       AdwToast(
         title: Text(
           res.isGranted
-              ? 'Share sheet opened / copied'
-              : 'Share ${res.status.name}',
+              ? l10n.dndShareOpened
+              : l10n.dndShareStatus(res.status.name),
         ),
       ),
     );
@@ -100,11 +101,10 @@ class _DragDropPageState extends State<DragDropPage> {
     if (res.isGranted && res.value != null && res.value!.isNotEmpty) {
       setState(() => _selectedEmoji = res.value!);
     } else if (toastContext.mounted && res.isUnsupported) {
+      final l10n = AppLocalizations.of(toastContext)!;
       AdwToastOverlay.maybeOf(toastContext)?.addToast(
-        const AdwToast(
-          title: Text(
-            'Native emoji chooser is available on Linux and Windows desktop',
-          ),
+        AdwToast(
+          title: Text(l10n.dndEmojiUnsupported),
         ),
       );
     }
@@ -117,12 +117,13 @@ class _DragDropPageState extends State<DragDropPage> {
       filePaths: _droppedFiles,
     );
     if (!mounted || !toastContext.mounted) return;
+    final l10n = AppLocalizations.of(toastContext)!;
     AdwToastOverlay.maybeOf(toastContext)?.addToast(
       AdwToast(
         title: Text(
           res.isGranted
-              ? 'File share opened'
-              : 'Share ${res.status.name}',
+              ? l10n.dndShareFilesOpened
+              : l10n.dndShareStatus(res.status.name),
         ),
       ),
     );

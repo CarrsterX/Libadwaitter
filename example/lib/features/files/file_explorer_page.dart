@@ -106,6 +106,93 @@ class _FilesWindowContent extends StatelessWidget {
           loadingActionsLabel: l10n.filesLoadingActions,
           noAppsAvailableLabel: l10n.filesNoAppsAvailable,
           noSystemActionsLabel: l10n.filesNoSystemActions,
+          batchRenameConfirmLabel: l10n.filesBatchRenameConfirm,
+          batchRenameTemplateModeLabel: l10n.filesBatchRenameTemplateMode,
+          batchRenameReplaceModeLabel: l10n.filesBatchRenameReplaceMode,
+          batchRenameAddLabel: l10n.filesBatchRenameAdd,
+          batchRenameOriginalNameToken: l10n.filesBatchRenameOriginalNameToken,
+          batchRenameOriginalNameLabel: l10n.filesBatchRenameOriginalNameLabel,
+          batchRenameAutoNumbersLabel: l10n.filesBatchRenameAutoNumbers,
+          batchRenameDateLabel: l10n.filesBatchRenameDate,
+          batchRenameExistingTextLabel: l10n.filesBatchRenameExistingText,
+          batchRenameReplaceWithLabel: l10n.filesBatchRenameReplaceWith,
+          batchRenameErrorEmptyLabel: l10n.filesBatchRenameErrorEmpty,
+          batchRenameErrorSlashesLabel: l10n.filesBatchRenameErrorSlashes,
+          batchRenameErrorDuplicateBuilder: (name) =>
+              l10n.filesBatchRenameErrorDuplicate(name),
+          batchRenameErrorExistsBuilder: (name) =>
+              l10n.filesBatchRenameErrorExists(name),
+          batchRenameTitleBuilder: (count, folderCount) {
+            if (folderCount == count) {
+              return l10n.filesBatchRenameTitleFolders(count);
+            }
+            if (folderCount == 0) {
+              return l10n.filesBatchRenameTitleFiles(count);
+            }
+            return l10n.filesBatchRenameTitleMixed(count);
+          },
+          toastOpenedBuilder: l10n.filesToastOpened,
+          toastFolderNotFoundBuilder: l10n.filesToastFolderNotFound,
+          toastCreateDocumentFailedBuilder: l10n.filesToastCreateDocFailed,
+          toastCreateFolderFailedBuilder: l10n.filesToastCreateFolderFailed,
+          toastRenamedSingleBuilder: l10n.filesToastRenamedSingle,
+          toastRenamedMultipleBuilder: l10n.filesToastRenamedMultiple,
+          toastRenamedPartialBuilder: l10n.filesToastRenamedPartial,
+          toastRenameFailedBuilder: l10n.filesToastRenameFailed,
+          toastDeletedSingleBuilder: l10n.filesToastDeletedSingle,
+          toastDeletedMultipleBuilder: l10n.filesToastDeletedMultiple,
+          toastDeletedPartialBuilder: l10n.filesToastDeletedPartial,
+          toastDeleteFailedBuilder: l10n.filesToastDeleteFailed,
+          toastMovedToTrashSingleBuilder: l10n.filesToastMovedToTrashSingle,
+          toastMovedToTrashMultipleBuilder:
+              l10n.filesToastMovedToTrashMultiple,
+          toastRestoredSingleBuilder: l10n.filesToastRestoredSingle,
+          toastRestoredMultipleBuilder: l10n.filesToastRestoredMultiple,
+          toastRestoredPartialBuilder: l10n.filesToastRestoredPartial,
+          toastRestoreFailedBuilder: l10n.filesToastRestoreFailed,
+          toastUnableToRestoreSingleBuilder:
+              l10n.filesToastUnableToRestoreSingle,
+          toastUnableToRestoreMultiple: l10n.filesToastUnableToRestoreMultiple,
+          toastTrashEmptied: l10n.filesToastTrashEmptied,
+          toastEmptyTrashFailedBuilder: l10n.filesToastEmptyTrashFailed,
+          toastImportedBuilder: (count) => count == 1
+              ? l10n.filesToastImportedSingle
+              : l10n.filesToastImported(count),
+          toastImportFailedBuilder: l10n.filesToastImportFailed,
+          toastExportedBuilder: l10n.filesToastExported,
+          toastExportFailedBuilder: l10n.filesToastExportFailed,
+          toastPasteFailedBuilder: l10n.filesToastPasteFailed,
+          toastMovedItemsBuilder: (count, destination) => count == 1
+              ? l10n.filesToastMovedSingle(destination)
+              : l10n.filesToastMovedMultiple(count, destination),
+          toastAlreadyInFolder: l10n.filesToastAlreadyInFolder,
+          toastSavedDroppedTextBuilder: l10n.filesToastSavedDroppedText,
+          toastMoveFailedBuilder: l10n.filesToastMoveFailed,
+          toastMountFailedBuilder: l10n.filesToastMountFailed,
+          toastNoMountPointBuilder: l10n.filesToastNoMountPoint,
+          toastUnmountFailedBuilder: l10n.filesToastUnmountFailed,
+          toastUnmountedBuilder: l10n.filesToastUnmounted,
+          toastEjectFailedBuilder: l10n.filesToastEjectFailed,
+          toastEjectedBuilder: l10n.filesToastEjected,
+          folderNameSlashesError: l10n.filesErrorFolderSlashes,
+          nameSlashesError: l10n.filesErrorNameSlashes,
+          itemExistsError: l10n.filesErrorItemExists,
+          deleteDialogTitleSingleBuilder: l10n.filesDeleteTitleSingle,
+          deleteDialogTitleMultipleBuilder: l10n.filesDeleteTitleMultiple,
+          deleteDialogBodyFile: l10n.filesDeleteBodyFile,
+          deleteDialogBodyFolder: l10n.filesDeleteBodyFolder,
+          deleteDialogBodyMultipleBuilder: l10n.filesDeleteBodyMultiple,
+          propertiesTypeFolder: l10n.filesTypeFolder,
+          propertiesTypeFile: l10n.filesTypeFile,
+          propertiesUnknown: l10n.filesUnknown,
+          propertiesItemCountBuilder: (count) => count == 1
+              ? l10n.filesItemCountSingle
+              : l10n.filesItemCountMultiple(count),
+          statusSelectedFolderBuilder: l10n.filesStatusSelectedFolder,
+          statusSelectedFileBuilder: l10n.filesStatusSelectedFile,
+          statusSelectedFoldersBuilder: l10n.filesStatusSelectedFolders,
+          statusSelectedFilesBuilder: l10n.filesStatusSelectedFiles,
+          statusSelectedMixedBuilder: l10n.filesStatusSelectedMixed,
           reloadLabel: l10n.filesReload,
           lastModifiedLabel: l10n.filesLastModified,
           firstModifiedLabel: l10n.filesFirstModified,

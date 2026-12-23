@@ -13,9 +13,38 @@ const char* kDndChannelName = "libadwaitter/dnd";
 
 static FlMethodChannel *g_dnd_channel = nullptr;
 static FlView *g_dnd_view = nullptr;
+static FlView *g_last_press_view = nullptr;
+static GdkEvent *g_last_press_event = nullptr;
 static gboolean g_dnd_active = FALSE;
 static std::vector<std::string> g_outgoing_files;
 static std::string g_outgoing_text;
+
+static void ClearLastPressEvent() {
+  if (g_last_press_event != nullptr) {
+    gdk_event_free(g_last_press_event);
+    g_last_press_event = nullptr;
+  }
+  g_last_press_view = nullptr;
+}
+
+static gboolean on_view_button_press(GtkWidget *widget, GdkEventButton *event,
+                                     gpointer user_data) {
+  if (FL_IS_VIEW(widget) && event != nullptr) {
+    ClearLastPressEvent();
+    g_last_press_view = FL_VIEW(widget);
+    g_last_press_event = gdk_event_copy(reinterpret_cast<GdkEvent *>(event));
+  }
+  return FALSE;
+}
+
+static void on_view_destroy(GtkWidget *widget, gpointer user_data) {
+  if (GTK_WIDGET(g_last_press_view) == widget) {
+    ClearLastPressEvent();
+  }
+  if (GTK_WIDGET(g_dnd_view) == widget) {
+    g_dnd_view = nullptr;
+  }
+}
 
 static const GtkTargetEntry kDropTargets[] = {
     {const_cast<gchar *>("text/uri-list"), 0, 1},
@@ -144,9 +173,89 @@ static void SetDndDragFlagOnToplevels(bool active, bool notify_after_clear) {
 
 static void on_view_drag_end(GtkWidget *widget, GdkDragContext *context,
                              gpointer user_data) {
+  g_dnd_active = FALSE;
   g_outgoing_files.clear();
   g_outgoing_text.clear();
+  ClearLastPressEvent();
   SetDndDragFlagOnToplevels(false, true);
+}
+
+static FlView *FindFlViewInWidget(GtkWidget *widget) {
+  if (widget == nullptr) return nullptr;
+  if (FL_IS_VIEW(widget)) return FL_VIEW(widget);
+  if (GTK_IS_CONTAINER(widget)) {
+    FlView *found = nullptr;
+    GList *children = gtk_container_get_children(GTK_CONTAINER(widget));
+    for (GList *l = children; l != nullptr && found == nullptr; l = l->next) {
+      found = FindFlViewInWidget(GTK_WIDGET(l->data));
+    }
+    g_list_free(children);
+    return found;
+  }
+  return nullptr;
+}
+
+static void AttachDndToView(FlView *view) {
+  if (view == nullptr) return;
+  if (GPOINTER_TO_INT(
+          g_object_get_data(G_OBJECT(view), "libadwaitter-dnd-attached")) !=
+      0) {
+    return;
+  }
+  g_object_set_data(G_OBJECT(view), "libadwaitter-dnd-attached",
+                    GINT_TO_POINTER(1));
+  gtk_drag_dest_set(
+      GTK_WIDGET(view), GTK_DEST_DEFAULT_ALL, kDropTargets,
+      G_N_ELEMENTS(kDropTargets),
+      static_cast<GdkDragAction>(GDK_ACTION_MOVE | GDK_ACTION_COPY));
+  g_signal_connect(view, "drag-motion", G_CALLBACK(on_view_drag_motion),
+                   nullptr);
+  g_signal_connect(view, "drag-leave", G_CALLBACK(on_view_drag_leave), nullptr);
+  g_signal_connect(view, "drag-data-received",
+                   G_CALLBACK(on_view_drag_data_received), nullptr);
+  g_signal_connect(view, "drag-data-get", G_CALLBACK(on_view_drag_data_get),
+                   nullptr);
+  g_signal_connect(view, "drag-end", G_CALLBACK(on_view_drag_end), nullptr);
+  g_signal_connect(view, "button-press-event",
+                   G_CALLBACK(on_view_button_press), nullptr);
+  g_signal_connect(view, "destroy", G_CALLBACK(on_view_destroy), nullptr);
+}
+
+static void EnsureDndAttachedToToplevels() {
+  GList *toplevels = gtk_window_list_toplevels();
+  for (GList *l = toplevels; l != nullptr; l = l->next) {
+    FlView *view = FindFlViewInWidget(GTK_WIDGET(l->data));
+    if (view != nullptr) {
+      AttachDndToView(view);
+    }
+  }
+  g_list_free(toplevels);
+}
+
+static FlView *ResolveActiveDragSourceView() {
+  EnsureDndAttachedToToplevels();
+  if (g_last_press_view != nullptr) {
+    return g_last_press_view;
+  }
+  GList *toplevels = gtk_window_list_toplevels();
+  FlView *active_view = nullptr;
+  for (GList *l = toplevels; l != nullptr; l = l->next) {
+    GtkWidget *w = GTK_WIDGET(l->data);
+    if (GTK_IS_WINDOW(w) && gtk_window_is_active(GTK_WINDOW(w))) {
+      active_view = FindFlViewInWidget(w);
+      if (active_view != nullptr) break;
+    }
+  }
+  g_list_free(toplevels);
+  return active_view != nullptr ? active_view : g_dnd_view;
+}
+
+static void on_app_window_added(GtkApplication *app, GtkWindow *window,
+                                gpointer user_data) {
+  FlView *view = FindFlViewInWidget(GTK_WIDGET(window));
+  if (view != nullptr) {
+    AttachDndToView(view);
+  }
 }
 
 static cairo_surface_t *CreateDragIconSurface(
@@ -308,7 +417,7 @@ static void on_dnd_method_call(FlMethodChannel *channel,
   const gchar *method = fl_method_call_get_name(method_call);
   if (strcmp(method, "startDrag") == 0) {
     FlValue *args = fl_method_call_get_args(method_call);
-    if (g_dnd_view == nullptr || args == nullptr ||
+    if (args == nullptr ||
         fl_value_get_type(args) != FL_VALUE_TYPE_MAP) {
       fl_method_call_respond_success(method_call, fl_value_new_bool(FALSE),
                                      nullptr);
@@ -375,11 +484,21 @@ static void on_dnd_method_call(FlMethodChannel *channel,
                           gdk_atom_intern_static_string("text/plain"), 0, 2);
     }
 
+    FlView *source_view = ResolveActiveDragSourceView();
+    if (source_view == nullptr) {
+      gtk_target_list_unref(target_list);
+      fl_method_call_respond_success(method_call, fl_value_new_bool(FALSE),
+                                     nullptr);
+      return;
+    }
+    GdkEvent *drag_event =
+        (g_last_press_view == source_view) ? g_last_press_event : nullptr;
+
     SetDndDragFlagOnToplevels(true, false);
     GdkDragContext *ctx = gtk_drag_begin_with_coordinates(
-        GTK_WIDGET(g_dnd_view), target_list,
+        GTK_WIDGET(source_view), target_list,
         static_cast<GdkDragAction>(GDK_ACTION_MOVE | GDK_ACTION_COPY), 1,
-        nullptr, x, y);
+        drag_event, x, y);
     gtk_target_list_unref(target_list);
 
     if (ctx != nullptr) {
@@ -523,18 +642,21 @@ void RegisterDndBridge(FlPluginRegistrar* registrar, FlView* view) {
   g_dnd_view = view;
   fl_method_channel_set_method_call_handler(dnd_channel, on_dnd_method_call,
                                             nullptr, nullptr);
-  gtk_drag_dest_set(
-      GTK_WIDGET(view), GTK_DEST_DEFAULT_ALL, kDropTargets,
-      G_N_ELEMENTS(kDropTargets),
-      static_cast<GdkDragAction>(GDK_ACTION_MOVE | GDK_ACTION_COPY));
-  g_signal_connect(view, "drag-motion", G_CALLBACK(on_view_drag_motion),
-                   nullptr);
-  g_signal_connect(view, "drag-leave", G_CALLBACK(on_view_drag_leave), nullptr);
-  g_signal_connect(view, "drag-data-received",
-                   G_CALLBACK(on_view_drag_data_received), nullptr);
-  g_signal_connect(view, "drag-data-get", G_CALLBACK(on_view_drag_data_get),
-                   nullptr);
-  g_signal_connect(view, "drag-end", G_CALLBACK(on_view_drag_end), nullptr);
+  AttachDndToView(view);
+  EnsureDndAttachedToToplevels();
+  GtkWidget *toplevel = gtk_widget_get_toplevel(GTK_WIDGET(view));
+  if (toplevel != nullptr && GTK_IS_WINDOW(toplevel)) {
+    GtkApplication *app = gtk_window_get_application(GTK_WINDOW(toplevel));
+    if (app != nullptr &&
+        GPOINTER_TO_INT(
+            g_object_get_data(G_OBJECT(app), "libadwaitter-dnd-app-hooked")) ==
+            0) {
+      g_object_set_data(G_OBJECT(app), "libadwaitter-dnd-app-hooked",
+                        GINT_TO_POINTER(1));
+      g_signal_connect(app, "window-added", G_CALLBACK(on_app_window_added),
+                       nullptr);
+    }
+  }
 }
 
 }  // namespace libadwaitter

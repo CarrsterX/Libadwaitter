@@ -612,5 +612,205 @@
   "filesDevices": "Devices",
   "filesScanningDrives": "Scanning drives…",
   "filesNoDrivesDetected": "No drives detected",
-  "filesCreateShortcut": "Create Shortcut"
+  "filesCreateShortcut": "Create Shortcut",
+  "filesBatchRenameTitleFiles": "Rename {count} Files",
+  "@filesBatchRenameTitleFiles": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesBatchRenameTitleFolders": "Rename {count} Folders",
+  "@filesBatchRenameTitleFolders": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesBatchRenameTitleMixed": "Rename {count} Files and Folders",
+  "@filesBatchRenameTitleMixed": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "filesBatchRenameConfirm": "Rename",
+  "filesBatchRenameTemplateMode": "Rename using a template",
+  "filesBatchRenameReplaceMode": "Find and replace text",
+  "filesBatchRenameAdd": "Add",
+  "filesBatchRenameOriginalNameToken": "Original file name",
+  "filesBatchRenameOriginalNameLabel": "Original File Name",
+  "filesBatchRenameAutoNumbers": "Automatic Numbers",
+  "filesBatchRenameDate": "Date (YYYY-MM-DD)",
+  "filesBatchRenameExistingText": "Existing Text",
+  "filesBatchRenameReplaceWith": "Replace With",
+  "filesBatchRenameErrorEmpty": "Names cannot be empty",
+  "filesBatchRenameErrorSlashes": "Names cannot contain slashes",
+  "filesBatchRenameErrorDuplicate": "“{name}” would not be a unique new name.",
+  "filesBatchRenameErrorExists": "“{name}” already exists.",
+  "avatarInvalidImage": "Please select a valid image file",
+  "avatarExportedTo": "Exported to {fileName}",
+  "@avatarExportedTo": {
+    "placeholders": {
+      "fileName": {
+        "type": "String"
+      }
+    }
+  },
+  "toastsDeletedSingle": "‘Lorem Ipsum’ deleted",
+  "toastsDeletedMultiple": "{count} items deleted",
+  "@toastsDeletedMultiple": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "toastsUndoSingle": "Undoing deleting 1 item",
+  "toastsUndoMultiple": "Undoing deleting {count} items",
+  "@toastsUndoMultiple": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dndShareOpened": "Share sheet opened / copied",
+  "dndShareFilesOpened": "File share opened",
+  "dndShareStatus": "Share {status}",
+  "@dndShareStatus": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      }
+    }
+  },
+  "dndEmojiUnsupported": "Native emoji chooser is available on Linux and Windows desktop",
+  "notifSentToast": "System notification sent",
+  "notifErrorToast": "Notification {status}: {message}",
+  "@notifErrorToast": {
+    "placeholders": {
+      "status": {
+        "type": "String"
+      },
+      "message": {
+        "type": "String"
+      }
+    }
+  },
+  "notifWithdrawnToast": "Notification withdrawn",
+  "polkitDetachedToast": "Launched detached process",
+  "polkitExitSuccessToast": "Completed successfully (exit 0)",
+  "polkitExitCodeToast": "Exited with code {code}",
+  "@polkitExitCodeToast": {
+    "placeholders": {
+      "code": {
+        "type": "int"
+      }
+    }
+  },
+  "filesToastOpened": "Opened “{name}”",
+  "@filesToastOpened": {"placeholders": {"name": {"type": "String"}}},
+  "filesToastFolderNotFound": "Folder not found: {path}",
+  "@filesToastFolderNotFound": {"placeholders": {"path": {"type": "String"}}},
+  "filesToastCreateDocFailed": "Could not create document: {error}",
+  "@filesToastCreateDocFailed": {"placeholders": {"error": {"type": "String"}}},
+  "filesToastCreateFolderFailed": "Could not create folder: {error}",
+  "@filesToastCreateFolderFailed": {"placeholders": {"error": {"type": "String"}}},
+  "filesToastRenamedSingle": "Renamed to “{name}”",
+  "@filesToastRenamedSingle": {"placeholders": {"name": {"type": "String"}}},
+  "filesToastRenamedMultiple": "Renamed {count} items",
+  "@filesToastRenamedMultiple": {"placeholders": {"count": {"type": "int"}}},
+  "filesToastRenamedPartial": "Renamed {renamed} of {total} items",
+  "@filesToastRenamedPartial": {"placeholders": {"renamed": {"type": "int"}, "total": {"type": "int"}}},
+  "filesToastRenameFailed": "Rename failed: {error}",
+  "@filesToastRenameFailed": {"placeholders": {"error": {"type": "String"}}},
+  "filesToastDeletedSingle": "Deleted “{name}”",
+  "@filesToastDeletedSingle": {"placeholders": {"name": {"type": "String"}}},
+  "filesToastDeletedMultiple": "Deleted {count} items",
+  "@filesToastDeletedMultiple": {"placeholders": {"count": {"type": "int"}}},
+  "filesToastDeletedPartial": "Deleted {deleted} of {total} items",
+  "@filesToastDeletedPartial": {"placeholders": {"deleted": {"type": "int"}, "total": {"type": "int"}}},
+  "filesToastDeleteFailed": "Delete failed: {error}",
+  "@filesToastDeleteFailed": {"placeholders": {"error": {"type": "String"}}},
+  "filesToastMovedToTrashSingle": "Moved “{name}” to Trash",
+  "@filesToastMovedToTrashSingle": {"placeholders": {"name": {"type": "String"}}},
+  "filesToastMovedToTrashMultiple": "Moved {count} items to Trash",
+  "@filesToastMovedToTrashMultiple": {"placeholders": {"count": {"type": "int"}}},
+  "filesToastRestoredSingle": "Restored “{name}”",
+  "@filesToastRestoredSingle": {"placeholders": {"name": {"type": "String"}}},
+  "filesToastRestoredMultiple": "Restored {count} items",
+  "@filesToastRestoredMultiple": {"placeholders": {"count": {"type": "int"}}},
+  "filesToastRestoredPartial": "Restored {restored} of {total} items",
+  "@filesToastRestoredPartial": {"placeholders": {"restored": {"type": "int"}, "total": {"type": "int"}}},
+  "filesToastRestoreFailed": "Failed to restore “{name}”: {error}",
+  "@filesToastRestoreFailed": {"placeholders": {"name": {"type": "String"}, "error": {"type": "String"}}},
+  "filesToastUnableToRestoreSingle": "Unable to restore “{name}”",
+  "@filesToastUnableToRestoreSingle": {"placeholders": {"name": {"type": "String"}}},
+  "filesToastUnableToRestoreMultiple": "Unable to restore selected items",
+  "filesToastTrashEmptied": "Trash emptied",
+  "filesToastEmptyTrashFailed": "Failed to empty Trash: {error}",
+  "@filesToastEmptyTrashFailed": {"placeholders": {"error": {"type": "String"}}},
+  "filesToastImported": "Imported {count} items",
+  "@filesToastImported": {"placeholders": {"count": {"type": "int"}}},
+  "filesToastImportedSingle": "Imported 1 item",
+  "filesToastImportFailed": "Import failed: {error}",
+  "@filesToastImportFailed": {"placeholders": {"error": {"type": "String"}}},
+  "filesToastExported": "Exported “{name}”",
+  "@filesToastExported": {"placeholders": {"name": {"type": "String"}}},
+  "filesToastExportFailed": "Export failed: {error}",
+  "@filesToastExportFailed": {"placeholders": {"error": {"type": "String"}}},
+  "filesToastPasteFailed": "Paste failed: {error}",
+  "@filesToastPasteFailed": {"placeholders": {"error": {"type": "String"}}},
+  "filesToastMovedSingle": "Moved 1 item to {destination}",
+  "@filesToastMovedSingle": {"placeholders": {"destination": {"type": "String"}}},
+  "filesToastMovedMultiple": "Moved {count} items to {destination}",
+  "@filesToastMovedMultiple": {"placeholders": {"count": {"type": "int"}, "destination": {"type": "String"}}},
+  "filesToastAlreadyInFolder": "Already in this folder",
+  "filesToastSavedDroppedText": "Saved dropped text as {fileName}",
+  "@filesToastSavedDroppedText": {"placeholders": {"fileName": {"type": "String"}}},
+  "filesToastMoveFailed": "Move failed: {error}",
+  "@filesToastMoveFailed": {"placeholders": {"error": {"type": "String"}}},
+  "filesToastMountFailed": "Could not mount {name}",
+  "@filesToastMountFailed": {"placeholders": {"name": {"type": "String"}}},
+  "filesToastNoMountPoint": "{name} has no mount point",
+  "@filesToastNoMountPoint": {"placeholders": {"name": {"type": "String"}}},
+  "filesToastUnmountFailed": "Could not unmount {name}",
+  "@filesToastUnmountFailed": {"placeholders": {"name": {"type": "String"}}},
+  "filesToastUnmounted": "Unmounted {name}",
+  "@filesToastUnmounted": {"placeholders": {"name": {"type": "String"}}},
+  "filesToastEjectFailed": "Could not eject {name}",
+  "@filesToastEjectFailed": {"placeholders": {"name": {"type": "String"}}},
+  "filesToastEjected": "Ejected {name}",
+  "@filesToastEjected": {"placeholders": {"name": {"type": "String"}}},
+  "filesErrorFolderSlashes": "Folder names cannot contain slashes",
+  "filesErrorNameSlashes": "Name cannot contain slashes",
+  "filesErrorItemExists": "A folder or file with this name already exists",
+  "filesDeleteTitleSingle": "Delete “{name}”?",
+  "@filesDeleteTitleSingle": {"placeholders": {"name": {"type": "String"}}},
+  "filesDeleteTitleMultiple": "Delete {count} items?",
+  "@filesDeleteTitleMultiple": {"placeholders": {"count": {"type": "int"}}},
+  "filesDeleteBodyFile": "This file will be permanently deleted.",
+  "filesDeleteBodyFolder": "This folder and all of its contents will be permanently deleted.",
+  "filesDeleteBodyMultiple": "These {count} items will be permanently deleted.",
+  "@filesDeleteBodyMultiple": {"placeholders": {"count": {"type": "int"}}},
+  "filesTypeFolder": "Folder",
+  "filesTypeFile": "File",
+  "filesUnknown": "Unknown",
+  "filesItemCountSingle": "1 item",
+  "filesItemCountMultiple": "{count} items",
+  "@filesItemCountMultiple": {"placeholders": {"count": {"type": "int"}}},
+  "filesStatusSelectedFolder": "“{name}” selected",
+  "@filesStatusSelectedFolder": {"placeholders": {"name": {"type": "String"}}},
+  "filesStatusSelectedFile": "“{name}” selected ({size})",
+  "@filesStatusSelectedFile": {"placeholders": {"name": {"type": "String"}, "size": {"type": "String"}}},
+  "filesStatusSelectedFolders": "{count} folders selected",
+  "@filesStatusSelectedFolders": {"placeholders": {"count": {"type": "int"}}},
+  "filesStatusSelectedFiles": "{count} items selected (total {size})",
+  "@filesStatusSelectedFiles": {"placeholders": {"count": {"type": "int"}, "size": {"type": "String"}}},
+  "filesStatusSelectedMixed": "{count} items selected ({size})",
+  "@filesStatusSelectedMixed": {"placeholders": {"count": {"type": "int"}, "size": {"type": "String"}}}
 }

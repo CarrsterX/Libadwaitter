@@ -62,8 +62,8 @@ class _ToastPageState extends State<ToastPage> {
                       final toast = AdwToast(
                         title: Text(
                           _toastUndoCount == 1
-                              ? '‘Lorem Ipsum’ deleted'
-                              : '$_toastUndoCount items deleted',
+                              ? l10n.toastsDeletedSingle
+                              : l10n.toastsDeletedMultiple(_toastUndoCount),
                         ),
                         action: AdwButton(
                           onPressed: () {
@@ -76,8 +76,8 @@ class _ToastPageState extends State<ToastPage> {
                               AdwToast(
                                 title: Text(
                                   count == 1
-                                      ? 'Undoing deleting 1 item'
-                                      : 'Undoing deleting $count items',
+                                      ? l10n.toastsUndoSingle
+                                      : l10n.toastsUndoMultiple(count),
                                 ),
                                 timeout: const Duration(seconds: 2),
                               ),

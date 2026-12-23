@@ -128,9 +128,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
         _permissionResult = result;
       });
     }
+    final l10n = AppLocalizations.of(context)!;
     final message = result.isGranted
-        ? 'System notification sent'
-        : 'Notification ${result.status.name}: ${result.errorMessage ?? ''}';
+        ? l10n.notifSentToast
+        : l10n.notifErrorToast(result.status.name, result.errorMessage ?? '');
     if (context.mounted) {
       AdwToastOverlay.maybeOf(context)?.addToast(
         AdwToast(title: Text(message)),
@@ -142,8 +143,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
     await AdwPortal.withdrawNotification(_notificationId);
     if (!mounted) return;
     if (context.mounted) {
+      final l10n = AppLocalizations.of(context)!;
       AdwToastOverlay.maybeOf(context)?.addToast(
-        const AdwToast(title: Text('Notification withdrawn')),
+        AdwToast(title: Text(l10n.notifWithdrawnToast)),
       );
     }
   }

@@ -350,21 +350,20 @@ List<Widget> buildAdwFileItemContextMenu(
 }) {
   final isInTrash = tab.currentPath == 'trash:///';
   if (isInTrash) {
+    final selected = tab.selectedKeys.whereType<String>().toSet();
+    final targets = selected.contains(entry.path)
+        ? tab.rawEntries.where((e) => selected.contains(e.path)).toList()
+        : <AdwFileEntry>[entry];
+    final isMultiTrash = targets.length > 1;
     return [
       AdwPopoverMenuItem(
         label: config.labels.restoreFromTrashLabel,
         onTap: () {
           handle.dismiss();
-          final selected = tab.selectedKeys.whereType<String>().toSet();
-          final targets = selected.contains(entry.path)
-              ? tab.rawEntries.where((e) => selected.contains(e.path)).toList()
-              : <AdwFileEntry>[entry];
-          for (final target in targets) {
-            controller.restoreFromTrash(target);
-          }
+          controller.restoreEntriesFromTrash(targets);
         },
       ),
-      if (config.enableProperties) ...[
+      if (config.enableProperties && !isMultiTrash) ...[
         const AdwPopoverDivider(),
         AdwPopoverMenuItem(
           label: config.labels.propertiesLabel,
@@ -390,6 +389,7 @@ List<Widget> buildAdwFileItemContextMenu(
     final selected = tab.selectedKeys.whereType<String>().toList();
     return selected.contains(entry.path) ? selected : <String>[entry.path];
   }();
+  final isMultiSelection = selectedPaths.length > 1;
   final showNativeActions =
       !controller.backend.isVirtual && AdwFileActions.isSupported;
   final supportsNativeShare = !kIsWeb &&
@@ -408,14 +408,26 @@ List<Widget> buildAdwFileItemContextMenu(
     return targets.where((e) => !e.isDirectory).map((e) => e.path).toList();
   }();
 
+  final bool hasTopSection =
+      !isMultiSelection || (showNativeActions && config.enableOpenWithSystem);
+  final bool hasMiddleSection = config.enableRename ||
+      (!isMultiSelection &&
+          ((!entry.isDirectory && config.enableImportExport) ||
+              config.enableProperties)) ||
+      shareFilePaths.isNotEmpty ||
+      (showNativeActions &&
+          config.systemMenuMode != AdwFileSystemMenuMode.none) ||
+      config.extraItemMenuItems != null;
+
   final rootItems = <Widget>[
-    AdwPopoverMenuItem(
-      label: config.labels.openLabel,
-      onTap: () {
-        handle.dismiss();
-        onOpenEntry();
-      },
-    ),
+    if (!isMultiSelection)
+      AdwPopoverMenuItem(
+        label: config.labels.openLabel,
+        onTap: () {
+          handle.dismiss();
+          onOpenEntry();
+        },
+      ),
     if (showNativeActions && config.enableOpenWithSystem)
       AdwPopoverMenuItem(
         label: config.labels.openWithLabel,
@@ -424,7 +436,7 @@ List<Widget> buildAdwFileItemContextMenu(
           AdwFileActions.showOpenWithDialog(selectedPaths);
         },
       ),
-    if (entry.isDirectory && config.enableTabs)
+    if (!isMultiSelection && entry.isDirectory && config.enableTabs)
       AdwPopoverMenuItem(
         label: config.labels.openInNewTabLabel,
         onTap: () {
@@ -432,7 +444,10 @@ List<Widget> buildAdwFileItemContextMenu(
           controller.openNewTab(entry.path);
         },
       ),
-    if (showNativeActions && entry.isDirectory && config.enableOpenInTerminal)
+    if (!isMultiSelection &&
+        showNativeActions &&
+        entry.isDirectory &&
+        config.enableOpenInTerminal)
       AdwPopoverMenuItem(
         label: config.labels.openInTerminalLabel,
         onTap: () {
@@ -440,7 +455,7 @@ List<Widget> buildAdwFileItemContextMenu(
           AdwFileActions.openInTerminal(entry.path);
         },
       ),
-    if (showNativeActions && config.enableShowInFileManager)
+    if (!isMultiSelection && showNativeActions && config.enableShowInFileManager)
       AdwPopoverMenuItem(
         label: config.labels.showInFileManagerLabel,
         onTap: () {
@@ -448,7 +463,7 @@ List<Widget> buildAdwFileItemContextMenu(
           AdwFileActions.revealInFileManager(entry.path);
         },
       ),
-    if (showNativeActions)
+    if (!isMultiSelection && showNativeActions)
       AdwPopoverMenuItem(
         label: config.labels.createShortcutLabel,
         onTap: () async {
@@ -459,28 +474,22 @@ List<Widget> buildAdwFileItemContextMenu(
           }
         },
       ),
-    const AdwPopoverDivider(),
+    if (hasTopSection) const AdwPopoverDivider(),
     AdwPopoverMenuItem(
       label: config.labels.cutLabel,
       onTap: () {
         handle.dismiss();
-        final selected = tab.selectedKeys.whereType<String>().toList();
-        final paths =
-            selected.contains(entry.path) ? selected : <String>[entry.path];
-        controller.cutPaths(paths);
+        controller.cutPaths(selectedPaths);
       },
     ),
     AdwPopoverMenuItem(
       label: config.labels.copyLabel,
       onTap: () {
         handle.dismiss();
-        final selected = tab.selectedKeys.whereType<String>().toList();
-        final paths =
-            selected.contains(entry.path) ? selected : <String>[entry.path];
-        controller.copyPaths(paths);
+        controller.copyPaths(selectedPaths);
       },
     ),
-    const AdwPopoverDivider(),
+    if (hasMiddleSection) const AdwPopoverDivider(),
     if (config.enableRename)
       AdwPopoverMenuItem(
         label: config.labels.renameLabel,
@@ -489,7 +498,7 @@ List<Widget> buildAdwFileItemContextMenu(
           onRenameEntry();
         },
       ),
-    if (!entry.isDirectory && config.enableImportExport)
+    if (!isMultiSelection && !entry.isDirectory && config.enableImportExport)
       AdwPopoverMenuItem(
         label: config.labels.exportLabel,
         onTap: () {
@@ -503,12 +512,14 @@ List<Widget> buildAdwFileItemContextMenu(
         onTap: () {
           handle.dismiss();
           AdwPortal.share(
-            title: entry.name,
+            title: shareFilePaths.length == 1
+                ? entry.name
+                : '${shareFilePaths.length} items',
             filePaths: shareFilePaths,
           );
         },
       ),
-    if (config.enableProperties)
+    if (!isMultiSelection && config.enableProperties)
       AdwPopoverMenuItem(
         label: config.labels.propertiesLabel,
         onTap: () {
