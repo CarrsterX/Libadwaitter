@@ -11,16 +11,26 @@ Future<String?> showAdwNewFolderDialog(
   BuildContext context, {
   required Set<String> existingNames,
 }) {
+  final labels =
+      (AdwFileViewScope.maybeOf(context)?.config ?? const AdwFileViewConfig())
+          .labels;
   return showAdwDialog<String>(
     context: context,
-    builder: (_) => _AdwNewFolderDialog(existingNames: existingNames),
+    builder: (_) => _AdwNewFolderDialog(
+      existingNames: existingNames,
+      labels: labels,
+    ),
   );
 }
 
 class _AdwNewFolderDialog extends StatefulWidget {
   final Set<String> existingNames;
+  final AdwFileViewLabels labels;
 
-  const _AdwNewFolderDialog({required this.existingNames});
+  const _AdwNewFolderDialog({
+    required this.existingNames,
+    required this.labels,
+  });
 
   @override
   State<_AdwNewFolderDialog> createState() => _AdwNewFolderDialogState();
@@ -60,9 +70,7 @@ class _AdwNewFolderDialogState extends State<_AdwNewFolderDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = AdwTheme.of(context);
-    final labels =
-        (AdwFileViewScope.maybeOf(context)?.config ?? const AdwFileViewConfig())
-            .labels;
+    final labels = widget.labels;
     final error = _validationError(labels);
 
     return AdwDialog(
@@ -93,6 +101,7 @@ class _AdwNewFolderDialogState extends State<_AdwNewFolderDialog> {
                       title: Text(labels.folderNameLabel),
                       controller: _controller,
                       showEditIcon: true,
+                      hasWarning: error != null,
                       onChanged: (_) => setState(() {}),
                       onSubmitted: (_) => _submit(labels),
                     ),
@@ -103,7 +112,7 @@ class _AdwNewFolderDialogState extends State<_AdwNewFolderDialog> {
                   Text(
                     error,
                     style: theme.typography.caption.copyWith(
-                      color: theme.colors.destructiveColor,
+                      color: theme.colors.standaloneWarningColor,
                     ),
                   ),
                 ],
@@ -132,6 +141,9 @@ void showAdwRenamePopover(
   required Rect anchorRect,
   required ValueChanged<String> onRename,
 }) {
+  final labels =
+      (AdwFileViewScope.maybeOf(context)?.config ?? const AdwFileViewConfig())
+          .labels;
   showAdwPopover(
     context: context,
     anchorRect: anchorRect,
@@ -144,6 +156,7 @@ void showAdwRenamePopover(
       child: _AdwRenamePopoverContent(
         entry: entry,
         existingNames: existingNames,
+        labels: labels,
         onRename: (newName) {
           handle.dismiss();
           onRename(newName);
@@ -156,11 +169,13 @@ void showAdwRenamePopover(
 class _AdwRenamePopoverContent extends StatefulWidget {
   final AdwFileEntry entry;
   final Set<String> existingNames;
+  final AdwFileViewLabels labels;
   final ValueChanged<String> onRename;
 
   const _AdwRenamePopoverContent({
     required this.entry,
     required this.existingNames,
+    required this.labels,
     required this.onRename,
   });
 
@@ -225,9 +240,7 @@ class _AdwRenamePopoverContentState extends State<_AdwRenamePopoverContent> {
   @override
   Widget build(BuildContext context) {
     final theme = AdwTheme.of(context);
-    final labels =
-        (AdwFileViewScope.maybeOf(context)?.config ?? const AdwFileViewConfig())
-            .labels;
+    final labels = widget.labels;
     final error = _validationError(labels);
 
     return Padding(
@@ -264,7 +277,7 @@ class _AdwRenamePopoverContentState extends State<_AdwRenamePopoverContent> {
             Text(
               error,
               style: theme.typography.caption.copyWith(
-                color: theme.colors.destructiveColor,
+                color: theme.colors.standaloneWarningColor,
               ),
             ),
           ],

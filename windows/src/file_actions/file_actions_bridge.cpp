@@ -731,10 +731,12 @@ std::wstring ExpandCommandTemplate(const std::wstring& tmpl,
 bool RunCommandLine(std::wstring cmd_line, const std::wstring& cwd) {
   STARTUPINFOW si = {};
   si.cb = sizeof(si);
+  si.dwFlags = STARTF_USESHOWWINDOW;
+  si.wShowWindow = SW_SHOWNORMAL;
   PROCESS_INFORMATION pi = {};
   const wchar_t* cwd_ptr = cwd.empty() ? nullptr : cwd.c_str();
-  if (::CreateProcessW(nullptr, cmd_line.data(), nullptr, nullptr, FALSE, 0,
-                       nullptr, cwd_ptr, &si, &pi)) {
+  if (::CreateProcessW(nullptr, cmd_line.data(), nullptr, nullptr, FALSE,
+                       CREATE_NEW_CONSOLE, nullptr, cwd_ptr, &si, &pi)) {
     ::CloseHandle(pi.hThread);
     ::CloseHandle(pi.hProcess);
     return true;
