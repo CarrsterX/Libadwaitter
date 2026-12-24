@@ -562,7 +562,7 @@ List<Widget> buildAdwFileItemContextMenu(
   ];
 
   return [
-    _AdwDrilldownMenuHost(rootItems: rootItems),
+    AdwDrilldownMenu(rootItems: rootItems),
   ];
 }
 
@@ -651,218 +651,8 @@ List<Widget> buildAdwFileBackgroundContextMenu(
   ];
 
   return [
-    _AdwDrilldownMenuHost(rootItems: rootItems),
+    AdwDrilldownMenu(rootItems: rootItems),
   ];
-}
-
-class _AdwMenuPage {
-  final String? title;
-  final WidgetBuilder builder;
-
-  const _AdwMenuPage({
-    this.title,
-    required this.builder,
-  });
-}
-
-class _AdwDrilldownScope extends InheritedWidget {
-  final void Function(String title, WidgetBuilder builder) push;
-  final VoidCallback pop;
-
-  const _AdwDrilldownScope({
-    required this.push,
-    required this.pop,
-    required super.child,
-  });
-
-  static _AdwDrilldownScope? maybeOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_AdwDrilldownScope>();
-
-  @override
-  bool updateShouldNotify(covariant _AdwDrilldownScope oldWidget) => false;
-}
-
-class _AdwDrilldownMenuHost extends StatefulWidget {
-  final List<Widget> rootItems;
-
-  const _AdwDrilldownMenuHost({required this.rootItems});
-
-  @override
-  State<_AdwDrilldownMenuHost> createState() => _AdwDrilldownMenuHostState();
-}
-
-class _AdwDrilldownMenuHostState extends State<_AdwDrilldownMenuHost>
-    with SingleTickerProviderStateMixin {
-  final List<_AdwMenuPage> _stack = [];
-  late final AnimationController _controller;
-  late final Animation<double> _progress;
-  _AdwMenuPage? _outgoing;
-  Widget? _outgoingWidget;
-  bool _popping = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 200),
-      value: 1.0,
-    );
-    _progress = CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeOutCubic,
-    );
-    _controller.addStatusListener((status) {
-      if (status == AnimationStatus.completed && mounted && _outgoing != null) {
-        setState(() {
-          _outgoing = null;
-          _outgoingWidget = null;
-        });
-      }
-    });
-    _stack.add(
-      _AdwMenuPage(
-        builder: (_) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: widget.rootItems,
-        ),
-      ),
-    );
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _push(String title, WidgetBuilder builder) {
-    final prevPage = _stack.last;
-    final prevDepth = _stack.length;
-    final prevWidget = _buildPage(context, prevPage, prevDepth);
-    setState(() {
-      _outgoing = prevPage;
-      _outgoingWidget = prevWidget;
-      _popping = false;
-      _stack.add(_AdwMenuPage(title: title, builder: builder));
-    });
-    _controller.forward(from: 0.0);
-  }
-
-  void _pop() {
-    if (_stack.length <= 1) return;
-    final prevPage = _stack.last;
-    final prevDepth = _stack.length;
-    final prevWidget = _buildPage(context, prevPage, prevDepth);
-    setState(() {
-      _outgoing = prevPage;
-      _outgoingWidget = prevWidget;
-      _popping = true;
-      _stack.removeLast();
-    });
-    _controller.forward(from: 0.0);
-  }
-
-  Widget _buildPage(BuildContext context, _AdwMenuPage page, int depth) {
-    final theme = AdwTheme.of(context);
-    return KeyedSubtree(
-      key: ValueKey<String>('menu_depth_${depth}_${page.title ?? ''}'),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (page.title != null)
-            AdwPopoverMenuItem(
-              label: page.title!,
-              leading: SizedBox(
-                width: 16,
-                height: 16,
-                child: CustomPaint(
-                  painter: AdwChevronPainter(
-                    direction: AdwGlyphDirection.left,
-                    color: theme.colors.secondaryForeground,
-                  ),
-                ),
-              ),
-              onTap: _pop,
-            ),
-          Builder(builder: page.builder),
-        ],
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final current = _stack.last;
-    final currentDepth = _stack.length;
-    final outgoingWidget = _outgoingWidget;
-
-    final currentWidget = RepaintBoundary(
-      child: _buildPage(context, current, currentDepth),
-    );
-
-    // Keep the Stack and child[0] slot stable across animation start/end so
-    // the active page's State (e.g. async Open With / System Actions loaders)
-    // is never torn down and re-mounted when the outgoing page clears.
-    return _AdwDrilldownScope(
-      push: _push,
-      pop: _pop,
-      child: ClipRect(
-        child: AnimatedSize(
-          duration: AdwCurves.resolve(
-            context,
-            const Duration(milliseconds: 180),
-          ),
-          curve: Curves.easeOutCubic,
-          alignment: Alignment.topLeft,
-          child: Stack(
-            clipBehavior: Clip.hardEdge,
-            children: [
-              AnimatedBuilder(
-                animation: _progress,
-                builder: (context, child) {
-                  final inDx = outgoingWidget == null
-                      ? 0.0
-                      : (_popping
-                          ? (_progress.value - 1.0)
-                          : (1.0 - _progress.value));
-                  return FractionalTranslation(
-                    translation: Offset(inDx, 0.0),
-                    child: child,
-                  );
-                },
-                child: currentWidget,
-              ),
-              if (outgoingWidget != null)
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: IgnorePointer(
-                    child: AnimatedBuilder(
-                      animation: _progress,
-                      builder: (context, child) {
-                        final t = _progress.value;
-                        final outDx = _popping ? t : -t;
-                        return FractionalTranslation(
-                          translation: Offset(outDx, 0.0),
-                          child: child,
-                        );
-                      },
-                      child: RepaintBoundary(
-                        child: outgoingWidget,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _AdwSystemActionsSection extends StatefulWidget {
@@ -969,7 +759,7 @@ class _AdwSystemActionsSectionState extends State<_AdwSystemActionsSection> {
             ),
           ),
           onTap: () {
-            final drilldown = _AdwDrilldownScope.maybeOf(context);
+            final drilldown = AdwDrilldownMenuScope.maybeOf(context);
             if (drilldown == null) return;
             final future = _ensureLoaded();
             drilldown.push(
@@ -1024,7 +814,7 @@ List<Widget> _buildSystemActionRows(
           ),
         ),
         onTap: () {
-          final drilldown = _AdwDrilldownScope.maybeOf(context);
+          final drilldown = AdwDrilldownMenuScope.maybeOf(context);
           if (drilldown == null) return;
           drilldown.push(
             entry.key,
