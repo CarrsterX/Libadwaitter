@@ -17,6 +17,8 @@ import 'adw_file_view_scope.dart';
 
 /// Atomic file grid/list content area with drag-and-drop, context menus,
 /// error/empty states, and floating selection status bar.
+///
+/// {@category Universal Views}
 class AdwFileContentArea extends StatelessWidget {
   final AdwFileTabState tab;
   final AdwFileViewController? controller;

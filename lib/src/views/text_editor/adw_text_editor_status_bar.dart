@@ -6,6 +6,8 @@ import 'adw_text_editor_controller.dart';
 import 'adw_text_editor_scope.dart';
 
 /// Atomic compact bottom status bar for [AdwTextEditorView].
+///
+/// {@category Universal Views}
 class AdwTextEditorStatusBar extends StatelessWidget {
   final AdwTextEditorController? controller;
   final AdwTextEditorConfig? config;

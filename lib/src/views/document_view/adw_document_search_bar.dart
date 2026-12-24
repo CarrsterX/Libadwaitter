@@ -6,6 +6,8 @@ import 'adw_document_view_controller.dart';
 import 'adw_document_view_scope.dart';
 
 /// Collapsible search bar for [AdwDocumentView].
+///
+/// {@category Universal Views}
 class AdwDocumentSearchBar extends StatefulWidget {
   final AdwDocumentViewController? controller;
   final AdwDocumentViewConfig? config;
@@ -59,7 +61,7 @@ class _AdwDocumentSearchBarState extends State<AdwDocumentSearchBar> {
         if (_textController.text != effectiveController.searchQuery) {
           _textController.text = effectiveController.searchQuery;
         }
-        return AdwSearchBar(
+        final searchBar = AdwSearchBar(
           revealed: effectiveController.searchOpen,
           controller: _textController,
           focusNode: _focusNode,
@@ -80,16 +82,38 @@ class _AdwDocumentSearchBarState extends State<AdwDocumentSearchBar> {
                   ),
                 )
               : null,
-          showResults: widget.showResults,
-          results: widget.results,
-          resultsBuilder: widget.resultsBuilder,
-          resultsTitle:
-              widget.resultsTitle ?? effectiveConfig.labels.searchResultsTitle,
-          emptyResultsText:
-              widget.emptyResultsText ?? effectiveConfig.labels.noSearchResults,
-          emptyQueryText:
-              widget.emptyQueryText ?? effectiveConfig.labels.searchEmptyQuery,
-          child: widget.child,
+        );
+
+        if (widget.child == null) {
+          return searchBar;
+        }
+
+        final isShowingResults =
+            widget.showResults && effectiveController.searchOpen;
+        final Widget body;
+        if (!isShowingResults) {
+          body = widget.child!;
+        } else if (widget.resultsBuilder != null) {
+          body = widget.resultsBuilder!(context);
+        } else {
+          body = AdwSearchResultsView(
+            query: effectiveController.searchQuery,
+            results: widget.results ?? const <AdwSearchResult>[],
+            resultsTitle: widget.resultsTitle ??
+                effectiveConfig.labels.searchResultsTitle,
+            emptyResultsText: widget.emptyResultsText ??
+                effectiveConfig.labels.noSearchResults,
+            emptyQueryText: widget.emptyQueryText ??
+                effectiveConfig.labels.searchEmptyQuery,
+          );
+        }
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            searchBar,
+            Expanded(child: body),
+          ],
         );
       },
     );

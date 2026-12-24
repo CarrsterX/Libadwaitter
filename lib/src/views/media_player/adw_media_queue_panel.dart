@@ -8,6 +8,8 @@ import 'adw_media_player_scope.dart';
 import 'adw_media_track.dart';
 
 /// Atomic playback queue panel listing all tracks in [AdwMediaPlayerController].
+///
+/// {@category Universal Views}
 class AdwMediaQueuePanel extends StatefulWidget {
   final AdwMediaPlayerController? controller;
   final AdwMediaPlayerConfig? config;

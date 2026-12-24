@@ -9,6 +9,8 @@ import 'adw_image_viewer_scope.dart';
 /// Atomic interactive image canvas composing [AdwCarousel.builder] (with
 /// `allowLongSwipes: false`) and [AdwZoomView] for per-image zoom, pan,
 /// rotation, and intrinsic dimension resolution.
+///
+/// {@category Universal Views}
 class AdwImageCanvas extends StatefulWidget {
   final AdwImageViewerController? controller;
   final AdwImageViewerConfig? config;

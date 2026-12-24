@@ -6,6 +6,8 @@ import 'adw_image_viewer_controller.dart';
 import 'adw_image_viewer_scope.dart';
 
 /// Atomic floating header bar for [AdwImageViewer].
+///
+/// {@category Universal Views}
 class AdwImageViewerHeaderBar extends StatefulWidget {
   final AdwImageViewerController? controller;
   final AdwImageViewerConfig? config;

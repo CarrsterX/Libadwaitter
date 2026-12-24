@@ -11,6 +11,8 @@ import 'adw_file_view_controller.dart';
 import 'adw_file_view_scope.dart';
 
 /// Atomic GNOME Files sidebar showing quick-access Places and Storage Devices.
+///
+/// {@category Universal Views}
 class AdwFileSidebar extends StatefulWidget {
   final AdwFileViewController? controller;
   final AdwFileViewConfig? config;

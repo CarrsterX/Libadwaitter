@@ -8,6 +8,8 @@ import 'adw_document_view_scope.dart';
 /// Standalone interactive page canvas for paginated documents (e.g. PDF or
 /// image-based documents), backed by [AdwZoomView] for pinch-to-zoom, pan, and
 /// mouse-wheel zoom gestures.
+///
+/// {@category Universal Views}
 class AdwDocumentPageCanvas extends StatelessWidget {
   final List<AdwDocumentPage>? pages;
   final int? currentPageIndex;

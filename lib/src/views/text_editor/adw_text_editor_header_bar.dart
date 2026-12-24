@@ -6,6 +6,8 @@ import 'adw_text_editor_controller.dart';
 import 'adw_text_editor_scope.dart';
 
 /// Atomic flat-by-default header bar + inline tab bar for [AdwTextEditorView].
+///
+/// {@category Universal Views}
 class AdwTextEditorHeaderBar extends StatefulWidget {
   final AdwTextEditorController? controller;
   final AdwTextEditorConfig? config;

@@ -7,6 +7,8 @@ import 'adw_media_player_controller.dart';
 import 'adw_media_player_scope.dart';
 
 /// Atomic transport controls (shuffle, previous, play/pause, next, repeat).
+///
+/// {@category Universal Views}
 class AdwMediaTransportControls extends StatelessWidget {
   final AdwMediaPlayerController? controller;
   final AdwMediaPlayerConfig? config;

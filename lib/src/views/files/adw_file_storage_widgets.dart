@@ -7,6 +7,8 @@ import 'adw_file_view_config.dart';
 import 'adw_file_view_scope.dart';
 
 /// Atomic sidebar tile for a disk partition or removable drive in [AdwFileView].
+///
+/// {@category Universal Views}
 class AdwStorageVolumeTile extends StatelessWidget {
   final AdwStorageVolume volume;
   final bool selected;

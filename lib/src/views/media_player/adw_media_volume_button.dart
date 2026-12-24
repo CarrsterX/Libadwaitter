@@ -7,6 +7,8 @@ import 'adw_media_player_scope.dart';
 
 /// Compact volume button that opens a popover dialog with a mute toggle and
 /// volume slider, matching GNOME Decibels.
+///
+/// {@category Universal Views}
 class AdwMediaVolumeButton extends StatelessWidget {
   final AdwMediaPlayerController? controller;
   final AdwMediaPlayerConfig? config;

@@ -7,6 +7,8 @@ import 'adw_text_editor_controller.dart';
 import 'adw_text_editor_scope.dart';
 
 /// Atomic revealable Find & Replace bar for [AdwTextEditorView].
+///
+/// {@category Universal Views}
 class AdwTextEditorFindBar extends StatefulWidget {
   final AdwTextEditorController? controller;
   final AdwTextEditorConfig? config;

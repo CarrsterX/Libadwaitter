@@ -7,6 +7,8 @@ import 'adw_file_view_controller.dart';
 import 'adw_file_view_scope.dart';
 
 /// Floating selection status pill displayed at the bottom of [AdwFileView].
+///
+/// {@category Universal Views}
 class AdwFileSelectionStatusBar extends StatelessWidget {
   final AdwFileTabState tab;
   final List<AdwFileEntry> entries;

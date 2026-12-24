@@ -7,6 +7,8 @@ import 'adw_image_viewer_scope.dart';
 
 /// Atomic floating OSD controls (bottom-left prev/next pill and bottom-right
 /// zoom/dropdown pill) for [AdwImageViewer], matching GNOME Loupe.
+///
+/// {@category Universal Views}
 class AdwImageOsdControls extends StatefulWidget {
   final AdwImageViewerController? controller;
   final AdwImageViewerConfig? config;

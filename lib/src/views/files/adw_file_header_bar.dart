@@ -12,6 +12,8 @@ import 'adw_file_view_controller.dart';
 import 'adw_file_view_scope.dart';
 
 /// Atomic header bar + inline tab bar + virtual banner for [AdwFileView].
+///
+/// {@category Universal Views}
 class AdwFileHeaderBar extends StatefulWidget {
   final AdwFileViewController? controller;
   final AdwFileViewConfig? config;

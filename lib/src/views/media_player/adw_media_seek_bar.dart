@@ -7,6 +7,8 @@ import 'adw_media_player_scope.dart';
 import 'adw_media_track.dart';
 
 /// Atomic seek slider with elapsed and total duration labels.
+///
+/// {@category Universal Views}
 class AdwMediaSeekBar extends StatelessWidget {
   final AdwMediaPlayerController? controller;
   final AdwMediaPlayerConfig? config;
