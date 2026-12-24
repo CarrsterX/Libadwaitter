@@ -433,7 +433,7 @@ class _AdwFileViewState extends State<AdwFileView> {
                     final bool hasSubWindow =
                         widget.windowHandle != null || widget.onClose != null;
                     final bool isNativeSubWindow =
-                        widget.windowHandle?.windowController != null;
+                        widget.windowHandle?.isNativeWindow ?? false;
                     final bool showOverviewWindowControls =
                         config.showWindowControls ??
                             (hasSubWindow ? isNativeSubWindow : true);

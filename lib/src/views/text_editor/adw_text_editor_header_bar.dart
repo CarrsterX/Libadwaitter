@@ -258,7 +258,7 @@ class _AdwTextEditorHeaderBarState extends State<AdwTextEditorHeaderBar> {
     final splitScope = AdwNavigationSplitViewScope.maybeOf(context);
     final isCollapsed = splitScope?.isCollapsed ?? false;
     final bool hasSubWindow = windowHandle != null || onClose != null;
-    final bool isNativeSubWindow = windowHandle?.windowController != null;
+    final bool isNativeSubWindow = windowHandle?.isNativeWindow ?? false;
     final VoidCallback? closeAction = onClose ?? windowHandle?.close;
     final bool showWindowControls =
         config.showWindowControls ?? (hasSubWindow ? isNativeSubWindow : true);

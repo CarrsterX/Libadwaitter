@@ -41,9 +41,9 @@ AdwTabViewController _openTabViewDemoWindowWithL10n(
       createInitialTab: createInitialTab,
       onOpenNewWindow: ({bool createInitialTab = true}) =>
           _openTabViewDemoWindowWithL10n(
-            l10n,
-            createInitialTab: createInitialTab,
-          ),
+        l10n,
+        createInitialTab: createInitialTab,
+      ),
     ),
   );
   return tabController;
@@ -443,68 +443,67 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
                 topBar: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                      AdwHeaderBar(
-                        isFlat: true,
-                        windowControls: const AdwWindowControls(
-                          showMinimize: false,
-                          showMaximize: false,
-                          showClose: true,
-                        ),
-                        title: Text(widget.l10n.tabViewDemoTitle),
-                        start: widget.windowHandle.windowController == null
-                            ? AdwButton.flat(
-                                width: 34,
-                                height: 34,
-                                padding: EdgeInsets.zero,
-                                onPressed: () =>
-                                    Navigator.of(context).maybePop(),
-                                child: AdwIcon(
-                                  AdwIcons.go_previous_symbolic,
-                                  size: 16,
-                                  color: fg,
-                                ),
-                              )
-                            : AdwButton.flat(
-                                width: 34,
-                                height: 34,
-                                padding: EdgeInsets.zero,
-                                onPressed: () => widget.onOpenNewWindow(
-                                  createInitialTab: true,
-                                ),
-                                child: AdwWindowNewIcon(size: 16, color: fg),
-                              ),
-                        end: isNarrow
-                            ? null
-                            : Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  AdwButton.flat(
-                                    width: 34,
-                                    height: 34,
-                                    padding: EdgeInsets.zero,
-                                    onPressed: _addNewTab,
-                                    child: AdwTabNewIcon(size: 16, color: fg),
-                                  ),
-                                  const SizedBox(width: 6),
-                                  AdwButton.flat(
-                                    width: 34,
-                                    height: 34,
-                                    padding: EdgeInsets.zero,
-                                    onPressed: () =>
-                                        setState(() => _overviewOpen = true),
-                                    child: AdwViewGridIcon(size: 16, color: fg),
-                                  ),
-                                ],
-                              ),
+                    AdwHeaderBar(
+                      isFlat: true,
+                      windowControls: const AdwWindowControls(
+                        showMinimize: false,
+                        showMaximize: false,
+                        showClose: true,
                       ),
-                      if (!isNarrow)
-                        AdwTabBar(
-                          controller: widget.controller,
-                          autohide: true,
-                          isInline: true,
-                          onContextMenu: (_, page, pos) =>
-                              _showContextMenu(context, page, pos),
-                        ),
+                      title: Text(widget.l10n.tabViewDemoTitle),
+                      start: !widget.windowHandle.isNativeWindow
+                          ? AdwButton.flat(
+                              width: 34,
+                              height: 34,
+                              padding: EdgeInsets.zero,
+                              onPressed: () => Navigator.of(context).maybePop(),
+                              child: AdwIcon(
+                                AdwIcons.go_previous_symbolic,
+                                size: 16,
+                                color: fg,
+                              ),
+                            )
+                          : AdwButton.flat(
+                              width: 34,
+                              height: 34,
+                              padding: EdgeInsets.zero,
+                              onPressed: () => widget.onOpenNewWindow(
+                                createInitialTab: true,
+                              ),
+                              child: AdwWindowNewIcon(size: 16, color: fg),
+                            ),
+                      end: isNarrow
+                          ? null
+                          : Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                AdwButton.flat(
+                                  width: 34,
+                                  height: 34,
+                                  padding: EdgeInsets.zero,
+                                  onPressed: _addNewTab,
+                                  child: AdwTabNewIcon(size: 16, color: fg),
+                                ),
+                                const SizedBox(width: 6),
+                                AdwButton.flat(
+                                  width: 34,
+                                  height: 34,
+                                  padding: EdgeInsets.zero,
+                                  onPressed: () =>
+                                      setState(() => _overviewOpen = true),
+                                  child: AdwViewGridIcon(size: 16, color: fg),
+                                ),
+                              ],
+                            ),
+                    ),
+                    if (!isNarrow)
+                      AdwTabBar(
+                        controller: widget.controller,
+                        autohide: true,
+                        isInline: true,
+                        onContextMenu: (_, page, pos) =>
+                            _showContextMenu(context, page, pos),
+                      ),
                   ],
                 ),
                 content: AdwTabView(
@@ -571,15 +570,12 @@ class _TabViewDemoPageBodyState extends State<_TabViewDemoPageBody> {
   @override
   Widget build(BuildContext context) {
     final theme = AdwTheme.of(context);
-    final fg = widget.isDark
-        ? const Color(0xFFFFFFFF)
-        : const Color(0xFF1E1E1E);
-    final entryBg = widget.isDark
-        ? const Color(0x1AFFFFFF)
-        : const Color(0x1A000000);
-    final focusRing = widget.isDark
-        ? const Color(0x60FFFFFF)
-        : const Color(0x60000000);
+    final fg =
+        widget.isDark ? const Color(0xFFFFFFFF) : const Color(0xFF1E1E1E);
+    final entryBg =
+        widget.isDark ? const Color(0x1AFFFFFF) : const Color(0x1A000000);
+    final focusRing =
+        widget.isDark ? const Color(0x60FFFFFF) : const Color(0x60000000);
 
     return ColoredBox(
       color: widget.backgroundColor,
@@ -623,4 +619,3 @@ class _TabViewDemoPageBodyState extends State<_TabViewDemoPageBody> {
     );
   }
 }
-
