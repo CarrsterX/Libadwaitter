@@ -117,7 +117,10 @@ class _AdwImageCanvasState extends State<AdwImageCanvas> {
       } else {
         _carouselController.animateToPage(
           targetIndex,
-          duration: const Duration(milliseconds: 240),
+          duration: AdwCurves.resolve(
+            context,
+            const Duration(milliseconds: 240),
+          ),
           curve: Curves.easeOutCubic,
         );
       }
@@ -272,14 +275,10 @@ class _AdwImageCanvasState extends State<AdwImageCanvas> {
           );
 
           if (config.showCheckerboard) {
-            final isDark =
-                theme.colors.windowBackground.computeLuminance() < 0.5;
             imageWidget = CustomPaint(
               painter: _CheckerboardPainter(
-                lightColor:
-                    isDark ? const Color(0xFF28282C) : const Color(0xFFEAEAEF),
-                darkColor:
-                    isDark ? const Color(0xFF1E1E22) : const Color(0xFFDADAE0),
+                lightColor: theme.colors.checkerboardLightColor,
+                darkColor: theme.colors.checkerboardDarkColor,
               ),
               child: imageWidget,
             );

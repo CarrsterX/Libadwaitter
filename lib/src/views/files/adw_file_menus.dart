@@ -797,7 +797,10 @@ class _AdwDrilldownMenuHostState extends State<_AdwDrilldownMenuHost>
       pop: _pop,
       child: ClipRect(
         child: AnimatedSize(
-          duration: const Duration(milliseconds: 180),
+          duration: AdwCurves.resolve(
+            context,
+            const Duration(milliseconds: 180),
+          ),
           curve: Curves.easeOutCubic,
           alignment: Alignment.topLeft,
           child: Stack(

@@ -178,7 +178,10 @@ class _AdwImageViewerHeaderBarState extends State<AdwImageViewerHeaderBar> {
       ignoring: !isVisible,
       child: AnimatedOpacity(
         opacity: isVisible ? 1.0 : 0.0,
-        duration: const Duration(milliseconds: 180),
+        duration: AdwCurves.resolve(
+          context,
+          const Duration(milliseconds: 180),
+        ),
         curve: Curves.easeOutCubic,
         child: AdwHeaderBar(
           showWindowControls:

@@ -269,7 +269,7 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               if (!page.pinned) ...[
-                _TabMenuItem(
+                AdwPopoverMenuItem(
                   label: widget.l10n.tabViewMoveToNewWindow,
                   enabled: widget.controller.nPages > 1,
                   onTap: () {
@@ -279,7 +279,7 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
                     widget.controller.transferPage(page, target);
                   },
                 ),
-                _TabMenuItem(
+                AdwPopoverMenuItem(
                   label: widget.l10n.tabViewDuplicate,
                   onTap: () {
                     handle.dismiss();
@@ -288,7 +288,7 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
                 ),
                 _buildMenuDivider(theme),
               ],
-              _TabMenuItem(
+              AdwPopoverMenuItem(
                 label: page.pinned
                     ? widget.l10n.tabViewUnpinTab
                     : widget.l10n.tabViewPinTab,
@@ -298,7 +298,7 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
                 },
               ),
               _buildMenuDivider(theme),
-              _TabMenuItem(
+              AdwPopoverMenuItem(
                 label: widget.l10n.tabViewIcon,
                 checked: meta?.hasIcon ?? false,
                 onTap: () {
@@ -309,7 +309,7 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
                   handle.dismiss();
                 },
               ),
-              _TabMenuItem(
+              AdwPopoverMenuItem(
                 label: widget.l10n.tabViewRefreshIcon,
                 enabled: meta?.hasIcon ?? false,
                 onTap: () {
@@ -321,7 +321,7 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
                 },
               ),
               _buildMenuDivider(theme),
-              _TabMenuItem(
+              AdwPopoverMenuItem(
                 label: widget.l10n.tabViewLoading,
                 checked: page.loading,
                 onTap: () {
@@ -329,7 +329,7 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
                   handle.dismiss();
                 },
               ),
-              _TabMenuItem(
+              AdwPopoverMenuItem(
                 label: widget.l10n.tabViewNeedsAttention,
                 checked: page.needsAttention,
                 onTap: () {
@@ -337,7 +337,7 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
                   handle.dismiss();
                 },
               ),
-              _TabMenuItem(
+              AdwPopoverMenuItem(
                 label: widget.l10n.tabViewIndicator,
                 checked: meta?.hasIndicator ?? false,
                 onTap: () {
@@ -350,7 +350,7 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
               ),
               if (!page.pinned) ...[
                 _buildMenuDivider(theme),
-                _TabMenuItem(
+                AdwPopoverMenuItem(
                   label: widget.l10n.tabViewCloseOtherTabs,
                   enabled: widget.controller.unpinnedPages.length > 1,
                   onTap: () {
@@ -358,7 +358,7 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
                     widget.controller.closeOtherPages(page);
                   },
                 ),
-                _TabMenuItem(
+                AdwPopoverMenuItem(
                   label: widget.l10n.tabViewCloseLeft,
                   enabled: widget.controller.unpinnedPages.indexOf(page) > 0,
                   onTap: () {
@@ -366,7 +366,7 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
                     widget.controller.closePagesBefore(page);
                   },
                 ),
-                _TabMenuItem(
+                AdwPopoverMenuItem(
                   label: widget.l10n.tabViewCloseRight,
                   enabled: widget.controller.unpinnedPages.indexOf(page) <
                       widget.controller.unpinnedPages.length - 1,
@@ -376,7 +376,7 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
                   },
                 ),
                 _buildMenuDivider(theme),
-                _TabMenuItem(
+                AdwPopoverMenuItem(
                   label: widget.l10n.tabViewClose,
                   onTap: () {
                     handle.dismiss();
@@ -526,79 +526,6 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
       height: 1,
       margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
       color: theme.colors.dividerColor,
-    );
-  }
-}
-
-class _TabMenuItem extends StatefulWidget {
-  final String label;
-  final bool enabled;
-  final bool? checked;
-  final VoidCallback onTap;
-
-  const _TabMenuItem({
-    required this.label,
-    this.enabled = true,
-    this.checked,
-    required this.onTap,
-  });
-
-  @override
-  State<_TabMenuItem> createState() => _TabMenuItemState();
-}
-
-class _TabMenuItemState extends State<_TabMenuItem> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = AdwTheme.of(context);
-    final fg = theme.colors.windowForeground;
-
-    return MouseRegion(
-      cursor:
-          widget.enabled ? SystemMouseCursors.click : SystemMouseCursors.basic,
-      onEnter: (_) {
-        if (widget.enabled) setState(() => _hovered = true);
-      },
-      onExit: (_) => setState(() => _hovered = false),
-      child: GestureDetector(
-        onTap: widget.enabled ? widget.onTap : null,
-        child: Container(
-          margin: const EdgeInsets.symmetric(horizontal: 6),
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-          decoration: BoxDecoration(
-            color: _hovered && widget.enabled
-                ? fg.withValues(alpha: 0.08)
-                : const Color(0x00000000),
-            borderRadius: BorderRadius.circular(6),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  widget.label,
-                  style: theme.typography.body.copyWith(
-                    fontSize: 13.5,
-                    color: widget.enabled
-                        ? fg
-                        : fg.withValues(alpha: 0.38),
-                  ),
-                ),
-              ),
-              if (widget.checked == true)
-                Text(
-                  '✓',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: fg,
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

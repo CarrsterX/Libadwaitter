@@ -69,7 +69,7 @@ class AdwFileSelectionStatusBar extends StatelessWidget {
         border: Border.all(color: theme.colors.borderColor),
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF000000).withValues(alpha: 0.16),
+            color: theme.colors.statusPillShadowColor,
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),

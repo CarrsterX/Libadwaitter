@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -9,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import 'avatar_file_stub.dart' if (dart.library.io) 'avatar_file_io.dart';
 
 class AvatarPage extends StatefulWidget {
   const AvatarPage({super.key});
@@ -22,7 +22,7 @@ class _AvatarPageState extends State<AvatarPage> {
   late final TextEditingController _textController;
   bool _showInitials = true;
   double _size = 128;
-  File? _customImageFile;
+  String? _customImagePath;
   String? _customImageWebUrl;
   String? _customImageWebName;
 
@@ -113,7 +113,7 @@ class _AvatarPageState extends State<AvatarPage> {
 
     if (kIsWeb) {
       setState(() {
-        _customImageFile = null;
+        _customImagePath = null;
         _customImageWebUrl = path;
         _customImageWebName = AdwPortal.displayFileName(path);
       });
@@ -131,7 +131,7 @@ class _AvatarPageState extends State<AvatarPage> {
     }
     setState(() {
       _customImageWebUrl = null;
-      _customImageFile = File(path);
+      _customImagePath = path;
     });
   }
 
@@ -176,7 +176,7 @@ class _AvatarPageState extends State<AvatarPage> {
       );
       if (!writeRes.isGranted || writeRes.value != true || !mounted) return;
     } else {
-      await File(targetPath).writeAsBytes(bytes);
+      await writeAvatarBytes(targetPath, bytes);
       if (!mounted) return;
     }
 
@@ -207,8 +207,8 @@ class _AvatarPageState extends State<AvatarPage> {
               showInitials: _showInitials,
               customImage: _customImageWebUrl != null
                   ? NetworkImage(_customImageWebUrl!) as ImageProvider
-                  : (_customImageFile != null
-                      ? FileImage(_customImageFile!)
+                  : (_customImagePath != null
+                      ? avatarFileImage(_customImagePath!)
                       : null),
             ),
           ),
@@ -268,9 +268,9 @@ class _AvatarPageState extends State<AvatarPage> {
                                     child: Text(
                                       _customImageWebName != null
                                           ? _customImageWebName!
-                                          : (_customImageFile != null
+                                          : (_customImagePath != null
                                               ? AdwPortal.displayFileName(
-                                                  _customImageFile!.path,
+                                                  _customImagePath!,
                                                 )
                                               : l10n.avatarNone),
                                       maxLines: 1,
@@ -284,11 +284,11 @@ class _AvatarPageState extends State<AvatarPage> {
                           const SizedBox(width: 6),
                           AdwButton.flat(
                             padding: const EdgeInsets.all(6),
-                            onPressed: (_customImageFile == null &&
+                            onPressed: (_customImagePath == null &&
                                     _customImageWebUrl == null)
                                 ? null
                                 : () => setState(() {
-                                      _customImageFile = null;
+                                      _customImagePath = null;
                                       _customImageWebUrl = null;
                                       _customImageWebName = null;
                                     }),
@@ -312,7 +312,7 @@ class _AvatarPageState extends State<AvatarPage> {
                       title: Text(l10n.avatarExportToFile),
                       trailing: AdwButton.flat(
                         padding: const EdgeInsets.all(6),
-                        onPressed: (_customImageFile == null &&
+                        onPressed: (_customImagePath == null &&
                                 _customImageWebUrl == null)
                             ? null
                             : _exportAvatarToFile,
