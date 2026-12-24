@@ -868,6 +868,7 @@ class AdwFileViewController extends ChangeNotifier {
     if (paths.isEmpty) return;
     if (cutItemPaths.isNotEmpty) {
       cutItemPaths = const <String>{};
+      viewPrefsRevision.value++;
       notifyListeners();
     }
     await AdwDragAndDrop.setClipboardFiles(paths, isCut: false);
@@ -876,6 +877,7 @@ class AdwFileViewController extends ChangeNotifier {
   Future<void> cutPaths(List<String> paths) async {
     if (paths.isEmpty) return;
     cutItemPaths = paths.toSet();
+    viewPrefsRevision.value++;
     notifyListeners();
     await AdwDragAndDrop.setClipboardFiles(paths, isCut: true);
   }
@@ -907,6 +909,7 @@ class AdwFileViewController extends ChangeNotifier {
           AdwDragAndDrop.clearFallbackClipboard();
           cutItemPaths = const <String>{};
           tab.selectedKeys = const <Object>{};
+          viewPrefsRevision.value++;
           refresh();
         }
       } else {
