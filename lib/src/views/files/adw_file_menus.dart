@@ -455,7 +455,9 @@ List<Widget> buildAdwFileItemContextMenu(
           AdwFileActions.openInTerminal(entry.path);
         },
       ),
-    if (!isMultiSelection && showNativeActions && config.enableShowInFileManager)
+    if (!isMultiSelection &&
+        showNativeActions &&
+        config.enableShowInFileManager)
       AdwPopoverMenuItem(
         label: config.labels.showInFileManagerLabel,
         onTap: () {
@@ -767,9 +769,15 @@ class _AdwDrilldownMenuHostState extends State<_AdwDrilldownMenuHost>
           if (page.title != null)
             AdwPopoverMenuItem(
               label: page.title!,
-              leading: _AdwMenuChevron(
-                direction: _AdwChevronDirection.left,
-                color: theme.colors.secondaryForeground,
+              leading: SizedBox(
+                width: 16,
+                height: 16,
+                child: CustomPaint(
+                  painter: AdwChevronPainter(
+                    direction: AdwGlyphDirection.left,
+                    color: theme.colors.secondaryForeground,
+                  ),
+                ),
               ),
               onTap: _pop,
             ),
@@ -849,72 +857,6 @@ class _AdwDrilldownMenuHostState extends State<_AdwDrilldownMenuHost>
       ),
     );
   }
-}
-
-enum _AdwChevronDirection { left, right }
-
-class _AdwMenuChevron extends StatelessWidget {
-  final _AdwChevronDirection direction;
-  final Color color;
-
-  const _AdwMenuChevron({
-    required this.direction,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 16,
-      height: 16,
-      child: CustomPaint(
-        painter: _AdwMenuChevronPainter(
-          direction: direction,
-          color: color,
-        ),
-      ),
-    );
-  }
-}
-
-class _AdwMenuChevronPainter extends CustomPainter {
-  final _AdwChevronDirection direction;
-  final Color color;
-
-  const _AdwMenuChevronPainter({
-    required this.direction,
-    required this.color,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.6
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    final path = Path();
-    if (direction == _AdwChevronDirection.left) {
-      path
-        ..moveTo(w * 0.62, h * 0.22)
-        ..lineTo(w * 0.34, h * 0.5)
-        ..lineTo(w * 0.62, h * 0.78);
-    } else {
-      path
-        ..moveTo(w * 0.38, h * 0.22)
-        ..lineTo(w * 0.66, h * 0.5)
-        ..lineTo(w * 0.38, h * 0.78);
-    }
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _AdwMenuChevronPainter oldDelegate) =>
-      oldDelegate.direction != direction || oldDelegate.color != color;
 }
 
 class _AdwSystemActionsSection extends StatefulWidget {
@@ -1010,9 +952,15 @@ class _AdwSystemActionsSectionState extends State<_AdwSystemActionsSection> {
         const AdwPopoverDivider(),
         AdwPopoverMenuItem(
           label: widget.label,
-          trailing: _AdwMenuChevron(
-            direction: _AdwChevronDirection.right,
-            color: theme.colors.secondaryForeground,
+          trailing: SizedBox(
+            width: 16,
+            height: 16,
+            child: CustomPaint(
+              painter: AdwChevronPainter(
+                direction: AdwGlyphDirection.right,
+                color: theme.colors.secondaryForeground,
+              ),
+            ),
           ),
           onTap: () {
             final drilldown = _AdwDrilldownScope.maybeOf(context);
@@ -1059,9 +1007,15 @@ List<Widget> _buildSystemActionRows(
     for (final entry in grouped.entries)
       AdwPopoverMenuItem(
         label: entry.key,
-        trailing: _AdwMenuChevron(
-          direction: _AdwChevronDirection.right,
-          color: theme.colors.secondaryForeground,
+        trailing: SizedBox(
+          width: 16,
+          height: 16,
+          child: CustomPaint(
+            painter: AdwChevronPainter(
+              direction: AdwGlyphDirection.right,
+              color: theme.colors.secondaryForeground,
+            ),
+          ),
         ),
         onTap: () {
           final drilldown = _AdwDrilldownScope.maybeOf(context);

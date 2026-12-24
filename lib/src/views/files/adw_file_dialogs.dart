@@ -120,7 +120,8 @@ class _AdwNewFolderDialogState extends State<_AdwNewFolderDialog> {
                 Center(
                   child: AdwButton.pill(
                     style: AdwButtonStyle.suggested,
-                    onPressed: _canSubmit(labels) ? () => _submit(labels) : null,
+                    onPressed:
+                        _canSubmit(labels) ? () => _submit(labels) : null,
                     child: Text(labels.createLabel),
                   ),
                 ),
@@ -1065,12 +1066,15 @@ class _AdwBatchRenameDialogState extends State<_AdwBatchRenameDialog> {
                     onPressed: conflictIndices.length > 1
                         ? () => _stepConflict(1, conflictIndices)
                         : null,
-                    child: _BatchRenameChevron(
-                      down: true,
-                      color: conflictIndices.length > 1
-                          ? theme.colors.foreground
-                          : theme.colors.secondaryForeground
-                              .withValues(alpha: 0.45),
+                    child: CustomPaint(
+                      size: const Size(14, 14),
+                      painter: AdwChevronPainter(
+                        direction: AdwGlyphDirection.down,
+                        color: conflictIndices.length > 1
+                            ? theme.colors.foreground
+                            : theme.colors.secondaryForeground
+                                .withValues(alpha: 0.45),
+                      ),
                     ),
                   ),
                   AdwButton.flat(
@@ -1080,12 +1084,15 @@ class _AdwBatchRenameDialogState extends State<_AdwBatchRenameDialog> {
                     onPressed: conflictIndices.length > 1
                         ? () => _stepConflict(-1, conflictIndices)
                         : null,
-                    child: _BatchRenameChevron(
-                      down: false,
-                      color: conflictIndices.length > 1
-                          ? theme.colors.foreground
-                          : theme.colors.secondaryForeground
-                              .withValues(alpha: 0.45),
+                    child: CustomPaint(
+                      size: const Size(14, 14),
+                      painter: AdwChevronPainter(
+                        direction: AdwGlyphDirection.up,
+                        color: conflictIndices.length > 1
+                            ? theme.colors.foreground
+                            : theme.colors.secondaryForeground
+                                .withValues(alpha: 0.45),
+                      ),
                     ),
                   ),
                 ],
@@ -1095,59 +1102,4 @@ class _AdwBatchRenameDialogState extends State<_AdwBatchRenameDialog> {
       ),
     );
   }
-}
-
-class _BatchRenameChevron extends StatelessWidget {
-  final bool down;
-  final Color color;
-
-  const _BatchRenameChevron({
-    required this.down,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(
-      size: const Size(14, 14),
-      painter: _BatchRenameChevronPainter(down: down, color: color),
-    );
-  }
-}
-
-class _BatchRenameChevronPainter extends CustomPainter {
-  final bool down;
-  final Color color;
-
-  const _BatchRenameChevronPainter({
-    required this.down,
-    required this.color,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.6
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    final path = Path();
-    if (down) {
-      path
-        ..moveTo(size.width * 0.22, size.height * 0.36)
-        ..lineTo(size.width * 0.5, size.height * 0.64)
-        ..lineTo(size.width * 0.78, size.height * 0.36);
-    } else {
-      path
-        ..moveTo(size.width * 0.22, size.height * 0.64)
-        ..lineTo(size.width * 0.5, size.height * 0.36)
-        ..lineTo(size.width * 0.78, size.height * 0.64);
-    }
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _BatchRenameChevronPainter oldDelegate) =>
-      oldDelegate.down != down || oldDelegate.color != color;
 }
