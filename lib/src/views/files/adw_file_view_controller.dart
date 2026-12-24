@@ -675,7 +675,8 @@ class AdwFileViewController extends ChangeNotifier {
       final labels = config.labels;
       showToast(
         entries.length == 1
-            ? (labels.toastMovedToTrashSingleBuilder?.call(entries.first.name) ??
+            ? (labels.toastMovedToTrashSingleBuilder
+                    ?.call(entries.first.name) ??
                 'Moved "${entries.first.name}" to Trash')
             : (labels.toastMovedToTrashMultipleBuilder?.call(trashed) ??
                 'Moved $trashed items to Trash'),
@@ -913,15 +914,15 @@ class AdwFileViewController extends ChangeNotifier {
           refresh();
         }
       } else {
-        final count = await _backend.importExternalPaths(payload.files, destDir);
+        final count =
+            await _backend.importExternalPaths(payload.files, destDir);
         if (count > 0) {
           refresh();
         }
       }
     } catch (e) {
       showToast(
-        config.labels.toastPasteFailedBuilder?.call('$e') ??
-            'Paste failed: $e',
+        config.labels.toastPasteFailedBuilder?.call('$e') ?? 'Paste failed: $e',
       );
     }
   }
@@ -944,8 +945,7 @@ class AdwFileViewController extends ChangeNotifier {
         }
         showToast(
           count > 0
-              ? (config.labels.toastMovedItemsBuilder
-                      ?.call(count, destLabel) ??
+              ? (config.labels.toastMovedItemsBuilder?.call(count, destLabel) ??
                   'Moved $count ${count == 1 ? 'item' : 'items'} to $destLabel')
               : config.labels.toastAlreadyInFolder,
         );

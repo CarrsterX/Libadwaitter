@@ -151,6 +151,14 @@ static gboolean get_system_overlay_scrolling() {
       return g_settings_get_boolean(gsettings, "overlay-scrolling");
     }
   }
+  GtkSettings *settings = gtk_settings_get_default();
+  if (settings != nullptr &&
+      g_object_class_find_property(G_OBJECT_GET_CLASS(settings),
+                                   "gtk-overlay-scrolling") != nullptr) {
+    gboolean overlay = TRUE;
+    g_object_get(settings, "gtk-overlay-scrolling", &overlay, NULL);
+    return overlay;
+  }
   return TRUE;
 }
 
@@ -204,6 +212,14 @@ static void on_gtk_animations_changed(GObject *object, GParamSpec *pspec,
   g_autoptr(FlValue) map = build_animation_settings_map();
   fl_method_channel_invoke_method(channel, "onAnimationSettingsChanged", map,
                                   nullptr, nullptr, nullptr);
+}
+
+static void on_gtk_overlay_scrolling_changed(GObject *object, GParamSpec *pspec,
+                                             gpointer user_data) {
+  FlMethodChannel *channel = FL_METHOD_CHANNEL(user_data);
+  g_autoptr(FlValue) map = build_accessibility_settings_map();
+  fl_method_channel_invoke_method(channel, "onAccessibilitySettingsChanged",
+                                  map, nullptr, nullptr, nullptr);
 }
 
 static void settings_method_call_handler(FlMethodChannel *channel,
@@ -312,6 +328,12 @@ void RegisterSettingsBridge(FlPluginRegistrar* registrar, GtkWindow* window) {
     g_signal_connect(default_settings, "notify::gtk-decoration-layout",
                      G_CALLBACK(on_gtk_decoration_layout_changed),
                      settings_channel);
+    if (g_object_class_find_property(G_OBJECT_GET_CLASS(default_settings),
+                                     "gtk-overlay-scrolling") != nullptr) {
+      g_signal_connect(default_settings, "notify::gtk-overlay-scrolling",
+                       G_CALLBACK(on_gtk_overlay_scrolling_changed),
+                       settings_channel);
+    }
   }
 }
 
