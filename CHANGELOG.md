@@ -1,3 +1,12 @@
+## 1.0.0-alpha.30
+
+- **Windowing**: Updated universal views to use `AdwSubWindowHandle.isNativeWindow` instead of internal `windowController`, and explicitly opted into `AdwApplication(enableNativeWindowing: true)` in `example/lib/main.dart`.
+- **Linux D-Bus & Settings**: Added `accent-color` support from `org.freedesktop.portal.Settings` (`org.freedesktop.appearance`) in `style_bridge.cc` and `GtkSettings` `gtk-overlay-scrolling` fallback in `settings_bridge.cc`.
+- **Files & Universal Views**: Added batch rename, multi-select operations, cut icon feedback, DnD fixes, and full `en`/`es` localization for New Folder/Rename dialogs; refreshed tab bodies when `cutItemPaths` changes; reused `AdwDrilldownMenu`, `AdwSearchResultsView`, `AdwPopoverMenuItem`, and `AdwChevronPainter` from `adwaitter`; used platform-aware shortcut labels (`adwFormatShortcut`) and added label builders in image viewer and text editor views; added `{@category Universal Views}` tags.
+- **Web & Example**: Guarded `dart:io` imports for Web, moved demo widget icons to `example/lib/demo_icons.dart`, removed dead `_AccentSwatch`, and aligned `buttons_page.dart` with `AdwSplitButton.label: String?`.
+- **CI**: Fixed `verify` workflow with `flutter pub get --no-example` and formatted `adw_file_view_controller.dart`.
+- Bumped `adwaitter` dependency to `^1.0.0-alpha.30`.
+
 ## 1.0.0-alpha.29
 
 - Added native file actions bridges (`AdwFileActions`) for Linux (desktop actions, KDE Connect/service menus, drill-down context menus) and Windows (context actions, modern Share Sheet, cross-platform shortcuts).

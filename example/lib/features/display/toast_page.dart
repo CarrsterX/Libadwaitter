@@ -52,7 +52,8 @@ class _ToastPageState extends State<ToastPage> {
                                 .dismissToast(_undoToast!);
                             setState(() => _undoToast = null);
                           },
-                    child: const AdwIcon(AdwIcons.user_trash_symbolic, size: 16),
+                    child:
+                        const AdwIcon(AdwIcons.user_trash_symbolic, size: 16),
                   ),
                   const SizedBox(width: 6),
                   AdwButton(

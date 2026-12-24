@@ -144,8 +144,7 @@ class _FilesWindowContent extends StatelessWidget {
           toastDeletedPartialBuilder: l10n.filesToastDeletedPartial,
           toastDeleteFailedBuilder: l10n.filesToastDeleteFailed,
           toastMovedToTrashSingleBuilder: l10n.filesToastMovedToTrashSingle,
-          toastMovedToTrashMultipleBuilder:
-              l10n.filesToastMovedToTrashMultiple,
+          toastMovedToTrashMultipleBuilder: l10n.filesToastMovedToTrashMultiple,
           toastRestoredSingleBuilder: l10n.filesToastRestoredSingle,
           toastRestoredMultipleBuilder: l10n.filesToastRestoredMultiple,
           toastRestoredPartialBuilder: l10n.filesToastRestoredPartial,
@@ -226,7 +225,8 @@ class _FilesWindowContent extends StatelessWidget {
               const AdwIcon(AdwIcons.drive_removable_media_symbolic, size: 15),
           ejectIcon: const AdwIcon(AdwIcons.media_eject_symbolic, size: 14),
           opticalIcon: const AdwIcon(AdwIcons.drive_optical_symbolic, size: 15),
-          networkIcon: const AdwIcon(AdwIcons.network_server_symbolic, size: 15),
+          networkIcon:
+              const AdwIcon(AdwIcons.network_server_symbolic, size: 15),
           refreshIcon: const AdwIcon(AdwIcons.view_refresh_symbolic, size: 15),
           trashIcon: const AdwIcon(AdwIcons.user_trash_symbolic, size: 16),
           trashFullIcon:

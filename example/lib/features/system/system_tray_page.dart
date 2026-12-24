@@ -123,7 +123,8 @@ class _SystemTrayPageState extends State<SystemTrayPage> {
   @override
   Widget build(BuildContext context) {
     final theme = AdwTheme.of(context);
-    final isWindows = !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+    final isWindows =
+        !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
     final statusText = switch (_trayAvailable) {
       null => isWindows
           ? 'Checking Windows notification area bridge...'

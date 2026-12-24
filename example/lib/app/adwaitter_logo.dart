@@ -271,9 +271,12 @@ class _LibadwaitaAppLogoPainter extends CustomPainter {
       );
     }
 
-    drawTri(const Offset(36, 68), const Offset(72, 68), const Offset(72, 104), 0.95);
-    drawTri(const Offset(96, 44), const Offset(72, 44), const Offset(72, 68), 0.75);
-    drawTri(const Offset(72, 68), const Offset(90, 68), const Offset(90, 86), 0.40);
+    drawTri(const Offset(36, 68), const Offset(72, 68), const Offset(72, 104),
+        0.95);
+    drawTri(
+        const Offset(96, 44), const Offset(72, 44), const Offset(72, 68), 0.75);
+    drawTri(
+        const Offset(72, 68), const Offset(90, 68), const Offset(90, 86), 0.40);
 
     canvas.restore();
   }

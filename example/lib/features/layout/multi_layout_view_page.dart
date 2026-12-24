@@ -50,10 +50,12 @@ class MultiLayoutViewPage extends StatelessWidget {
                 layoutName: isNarrow ? 'narrow' : 'wide',
                 children: {
                   'sidebar': Center(
-                    child: Text(l10n.splitViewSidebar, style: theme.typography.title1),
+                    child: Text(l10n.splitViewSidebar,
+                        style: theme.typography.title1),
                   ),
                   'content': Center(
-                    child: Text(l10n.splitViewContent, style: theme.typography.title1),
+                    child: Text(l10n.splitViewContent,
+                        style: theme.typography.title1),
                   ),
                 },
                 layouts: const [

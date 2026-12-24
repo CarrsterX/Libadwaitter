@@ -105,11 +105,11 @@ class _DocumentViewerWindowContent extends StatelessWidget {
 }
 
 List<AdwDocumentItem> _buildSampleDocuments(AppLocalizations l10n) => [
-  AdwDocumentItem(
-    id: 'libadwaitter-guide',
-    title: 'Libadwaitter Guide',
-    subtitle: l10n.docViewDemoSubtitle,
-    content: '''
+      AdwDocumentItem(
+        id: 'libadwaitter-guide',
+        title: 'Libadwaitter Guide',
+        subtitle: l10n.docViewDemoSubtitle,
+        content: '''
 # Libadwaitter Guide
 
 **Libadwaitter** brings the GNOME Libadwaita design system and native desktop integrations to Flutter across Linux, Windows, Android, and Web.
@@ -173,5 +173,5 @@ This section demonstrates the blocks supported by `AdwMarkdownView`. You can mix
 - [x] `AdwMediaPlayerSheet`
 - [x] `AdwDocumentView`
 ''',
-  ),
-];
+      ),
+    ];

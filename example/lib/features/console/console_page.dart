@@ -162,7 +162,8 @@ class _ConsoleWindowContentState extends State<_ConsoleWindowContent> {
           ),
           child: Row(
             children: [
-              const AdwFullColorIcon(AdwFullColorIcons.drive_harddisk, size: 32),
+              const AdwFullColorIcon(AdwFullColorIcons.drive_harddisk,
+                  size: 32),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(
@@ -194,7 +195,8 @@ class _ConsoleWindowContentState extends State<_ConsoleWindowContent> {
                 child: CustomPaint(
                   painter: _MiniBarChartPainter(
                     accent: theme.colors.accentColor,
-                    muted: theme.colors.secondaryForeground.withValues(alpha: 0.3),
+                    muted:
+                        theme.colors.secondaryForeground.withValues(alpha: 0.3),
                   ),
                 ),
               ),

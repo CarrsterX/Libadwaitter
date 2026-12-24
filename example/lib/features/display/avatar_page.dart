@@ -104,11 +104,10 @@ class _AvatarPageState extends State<AvatarPage> {
       title: 'Select an Avatar',
       multiple: false,
     );
-    final path = (result.isGranted &&
-            result.value != null &&
-            result.value!.isNotEmpty)
-        ? result.value!.first
-        : null;
+    final path =
+        (result.isGranted && result.value != null && result.value!.isNotEmpty)
+            ? result.value!.first
+            : null;
     if (!mounted || path == null || path.isEmpty) return;
 
     if (kIsWeb) {

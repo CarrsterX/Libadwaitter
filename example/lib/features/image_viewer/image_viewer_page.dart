@@ -97,8 +97,10 @@ class _ImageViewerWindowContent extends StatelessWidget {
           zoomOutIcon: AdwIcon(AdwIcons.zoom_out_symbolic, size: 16),
           zoomFitIcon: AdwIcon(AdwIcons.zoom_fit_best_symbolic, size: 16),
           zoomOriginalIcon: AdwIcon(AdwIcons.zoom_original_symbolic, size: 16),
-          rotateLeftIcon: AdwIcon(AdwIcons.object_rotate_left_symbolic, size: 16),
-          rotateRightIcon: AdwIcon(AdwIcons.object_rotate_right_symbolic, size: 16),
+          rotateLeftIcon:
+              AdwIcon(AdwIcons.object_rotate_left_symbolic, size: 16),
+          rotateRightIcon:
+              AdwIcon(AdwIcons.object_rotate_right_symbolic, size: 16),
           fullscreenIcon: AdwIcon(AdwIcons.view_fullscreen_symbolic, size: 16),
           unfullscreenIcon: AdwIcon(AdwIcons.view_restore_symbolic, size: 16),
           infoIcon: AdwIcon(AdwIcons.help_about_symbolic, size: 16),

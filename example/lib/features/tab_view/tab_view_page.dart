@@ -24,4 +24,3 @@ class TabViewPage extends StatelessWidget {
     );
   }
 }
-

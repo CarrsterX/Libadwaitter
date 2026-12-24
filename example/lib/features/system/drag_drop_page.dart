@@ -7,8 +7,7 @@ import 'package:libadwaitter/libadwaitter.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 
-import 'drag_out_file_stub.dart'
-    if (dart.library.io) 'drag_out_file_io.dart';
+import 'drag_out_file_stub.dart' if (dart.library.io) 'drag_out_file_io.dart';
 
 class DragDropPage extends StatefulWidget {
   const DragDropPage({super.key});
@@ -71,7 +70,8 @@ class _DragDropPageState extends State<DragDropPage> {
     final res = await AdwPortal.share(
       title: 'Share from Adwaitter Demo',
       subject: 'Libadwaitter',
-      text: 'Shared from Adwaitter Demo — https://github.com/CarrsterX/Libadwaitter',
+      text:
+          'Shared from Adwaitter Demo — https://github.com/CarrsterX/Libadwaitter',
     );
     if (!mounted || !toastContext.mounted) return;
     final l10n = AppLocalizations.of(toastContext)!;
@@ -92,7 +92,8 @@ class _DragDropPageState extends State<DragDropPage> {
     final box =
         _emojiButtonKey.currentContext?.findRenderObject() as RenderBox?;
     if (box != null && box.hasSize) {
-      final pos = box.localToGlobal(Offset(box.size.width / 2, box.size.height));
+      final pos =
+          box.localToGlobal(Offset(box.size.width / 2, box.size.height));
       x = pos.dx;
       y = pos.dy;
     }
@@ -135,182 +136,187 @@ class _DragDropPageState extends State<DragDropPage> {
 
     return Builder(
       builder: (toastContext) => AdwPreferencesPage(
-      children: [
-        AdwStatusPage(
-          icon: const AdwIcon(AdwIcons.folder_download_symbolic, size: 128),
-          title: Text(AppLocalizations.of(context)!.pageDragDrop),
-          description: Text(AppLocalizations.of(context)!.dragDropDesc),
-        ),
-        const SizedBox(height: 16),
-        AdwPreferencesGroup(
-          title: Text(AppLocalizations.of(context)!.dndShareSheet),
-          children: [
-            AdwActionRow(
-              title: Text(AppLocalizations.of(context)!.dndShareSampleText),
-              subtitle: Text(AppLocalizations.of(context)!.dndShareSampleDesc),
-              trailing: AdwButton.suggested(
-                onPressed: () => _shareText(toastContext),
-                child: Text(AppLocalizations.of(context)!.dndShare),
-              ),
-            ),
-            if (!kIsWeb &&
-                (defaultTargetPlatform == TargetPlatform.linux ||
-                    defaultTargetPlatform == TargetPlatform.windows ||
-                    defaultTargetPlatform == TargetPlatform.android))
-              AdwActionRow(
-                title: Text(AppLocalizations.of(context)!.dndShareDroppedFiles),
-                subtitle: Text(
-                  _droppedFiles.isEmpty
-                      ? AppLocalizations.of(context)!.dndShareDroppedEmpty
-                      : '${_droppedFiles.length} file(s) ready to share',
-                ),
-                trailing: AdwButton(
-                  onPressed: _droppedFiles.isNotEmpty
-                      ? () => _shareDroppedFiles(toastContext)
-                      : null,
-                  child: Text(AppLocalizations.of(context)!.dndShareFiles),
-                ),
-              ),
-            if (!kIsWeb &&
-                (defaultTargetPlatform == TargetPlatform.linux ||
-                    defaultTargetPlatform == TargetPlatform.windows))
-              AdwActionRow(
-                title: Text(AppLocalizations.of(context)!.dndEmojiChooser),
-                subtitle: Text('Selected: $_selectedEmoji'),
-                trailing: AdwButton(
-                  key: _emojiButtonKey,
-                  onPressed: () => _pickEmoji(toastContext),
-                  child: Text('Pick $_selectedEmoji'),
-                ),
-              ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        if (!kIsWeb &&
-            (defaultTargetPlatform == TargetPlatform.linux ||
-                defaultTargetPlatform == TargetPlatform.windows ||
-                defaultTargetPlatform == TargetPlatform.android)) ...[
+        children: [
+          AdwStatusPage(
+            icon: const AdwIcon(AdwIcons.folder_download_symbolic, size: 128),
+            title: Text(AppLocalizations.of(context)!.pageDragDrop),
+            description: Text(AppLocalizations.of(context)!.dragDropDesc),
+          ),
+          const SizedBox(height: 16),
           AdwPreferencesGroup(
-            title: Text(AppLocalizations.of(context)!.dndDragOut),
-            description: Text(AppLocalizations.of(context)!.dndDragOutDesc),
+            title: Text(AppLocalizations.of(context)!.dndShareSheet),
             children: [
-              Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
-                child: Center(
-                  child: AdwDragSource(
-                    filesProvider: () => _exampleAssetPath != null
-                        ? <String>[_exampleAssetPath!]
-                        : const <String>[],
-                    text: _exampleAssetText,
-                    child: _NautilusFileTile(
-                      fileName: 'example.txt',
-                      subtitle: '13 bytes',
-                    ),
+              AdwActionRow(
+                title: Text(AppLocalizations.of(context)!.dndShareSampleText),
+                subtitle:
+                    Text(AppLocalizations.of(context)!.dndShareSampleDesc),
+                trailing: AdwButton.suggested(
+                  onPressed: () => _shareText(toastContext),
+                  child: Text(AppLocalizations.of(context)!.dndShare),
+                ),
+              ),
+              if (!kIsWeb &&
+                  (defaultTargetPlatform == TargetPlatform.linux ||
+                      defaultTargetPlatform == TargetPlatform.windows ||
+                      defaultTargetPlatform == TargetPlatform.android))
+                AdwActionRow(
+                  title:
+                      Text(AppLocalizations.of(context)!.dndShareDroppedFiles),
+                  subtitle: Text(
+                    _droppedFiles.isEmpty
+                        ? AppLocalizations.of(context)!.dndShareDroppedEmpty
+                        : '${_droppedFiles.length} file(s) ready to share',
+                  ),
+                  trailing: AdwButton(
+                    onPressed: _droppedFiles.isNotEmpty
+                        ? () => _shareDroppedFiles(toastContext)
+                        : null,
+                    child: Text(AppLocalizations.of(context)!.dndShareFiles),
                   ),
                 ),
-              ),
+              if (!kIsWeb &&
+                  (defaultTargetPlatform == TargetPlatform.linux ||
+                      defaultTargetPlatform == TargetPlatform.windows))
+                AdwActionRow(
+                  title: Text(AppLocalizations.of(context)!.dndEmojiChooser),
+                  subtitle: Text('Selected: $_selectedEmoji'),
+                  trailing: AdwButton(
+                    key: _emojiButtonKey,
+                    onPressed: () => _pickEmoji(toastContext),
+                    child: Text('Pick $_selectedEmoji'),
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 16),
-        ],
-        AdwDropTarget(
-          onDrop: _handleDrop,
-          builder: (context, isDraggingOver, child) {
-            return Semantics(
-              container: true,
-              label: 'Drop files or text here',
-              child: FocusableActionDetector(
-                onShowFocusHighlight: (focused) {
-                  if (_isDropTargetFocused != focused) {
-                    setState(() => _isDropTargetFocused = focused);
-                  }
-                },
-                child: AnimatedContainer(
-                  duration: AdwCurves.resolve(context, AdwCurves.shortDuration),
+          if (!kIsWeb &&
+              (defaultTargetPlatform == TargetPlatform.linux ||
+                  defaultTargetPlatform == TargetPlatform.windows ||
+                  defaultTargetPlatform == TargetPlatform.android)) ...[
+            AdwPreferencesGroup(
+              title: Text(AppLocalizations.of(context)!.dndDragOut),
+              description: Text(AppLocalizations.of(context)!.dndDragOutDesc),
+              children: [
+                Padding(
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 24, vertical: 36),
-                  decoration: BoxDecoration(
-                    color: isDraggingOver
-                        ? theme.colors.accentColor.withValues(alpha: 0.14)
-                        : theme.colors.cardBackground,
-                    borderRadius: BorderRadius.circular(AdwMetrics.cardRadius),
-                    border: Border.all(
-                      color: isDraggingOver
-                          ? theme.colors.accentColor
-                          : (_isDropTargetFocused
-                              ? theme.colors.focusBorderColor
-                              : (theme.colors.isHighContrast
-                                  ? theme.colors.borderColor
-                                  : theme.colors.windowForeground
-                                      .withValues(alpha: 0.14))),
-                      width: (isDraggingOver || _isDropTargetFocused)
-                          ? 2.0
-                          : 1.0,
-                    ),
-                  ),
-                  child: child,
-                ),
-              ),
-            );
-          },
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              AdwIcon(
-                AdwIcons.folder_download_symbolic,
-                size: 36,
-                color: theme.colors.accentColor,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Drop files or text here',
-                style: theme.typography.title4,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Supports multi-file drops and plain text / URLs',
-                style: theme.typography.body.copyWith(
-                  color: theme.colors.windowForeground.withValues(alpha: 0.65),
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 24),
-        AdwPreferencesGroup(
-          title: const Text('Dropped Items'),
-          headerSuffix: _droppedItems.isNotEmpty
-              ? AdwButton.flat(
-                  onPressed: () => setState(_droppedItems.clear),
-                  child: const Text('Clear'),
-                )
-              : null,
-          children: _droppedItems.isEmpty
-              ? [
-                  AdwActionRow(
-                    title: Text(
-                      'Nothing dropped yet',
-                      style: theme.typography.body.copyWith(
-                        color: theme.colors.windowForeground
-                            .withValues(alpha: 0.6),
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 20),
+                  child: Center(
+                    child: AdwDragSource(
+                      filesProvider: () => _exampleAssetPath != null
+                          ? <String>[_exampleAssetPath!]
+                          : const <String>[],
+                      text: _exampleAssetText,
+                      child: _NautilusFileTile(
+                        fileName: 'example.txt',
+                        subtitle: '13 bytes',
                       ),
                     ),
                   ),
-                ]
-              : _droppedItems
-                  .map(
-                    (item) => AdwActionRow(
-                      title: Text(item.title),
-                      subtitle: Text(item.subtitle),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+          ],
+          AdwDropTarget(
+            onDrop: _handleDrop,
+            builder: (context, isDraggingOver, child) {
+              return Semantics(
+                container: true,
+                label: 'Drop files or text here',
+                child: FocusableActionDetector(
+                  onShowFocusHighlight: (focused) {
+                    if (_isDropTargetFocused != focused) {
+                      setState(() => _isDropTargetFocused = focused);
+                    }
+                  },
+                  child: AnimatedContainer(
+                    duration:
+                        AdwCurves.resolve(context, AdwCurves.shortDuration),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 24, vertical: 36),
+                    decoration: BoxDecoration(
+                      color: isDraggingOver
+                          ? theme.colors.accentColor.withValues(alpha: 0.14)
+                          : theme.colors.cardBackground,
+                      borderRadius:
+                          BorderRadius.circular(AdwMetrics.cardRadius),
+                      border: Border.all(
+                        color: isDraggingOver
+                            ? theme.colors.accentColor
+                            : (_isDropTargetFocused
+                                ? theme.colors.focusBorderColor
+                                : (theme.colors.isHighContrast
+                                    ? theme.colors.borderColor
+                                    : theme.colors.windowForeground
+                                        .withValues(alpha: 0.14))),
+                        width: (isDraggingOver || _isDropTargetFocused)
+                            ? 2.0
+                            : 1.0,
+                      ),
                     ),
+                    child: child,
+                  ),
+                ),
+              );
+            },
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AdwIcon(
+                  AdwIcons.folder_download_symbolic,
+                  size: 36,
+                  color: theme.colors.accentColor,
+                ),
+                const SizedBox(height: 12),
+                Text(
+                  'Drop files or text here',
+                  style: theme.typography.title4,
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Supports multi-file drops and plain text / URLs',
+                  style: theme.typography.body.copyWith(
+                    color:
+                        theme.colors.windowForeground.withValues(alpha: 0.65),
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 24),
+          AdwPreferencesGroup(
+            title: const Text('Dropped Items'),
+            headerSuffix: _droppedItems.isNotEmpty
+                ? AdwButton.flat(
+                    onPressed: () => setState(_droppedItems.clear),
+                    child: const Text('Clear'),
                   )
-                  .toList(growable: false),
-        ),
-      ],
-    ),
+                : null,
+            children: _droppedItems.isEmpty
+                ? [
+                    AdwActionRow(
+                      title: Text(
+                        'Nothing dropped yet',
+                        style: theme.typography.body.copyWith(
+                          color: theme.colors.windowForeground
+                              .withValues(alpha: 0.6),
+                        ),
+                      ),
+                    ),
+                  ]
+                : _droppedItems
+                    .map(
+                      (item) => AdwActionRow(
+                        title: Text(item.title),
+                        subtitle: Text(item.subtitle),
+                      ),
+                    )
+                    .toList(growable: false),
+          ),
+        ],
+      ),
     );
   }
 }

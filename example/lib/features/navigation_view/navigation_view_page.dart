@@ -59,13 +59,15 @@ class _NavigationViewDemoDialogState extends State<_NavigationViewDemoDialog> {
     );
   }
 
-  AdwNavigationPage _buildPage3(AdwThemeData theme, AppLocalizations l10n) => _buildPage(
+  AdwNavigationPage _buildPage3(AdwThemeData theme, AppLocalizations l10n) =>
+      _buildPage(
         'page-3',
         l10n.navViewPageTitle(3),
         Text(l10n.navViewThisIsPage3, style: theme.typography.heading),
       );
 
-  AdwNavigationPage _buildPage4(AdwThemeData theme, AppLocalizations l10n) => _buildPage(
+  AdwNavigationPage _buildPage4(AdwThemeData theme, AppLocalizations l10n) =>
+      _buildPage(
         'page-4',
         l10n.navViewPageTitle(4),
         AdwButton.pill(
@@ -74,7 +76,8 @@ class _NavigationViewDemoDialogState extends State<_NavigationViewDemoDialog> {
         ),
       );
 
-  AdwNavigationPage _buildPage2(AdwThemeData theme, AppLocalizations l10n) => _buildPage(
+  AdwNavigationPage _buildPage2(AdwThemeData theme, AppLocalizations l10n) =>
+      _buildPage(
         'page-2',
         l10n.navViewPageTitle(2),
         AdwButton.pill(
