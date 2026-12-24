@@ -65,7 +65,10 @@ class _AdwImageViewerHeaderBarState extends State<AdwImageViewerHeaderBar> {
                 if (config.enablePortalOpen) ...[
                   AdwPopoverMenuItem(
                     label: config.labels.openImageLabel,
-                    trailing: Text('Ctrl+O', style: shortcutStyle),
+                    trailing: Text(
+                      adwFormatShortcut('O'),
+                      style: shortcutStyle,
+                    ),
                     onTap: () {
                       handle.dismiss();
                       controller.openImagesFromPortal();

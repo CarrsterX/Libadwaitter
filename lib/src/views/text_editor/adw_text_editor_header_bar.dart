@@ -108,7 +108,10 @@ class _AdwTextEditorHeaderBarState extends State<AdwTextEditorHeaderBar> {
                     if (config.enableMultipleTabs) ...[
                       AdwPopoverMenuItem(
                         label: config.labels.newTabLabel,
-                        trailing: Text('Ctrl+N', style: shortcutStyle),
+                        trailing: Text(
+                          adwFormatShortcut('N'),
+                          style: shortcutStyle,
+                        ),
                         onTap: () {
                           handle.dismiss();
                           controller.newDocument();
@@ -116,7 +119,10 @@ class _AdwTextEditorHeaderBarState extends State<AdwTextEditorHeaderBar> {
                       ),
                       AdwPopoverMenuItem(
                         label: config.labels.showAllTabsLabel,
-                        trailing: Text('Shift+Ctrl+O', style: shortcutStyle),
+                        trailing: Text(
+                          adwFormatShortcut('O', shift: true),
+                          style: shortcutStyle,
+                        ),
                         onTap: () {
                           handle.dismiss();
                           controller.showAllTabs();
@@ -127,7 +133,10 @@ class _AdwTextEditorHeaderBarState extends State<AdwTextEditorHeaderBar> {
                     if (!config.readOnly && config.enablePortalOpenSave)
                       AdwPopoverMenuItem(
                         label: config.labels.saveAsLabel,
-                        trailing: Text('Ctrl+Shift+S', style: shortcutStyle),
+                        trailing: Text(
+                          adwFormatShortcut('S', shift: true),
+                          style: shortcutStyle,
+                        ),
                         onTap: () {
                           handle.dismiss();
                           controller.saveActiveDocumentAs();
@@ -136,7 +145,10 @@ class _AdwTextEditorHeaderBarState extends State<AdwTextEditorHeaderBar> {
                     if (config.enableFindReplace)
                       AdwPopoverMenuItem(
                         label: config.labels.findReplaceLabel,
-                        trailing: Text('Ctrl+H', style: shortcutStyle),
+                        trailing: Text(
+                          adwFormatShortcut('H'),
+                          style: shortcutStyle,
+                        ),
                         onTap: () {
                           handle.dismiss();
                           controller.activeTab?.openFind(

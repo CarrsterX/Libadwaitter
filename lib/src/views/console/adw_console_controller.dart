@@ -110,9 +110,11 @@ class AdwConsoleController extends ChangeNotifier {
 
   /// Human-readable subtitle reflecting session state and copy shortcut.
   String get subtitle {
-    final copyShortcut = defaultTargetPlatform == TargetPlatform.windows
-        ? 'Ctrl+C'
-        : 'Ctrl+Shift+C';
+    final copyShortcut = switch (defaultTargetPlatform) {
+      TargetPlatform.windows => 'Ctrl+C',
+      TargetPlatform.macOS => 'Cmd+C',
+      _ => 'Ctrl+Shift+C',
+    };
     if (_exited) return 'Session ended';
     if (_isEmulated) return 'Emulated ($copyShortcut)';
     final label = _selectedProfile?.label ?? AdwPty.defaultShell;

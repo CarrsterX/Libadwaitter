@@ -56,7 +56,14 @@ class _AdwImageOsdControlsState extends State<AdwImageOsdControls> {
                     vertical: 6.0,
                   ),
                   child: Text(
-                    'Zoom: ${controller.zoomPercent}%',
+                    ((widget.config ??
+                                AdwImageViewerScope.maybeOf(context)?.config ??
+                                const AdwImageViewerConfig())
+                            .labels
+                            .zoomPercentLabelBuilder ??
+                        (percent) => 'Zoom: $percent%')(
+                      controller.zoomPercent,
+                    ),
                     style: theme.typography.caption.copyWith(
                       color: theme.colors.secondaryForeground,
                     ),

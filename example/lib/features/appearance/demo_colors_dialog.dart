@@ -66,9 +66,8 @@ class _DemoColorsDialogState extends State<_DemoColorsDialog> {
     final bool showSwitchIconsOption = kIsWeb ||
         defaultTargetPlatform == TargetPlatform.android ||
         defaultTargetPlatform == TargetPlatform.windows;
-    final double dialogHeight = kIsWeb
-        ? 540
-        : (showSwitchIconsOption ? 620 : 520);
+    final double dialogHeight =
+        kIsWeb ? 540 : (showSwitchIconsOption ? 620 : 520);
 
     return AdwDialog(
       title: l10n.menuTheme,
@@ -122,9 +121,7 @@ class _DemoColorsDialogState extends State<_DemoColorsDialog> {
             AdwPreferencesGroup(
               title: Text(l10n.accentColorTitle),
               description: Text(
-                kIsWeb
-                    ? l10n.accentColorDescWeb
-                    : l10n.accentColorDescNative,
+                kIsWeb ? l10n.accentColorDescWeb : l10n.accentColorDescNative,
               ),
               children: [
                 if (!kIsWeb)
@@ -165,14 +162,13 @@ class _DemoColorsDialogState extends State<_DemoColorsDialog> {
                     horizontal: 16,
                     vertical: 16,
                   ),
-                    child: AccentColorPicker(
-                      selectedAccent: kIsWeb
-                          ? (_accent ?? AdwAccentColor.blue)
-                          : _accent,
-                      swatchSize: 32,
-                      spacing: 12,
-                      onChanged: _selectAccent,
-                    ),
+                  child: AccentColorPicker(
+                    selectedAccent:
+                        kIsWeb ? (_accent ?? AdwAccentColor.blue) : _accent,
+                    swatchSize: 32,
+                    spacing: 12,
+                    onChanged: _selectAccent,
+                  ),
                 ),
               ],
             ),
@@ -372,106 +368,5 @@ class _ThemeCirclePainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _ThemeCirclePainter oldDelegate) {
     return mode != oldDelegate.mode;
-  }
-}
-
-class _AccentSwatch extends StatefulWidget {
-  const _AccentSwatch({
-    required this.accent,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final AdwAccentColor accent;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  State<_AccentSwatch> createState() => _AccentSwatchState();
-}
-
-class _AccentSwatchState extends State<_AccentSwatch> {
-  bool _isFocused = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = AdwTheme.of(context);
-
-    return Semantics(
-      button: true,
-      selected: widget.selected,
-      label: widget.accent.name,
-      onTap: widget.onTap,
-      child: FocusableActionDetector(
-        mouseCursor: SystemMouseCursors.click,
-        onShowFocusHighlight: (focused) {
-          if (_isFocused != focused) setState(() => _isFocused = focused);
-        },
-        actions: <Type, Action<Intent>>{
-          ActivateIntent: CallbackAction<ActivateIntent>(
-            onInvoke: (_) {
-              widget.onTap();
-              return null;
-            },
-          ),
-        },
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: widget.onTap,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              if (_isFocused)
-                Positioned(
-                  left: -3.5,
-                  right: -3.5,
-                  top: -3.5,
-                  bottom: -3.5,
-                  child: IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: theme.colors.focusBorderColor,
-                          width: 2.0,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: widget.selected
-                      ? Border.all(
-                          color: theme.colors.foreground,
-                          width: 2.5,
-                        )
-                      : null,
-                ),
-                padding: EdgeInsets.all(widget.selected ? 2.5 : 0),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: widget.accent.color,
-                    shape: BoxShape.circle,
-                  ),
-                  child: widget.selected
-                      ? const Center(
-                          child: AdwIcon(
-                            AdwIcons.object_select_symbolic,
-                            size: 14,
-                            color: Color(0xFFFFFFFF),
-                          ),
-                        )
-                      : null,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
   }
 }

@@ -46,7 +46,7 @@ void showAdwFilePrimaryMenu(
               if (config.enableTabs) ...[
                 AdwPopoverMenuItem(
                   label: config.labels.newTabLabel,
-                  trailing: Text('Ctrl+T', style: shortcutStyle),
+                  trailing: Text(adwFormatShortcut('T'), style: shortcutStyle),
                   onTap: () {
                     handle.dismiss();
                     controller.openNewTab();
@@ -54,7 +54,10 @@ void showAdwFilePrimaryMenu(
                 ),
                 AdwPopoverMenuItem(
                   label: config.labels.showAllTabsLabel,
-                  trailing: Text('Shift+Ctrl+O', style: shortcutStyle),
+                  trailing: Text(
+                    adwFormatShortcut('O', shift: true),
+                    style: shortcutStyle,
+                  ),
                   onTap: () {
                     handle.dismiss();
                     controller.showAllTabs();
@@ -117,7 +120,10 @@ void showAdwFileFolderMenu(
               if (config.enableNewFolder)
                 AdwPopoverMenuItem(
                   label: config.labels.newFolderLabel,
-                  trailing: Text('Shift+Ctrl+N', style: shortcutStyle),
+                  trailing: Text(
+                    adwFormatShortcut('N', shift: true),
+                    style: shortcutStyle,
+                  ),
                   onTap: () async {
                     handle.dismiss();
                     final existing = {for (final e in tab.rawEntries) e.name};
@@ -320,7 +326,7 @@ Widget buildAdwFileViewOptionsMenu(
                     config.icons.resolveCheck(popoverContext),
                     const SizedBox(width: 8),
                   ],
-                  Text('Ctrl+H', style: shortcutStyle),
+                  Text(adwFormatShortcut('H'), style: shortcutStyle),
                 ],
               ),
               onTap: () {
