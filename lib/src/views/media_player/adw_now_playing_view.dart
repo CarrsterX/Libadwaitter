@@ -52,8 +52,9 @@ class AdwMediaPlayerShortcuts {
 /// const AdwNowPlayingView()
 /// ```
 ///
-/// {@category Universal Views}
 /// [AdwMediaPlayerController] and [AdwMediaSession].
+///
+/// {@category Universal Views}
 class AdwNowPlayingView extends StatefulWidget {
   final AdwMediaPlayerController? controller;
   final AdwMediaPlayerConfig config;

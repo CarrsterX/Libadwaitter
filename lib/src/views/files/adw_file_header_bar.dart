@@ -12,6 +12,8 @@ import 'adw_file_view_controller.dart';
 import 'adw_file_view_scope.dart';
 
 /// Atomic header bar + inline tab bar + virtual banner for [AdwFileView].
+///
+/// {@category Universal Views}
 class AdwFileHeaderBar extends StatefulWidget {
   final AdwFileViewController? controller;
   final AdwFileViewConfig? config;
@@ -300,7 +302,7 @@ class _AdwFileHeaderBarState extends State<AdwFileHeaderBar>
     );
 
     final bool hasSubWindow = windowHandle != null || onClose != null;
-    final bool isNativeSubWindow = windowHandle?.windowController != null;
+    final bool isNativeSubWindow = windowHandle?.isNativeWindow ?? false;
     final VoidCallback? closeAction = onClose ?? windowHandle?.close;
     final bool showWindowControls =
         config.showWindowControls ?? (hasSubWindow ? isNativeSubWindow : true);

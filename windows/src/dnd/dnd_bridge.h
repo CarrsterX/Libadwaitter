@@ -50,9 +50,16 @@ class DndBridge {
   void NotifyDropEvent(const char* type,
                        POINTL screen_pt,
                        const std::vector<std::string>* files,
-                       const std::string* text);
+                       const std::string* text,
+                       HWND target_hwnd = nullptr);
 
  private:
+  struct RegisteredDropTarget {
+    HWND hwnd = nullptr;
+    std::shared_ptr<DropCallbackState> state;
+    Microsoft::WRL::ComPtr<IDropTarget> target;
+  };
+
   void HandleMethodCall(
       const flutter::MethodCall<flutter::EncodableValue>& call,
       std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
@@ -65,21 +72,21 @@ class DndBridge {
   void ResolveWindows();
   void InitializeOleAndDropTarget();
   void EnsureDropTargetRegistered();
+  bool RegisterDropTargetForWindow(HWND target);
+  HWND ResolveActiveSourceView() const;
   void RevokeDropTarget();
   void ExecutePendingDrag();
 
   flutter::PluginRegistrarWindows* registrar_ = nullptr;
   HWND view_hwnd_ = nullptr;
   HWND top_level_hwnd_ = nullptr;
-  HWND registered_drop_hwnd_ = nullptr;
   int window_proc_id_ = -1;
   bool dnd_init_posted_ = false;
   bool dnd_initialized_ = false;
   bool ole_initialized_ = false;
   bool drag_in_progress_ = false;
   std::optional<PendingDragPayload> pending_drag_;
-  std::shared_ptr<DropCallbackState> drop_state_;
-  Microsoft::WRL::ComPtr<IDropTarget> drop_target_;
+  std::vector<RegisteredDropTarget> drop_targets_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> channel_;
 };
 

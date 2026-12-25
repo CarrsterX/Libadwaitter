@@ -1719,4 +1719,388 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get filesCreateShortcut => 'Create Shortcut';
+
+  @override
+  String filesBatchRenameTitleFiles(int count) {
+    return 'Rename $count Files';
+  }
+
+  @override
+  String filesBatchRenameTitleFolders(int count) {
+    return 'Rename $count Folders';
+  }
+
+  @override
+  String filesBatchRenameTitleMixed(int count) {
+    return 'Rename $count Files and Folders';
+  }
+
+  @override
+  String get filesBatchRenameConfirm => 'Rename';
+
+  @override
+  String get filesBatchRenameTemplateMode => 'Rename using a template';
+
+  @override
+  String get filesBatchRenameReplaceMode => 'Find and replace text';
+
+  @override
+  String get filesBatchRenameAdd => 'Add';
+
+  @override
+  String get filesBatchRenameOriginalNameToken => 'Original file name';
+
+  @override
+  String get filesBatchRenameOriginalNameLabel => 'Original File Name';
+
+  @override
+  String get filesBatchRenameAutoNumbers => 'Automatic Numbers';
+
+  @override
+  String get filesBatchRenameDate => 'Date (YYYY-MM-DD)';
+
+  @override
+  String get filesBatchRenameExistingText => 'Existing Text';
+
+  @override
+  String get filesBatchRenameReplaceWith => 'Replace With';
+
+  @override
+  String get filesBatchRenameErrorEmpty => 'Names cannot be empty';
+
+  @override
+  String get filesBatchRenameErrorSlashes => 'Names cannot contain slashes';
+
+  @override
+  String filesBatchRenameErrorDuplicate(Object name) {
+    return '“$name” would not be a unique new name.';
+  }
+
+  @override
+  String filesBatchRenameErrorExists(Object name) {
+    return '“$name” already exists.';
+  }
+
+  @override
+  String get avatarInvalidImage => 'Please select a valid image file';
+
+  @override
+  String avatarExportedTo(String fileName) {
+    return 'Exported to $fileName';
+  }
+
+  @override
+  String get toastsDeletedSingle => '‘Lorem Ipsum’ deleted';
+
+  @override
+  String toastsDeletedMultiple(int count) {
+    return '$count items deleted';
+  }
+
+  @override
+  String get toastsUndoSingle => 'Undoing deleting 1 item';
+
+  @override
+  String toastsUndoMultiple(int count) {
+    return 'Undoing deleting $count items';
+  }
+
+  @override
+  String get dndShareOpened => 'Share sheet opened / copied';
+
+  @override
+  String get dndShareFilesOpened => 'File share opened';
+
+  @override
+  String dndShareStatus(String status) {
+    return 'Share $status';
+  }
+
+  @override
+  String get dndEmojiUnsupported =>
+      'Native emoji chooser is available on Linux and Windows desktop';
+
+  @override
+  String get notifSentToast => 'System notification sent';
+
+  @override
+  String notifErrorToast(String status, String message) {
+    return 'Notification $status: $message';
+  }
+
+  @override
+  String get notifWithdrawnToast => 'Notification withdrawn';
+
+  @override
+  String get polkitDetachedToast => 'Launched detached process';
+
+  @override
+  String get polkitExitSuccessToast => 'Completed successfully (exit 0)';
+
+  @override
+  String polkitExitCodeToast(int code) {
+    return 'Exited with code $code';
+  }
+
+  @override
+  String filesToastOpened(String name) {
+    return 'Opened “$name”';
+  }
+
+  @override
+  String filesToastFolderNotFound(String path) {
+    return 'Folder not found: $path';
+  }
+
+  @override
+  String filesToastCreateDocFailed(String error) {
+    return 'Could not create document: $error';
+  }
+
+  @override
+  String filesToastCreateFolderFailed(String error) {
+    return 'Could not create folder: $error';
+  }
+
+  @override
+  String filesToastRenamedSingle(String name) {
+    return 'Renamed to “$name”';
+  }
+
+  @override
+  String filesToastRenamedMultiple(int count) {
+    return 'Renamed $count items';
+  }
+
+  @override
+  String filesToastRenamedPartial(int renamed, int total) {
+    return 'Renamed $renamed of $total items';
+  }
+
+  @override
+  String filesToastRenameFailed(String error) {
+    return 'Rename failed: $error';
+  }
+
+  @override
+  String filesToastDeletedSingle(String name) {
+    return 'Deleted “$name”';
+  }
+
+  @override
+  String filesToastDeletedMultiple(int count) {
+    return 'Deleted $count items';
+  }
+
+  @override
+  String filesToastDeletedPartial(int deleted, int total) {
+    return 'Deleted $deleted of $total items';
+  }
+
+  @override
+  String filesToastDeleteFailed(String error) {
+    return 'Delete failed: $error';
+  }
+
+  @override
+  String filesToastMovedToTrashSingle(String name) {
+    return 'Moved “$name” to Trash';
+  }
+
+  @override
+  String filesToastMovedToTrashMultiple(int count) {
+    return 'Moved $count items to Trash';
+  }
+
+  @override
+  String filesToastRestoredSingle(String name) {
+    return 'Restored “$name”';
+  }
+
+  @override
+  String filesToastRestoredMultiple(int count) {
+    return 'Restored $count items';
+  }
+
+  @override
+  String filesToastRestoredPartial(int restored, int total) {
+    return 'Restored $restored of $total items';
+  }
+
+  @override
+  String filesToastRestoreFailed(String name, String error) {
+    return 'Failed to restore “$name”: $error';
+  }
+
+  @override
+  String filesToastUnableToRestoreSingle(String name) {
+    return 'Unable to restore “$name”';
+  }
+
+  @override
+  String get filesToastUnableToRestoreMultiple =>
+      'Unable to restore selected items';
+
+  @override
+  String get filesToastTrashEmptied => 'Trash emptied';
+
+  @override
+  String filesToastEmptyTrashFailed(String error) {
+    return 'Failed to empty Trash: $error';
+  }
+
+  @override
+  String filesToastImported(int count) {
+    return 'Imported $count items';
+  }
+
+  @override
+  String get filesToastImportedSingle => 'Imported 1 item';
+
+  @override
+  String filesToastImportFailed(String error) {
+    return 'Import failed: $error';
+  }
+
+  @override
+  String filesToastExported(String name) {
+    return 'Exported “$name”';
+  }
+
+  @override
+  String filesToastExportFailed(String error) {
+    return 'Export failed: $error';
+  }
+
+  @override
+  String filesToastPasteFailed(String error) {
+    return 'Paste failed: $error';
+  }
+
+  @override
+  String filesToastMovedSingle(String destination) {
+    return 'Moved 1 item to $destination';
+  }
+
+  @override
+  String filesToastMovedMultiple(int count, String destination) {
+    return 'Moved $count items to $destination';
+  }
+
+  @override
+  String get filesToastAlreadyInFolder => 'Already in this folder';
+
+  @override
+  String filesToastSavedDroppedText(String fileName) {
+    return 'Saved dropped text as $fileName';
+  }
+
+  @override
+  String filesToastMoveFailed(String error) {
+    return 'Move failed: $error';
+  }
+
+  @override
+  String filesToastMountFailed(String name) {
+    return 'Could not mount $name';
+  }
+
+  @override
+  String filesToastNoMountPoint(String name) {
+    return '$name has no mount point';
+  }
+
+  @override
+  String filesToastUnmountFailed(String name) {
+    return 'Could not unmount $name';
+  }
+
+  @override
+  String filesToastUnmounted(String name) {
+    return 'Unmounted $name';
+  }
+
+  @override
+  String filesToastEjectFailed(String name) {
+    return 'Could not eject $name';
+  }
+
+  @override
+  String filesToastEjected(String name) {
+    return 'Ejected $name';
+  }
+
+  @override
+  String get filesErrorFolderSlashes => 'Folder names cannot contain slashes';
+
+  @override
+  String get filesErrorNameSlashes => 'Name cannot contain slashes';
+
+  @override
+  String get filesErrorItemExists =>
+      'A folder or file with this name already exists';
+
+  @override
+  String filesDeleteTitleSingle(String name) {
+    return 'Delete “$name”?';
+  }
+
+  @override
+  String filesDeleteTitleMultiple(int count) {
+    return 'Delete $count items?';
+  }
+
+  @override
+  String get filesDeleteBodyFile => 'This file will be permanently deleted.';
+
+  @override
+  String get filesDeleteBodyFolder =>
+      'This folder and all of its contents will be permanently deleted.';
+
+  @override
+  String filesDeleteBodyMultiple(int count) {
+    return 'These $count items will be permanently deleted.';
+  }
+
+  @override
+  String get filesTypeFolder => 'Folder';
+
+  @override
+  String get filesTypeFile => 'File';
+
+  @override
+  String get filesUnknown => 'Unknown';
+
+  @override
+  String get filesItemCountSingle => '1 item';
+
+  @override
+  String filesItemCountMultiple(int count) {
+    return '$count items';
+  }
+
+  @override
+  String filesStatusSelectedFolder(String name) {
+    return '“$name” selected';
+  }
+
+  @override
+  String filesStatusSelectedFile(String name, String size) {
+    return '“$name” selected ($size)';
+  }
+
+  @override
+  String filesStatusSelectedFolders(int count) {
+    return '$count folders selected';
+  }
+
+  @override
+  String filesStatusSelectedFiles(int count, String size) {
+    return '$count items selected (total $size)';
+  }
+
+  @override
+  String filesStatusSelectedMixed(int count, String size) {
+    return '$count items selected ($size)';
+  }
 }

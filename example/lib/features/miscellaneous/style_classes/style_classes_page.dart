@@ -1,11 +1,10 @@
-
 import 'package:adwaitter_icons/adwaitter_icons.dart';
 import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
-import '../../../app/adwaitter_logo.dart';
-import '../../../demo_icons.dart';
-import '../../../l10n/generated/app_localizations.dart';
+import 'package:example/app/adwaitter_logo.dart';
+import 'package:example/demo_icons.dart';
+import 'package:example/l10n/generated/app_localizations.dart';
 import 'style_classes_dialogs.dart';
 
 class StyleClassesPage extends StatelessWidget {
@@ -182,7 +181,8 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                     _volumeNotifier.value =
                         (_volumeNotifier.value - 0.1).clamp(0.0, 1.0);
                   },
-                  child: const AdwIcon(AdwIcons.list_remove_symbolic, size: 16.0),
+                  child:
+                      const AdwIcon(AdwIcons.list_remove_symbolic, size: 16.0),
                 ),
               ],
             ),
@@ -605,9 +605,8 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
   }
 
   Widget _buildLinkedControlsGroup(AdwThemeData theme) {
-    final gapColor = theme.colors.isDark
-        ? const Color(0xFF4C4C4E)
-        : const Color(0xFFD4D4D5);
+    final gapColor =
+        theme.colors.isDark ? const Color(0xFF4C4C4E) : const Color(0xFFD4D4D5);
 
     return AdwPreferencesGroup(
       boxed: false,
@@ -642,7 +641,8 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                         isChecked: _linkedViewToggle == 1,
                         borderRadius: BorderRadius.zero,
                         onPressed: () => setState(() => _linkedViewToggle = 1),
-                        child: const AdwIcon(AdwIcons.view_list_symbolic, size: 16.0),
+                        child: const AdwIcon(AdwIcons.view_list_symbolic,
+                            size: 16.0),
                       ),
                     ],
                   ),
@@ -671,8 +671,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                         ),
                         AdwButton(
                           height: 34.0,
-                          padding:
-                              const EdgeInsets.symmetric(horizontal: 17.0),
+                          padding: const EdgeInsets.symmetric(horizontal: 17.0),
                           borderRadius: BorderRadius.zero,
                           onPressed: () {},
                           child: const Text('Button'),
@@ -699,8 +698,8 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                         padding: EdgeInsets.zero,
                         borderRadius: BorderRadius.zero,
                         onPressed: () {},
-                        child:
-                            const AdwIcon(AdwIcons.edit_cut_symbolic, size: 16.0),
+                        child: const AdwIcon(AdwIcons.edit_cut_symbolic,
+                            size: 16.0),
                       ),
                       AdwButton(
                         width: 34.0,
@@ -804,7 +803,8 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
           message: 'accent',
           child: Text(
             'Accent',
-            style: typo.body.copyWith(color: theme.colors.standaloneAccentColor),
+            style:
+                typo.body.copyWith(color: theme.colors.standaloneAccentColor),
           ),
         ),
         const SizedBox(height: 12.0),
@@ -1186,8 +1186,8 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                       height: 34.0,
                       padding: EdgeInsets.zero,
                       onPressed: () {},
-                      child:
-                          const AdwIcon(AdwIcons.edit_undo_symbolic, size: 16.0),
+                      child: const AdwIcon(AdwIcons.edit_undo_symbolic,
+                          size: 16.0),
                     ),
                     const SizedBox(width: 6.0),
                     AdwButton.flat(
@@ -1195,8 +1195,8 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                       height: 34.0,
                       padding: EdgeInsets.zero,
                       onPressed: () {},
-                      child:
-                          const AdwIcon(AdwIcons.edit_redo_symbolic, size: 16.0),
+                      child: const AdwIcon(AdwIcons.edit_redo_symbolic,
+                          size: 16.0),
                     ),
                     const SizedBox(width: 18.0),
                     AdwButton.flat(
@@ -1205,8 +1205,8 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                       height: 34.0,
                       padding: EdgeInsets.zero,
                       onPressed: () => _showDemoPopoverMenu(_moreMenuBtnKey),
-                      child:
-                          const AdwIcon(AdwIcons.view_more_symbolic, size: 16.0),
+                      child: const AdwIcon(AdwIcons.view_more_symbolic,
+                          size: 16.0),
                     ),
                   ],
                 ),
@@ -1387,4 +1387,3 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
     );
   }
 }
-

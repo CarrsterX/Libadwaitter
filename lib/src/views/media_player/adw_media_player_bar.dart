@@ -11,6 +11,8 @@ import 'adw_media_volume_button.dart';
 
 /// Compact bottom playback bar (GNOME Music / Amberol style) that works both
 /// inside an [AdwMediaPlayerScope] or standalone with an explicit [controller].
+///
+/// {@category Universal Views}
 class AdwMediaPlayerBar extends StatelessWidget {
   final AdwMediaPlayerController? controller;
   final AdwMediaPlayerConfig? config;

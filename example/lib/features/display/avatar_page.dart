@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -9,6 +8,7 @@ import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
 import '../../l10n/generated/app_localizations.dart';
+import 'avatar_file_stub.dart' if (dart.library.io) 'avatar_file_io.dart';
 
 class AvatarPage extends StatefulWidget {
   const AvatarPage({super.key});
@@ -22,7 +22,7 @@ class _AvatarPageState extends State<AvatarPage> {
   late final TextEditingController _textController;
   bool _showInitials = true;
   double _size = 128;
-  File? _customImageFile;
+  String? _customImagePath;
   String? _customImageWebUrl;
   String? _customImageWebName;
 
@@ -104,16 +104,15 @@ class _AvatarPageState extends State<AvatarPage> {
       title: 'Select an Avatar',
       multiple: false,
     );
-    final path = (result.isGranted &&
-            result.value != null &&
-            result.value!.isNotEmpty)
-        ? result.value!.first
-        : null;
+    final path =
+        (result.isGranted && result.value != null && result.value!.isNotEmpty)
+            ? result.value!.first
+            : null;
     if (!mounted || path == null || path.isEmpty) return;
 
     if (kIsWeb) {
       setState(() {
-        _customImageFile = null;
+        _customImagePath = null;
         _customImageWebUrl = path;
         _customImageWebName = AdwPortal.displayFileName(path);
       });
@@ -123,14 +122,15 @@ class _AvatarPageState extends State<AvatarPage> {
     final lower = path.toLowerCase();
     const imageExts = ['.png', '.jpg', '.jpeg', '.webp', '.gif', '.bmp'];
     if (!imageExts.any(lower.endsWith)) {
+      final l10n = AppLocalizations.of(context)!;
       AdwToastOverlay.of(context).addToast(
-        const AdwToast(title: Text('Please select a valid image file')),
+        AdwToast(title: Text(l10n.avatarInvalidImage)),
       );
       return;
     }
     setState(() {
       _customImageWebUrl = null;
-      _customImageFile = File(path);
+      _customImagePath = path;
     });
   }
 
@@ -151,8 +151,9 @@ class _AvatarPageState extends State<AvatarPage> {
       );
       if (!mounted) return;
       if (res.isGranted) {
+        final l10n = AppLocalizations.of(context)!;
         AdwToastOverlay.of(context).addToast(
-          const AdwToast(title: Text('Exported to avatar.png')),
+          AdwToast(title: Text(l10n.avatarExportedTo('avatar.png'))),
         );
       }
       return;
@@ -174,15 +175,16 @@ class _AvatarPageState extends State<AvatarPage> {
       );
       if (!writeRes.isGranted || writeRes.value != true || !mounted) return;
     } else {
-      await File(targetPath).writeAsBytes(bytes);
+      await writeAvatarBytes(targetPath, bytes);
       if (!mounted) return;
     }
 
     final fileName = targetPath.startsWith('content://')
         ? 'avatar.png'
         : AdwPortal.displayFileName(targetPath);
+    final l10n = AppLocalizations.of(context)!;
     AdwToastOverlay.of(context).addToast(
-      AdwToast(title: Text('Exported to $fileName')),
+      AdwToast(title: Text(l10n.avatarExportedTo(fileName))),
     );
   }
 
@@ -204,8 +206,8 @@ class _AvatarPageState extends State<AvatarPage> {
               showInitials: _showInitials,
               customImage: _customImageWebUrl != null
                   ? NetworkImage(_customImageWebUrl!) as ImageProvider
-                  : (_customImageFile != null
-                      ? FileImage(_customImageFile!)
+                  : (_customImagePath != null
+                      ? avatarFileImage(_customImagePath!)
                       : null),
             ),
           ),
@@ -265,9 +267,9 @@ class _AvatarPageState extends State<AvatarPage> {
                                     child: Text(
                                       _customImageWebName != null
                                           ? _customImageWebName!
-                                          : (_customImageFile != null
+                                          : (_customImagePath != null
                                               ? AdwPortal.displayFileName(
-                                                  _customImageFile!.path,
+                                                  _customImagePath!,
                                                 )
                                               : l10n.avatarNone),
                                       maxLines: 1,
@@ -281,11 +283,11 @@ class _AvatarPageState extends State<AvatarPage> {
                           const SizedBox(width: 6),
                           AdwButton.flat(
                             padding: const EdgeInsets.all(6),
-                            onPressed: (_customImageFile == null &&
+                            onPressed: (_customImagePath == null &&
                                     _customImageWebUrl == null)
                                 ? null
                                 : () => setState(() {
-                                      _customImageFile = null;
+                                      _customImagePath = null;
                                       _customImageWebUrl = null;
                                       _customImageWebName = null;
                                     }),
@@ -309,7 +311,7 @@ class _AvatarPageState extends State<AvatarPage> {
                       title: Text(l10n.avatarExportToFile),
                       trailing: AdwButton.flat(
                         padding: const EdgeInsets.all(6),
-                        onPressed: (_customImageFile == null &&
+                        onPressed: (_customImagePath == null &&
                                 _customImageWebUrl == null)
                             ? null
                             : _exportAvatarToFile,

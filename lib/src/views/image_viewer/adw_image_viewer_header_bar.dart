@@ -6,6 +6,8 @@ import 'adw_image_viewer_controller.dart';
 import 'adw_image_viewer_scope.dart';
 
 /// Atomic floating header bar for [AdwImageViewer].
+///
+/// {@category Universal Views}
 class AdwImageViewerHeaderBar extends StatefulWidget {
   final AdwImageViewerController? controller;
   final AdwImageViewerConfig? config;
@@ -63,7 +65,10 @@ class _AdwImageViewerHeaderBarState extends State<AdwImageViewerHeaderBar> {
                 if (config.enablePortalOpen) ...[
                   AdwPopoverMenuItem(
                     label: config.labels.openImageLabel,
-                    trailing: Text('Ctrl+O', style: shortcutStyle),
+                    trailing: Text(
+                      adwFormatShortcut('O'),
+                      style: shortcutStyle,
+                    ),
                     onTap: () {
                       handle.dismiss();
                       controller.openImagesFromPortal();
@@ -178,7 +183,10 @@ class _AdwImageViewerHeaderBarState extends State<AdwImageViewerHeaderBar> {
       ignoring: !isVisible,
       child: AnimatedOpacity(
         opacity: isVisible ? 1.0 : 0.0,
-        duration: const Duration(milliseconds: 180),
+        duration: AdwCurves.resolve(
+          context,
+          const Duration(milliseconds: 180),
+        ),
         curve: Curves.easeOutCubic,
         child: AdwHeaderBar(
           showWindowControls:

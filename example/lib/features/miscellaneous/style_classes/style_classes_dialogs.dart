@@ -2,7 +2,7 @@ import 'package:adwaitter_icons/adwaitter_icons.dart';
 import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
-import '../../../app/adwaitter_logo.dart';
+import 'package:example/app/adwaitter_logo.dart';
 
 class StatusPageDemoDialog extends StatefulWidget {
   const StatusPageDemoDialog({super.key});

@@ -339,11 +339,13 @@ class _AnimationsPageState extends State<AnimationsPage>
                   items: [
                     AdwToggleItem.withLabel(
                       value: _AnimMode.timed,
-                      label: Text(AppLocalizations.of(context)!.animationsTimed),
+                      label:
+                          Text(AppLocalizations.of(context)!.animationsTimed),
                     ),
                     AdwToggleItem.withLabel(
                       value: _AnimMode.spring,
-                      label: Text(AppLocalizations.of(context)!.animationsSpring),
+                      label:
+                          Text(AppLocalizations.of(context)!.animationsSpring),
                     ),
                   ],
                 ),

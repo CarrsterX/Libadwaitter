@@ -203,6 +203,7 @@ class AdwImageViewerLabels {
   final String openFilesLabel;
   final String unableToDisplayImageTitle;
   final String bestFitLabel;
+  final String Function(int percent)? zoomPercentLabelBuilder;
 
   const AdwImageViewerLabels({
     this.defaultTitle = 'Image Viewer',
@@ -229,6 +230,7 @@ class AdwImageViewerLabels {
     this.openFilesLabel = 'Open Files…',
     this.unableToDisplayImageTitle = 'Unable to Display Image',
     this.bestFitLabel = 'Best Fit',
+    this.zoomPercentLabelBuilder,
   });
 }
 

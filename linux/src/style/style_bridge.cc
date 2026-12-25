@@ -1,5 +1,7 @@
 #include "style/style_bridge.h"
 
+#include <cmath>
+#include <cstdint>
 #include <cstring>
 
 namespace {
@@ -16,6 +18,8 @@ struct StyleBridgeState {
   gchar *portal_color_scheme = nullptr;
   gboolean has_portal_contrast = FALSE;
   gboolean portal_high_contrast = FALSE;
+  gboolean has_portal_accent_argb = FALSE;
+  uint32_t portal_accent_argb = 0;
 };
 
 static void style_bridge_state_free(gpointer data) {
@@ -42,6 +46,27 @@ static const gchar *portal_color_scheme_to_string(guint32 value) {
   default:
     return "default";
   }
+}
+
+static gboolean parse_portal_accent_color(GVariant *variant,
+                                          uint32_t *out_argb) {
+  if (variant == nullptr || out_argb == nullptr ||
+      !g_variant_is_of_type(variant, G_VARIANT_TYPE("(ddd)"))) {
+    return FALSE;
+  }
+  gdouble r = -1.0;
+  gdouble g = -1.0;
+  gdouble b = -1.0;
+  g_variant_get(variant, "(ddd)", &r, &g, &b);
+  // Per XDG Desktop Portal spec, values outside [0.0, 1.0] mean "no preference".
+  if (r < 0.0 || r > 1.0 || g < 0.0 || g > 1.0 || b < 0.0 || b > 1.0) {
+    return FALSE;
+  }
+  const uint32_t rb = static_cast<uint32_t>(std::lround(r * 255.0));
+  const uint32_t gb = static_cast<uint32_t>(std::lround(g * 255.0));
+  const uint32_t bb = static_cast<uint32_t>(std::lround(b * 255.0));
+  *out_argb = 0xFF000000u | (rb << 16) | (gb << 8) | bb;
+  return TRUE;
 }
 
 static FlValue *build_system_appearance_map(StyleBridgeState *state) {
@@ -98,6 +123,13 @@ static FlValue *build_system_appearance_map(StyleBridgeState *state) {
                            fl_value_new_string(color_scheme));
   fl_value_set_string_take(map, "accentColor",
                            fl_value_new_string(accent_color));
+  if (state != nullptr && state->has_portal_accent_argb) {
+    fl_value_set_string_take(
+        map, "accentArgb",
+        fl_value_new_int(static_cast<int64_t>(state->portal_accent_argb)));
+  } else {
+    fl_value_set_string_take(map, "accentArgb", fl_value_new_null());
+  }
   fl_value_set_string_take(map, "highContrast",
                            fl_value_new_bool(high_contrast));
   return map;
@@ -124,6 +156,9 @@ static void on_gsettings_appearance_changed(GSettings *settings,
     g_clear_pointer(&state->portal_color_scheme, g_free);
   } else if (g_strcmp0(key, "high-contrast") == 0) {
     state->has_portal_contrast = FALSE;
+  } else if (g_strcmp0(key, "accent-color") == 0) {
+    state->has_portal_accent_argb = FALSE;
+    state->portal_accent_argb = 0;
   }
   emit_system_appearance_changed(state);
 }
@@ -157,6 +192,16 @@ on_portal_setting_changed(GDBusConnection *connection, const gchar *sender_name,
              g_variant_is_of_type(value, G_VARIANT_TYPE_UINT32)) {
     state->portal_high_contrast = g_variant_get_uint32(value) == 1;
     state->has_portal_contrast = TRUE;
+    emit_system_appearance_changed(state);
+  } else if (g_strcmp0(key, "accent-color") == 0) {
+    uint32_t argb = 0;
+    if (parse_portal_accent_color(value, &argb)) {
+      state->portal_accent_argb = argb;
+      state->has_portal_accent_argb = TRUE;
+    } else {
+      state->portal_accent_argb = 0;
+      state->has_portal_accent_argb = FALSE;
+    }
     emit_system_appearance_changed(state);
   }
 }
@@ -232,6 +277,40 @@ static void on_portal_read_contrast_done(GObject *source_object,
   }
 }
 
+static void on_portal_read_accent_color_done(GObject *source_object,
+                                             GAsyncResult *res,
+                                             gpointer user_data) {
+  GWeakRef *weak_window = static_cast<GWeakRef *>(user_data);
+  g_autoptr(GError) error = nullptr;
+  g_autoptr(GVariant) result = g_dbus_connection_call_finish(
+      G_DBUS_CONNECTION(source_object), res, &error);
+  g_autoptr(GtkWindow) window = GTK_WINDOW(g_weak_ref_get(weak_window));
+  g_weak_ref_clear(weak_window);
+  g_free(weak_window);
+
+  if (error != nullptr || result == nullptr || window == nullptr) {
+    return;
+  }
+
+  StyleBridgeState *state = static_cast<StyleBridgeState *>(
+      g_object_get_data(G_OBJECT(window), "libadwaitter-style-bridge"));
+  if (state == nullptr)
+    return;
+
+  g_autoptr(GVariant) outer_variant = nullptr;
+  g_variant_get(result, "(v)", &outer_variant);
+  if (outer_variant != nullptr &&
+      g_variant_is_of_type(outer_variant, G_VARIANT_TYPE_VARIANT)) {
+    g_autoptr(GVariant) inner = g_variant_get_variant(outer_variant);
+    uint32_t argb = 0;
+    if (parse_portal_accent_color(inner, &argb)) {
+      state->portal_accent_argb = argb;
+      state->has_portal_accent_argb = TRUE;
+      emit_system_appearance_changed(state);
+    }
+  }
+}
+
 static void on_session_bus_ready(GObject *source_object, GAsyncResult *res,
                                  gpointer user_data) {
   GWeakRef *weak_window = static_cast<GWeakRef *>(user_data);
@@ -276,6 +355,16 @@ static void on_session_bus_ready(GObject *source_object, GAsyncResult *res,
       g_variant_new("(ss)", "org.freedesktop.appearance", "contrast"),
       G_VARIANT_TYPE("(v)"), G_DBUS_CALL_FLAGS_NONE, -1, nullptr,
       on_portal_read_contrast_done, contrast_weak_window);
+
+  GWeakRef *accent_weak_window = g_new(GWeakRef, 1);
+  g_weak_ref_init(accent_weak_window, window);
+  g_dbus_connection_call(
+      state->bus, "org.freedesktop.portal.Desktop",
+      "/org/freedesktop/portal/desktop", "org.freedesktop.portal.Settings",
+      "Read",
+      g_variant_new("(ss)", "org.freedesktop.appearance", "accent-color"),
+      G_VARIANT_TYPE("(v)"), G_DBUS_CALL_FLAGS_NONE, -1, nullptr,
+      on_portal_read_accent_color_done, accent_weak_window);
 }
 
 static gchar *g_cached_emoji_font_path = nullptr;

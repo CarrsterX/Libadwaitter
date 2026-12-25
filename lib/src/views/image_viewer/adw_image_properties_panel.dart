@@ -5,6 +5,8 @@ import 'adw_image_viewer_controller.dart';
 import 'adw_image_viewer_scope.dart';
 
 /// Atomic properties inspector panel for [AdwImageViewer].
+///
+/// {@category Universal Views}
 class AdwImagePropertiesPanel extends StatefulWidget {
   final AdwImageViewerController? controller;
 

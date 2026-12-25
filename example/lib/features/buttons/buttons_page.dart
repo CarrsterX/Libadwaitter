@@ -56,14 +56,14 @@ class ButtonsPage extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 AdwSplitButton(
-                  label: Text(l10n.buttonsOpenLabel),
+                  label: l10n.buttonsOpenLabel,
                   onPressed: () => _onOpenPressed(context),
                   menuItems: menuItems,
                 ),
                 const SizedBox(width: 12),
                 AdwSplitButton(
                   icon: const AdwIcon(AdwIcons.document_open_symbolic),
-                  label: Text(l10n.buttonsOpenLabel),
+                  label: l10n.buttonsOpenLabel,
                   onPressed: () => _onOpenPressed(context),
                   menuItems: menuItems,
                 ),
@@ -82,7 +82,7 @@ class ButtonsPage extends StatelessWidget {
                 const SizedBox(width: 12),
                 AdwSplitButton(
                   isFlat: true,
-                  label: Text(l10n.buttonsOpenLabel),
+                  label: l10n.buttonsOpenLabel,
                   onPressed: () => _onOpenPressed(context),
                   menuItems: menuItems,
                 ),
@@ -90,7 +90,7 @@ class ButtonsPage extends StatelessWidget {
                 AdwSplitButton(
                   isFlat: true,
                   icon: const AdwIcon(AdwIcons.document_open_symbolic),
-                  label: Text(l10n.buttonsOpenLabel),
+                  label: l10n.buttonsOpenLabel,
                   onPressed: () => _onOpenPressed(context),
                   menuItems: menuItems,
                 ),

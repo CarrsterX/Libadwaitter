@@ -69,7 +69,8 @@ class _NotificationsPageState extends State<NotificationsPage> {
     final payloadInfo =
         event.payload != null ? ' (payload: ${event.payload})' : '';
     setState(() {
-      _eventLog.insert(0, '[$ts] $kind — id: ${event.notificationId}$payloadInfo');
+      _eventLog.insert(
+          0, '[$ts] $kind — id: ${event.notificationId}$payloadInfo');
       if (_eventLog.length > 10) {
         _eventLog.removeLast();
       }
@@ -128,22 +129,23 @@ class _NotificationsPageState extends State<NotificationsPage> {
         _permissionResult = result;
       });
     }
+    if (!mounted || !context.mounted) return;
+    final l10n = AppLocalizations.of(context)!;
     final message = result.isGranted
-        ? 'System notification sent'
-        : 'Notification ${result.status.name}: ${result.errorMessage ?? ''}';
-    if (context.mounted) {
-      AdwToastOverlay.maybeOf(context)?.addToast(
-        AdwToast(title: Text(message)),
-      );
-    }
+        ? l10n.notifSentToast
+        : l10n.notifErrorToast(result.status.name, result.errorMessage ?? '');
+    AdwToastOverlay.maybeOf(context)?.addToast(
+      AdwToast(title: Text(message)),
+    );
   }
 
   Future<void> _withdrawNotification(BuildContext context) async {
     await AdwPortal.withdrawNotification(_notificationId);
     if (!mounted) return;
     if (context.mounted) {
+      final l10n = AppLocalizations.of(context)!;
       AdwToastOverlay.maybeOf(context)?.addToast(
-        const AdwToast(title: Text('Notification withdrawn')),
+        AdwToast(title: Text(l10n.notifWithdrawnToast)),
       );
     }
   }
@@ -155,116 +157,116 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
     return Builder(
       builder: (toastContext) => AdwPreferencesPage(
-          children: [
-            AdwStatusPage(
-              icon: const AdwIcon(
-                AdwIcons.preferences_system_notifications_symbolic,
-                size: 128,
-              ),
-              title: Text(l10n.pageNotifications),
-              description: Text(l10n.notificationsDesc),
+        children: [
+          AdwStatusPage(
+            icon: const AdwIcon(
+              AdwIcons.preferences_system_notifications_symbolic,
+              size: 128,
             ),
-            const SizedBox(height: 16),
-            AdwPreferencesGroup(
-              title: Text(l10n.notifPermission),
-              children: [
-                AdwActionRow(
-                  title: Text(l10n.notifPermissionTitle),
-                  subtitle: Text(
-                    l10n.notifStatusLabel(_localizedPermissionStatus(l10n)),
-                  ),
-                  trailing: AdwButton(
-                    onPressed: () => _requestPermission(toastContext),
-                    child: Text(l10n.notifRequest),
-                  ),
+            title: Text(l10n.pageNotifications),
+            description: Text(l10n.notificationsDesc),
+          ),
+          const SizedBox(height: 16),
+          AdwPreferencesGroup(
+            title: Text(l10n.notifPermission),
+            children: [
+              AdwActionRow(
+                title: Text(l10n.notifPermissionTitle),
+                subtitle: Text(
+                  l10n.notifStatusLabel(_localizedPermissionStatus(l10n)),
                 ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            AdwPreferencesGroup(
-              title: Text(l10n.notifCompose),
-              children: [
-                AdwEntryRow(
-                  title: Text(l10n.notifTitle),
-                  controller: _titleController,
+                trailing: AdwButton(
+                  onPressed: () => _requestPermission(toastContext),
+                  child: Text(l10n.notifRequest),
                 ),
-                AdwEntryRow(
-                  title: Text(l10n.notifBody),
-                  controller: _bodyController,
-                ),
-                AdwComboRow<String>(
-                  title: Text(l10n.notifPriority),
-                  items: _priorityLabels,
-                  selectedItem: _priorityLabels[_priorityIndex],
-                  onSelected: (value) {
-                    final idx = _priorityLabels.indexOf(value);
-                    if (idx >= 0) setState(() => _priorityIndex = idx);
-                  },
-                ),
-                if (!kIsWeb)
-                  AdwActionRow(
-                    title: Text(l10n.notifIncludeActions),
-                    subtitle: Text(l10n.notifIncludeActionsDesc),
-                    trailing: AdwSwitch(
-                      value: _includeActions,
-                      onChanged: (v) => setState(() => _includeActions = v),
-                    ),
-                    onPressed: () =>
-                        setState(() => _includeActions = !_includeActions),
-                  ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                AdwButton.suggested(
-                  isPill: true,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
-                  onPressed: () => _sendNotification(toastContext),
-                  child: Text(l10n.notifSend),
-                ),
-                const SizedBox(width: 12),
-                AdwButton(
-                  isPill: true,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-                  onPressed: () => _withdrawNotification(toastContext),
-                  child: Text(l10n.notifWithdraw),
-                ),
-              ],
-            ),
-            if (!kIsWeb) ...[
-              const SizedBox(height: 24),
-              AdwPreferencesGroup(
-                title: Text(l10n.notifReceivedEvents),
-                description: Text(l10n.notifReceivedEventsDesc),
-                headerSuffix: _eventLog.isNotEmpty
-                    ? AdwButton.flat(
-                        onPressed: () => setState(_eventLog.clear),
-                        child: Text(l10n.commonClear),
-                      )
-                    : null,
-                children: _eventLog.isEmpty
-                    ? [
-                        AdwActionRow(
-                          title: Text(
-                            l10n.notifNoEvents,
-                            style: theme.typography.body.copyWith(
-                              color: theme.colors.windowForeground
-                                  .withValues(alpha: 0.6),
-                            ),
-                          ),
-                        ),
-                      ]
-                    : _eventLog
-                        .map((entry) => AdwActionRow(title: Text(entry)))
-                        .toList(growable: false),
               ),
             ],
+          ),
+          const SizedBox(height: 16),
+          AdwPreferencesGroup(
+            title: Text(l10n.notifCompose),
+            children: [
+              AdwEntryRow(
+                title: Text(l10n.notifTitle),
+                controller: _titleController,
+              ),
+              AdwEntryRow(
+                title: Text(l10n.notifBody),
+                controller: _bodyController,
+              ),
+              AdwComboRow<String>(
+                title: Text(l10n.notifPriority),
+                items: _priorityLabels,
+                selectedItem: _priorityLabels[_priorityIndex],
+                onSelected: (value) {
+                  final idx = _priorityLabels.indexOf(value);
+                  if (idx >= 0) setState(() => _priorityIndex = idx);
+                },
+              ),
+              if (!kIsWeb)
+                AdwActionRow(
+                  title: Text(l10n.notifIncludeActions),
+                  subtitle: Text(l10n.notifIncludeActionsDesc),
+                  trailing: AdwSwitch(
+                    value: _includeActions,
+                    onChanged: (v) => setState(() => _includeActions = v),
+                  ),
+                  onPressed: () =>
+                      setState(() => _includeActions = !_includeActions),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AdwButton.suggested(
+                isPill: true,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+                onPressed: () => _sendNotification(toastContext),
+                child: Text(l10n.notifSend),
+              ),
+              const SizedBox(width: 12),
+              AdwButton(
+                isPill: true,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                onPressed: () => _withdrawNotification(toastContext),
+                child: Text(l10n.notifWithdraw),
+              ),
+            ],
+          ),
+          if (!kIsWeb) ...[
+            const SizedBox(height: 24),
+            AdwPreferencesGroup(
+              title: Text(l10n.notifReceivedEvents),
+              description: Text(l10n.notifReceivedEventsDesc),
+              headerSuffix: _eventLog.isNotEmpty
+                  ? AdwButton.flat(
+                      onPressed: () => setState(_eventLog.clear),
+                      child: Text(l10n.commonClear),
+                    )
+                  : null,
+              children: _eventLog.isEmpty
+                  ? [
+                      AdwActionRow(
+                        title: Text(
+                          l10n.notifNoEvents,
+                          style: theme.typography.body.copyWith(
+                            color: theme.colors.windowForeground
+                                .withValues(alpha: 0.6),
+                          ),
+                        ),
+                      ),
+                    ]
+                  : _eventLog
+                      .map((entry) => AdwActionRow(title: Text(entry)))
+                      .toList(growable: false),
+            ),
           ],
-        ),
+        ],
+      ),
     );
   }
 }

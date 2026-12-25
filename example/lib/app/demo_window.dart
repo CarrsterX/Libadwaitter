@@ -116,8 +116,8 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
           bindings: <ShortcutActivator, VoidCallback>{
             const SingleActivator(LogicalKeyboardKey.f10): () =>
                 _showMainMenu(windowContext),
-            const SingleActivator(LogicalKeyboardKey.comma, control: true): () =>
-                showAdwDemoPreferencesDialog(windowContext),
+            const SingleActivator(LogicalKeyboardKey.comma, control: true):
+                () => showAdwDemoPreferencesDialog(windowContext),
             const SingleActivator(
               LogicalKeyboardKey.slash,
               control: true,
@@ -132,8 +132,8 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
               control: true,
               shift: true,
             ): () => showDemoShortcutsDialog(windowContext),
-            const SingleActivator(LogicalKeyboardKey.slash, control: true): () =>
-                showDemoShortcutsDialog(windowContext),
+            const SingleActivator(LogicalKeyboardKey.slash, control: true):
+                () => showDemoShortcutsDialog(windowContext),
             const SingleActivator(LogicalKeyboardKey.keyF, control: true):
                 _openSidebarSearch,
             if (_searchBarVisible)

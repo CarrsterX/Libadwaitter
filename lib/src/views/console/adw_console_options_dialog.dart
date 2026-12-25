@@ -37,6 +37,8 @@ Future<void> showAdwConsoleOptionsDialog(
 }
 
 /// Atomic preferences dialog for [AdwConsoleView] (zoom & shell profiles).
+///
+/// {@category Universal Views}
 class AdwConsoleOptionsDialog extends StatefulWidget {
   final AdwConsoleController? controller;
   final AdwConsoleConfig? config;

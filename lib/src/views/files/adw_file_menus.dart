@@ -46,7 +46,7 @@ void showAdwFilePrimaryMenu(
               if (config.enableTabs) ...[
                 AdwPopoverMenuItem(
                   label: config.labels.newTabLabel,
-                  trailing: Text('Ctrl+T', style: shortcutStyle),
+                  trailing: Text(adwFormatShortcut('T'), style: shortcutStyle),
                   onTap: () {
                     handle.dismiss();
                     controller.openNewTab();
@@ -54,7 +54,10 @@ void showAdwFilePrimaryMenu(
                 ),
                 AdwPopoverMenuItem(
                   label: config.labels.showAllTabsLabel,
-                  trailing: Text('Shift+Ctrl+O', style: shortcutStyle),
+                  trailing: Text(
+                    adwFormatShortcut('O', shift: true),
+                    style: shortcutStyle,
+                  ),
                   onTap: () {
                     handle.dismiss();
                     controller.showAllTabs();
@@ -117,7 +120,10 @@ void showAdwFileFolderMenu(
               if (config.enableNewFolder)
                 AdwPopoverMenuItem(
                   label: config.labels.newFolderLabel,
-                  trailing: Text('Shift+Ctrl+N', style: shortcutStyle),
+                  trailing: Text(
+                    adwFormatShortcut('N', shift: true),
+                    style: shortcutStyle,
+                  ),
                   onTap: () async {
                     handle.dismiss();
                     final existing = {for (final e in tab.rawEntries) e.name};
@@ -320,7 +326,7 @@ Widget buildAdwFileViewOptionsMenu(
                     config.icons.resolveCheck(popoverContext),
                     const SizedBox(width: 8),
                   ],
-                  Text('Ctrl+H', style: shortcutStyle),
+                  Text(adwFormatShortcut('H'), style: shortcutStyle),
                 ],
               ),
               onTap: () {
@@ -350,21 +356,20 @@ List<Widget> buildAdwFileItemContextMenu(
 }) {
   final isInTrash = tab.currentPath == 'trash:///';
   if (isInTrash) {
+    final selected = tab.selectedKeys.whereType<String>().toSet();
+    final targets = selected.contains(entry.path)
+        ? tab.rawEntries.where((e) => selected.contains(e.path)).toList()
+        : <AdwFileEntry>[entry];
+    final isMultiTrash = targets.length > 1;
     return [
       AdwPopoverMenuItem(
         label: config.labels.restoreFromTrashLabel,
         onTap: () {
           handle.dismiss();
-          final selected = tab.selectedKeys.whereType<String>().toSet();
-          final targets = selected.contains(entry.path)
-              ? tab.rawEntries.where((e) => selected.contains(e.path)).toList()
-              : <AdwFileEntry>[entry];
-          for (final target in targets) {
-            controller.restoreFromTrash(target);
-          }
+          controller.restoreEntriesFromTrash(targets);
         },
       ),
-      if (config.enableProperties) ...[
+      if (config.enableProperties && !isMultiTrash) ...[
         const AdwPopoverDivider(),
         AdwPopoverMenuItem(
           label: config.labels.propertiesLabel,
@@ -390,6 +395,7 @@ List<Widget> buildAdwFileItemContextMenu(
     final selected = tab.selectedKeys.whereType<String>().toList();
     return selected.contains(entry.path) ? selected : <String>[entry.path];
   }();
+  final isMultiSelection = selectedPaths.length > 1;
   final showNativeActions =
       !controller.backend.isVirtual && AdwFileActions.isSupported;
   final supportsNativeShare = !kIsWeb &&
@@ -408,14 +414,26 @@ List<Widget> buildAdwFileItemContextMenu(
     return targets.where((e) => !e.isDirectory).map((e) => e.path).toList();
   }();
 
+  final bool hasTopSection =
+      !isMultiSelection || (showNativeActions && config.enableOpenWithSystem);
+  final bool hasMiddleSection = config.enableRename ||
+      (!isMultiSelection &&
+          ((!entry.isDirectory && config.enableImportExport) ||
+              config.enableProperties)) ||
+      shareFilePaths.isNotEmpty ||
+      (showNativeActions &&
+          config.systemMenuMode != AdwFileSystemMenuMode.none) ||
+      config.extraItemMenuItems != null;
+
   final rootItems = <Widget>[
-    AdwPopoverMenuItem(
-      label: config.labels.openLabel,
-      onTap: () {
-        handle.dismiss();
-        onOpenEntry();
-      },
-    ),
+    if (!isMultiSelection)
+      AdwPopoverMenuItem(
+        label: config.labels.openLabel,
+        onTap: () {
+          handle.dismiss();
+          onOpenEntry();
+        },
+      ),
     if (showNativeActions && config.enableOpenWithSystem)
       AdwPopoverMenuItem(
         label: config.labels.openWithLabel,
@@ -424,7 +442,7 @@ List<Widget> buildAdwFileItemContextMenu(
           AdwFileActions.showOpenWithDialog(selectedPaths);
         },
       ),
-    if (entry.isDirectory && config.enableTabs)
+    if (!isMultiSelection && entry.isDirectory && config.enableTabs)
       AdwPopoverMenuItem(
         label: config.labels.openInNewTabLabel,
         onTap: () {
@@ -432,7 +450,10 @@ List<Widget> buildAdwFileItemContextMenu(
           controller.openNewTab(entry.path);
         },
       ),
-    if (showNativeActions && entry.isDirectory && config.enableOpenInTerminal)
+    if (!isMultiSelection &&
+        showNativeActions &&
+        entry.isDirectory &&
+        config.enableOpenInTerminal)
       AdwPopoverMenuItem(
         label: config.labels.openInTerminalLabel,
         onTap: () {
@@ -440,7 +461,9 @@ List<Widget> buildAdwFileItemContextMenu(
           AdwFileActions.openInTerminal(entry.path);
         },
       ),
-    if (showNativeActions && config.enableShowInFileManager)
+    if (!isMultiSelection &&
+        showNativeActions &&
+        config.enableShowInFileManager)
       AdwPopoverMenuItem(
         label: config.labels.showInFileManagerLabel,
         onTap: () {
@@ -448,7 +471,7 @@ List<Widget> buildAdwFileItemContextMenu(
           AdwFileActions.revealInFileManager(entry.path);
         },
       ),
-    if (showNativeActions)
+    if (!isMultiSelection && showNativeActions)
       AdwPopoverMenuItem(
         label: config.labels.createShortcutLabel,
         onTap: () async {
@@ -459,28 +482,22 @@ List<Widget> buildAdwFileItemContextMenu(
           }
         },
       ),
-    const AdwPopoverDivider(),
+    if (hasTopSection) const AdwPopoverDivider(),
     AdwPopoverMenuItem(
       label: config.labels.cutLabel,
       onTap: () {
         handle.dismiss();
-        final selected = tab.selectedKeys.whereType<String>().toList();
-        final paths =
-            selected.contains(entry.path) ? selected : <String>[entry.path];
-        controller.cutPaths(paths);
+        controller.cutPaths(selectedPaths);
       },
     ),
     AdwPopoverMenuItem(
       label: config.labels.copyLabel,
       onTap: () {
         handle.dismiss();
-        final selected = tab.selectedKeys.whereType<String>().toList();
-        final paths =
-            selected.contains(entry.path) ? selected : <String>[entry.path];
-        controller.copyPaths(paths);
+        controller.copyPaths(selectedPaths);
       },
     ),
-    const AdwPopoverDivider(),
+    if (hasMiddleSection) const AdwPopoverDivider(),
     if (config.enableRename)
       AdwPopoverMenuItem(
         label: config.labels.renameLabel,
@@ -489,7 +506,7 @@ List<Widget> buildAdwFileItemContextMenu(
           onRenameEntry();
         },
       ),
-    if (!entry.isDirectory && config.enableImportExport)
+    if (!isMultiSelection && !entry.isDirectory && config.enableImportExport)
       AdwPopoverMenuItem(
         label: config.labels.exportLabel,
         onTap: () {
@@ -503,12 +520,14 @@ List<Widget> buildAdwFileItemContextMenu(
         onTap: () {
           handle.dismiss();
           AdwPortal.share(
-            title: entry.name,
+            title: shareFilePaths.length == 1
+                ? entry.name
+                : '${shareFilePaths.length} items',
             filePaths: shareFilePaths,
           );
         },
       ),
-    if (config.enableProperties)
+    if (!isMultiSelection && config.enableProperties)
       AdwPopoverMenuItem(
         label: config.labels.propertiesLabel,
         onTap: () {
@@ -543,7 +562,7 @@ List<Widget> buildAdwFileItemContextMenu(
   ];
 
   return [
-    _AdwDrilldownMenuHost(rootItems: rootItems),
+    AdwDrilldownMenu(rootItems: rootItems),
   ];
 }
 
@@ -632,275 +651,8 @@ List<Widget> buildAdwFileBackgroundContextMenu(
   ];
 
   return [
-    _AdwDrilldownMenuHost(rootItems: rootItems),
+    AdwDrilldownMenu(rootItems: rootItems),
   ];
-}
-
-class _AdwMenuPage {
-  final String? title;
-  final WidgetBuilder builder;
-
-  const _AdwMenuPage({
-    this.title,
-    required this.builder,
-  });
-}
-
-class _AdwDrilldownScope extends InheritedWidget {
-  final void Function(String title, WidgetBuilder builder) push;
-  final VoidCallback pop;
-
-  const _AdwDrilldownScope({
-    required this.push,
-    required this.pop,
-    required super.child,
-  });
-
-  static _AdwDrilldownScope? maybeOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_AdwDrilldownScope>();
-
-  @override
-  bool updateShouldNotify(covariant _AdwDrilldownScope oldWidget) => false;
-}
-
-class _AdwDrilldownMenuHost extends StatefulWidget {
-  final List<Widget> rootItems;
-
-  const _AdwDrilldownMenuHost({required this.rootItems});
-
-  @override
-  State<_AdwDrilldownMenuHost> createState() => _AdwDrilldownMenuHostState();
-}
-
-class _AdwDrilldownMenuHostState extends State<_AdwDrilldownMenuHost>
-    with SingleTickerProviderStateMixin {
-  final List<_AdwMenuPage> _stack = [];
-  late final AnimationController _controller;
-  late final Animation<double> _progress;
-  _AdwMenuPage? _outgoing;
-  Widget? _outgoingWidget;
-  bool _popping = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 200),
-      value: 1.0,
-    );
-    _progress = CurvedAnimation(
-      parent: _controller,
-      curve: Curves.easeOutCubic,
-    );
-    _controller.addStatusListener((status) {
-      if (status == AnimationStatus.completed && mounted && _outgoing != null) {
-        setState(() {
-          _outgoing = null;
-          _outgoingWidget = null;
-        });
-      }
-    });
-    _stack.add(
-      _AdwMenuPage(
-        builder: (_) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: widget.rootItems,
-        ),
-      ),
-    );
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  void _push(String title, WidgetBuilder builder) {
-    final prevPage = _stack.last;
-    final prevDepth = _stack.length;
-    final prevWidget = _buildPage(context, prevPage, prevDepth);
-    setState(() {
-      _outgoing = prevPage;
-      _outgoingWidget = prevWidget;
-      _popping = false;
-      _stack.add(_AdwMenuPage(title: title, builder: builder));
-    });
-    _controller.forward(from: 0.0);
-  }
-
-  void _pop() {
-    if (_stack.length <= 1) return;
-    final prevPage = _stack.last;
-    final prevDepth = _stack.length;
-    final prevWidget = _buildPage(context, prevPage, prevDepth);
-    setState(() {
-      _outgoing = prevPage;
-      _outgoingWidget = prevWidget;
-      _popping = true;
-      _stack.removeLast();
-    });
-    _controller.forward(from: 0.0);
-  }
-
-  Widget _buildPage(BuildContext context, _AdwMenuPage page, int depth) {
-    final theme = AdwTheme.of(context);
-    return KeyedSubtree(
-      key: ValueKey<String>('menu_depth_${depth}_${page.title ?? ''}'),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (page.title != null)
-            AdwPopoverMenuItem(
-              label: page.title!,
-              leading: _AdwMenuChevron(
-                direction: _AdwChevronDirection.left,
-                color: theme.colors.secondaryForeground,
-              ),
-              onTap: _pop,
-            ),
-          Builder(builder: page.builder),
-        ],
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final current = _stack.last;
-    final currentDepth = _stack.length;
-    final outgoingWidget = _outgoingWidget;
-
-    final currentWidget = RepaintBoundary(
-      child: _buildPage(context, current, currentDepth),
-    );
-
-    // Keep the Stack and child[0] slot stable across animation start/end so
-    // the active page's State (e.g. async Open With / System Actions loaders)
-    // is never torn down and re-mounted when the outgoing page clears.
-    return _AdwDrilldownScope(
-      push: _push,
-      pop: _pop,
-      child: ClipRect(
-        child: AnimatedSize(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOutCubic,
-          alignment: Alignment.topLeft,
-          child: Stack(
-            clipBehavior: Clip.hardEdge,
-            children: [
-              AnimatedBuilder(
-                animation: _progress,
-                builder: (context, child) {
-                  final inDx = outgoingWidget == null
-                      ? 0.0
-                      : (_popping
-                          ? (_progress.value - 1.0)
-                          : (1.0 - _progress.value));
-                  return FractionalTranslation(
-                    translation: Offset(inDx, 0.0),
-                    child: child,
-                  );
-                },
-                child: currentWidget,
-              ),
-              if (outgoingWidget != null)
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: IgnorePointer(
-                    child: AnimatedBuilder(
-                      animation: _progress,
-                      builder: (context, child) {
-                        final t = _progress.value;
-                        final outDx = _popping ? t : -t;
-                        return FractionalTranslation(
-                          translation: Offset(outDx, 0.0),
-                          child: child,
-                        );
-                      },
-                      child: RepaintBoundary(
-                        child: outgoingWidget,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-enum _AdwChevronDirection { left, right }
-
-class _AdwMenuChevron extends StatelessWidget {
-  final _AdwChevronDirection direction;
-  final Color color;
-
-  const _AdwMenuChevron({
-    required this.direction,
-    required this.color,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 16,
-      height: 16,
-      child: CustomPaint(
-        painter: _AdwMenuChevronPainter(
-          direction: direction,
-          color: color,
-        ),
-      ),
-    );
-  }
-}
-
-class _AdwMenuChevronPainter extends CustomPainter {
-  final _AdwChevronDirection direction;
-  final Color color;
-
-  const _AdwMenuChevronPainter({
-    required this.direction,
-    required this.color,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.6
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-
-    final path = Path();
-    if (direction == _AdwChevronDirection.left) {
-      path
-        ..moveTo(w * 0.62, h * 0.22)
-        ..lineTo(w * 0.34, h * 0.5)
-        ..lineTo(w * 0.62, h * 0.78);
-    } else {
-      path
-        ..moveTo(w * 0.38, h * 0.22)
-        ..lineTo(w * 0.66, h * 0.5)
-        ..lineTo(w * 0.38, h * 0.78);
-    }
-    canvas.drawPath(path, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant _AdwMenuChevronPainter oldDelegate) =>
-      oldDelegate.direction != direction || oldDelegate.color != color;
 }
 
 class _AdwSystemActionsSection extends StatefulWidget {
@@ -996,12 +748,18 @@ class _AdwSystemActionsSectionState extends State<_AdwSystemActionsSection> {
         const AdwPopoverDivider(),
         AdwPopoverMenuItem(
           label: widget.label,
-          trailing: _AdwMenuChevron(
-            direction: _AdwChevronDirection.right,
-            color: theme.colors.secondaryForeground,
+          trailing: SizedBox(
+            width: 16,
+            height: 16,
+            child: CustomPaint(
+              painter: AdwChevronPainter(
+                direction: AdwGlyphDirection.right,
+                color: theme.colors.secondaryForeground,
+              ),
+            ),
           ),
           onTap: () {
-            final drilldown = _AdwDrilldownScope.maybeOf(context);
+            final drilldown = AdwDrilldownMenuScope.maybeOf(context);
             if (drilldown == null) return;
             final future = _ensureLoaded();
             drilldown.push(
@@ -1045,12 +803,18 @@ List<Widget> _buildSystemActionRows(
     for (final entry in grouped.entries)
       AdwPopoverMenuItem(
         label: entry.key,
-        trailing: _AdwMenuChevron(
-          direction: _AdwChevronDirection.right,
-          color: theme.colors.secondaryForeground,
+        trailing: SizedBox(
+          width: 16,
+          height: 16,
+          child: CustomPaint(
+            painter: AdwChevronPainter(
+              direction: AdwGlyphDirection.right,
+              color: theme.colors.secondaryForeground,
+            ),
+          ),
         ),
         onTap: () {
-          final drilldown = _AdwDrilldownScope.maybeOf(context);
+          final drilldown = AdwDrilldownMenuScope.maybeOf(context);
           if (drilldown == null) return;
           drilldown.push(
             entry.key,

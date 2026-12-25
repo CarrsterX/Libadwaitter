@@ -37,8 +37,10 @@ const AdwMediaPlayerConfig _demoMediaConfig = AdwMediaPlayerConfig(
     previousIcon: AdwIcon(AdwIcons.media_skip_backward_symbolic, size: 16),
     shuffleIcon: AdwIcon(AdwIcons.media_playlist_shuffle_symbolic, size: 16),
     repeatNoneIcon: AdwIcon(AdwIcons.media_playlist_repeat_symbolic, size: 16),
-    repeatPlaylistIcon: AdwIcon(AdwIcons.media_playlist_repeat_symbolic, size: 16),
-    repeatTrackIcon: AdwIcon(AdwIcons.media_playlist_repeat_song_symbolic, size: 16),
+    repeatPlaylistIcon:
+        AdwIcon(AdwIcons.media_playlist_repeat_symbolic, size: 16),
+    repeatTrackIcon:
+        AdwIcon(AdwIcons.media_playlist_repeat_song_symbolic, size: 16),
     volumeHighIcon: AdwIcon(AdwIcons.audio_volume_high_symbolic, size: 16),
     volumeMutedIcon: AdwIcon(AdwIcons.audio_volume_muted_symbolic, size: 16),
     queueIcon: AdwIcon(AdwIcons.view_list_symbolic, size: 16),
@@ -135,13 +137,16 @@ class _MediaPlayerPageState extends State<MediaPlayerPage> {
           content: AdwPreferencesPage(
             children: [
               AdwStatusPage(
-                icon: const AdwIcon(AdwIcons.audio_x_generic_symbolic, size: 128),
+                icon:
+                    const AdwIcon(AdwIcons.audio_x_generic_symbolic, size: 128),
                 title: Text(AppLocalizations.of(context)!.pageMediaPlayer),
-                description: Text(AppLocalizations.of(context)!.mediaPlayerDesc),
+                description:
+                    Text(AppLocalizations.of(context)!.mediaPlayerDesc),
                 child: Center(
                   child: AdwButton.pill(
                     onPressed: () => setState(() => _sheetOpen = true),
-                    child: Text(AppLocalizations.of(context)!.mediaExpandNowPlaying),
+                    child: Text(
+                        AppLocalizations.of(context)!.mediaExpandNowPlaying),
                   ),
                 ),
               ),
@@ -150,7 +155,8 @@ class _MediaPlayerPageState extends State<MediaPlayerPage> {
                 title: Text(AppLocalizations.of(context)!.mediaSystemBridge),
                 children: [
                   AdwActionRow(
-                    title: Text(AppLocalizations.of(context)!.mediaPlaybackStatus),
+                    title:
+                        Text(AppLocalizations.of(context)!.mediaPlaybackStatus),
                     subtitle: Text(
                       switch (_controller.status) {
                         AdwPlaybackStatus.playing =>
@@ -180,7 +186,8 @@ class _MediaPlayerPageState extends State<MediaPlayerPage> {
               ),
               const SizedBox(height: 16),
               AdwPreferencesGroup(
-                title: Text(AppLocalizations.of(context)!.mediaReceivedCommands),
+                title:
+                    Text(AppLocalizations.of(context)!.mediaReceivedCommands),
                 description: Text(
                   AppLocalizations.of(context)!.mediaReceivedCommandsDesc,
                 ),

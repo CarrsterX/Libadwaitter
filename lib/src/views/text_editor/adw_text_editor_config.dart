@@ -338,6 +338,8 @@ class AdwTextEditorLabels {
   final String cancelLabel;
   final String discardLabel;
   final String modifiedLabel;
+  final String Function(int line, int column)? cursorPositionLabelBuilder;
+  final String Function(bool useSpaces, int tabWidth)? indentationLabelBuilder;
 
   const AdwTextEditorLabels({
     this.defaultTitle = 'Text Editor',
@@ -360,6 +362,8 @@ class AdwTextEditorLabels {
     this.cancelLabel = 'Cancel',
     this.discardLabel = 'Discard',
     this.modifiedLabel = 'Modified',
+    this.cursorPositionLabelBuilder,
+    this.indentationLabelBuilder,
   });
 }
 

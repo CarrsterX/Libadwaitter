@@ -17,4 +17,3 @@ class WelcomePage extends StatelessWidget {
     );
   }
 }
-

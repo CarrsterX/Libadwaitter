@@ -6,6 +6,8 @@ import 'adw_console_controller.dart';
 import 'adw_console_scope.dart';
 
 /// Atomic zoom-out / reset / zoom-in control row for [AdwConsoleView].
+///
+/// {@category Universal Views}
 class AdwConsoleZoomControls extends StatelessWidget {
   final AdwConsoleController? controller;
   final AdwConsoleConfig? config;

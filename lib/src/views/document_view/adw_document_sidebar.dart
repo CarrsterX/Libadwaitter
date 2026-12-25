@@ -9,6 +9,8 @@ import 'adw_document_view_scope.dart';
 
 /// Atomic sidebar for [AdwDocumentView] showing the document list, Table of
 /// Contents outline, and optional Pages thumbnail view.
+///
+/// {@category Universal Views}
 class AdwDocumentSidebar extends StatefulWidget {
   final AdwDocumentViewController? controller;
   final AdwDocumentViewConfig? config;

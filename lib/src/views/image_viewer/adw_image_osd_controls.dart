@@ -7,6 +7,8 @@ import 'adw_image_viewer_scope.dart';
 
 /// Atomic floating OSD controls (bottom-left prev/next pill and bottom-right
 /// zoom/dropdown pill) for [AdwImageViewer], matching GNOME Loupe.
+///
+/// {@category Universal Views}
 class AdwImageOsdControls extends StatefulWidget {
   final AdwImageViewerController? controller;
   final AdwImageViewerConfig? config;
@@ -54,7 +56,14 @@ class _AdwImageOsdControlsState extends State<AdwImageOsdControls> {
                     vertical: 6.0,
                   ),
                   child: Text(
-                    'Zoom: ${controller.zoomPercent}%',
+                    ((widget.config ??
+                                AdwImageViewerScope.maybeOf(context)?.config ??
+                                const AdwImageViewerConfig())
+                            .labels
+                            .zoomPercentLabelBuilder ??
+                        (percent) => 'Zoom: $percent%')(
+                      controller.zoomPercent,
+                    ),
                     style: theme.typography.caption.copyWith(
                       color: theme.colors.secondaryForeground,
                     ),
@@ -134,7 +143,10 @@ class _AdwImageOsdControlsState extends State<AdwImageOsdControls> {
       ignoring: !isVisible,
       child: AnimatedOpacity(
         opacity: isVisible ? 1.0 : 0.0,
-        duration: const Duration(milliseconds: 180),
+        duration: AdwCurves.resolve(
+          context,
+          const Duration(milliseconds: 180),
+        ),
         curve: Curves.easeOutCubic,
         child: Stack(
           children: [

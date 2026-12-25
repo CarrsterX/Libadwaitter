@@ -6,6 +6,8 @@ import 'adw_text_editor_controller.dart';
 import 'adw_text_editor_scope.dart';
 
 /// Atomic flat-by-default header bar + inline tab bar for [AdwTextEditorView].
+///
+/// {@category Universal Views}
 class AdwTextEditorHeaderBar extends StatefulWidget {
   final AdwTextEditorController? controller;
   final AdwTextEditorConfig? config;
@@ -106,7 +108,10 @@ class _AdwTextEditorHeaderBarState extends State<AdwTextEditorHeaderBar> {
                     if (config.enableMultipleTabs) ...[
                       AdwPopoverMenuItem(
                         label: config.labels.newTabLabel,
-                        trailing: Text('Ctrl+N', style: shortcutStyle),
+                        trailing: Text(
+                          adwFormatShortcut('N'),
+                          style: shortcutStyle,
+                        ),
                         onTap: () {
                           handle.dismiss();
                           controller.newDocument();
@@ -114,7 +119,10 @@ class _AdwTextEditorHeaderBarState extends State<AdwTextEditorHeaderBar> {
                       ),
                       AdwPopoverMenuItem(
                         label: config.labels.showAllTabsLabel,
-                        trailing: Text('Shift+Ctrl+O', style: shortcutStyle),
+                        trailing: Text(
+                          adwFormatShortcut('O', shift: true),
+                          style: shortcutStyle,
+                        ),
                         onTap: () {
                           handle.dismiss();
                           controller.showAllTabs();
@@ -125,7 +133,10 @@ class _AdwTextEditorHeaderBarState extends State<AdwTextEditorHeaderBar> {
                     if (!config.readOnly && config.enablePortalOpenSave)
                       AdwPopoverMenuItem(
                         label: config.labels.saveAsLabel,
-                        trailing: Text('Ctrl+Shift+S', style: shortcutStyle),
+                        trailing: Text(
+                          adwFormatShortcut('S', shift: true),
+                          style: shortcutStyle,
+                        ),
                         onTap: () {
                           handle.dismiss();
                           controller.saveActiveDocumentAs();
@@ -134,7 +145,10 @@ class _AdwTextEditorHeaderBarState extends State<AdwTextEditorHeaderBar> {
                     if (config.enableFindReplace)
                       AdwPopoverMenuItem(
                         label: config.labels.findReplaceLabel,
-                        trailing: Text('Ctrl+H', style: shortcutStyle),
+                        trailing: Text(
+                          adwFormatShortcut('H'),
+                          style: shortcutStyle,
+                        ),
                         onTap: () {
                           handle.dismiss();
                           controller.activeTab?.openFind(
@@ -244,7 +258,7 @@ class _AdwTextEditorHeaderBarState extends State<AdwTextEditorHeaderBar> {
     final splitScope = AdwNavigationSplitViewScope.maybeOf(context);
     final isCollapsed = splitScope?.isCollapsed ?? false;
     final bool hasSubWindow = windowHandle != null || onClose != null;
-    final bool isNativeSubWindow = windowHandle?.windowController != null;
+    final bool isNativeSubWindow = windowHandle?.isNativeWindow ?? false;
     final VoidCallback? closeAction = onClose ?? windowHandle?.close;
     final bool showWindowControls =
         config.showWindowControls ?? (hasSubWindow ? isNativeSubWindow : true);

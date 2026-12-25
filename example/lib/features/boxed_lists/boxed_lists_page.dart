@@ -84,12 +84,14 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
           children: [
             AdwEntryRow(
               title: Text(l10n.boxedEntryRow),
-              editIcon: const AdwIcon(AdwIcons.document_edit_symbolic, size: 16),
+              editIcon:
+                  const AdwIcon(AdwIcons.document_edit_symbolic, size: 16),
             ),
             AdwEntryRow(
               title: Text(l10n.boxedEntryConfirm),
               showApplyButton: true,
-              editIcon: const AdwIcon(AdwIcons.document_edit_symbolic, size: 16),
+              editIcon:
+                  const AdwIcon(AdwIcons.document_edit_symbolic, size: 16),
               onApply: (val) {
                 AdwToastOverlay.of(context).addToast(
                   AdwToast(title: Text(l10n.boxedEntryApplied(val))),
@@ -98,7 +100,8 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
             ),
             AdwEntryRow(
               title: Text(l10n.boxedEntrySuffix),
-              editIcon: const AdwIcon(AdwIcons.document_edit_symbolic, size: 16),
+              editIcon:
+                  const AdwIcon(AdwIcons.document_edit_symbolic, size: 16),
               suffix: AdwButton.flat(
                 padding: const EdgeInsets.all(6),
                 onPressed: () {
@@ -114,9 +117,12 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
             ),
             AdwPasswordEntryRow(
               title: Text(l10n.boxedPasswordEntry),
-              editIcon: const AdwIcon(AdwIcons.document_edit_symbolic, size: 16),
-              revealIcon: const AdwIcon(AdwIcons.view_reveal_symbolic, size: 16),
-              concealIcon: const AdwIcon(AdwIcons.view_conceal_symbolic, size: 16),
+              editIcon:
+                  const AdwIcon(AdwIcons.document_edit_symbolic, size: 16),
+              revealIcon:
+                  const AdwIcon(AdwIcons.view_reveal_symbolic, size: 16),
+              concealIcon:
+                  const AdwIcon(AdwIcons.view_conceal_symbolic, size: 16),
             ),
           ],
         ),

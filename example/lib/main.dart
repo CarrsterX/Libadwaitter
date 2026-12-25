@@ -37,6 +37,7 @@ class _AdwaitaDemoApplicationState extends State<AdwaitaDemoApplication> {
   Widget build(BuildContext context) {
     return AdwApplication(
       title: 'Adwaitter Demo',
+      enableNativeWindowing: true,
       localizationsDelegates: const <LocalizationsDelegate<dynamic>>[
         AppLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,

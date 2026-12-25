@@ -452,7 +452,7 @@ class _AdwDocumentViewState extends State<AdwDocumentView> {
             }
 
             final bool isNativeWindow =
-                widget.windowHandle?.windowController != null;
+                widget.windowHandle?.isNativeWindow ?? false;
             final VoidCallback? effectiveClose = widget.onClose ??
                 (!isNativeWindow ? widget.windowHandle?.close : null);
 

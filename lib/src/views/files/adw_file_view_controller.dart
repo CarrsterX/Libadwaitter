@@ -87,6 +87,7 @@ class AdwFileViewController extends ChangeNotifier {
   StreamSubscription<List<AdwStorageVolume>>? _volumesSub;
 
   Set<String> activeDraggedPaths = const <String>{};
+  Set<String> cutItemPaths = const <String>{};
   bool gridDraggingOver = false;
   bool pathBarDraggingOver = false;
   bool _disposed = false;
@@ -368,7 +369,10 @@ class AdwFileViewController extends ChangeNotifier {
     if (exists) {
       await navigateTabTo(page, tab, trimmed);
     } else {
-      showToast('Folder not found: $trimmed');
+      showToast(
+        config.labels.toastFolderNotFoundBuilder?.call(trimmed) ??
+            'Folder not found: $trimmed',
+      );
     }
   }
 
@@ -482,7 +486,10 @@ class AdwFileViewController extends ChangeNotifier {
       );
       refresh();
     } catch (e) {
-      showToast('Could not create document: $e');
+      showToast(
+        config.labels.toastCreateDocumentFailedBuilder?.call('$e') ??
+            'Could not create document: $e',
+      );
     }
   }
 
@@ -493,7 +500,10 @@ class AdwFileViewController extends ChangeNotifier {
       await _backend.createFolder(tab.currentPath, name);
       refresh();
     } catch (e) {
-      showToast('Could not create folder: $e');
+      showToast(
+        config.labels.toastCreateFolderFailedBuilder?.call('$e') ??
+            'Could not create folder: $e',
+      );
     }
   }
 
@@ -502,18 +512,130 @@ class AdwFileViewController extends ChangeNotifier {
       await _backend.renameEntry(entry.path, newName);
       refresh();
     } catch (e) {
-      showToast('Rename failed: $e');
+      showToast(
+        config.labels.toastRenameFailedBuilder?.call('$e') ??
+            'Rename failed: $e',
+      );
     }
   }
 
-  Future<void> deleteEntry(AdwFileEntry entry) async {
-    try {
-      await _backend.deleteEntry(entry);
+  /// Renames multiple [entries] safely using a two-phase temporary step when
+  /// target names collide with other source names in the same batch.
+  Future<void> renameEntries(
+    List<({AdwFileEntry entry, String newName})> renames,
+  ) async {
+    final pending = renames
+        .where((r) => r.newName.isNotEmpty && r.newName != r.entry.name)
+        .toList(growable: false);
+    if (pending.isEmpty) return;
+
+    final sourceNames = {for (final r in pending) r.entry.name};
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    final sep = _backend.pathSeparator;
+    final staged = <({String currentPath, String newName})>[];
+
+    int renamed = 0;
+    Object? lastError;
+
+    // Phase 1: move any entry whose final name overlaps another entry being
+    // renamed to a temporary name so swaps and shifts (e.g. 1->2, 2->3) work.
+    for (int i = 0; i < pending.length; i++) {
+      final item = pending[i];
+      if (sourceNames.contains(item.newName)) {
+        final tempName = '.__adw_rename_tmp_${stamp}_$i';
+        try {
+          await _backend.renameEntry(item.entry.path, tempName);
+          final parent = _backend.parentPath(item.entry.path);
+          final prefix = (parent == null || parent == '/') ? '' : parent;
+          staged.add((
+            currentPath: '$prefix$sep$tempName',
+            newName: item.newName,
+          ));
+        } catch (e) {
+          lastError = e;
+        }
+      } else {
+        staged.add((currentPath: item.entry.path, newName: item.newName));
+      }
+    }
+
+    // Phase 2: apply final names.
+    for (final item in staged) {
+      try {
+        await _backend.renameEntry(item.currentPath, item.newName);
+        renamed++;
+      } catch (e) {
+        lastError = e;
+      }
+    }
+
+    if (renamed > 0) {
+      refresh();
+    }
+    final labels = config.labels;
+    if (lastError != null && renamed == 0) {
+      showToast(
+        labels.toastRenameFailedBuilder?.call('$lastError') ??
+            'Rename failed: $lastError',
+      );
+    } else if (lastError != null) {
+      showToast(
+        labels.toastRenamedPartialBuilder?.call(renamed, pending.length) ??
+            'Renamed $renamed of ${pending.length} items',
+      );
+    } else if (pending.length == 1) {
+      showToast(
+        labels.toastRenamedSingleBuilder?.call(pending.first.newName) ??
+            'Renamed to "${pending.first.newName}"',
+      );
+    } else {
+      showToast(
+        labels.toastRenamedMultipleBuilder?.call(renamed) ??
+            'Renamed $renamed items',
+      );
+    }
+  }
+
+  Future<void> deleteEntry(AdwFileEntry entry) => deleteEntries([entry]);
+
+  /// Permanently deletes all [entries] with a single refresh and summary toast.
+  Future<void> deleteEntries(List<AdwFileEntry> entries) async {
+    if (entries.isEmpty) return;
+    int deleted = 0;
+    Object? lastError;
+    for (final entry in entries) {
+      try {
+        await _backend.deleteEntry(entry);
+        deleted++;
+      } catch (e) {
+        lastError = e;
+      }
+    }
+    if (deleted > 0) {
       refresh();
       unawaited(refreshTrashStatus());
-      showToast('Deleted "${entry.name}"');
-    } catch (e) {
-      showToast('Delete failed: $e');
+    }
+    final labels = config.labels;
+    if (lastError != null && deleted == 0) {
+      showToast(
+        labels.toastDeleteFailedBuilder?.call('$lastError') ??
+            'Delete failed: $lastError',
+      );
+    } else if (lastError != null) {
+      showToast(
+        labels.toastDeletedPartialBuilder?.call(deleted, entries.length) ??
+            'Deleted $deleted of ${entries.length} items',
+      );
+    } else if (entries.length == 1) {
+      showToast(
+        labels.toastDeletedSingleBuilder?.call(entries.first.name) ??
+            'Deleted "${entries.first.name}"',
+      );
+    } else {
+      showToast(
+        labels.toastDeletedMultipleBuilder?.call(deleted) ??
+            'Deleted $deleted items',
+      );
     }
   }
 
@@ -522,35 +644,101 @@ class AdwFileViewController extends ChangeNotifier {
   /// Returns `true` if moved to trash, or `false` if the platform/path does not
   /// support trash and permanent deletion should be confirmed explicitly.
   Future<bool> moveToTrash(AdwFileEntry entry) async {
-    try {
-      final trashed = await _backend.moveToTrash(entry);
-      if (trashed) {
-        refresh();
-        unawaited(refreshTrashStatus());
-        showToast('Moved "${entry.name}" to Trash');
+    final failed = await moveEntriesToTrash([entry]);
+    return failed.isEmpty;
+  }
+
+  /// Attempts to move all [entries] to the OS trash/recycle bin.
+  ///
+  /// Returns the subset of entries that could not be moved to trash so the
+  /// caller can prompt for permanent deletion.
+  Future<List<AdwFileEntry>> moveEntriesToTrash(
+    List<AdwFileEntry> entries,
+  ) async {
+    if (entries.isEmpty) return const <AdwFileEntry>[];
+    final failed = <AdwFileEntry>[];
+    int trashed = 0;
+    for (final entry in entries) {
+      try {
+        if (await _backend.moveToTrash(entry)) {
+          trashed++;
+        } else {
+          failed.add(entry);
+        }
+      } catch (_) {
+        failed.add(entry);
       }
-      return trashed;
-    } catch (_) {
-      return false;
     }
+    if (trashed > 0) {
+      refresh();
+      unawaited(refreshTrashStatus());
+      final labels = config.labels;
+      showToast(
+        entries.length == 1
+            ? (labels.toastMovedToTrashSingleBuilder
+                    ?.call(entries.first.name) ??
+                'Moved "${entries.first.name}" to Trash')
+            : (labels.toastMovedToTrashMultipleBuilder?.call(trashed) ??
+                'Moved $trashed items to Trash'),
+      );
+    }
+    return failed;
   }
 
   /// Restores [entry] from the OS trash/recycle bin to its original location.
   Future<bool> restoreFromTrash(AdwFileEntry entry) async {
-    try {
-      final restored = await _backend.restoreFromTrash(entry);
-      if (restored) {
-        refresh();
-        unawaited(refreshTrashStatus());
-        showToast('Restored "${entry.name}"');
-      } else {
-        showToast('Unable to restore "${entry.name}"');
+    final restored = await restoreEntriesFromTrash([entry]);
+    return restored == 1;
+  }
+
+  /// Restores all [entries] from the OS trash/recycle bin with a single refresh.
+  Future<int> restoreEntriesFromTrash(List<AdwFileEntry> entries) async {
+    if (entries.isEmpty) return 0;
+    int restored = 0;
+    Object? lastError;
+    for (final entry in entries) {
+      try {
+        if (await _backend.restoreFromTrash(entry)) {
+          restored++;
+        }
+      } catch (e) {
+        lastError = e;
       }
-      return restored;
-    } catch (e) {
-      showToast('Failed to restore "${entry.name}": $e');
-      return false;
     }
+    if (restored > 0) {
+      refresh();
+      unawaited(refreshTrashStatus());
+    }
+    final labels = config.labels;
+    if (restored == entries.length) {
+      showToast(
+        entries.length == 1
+            ? (labels.toastRestoredSingleBuilder?.call(entries.first.name) ??
+                'Restored "${entries.first.name}"')
+            : (labels.toastRestoredMultipleBuilder?.call(restored) ??
+                'Restored $restored items'),
+      );
+    } else if (restored > 0) {
+      showToast(
+        labels.toastRestoredPartialBuilder?.call(restored, entries.length) ??
+            'Restored $restored of ${entries.length} items',
+      );
+    } else if (lastError != null) {
+      showToast(
+        labels.toastRestoreFailedBuilder
+                ?.call(entries.first.name, '$lastError') ??
+            'Failed to restore "${entries.first.name}": $lastError',
+      );
+    } else {
+      showToast(
+        entries.length == 1
+            ? (labels.toastUnableToRestoreSingleBuilder
+                    ?.call(entries.first.name) ??
+                'Unable to restore "${entries.first.name}"')
+            : labels.toastUnableToRestoreMultiple,
+      );
+    }
+    return restored;
   }
 
   /// Permanently deletes all items inside the OS trash/recycle bin.
@@ -561,11 +749,14 @@ class AdwFileViewController extends ChangeNotifier {
         _trashHasItems = false;
         refresh();
         notifyListeners();
-        showToast('Trash emptied');
+        showToast(config.labels.toastTrashEmptied);
       }
       return emptied;
     } catch (e) {
-      showToast('Failed to empty Trash: $e');
+      showToast(
+        config.labels.toastEmptyTrashFailedBuilder?.call('$e') ??
+            'Failed to empty Trash: $e',
+      );
       return false;
     }
   }
@@ -585,9 +776,15 @@ class AdwFileViewController extends ChangeNotifier {
           tab.currentPath,
         );
         refresh();
-        showToast('Imported $count ${count == 1 ? 'item' : 'items'}');
+        showToast(
+          config.labels.toastImportedBuilder?.call(count) ??
+              'Imported $count ${count == 1 ? 'item' : 'items'}',
+        );
       } catch (e) {
-        showToast('Import failed: $e');
+        showToast(
+          config.labels.toastImportFailedBuilder?.call('$e') ??
+              'Import failed: $e',
+        );
       }
     }
   }
@@ -616,9 +813,15 @@ class AdwFileViewController extends ChangeNotifier {
     if (result.isGranted && result.value != null) {
       try {
         await _backend.exportFileTo(entry.path, result.value!);
-        showToast('Exported "${entry.name}"');
+        showToast(
+          config.labels.toastExportedBuilder?.call(entry.name) ??
+              'Exported "${entry.name}"',
+        );
       } catch (e) {
-        showToast('Export failed: $e');
+        showToast(
+          config.labels.toastExportFailedBuilder?.call('$e') ??
+              'Export failed: $e',
+        );
       }
     }
   }
@@ -633,9 +836,14 @@ class AdwFileViewController extends ChangeNotifier {
       tab.notify();
     }
     if (_backend.isVirtual) {
-      activeDraggedPaths = <String>{entry.path};
-      AdwDragAndDrop.startDrag(text: entry.path, position: globalPos)
-          .then((started) {
+      final dragPaths =
+          tab.selectedKeys.whereType<String>().toList(growable: false);
+      final files = dragPaths.isNotEmpty ? dragPaths : <String>[entry.path];
+      activeDraggedPaths = files.toSet();
+      AdwDragAndDrop.startDrag(
+        text: files.length == 1 ? entry.path : files.join('\n'),
+        position: globalPos,
+      ).then((started) {
         if (!started && !_disposed) {
           activeDraggedPaths = const <String>{};
         }
@@ -659,18 +867,20 @@ class AdwFileViewController extends ChangeNotifier {
 
   Future<void> copyPaths(List<String> paths) async {
     if (paths.isEmpty) return;
+    if (cutItemPaths.isNotEmpty) {
+      cutItemPaths = const <String>{};
+      viewPrefsRevision.value++;
+      notifyListeners();
+    }
     await AdwDragAndDrop.setClipboardFiles(paths, isCut: false);
-    showToast(
-      paths.length == 1 ? 'Copied 1 item' : 'Copied ${paths.length} items',
-    );
   }
 
   Future<void> cutPaths(List<String> paths) async {
     if (paths.isEmpty) return;
+    cutItemPaths = paths.toSet();
+    viewPrefsRevision.value++;
+    notifyListeners();
     await AdwDragAndDrop.setClipboardFiles(paths, isCut: true);
-    showToast(
-      paths.length == 1 ? 'Cut 1 item' : 'Cut ${paths.length} items',
-    );
   }
 
   Future<void> copySelected() async {
@@ -693,34 +903,27 @@ class AdwFileViewController extends ChangeNotifier {
     final payload = await AdwDragAndDrop.getClipboardFiles();
     if (!payload.isNotEmpty) return;
     final destDir = tab.currentPath;
-    final destLabel = tab.folderTitle(_backend);
     try {
-      final int count;
       if (payload.isCut) {
-        count = await _backend.movePaths(payload.files, destDir);
+        final count = await _backend.movePaths(payload.files, destDir);
         if (count > 0) {
           AdwDragAndDrop.clearFallbackClipboard();
+          cutItemPaths = const <String>{};
           tab.selectedKeys = const <Object>{};
+          viewPrefsRevision.value++;
           refresh();
         }
-        showToast(
-          count > 0
-              ? 'Moved $count ${count == 1 ? 'item' : 'items'} to $destLabel'
-              : 'Already in this folder',
-        );
       } else {
-        count = await _backend.importExternalPaths(payload.files, destDir);
+        final count =
+            await _backend.importExternalPaths(payload.files, destDir);
         if (count > 0) {
           refresh();
         }
-        showToast(
-          count > 0
-              ? 'Copied $count ${count == 1 ? 'item' : 'items'} to $destLabel'
-              : 'Nothing to paste',
-        );
       }
     } catch (e) {
-      showToast('Paste failed: $e');
+      showToast(
+        config.labels.toastPasteFailedBuilder?.call('$e') ?? 'Paste failed: $e',
+      );
     }
   }
 
@@ -742,8 +945,9 @@ class AdwFileViewController extends ChangeNotifier {
         }
         showToast(
           count > 0
-              ? 'Moved $count ${count == 1 ? 'item' : 'items'} to $destLabel'
-              : 'Already in this folder',
+              ? (config.labels.toastMovedItemsBuilder?.call(count, destLabel) ??
+                  'Moved $count ${count == 1 ? 'item' : 'items'} to $destLabel')
+              : config.labels.toastAlreadyInFolder,
         );
       } else if (text != null && text.trim().isNotEmpty) {
         final created = await _backend.createTextFile(
@@ -752,10 +956,15 @@ class AdwFileViewController extends ChangeNotifier {
           text,
         );
         refresh();
-        showToast('Saved dropped text as $created');
+        showToast(
+          config.labels.toastSavedDroppedTextBuilder?.call(created) ??
+              'Saved dropped text as $created',
+        );
       }
     } catch (e) {
-      showToast('Move failed: $e');
+      showToast(
+        config.labels.toastMoveFailedBuilder?.call('$e') ?? 'Move failed: $e',
+      );
     } finally {
       if (!_disposed) {
         tab.itemViewController.dropTargetKey = null;
@@ -817,7 +1026,11 @@ class AdwFileViewController extends ChangeNotifier {
     if (!volume.isMounted && !isWslVolume) {
       final res = await _storageProvider.mountVolume(volume);
       if (!res.success) {
-        showToast(res.message ?? 'Could not mount ${volume.name}');
+        showToast(
+          res.message ??
+              config.labels.toastMountFailedBuilder?.call(volume.name) ??
+              'Could not mount ${volume.name}',
+        );
         return false;
       }
       targetMount = res.mountPoint;
@@ -826,7 +1039,10 @@ class AdwFileViewController extends ChangeNotifier {
           _volumes.where((v) => v.id == volume.id).firstOrNull?.mountPoint;
     }
     if (targetMount == null || targetMount.isEmpty) {
-      showToast('${volume.name} has no mount point');
+      showToast(
+        config.labels.toastNoMountPointBuilder?.call(volume.name) ??
+            '${volume.name} has no mount point',
+      );
       return false;
     }
     final page = tabController.selectedPage;
@@ -858,11 +1074,19 @@ class AdwFileViewController extends ChangeNotifier {
     await _leaveVolumeMountPoint(volume.mountPoint);
     final res = await _storageProvider.unmountVolume(volume);
     if (!res.success) {
-      showToast(res.message ?? 'Could not unmount ${volume.name}');
+      showToast(
+        res.message ??
+            config.labels.toastUnmountFailedBuilder?.call(volume.name) ??
+            'Could not unmount ${volume.name}',
+      );
       return false;
     }
     await refreshVolumes();
-    showToast(res.message ?? 'Unmounted ${volume.name}');
+    showToast(
+      res.message ??
+          config.labels.toastUnmountedBuilder?.call(volume.name) ??
+          'Unmounted ${volume.name}',
+    );
     return true;
   }
 
@@ -870,11 +1094,19 @@ class AdwFileViewController extends ChangeNotifier {
     await _leaveVolumeMountPoint(volume.mountPoint);
     final res = await _storageProvider.ejectVolume(volume);
     if (!res.success) {
-      showToast(res.message ?? 'Could not eject ${volume.name}');
+      showToast(
+        res.message ??
+            config.labels.toastEjectFailedBuilder?.call(volume.name) ??
+            'Could not eject ${volume.name}',
+      );
       return false;
     }
     await refreshVolumes();
-    showToast(res.message ?? 'Ejected ${volume.name}');
+    showToast(
+      res.message ??
+          config.labels.toastEjectedBuilder?.call(volume.name) ??
+          'Ejected ${volume.name}',
+    );
     return true;
   }
 

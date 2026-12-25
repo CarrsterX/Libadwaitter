@@ -8,6 +8,8 @@ import 'adw_console_scope.dart';
 import 'adw_console_zoom_controls.dart';
 
 /// Atomic primary menu button for [AdwConsoleView].
+///
+/// {@category Universal Views}
 class AdwConsoleMenuButton extends StatefulWidget {
   final AdwConsoleController? controller;
   final AdwConsoleConfig? config;

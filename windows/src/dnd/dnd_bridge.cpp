@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cstring>
+#include <cwchar>
 #include <string>
 #include <utility>
 #include <variant>
@@ -282,7 +283,8 @@ class DropTargetImpl final : public IDropTarget {
     }
 
     if (accept_current_drag_ && state_ && state_->owner != nullptr) {
-      state_->owner->NotifyDropEvent("enter", pt, nullptr, nullptr);
+      state_->owner->NotifyDropEvent("enter", pt, nullptr, nullptr,
+                                     state_->target_hwnd);
     }
     return S_OK;
   }
@@ -301,7 +303,8 @@ class DropTargetImpl final : public IDropTarget {
     }
 
     if (accept_current_drag_ && state_ && state_->owner != nullptr) {
-      state_->owner->NotifyDropEvent("update", pt, nullptr, nullptr);
+      state_->owner->NotifyDropEvent("update", pt, nullptr, nullptr,
+                                     state_->target_hwnd);
     }
     return S_OK;
   }
@@ -314,7 +317,8 @@ class DropTargetImpl final : public IDropTarget {
     accept_current_drag_ = false;
     if (was_active && state_ && state_->owner != nullptr) {
       POINTL pt{0, 0};
-      state_->owner->NotifyDropEvent("leave", pt, nullptr, nullptr);
+      state_->owner->NotifyDropEvent("leave", pt, nullptr, nullptr,
+                                     state_->target_hwnd);
     }
     return S_OK;
   }
@@ -340,12 +344,15 @@ class DropTargetImpl final : public IDropTarget {
       std::string text;
       ExtractDropPayload(data_obj, &files, &text);
       if (!files.empty() || !text.empty()) {
-        state_->owner->NotifyDropEvent("drop", pt, &files, &text);
+        state_->owner->NotifyDropEvent("drop", pt, &files, &text,
+                                       state_->target_hwnd);
       } else {
-        state_->owner->NotifyDropEvent("leave", pt, nullptr, nullptr);
+        state_->owner->NotifyDropEvent("leave", pt, nullptr, nullptr,
+                                       state_->target_hwnd);
       }
     } else if (state_ && state_->owner != nullptr) {
-      state_->owner->NotifyDropEvent("leave", pt, nullptr, nullptr);
+      state_->owner->NotifyDropEvent("leave", pt, nullptr, nullptr,
+                                     state_->target_hwnd);
     }
     return S_OK;
   }
@@ -806,10 +813,7 @@ void AttachShellDragPreview(IDataObject* data_object,
 }  // namespace
 
 DndBridge::DndBridge(flutter::PluginRegistrarWindows* registrar)
-    : registrar_(registrar),
-      drop_state_(std::make_shared<DropCallbackState>()) {
-  drop_state_->owner = this;
-
+    : registrar_(registrar) {
   if (registrar_ == nullptr) {
     return;
   }
@@ -836,11 +840,7 @@ DndBridge::DndBridge(flutter::PluginRegistrarWindows* registrar)
 }
 
 DndBridge::~DndBridge() {
-  if (drop_state_) {
-    drop_state_->owner = nullptr;
-  }
   RevokeDropTarget();
-  drop_target_.Reset();
 
   if (registrar_ != nullptr && window_proc_id_ != -1) {
     registrar_->UnregisterTopLevelWindowProcDelegate(window_proc_id_);
@@ -870,60 +870,149 @@ void DndBridge::InitializeOleAndDropTarget() {
   dnd_initialized_ = true;
   const HRESULT ole_hr = ::OleInitialize(nullptr);
   ole_initialized_ = (ole_hr == S_OK || ole_hr == S_FALSE);
-  drop_target_.Attach(new DropTargetImpl(drop_state_));
   ResolveWindows();
   EnsureDropTargetRegistered();
 }
 
-void DndBridge::EnsureDropTargetRegistered() {
-  if (!drop_target_) {
-    return;
+bool DndBridge::RegisterDropTargetForWindow(HWND target) {
+  if (target == nullptr || !::IsWindow(target)) {
+    return false;
   }
-  if (registered_drop_hwnd_ != nullptr && ::IsWindow(registered_drop_hwnd_)) {
-    return;
-  }
-  registered_drop_hwnd_ = nullptr;
-
-  auto try_register = [this](HWND target) {
-    if (target == nullptr || !::IsWindow(target)) {
-      return false;
-    }
-    const HRESULT hr = ::RegisterDragDrop(target, drop_target_.Get());
-    if (SUCCEEDED(hr)) {
-      registered_drop_hwnd_ = target;
-      if (drop_state_) {
-        drop_state_->target_hwnd = target;
-      }
+  for (const auto& existing : drop_targets_) {
+    if (existing.hwnd == target) {
       return true;
     }
-    return false;
-  };
-
-  if (!try_register(view_hwnd_)) {
-    try_register(top_level_hwnd_);
   }
+  auto state = std::make_shared<DropCallbackState>();
+  state->owner = this;
+  state->target_hwnd = target;
+  Microsoft::WRL::ComPtr<IDropTarget> drop_target;
+  drop_target.Attach(new DropTargetImpl(state));
+  const HRESULT hr = ::RegisterDragDrop(target, drop_target.Get());
+  if (SUCCEEDED(hr)) {
+    RegisteredDropTarget entry;
+    entry.hwnd = target;
+    entry.state = std::move(state);
+    entry.target = std::move(drop_target);
+    drop_targets_.push_back(std::move(entry));
+    return true;
+  }
+  state->owner = nullptr;
+  return false;
+}
+
+void DndBridge::EnsureDropTargetRegistered() {
+  // Prune any destroyed windows.
+  for (auto it = drop_targets_.begin(); it != drop_targets_.end();) {
+    if (it->hwnd == nullptr || !::IsWindow(it->hwnd)) {
+      if (it->state) {
+        it->state->owner = nullptr;
+      }
+      it->target.Reset();
+      it = drop_targets_.erase(it);
+    } else {
+      ++it;
+    }
+  }
+
+  // Register the primary Flutter view (falling back to top-level window).
+  if (!RegisterDropTargetForWindow(view_hwnd_)) {
+    RegisterDropTargetForWindow(top_level_hwnd_);
+  }
+
+  // Discover and register any secondary Flutter windows on this thread.
+  wchar_t view_class[128]{};
+  if (view_hwnd_ != nullptr && ::IsWindow(view_hwnd_)) {
+    ::GetClassNameW(view_hwnd_, view_class, 128);
+  }
+  if (view_class[0] == L'\0') {
+    return;
+  }
+
+  struct EnumCtx {
+    DndBridge* self;
+    const wchar_t* view_class;
+  } ctx{this, view_class};
+
+  ::EnumThreadWindows(
+      ::GetCurrentThreadId(),
+      [](HWND hwnd, LPARAM lparam) -> BOOL {
+        auto* c = reinterpret_cast<EnumCtx*>(lparam);
+        if (hwnd == nullptr || !::IsWindow(hwnd)) {
+          return TRUE;
+        }
+        struct ChildCtx {
+          DndBridge* self;
+          const wchar_t* view_class;
+          bool found_child;
+        } child_ctx{c->self, c->view_class, false};
+
+        ::EnumChildWindows(
+            hwnd,
+            [](HWND child, LPARAM clparam) -> BOOL {
+              auto* cc = reinterpret_cast<ChildCtx*>(clparam);
+              wchar_t cls[128]{};
+              if (::GetClassNameW(child, cls, 128) > 0 &&
+                  std::wcscmp(cls, cc->view_class) == 0) {
+                cc->found_child = true;
+                cc->self->RegisterDropTargetForWindow(child);
+              }
+              return TRUE;
+            },
+            reinterpret_cast<LPARAM>(&child_ctx));
+        return TRUE;
+      },
+      reinterpret_cast<LPARAM>(&ctx));
+}
+
+HWND DndBridge::ResolveActiveSourceView() const {
+  const DWORD thread_id = ::GetCurrentThreadId();
+  POINT cursor_pt{};
+  if (::GetCursorPos(&cursor_pt)) {
+    HWND under_cursor = ::WindowFromPoint(cursor_pt);
+    if (under_cursor != nullptr && ::IsWindow(under_cursor) &&
+        ::GetWindowThreadProcessId(under_cursor, nullptr) == thread_id) {
+      return under_cursor;
+    }
+  }
+  HWND active = ::GetActiveWindow();
+  if (active != nullptr && ::IsWindow(active) &&
+      ::GetWindowThreadProcessId(active, nullptr) == thread_id) {
+    return active;
+  }
+  if (view_hwnd_ != nullptr && ::IsWindow(view_hwnd_)) {
+    return view_hwnd_;
+  }
+  return top_level_hwnd_;
 }
 
 void DndBridge::RevokeDropTarget() {
-  if (registered_drop_hwnd_ != nullptr) {
-    if (::IsWindow(registered_drop_hwnd_)) {
-      ::RevokeDragDrop(registered_drop_hwnd_);
+  for (auto& entry : drop_targets_) {
+    if (entry.state) {
+      entry.state->owner = nullptr;
     }
-    registered_drop_hwnd_ = nullptr;
+    if (entry.hwnd != nullptr && ::IsWindow(entry.hwnd)) {
+      ::RevokeDragDrop(entry.hwnd);
+    }
+    entry.target.Reset();
   }
+  drop_targets_.clear();
 }
 
 void DndBridge::NotifyDropEvent(const char* type,
                                 POINTL screen_pt,
                                 const std::vector<std::string>* files,
-                                const std::string* text) {
+                                const std::string* text,
+                                HWND target_hwnd) {
   if (!channel_ || type == nullptr) {
     return;
   }
 
-  HWND coord_hwnd = (view_hwnd_ != nullptr && ::IsWindow(view_hwnd_))
-                        ? view_hwnd_
-                        : top_level_hwnd_;
+  HWND coord_hwnd = (target_hwnd != nullptr && ::IsWindow(target_hwnd))
+                        ? target_hwnd
+                        : ((view_hwnd_ != nullptr && ::IsWindow(view_hwnd_))
+                               ? view_hwnd_
+                               : top_level_hwnd_);
   double logical_x = 0.0;
   double logical_y = 0.0;
   if (coord_hwnd != nullptr && std::strcmp(type, "leave") != 0) {
@@ -970,9 +1059,11 @@ void DndBridge::ExecutePendingDrag() {
   }
 
   drag_in_progress_ = true;
+  EnsureDropTargetRegistered();
+  HWND drag_hwnd = ResolveActiveSourceView();
   ::ReleaseCapture();
-  if (view_hwnd_ != nullptr && ::IsWindow(view_hwnd_)) {
-    ::SendMessageW(view_hwnd_, WM_CANCELMODE, 0, 0);
+  if (drag_hwnd != nullptr && ::IsWindow(drag_hwnd)) {
+    ::SendMessageW(drag_hwnd, WM_CANCELMODE, 0, 0);
   }
 
   const PendingDragPayload preview_payload = payload;
@@ -987,11 +1078,11 @@ void DndBridge::ExecutePendingDrag() {
   ::DoDragDrop(data_object.Get(), drop_source.Get(), DROPEFFECT_COPY, &effect);
 
   // Release any lingering left-button press state inside the Flutter view.
-  if (view_hwnd_ != nullptr && ::IsWindow(view_hwnd_)) {
+  if (drag_hwnd != nullptr && ::IsWindow(drag_hwnd)) {
     POINT cursor_pt{};
     if (::GetCursorPos(&cursor_pt)) {
-      ::ScreenToClient(view_hwnd_, &cursor_pt);
-      ::PostMessageW(view_hwnd_, WM_LBUTTONUP, 0,
+      ::ScreenToClient(drag_hwnd, &cursor_pt);
+      ::PostMessageW(drag_hwnd, WM_LBUTTONUP, 0,
                      MAKELPARAM(static_cast<int16_t>(cursor_pt.x),
                                 static_cast<int16_t>(cursor_pt.y)));
     }
@@ -1186,6 +1277,7 @@ void DndBridge::HandleMethodCall(
     return;
   }
 
+  EnsureDropTargetRegistered();
   pending_drag_ = std::move(payload);
   result->Success(flutter::EncodableValue(true));
   ::PostMessageW(top_level_hwnd_, kStartDragMessage, 0, 0);

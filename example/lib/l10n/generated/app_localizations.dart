@@ -78,8 +78,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -87,9 +86,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
     delegate,
-    GlobalMaterialLocalizations.delegate,
-    GlobalCupertinoLocalizations.delegate,
-    GlobalWidgetsLocalizations.delegate,
+    ...GlobalMaterialLocalizations.delegates,
   ];
 
   /// A list of this localizations delegate's supported locales.
@@ -3373,6 +3370,546 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Create Shortcut'**
   String get filesCreateShortcut;
+
+  /// No description provided for @filesBatchRenameTitleFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename {count} Files'**
+  String filesBatchRenameTitleFiles(int count);
+
+  /// No description provided for @filesBatchRenameTitleFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename {count} Folders'**
+  String filesBatchRenameTitleFolders(int count);
+
+  /// No description provided for @filesBatchRenameTitleMixed.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename {count} Files and Folders'**
+  String filesBatchRenameTitleMixed(int count);
+
+  /// No description provided for @filesBatchRenameConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename'**
+  String get filesBatchRenameConfirm;
+
+  /// No description provided for @filesBatchRenameTemplateMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename using a template'**
+  String get filesBatchRenameTemplateMode;
+
+  /// No description provided for @filesBatchRenameReplaceMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Find and replace text'**
+  String get filesBatchRenameReplaceMode;
+
+  /// No description provided for @filesBatchRenameAdd.
+  ///
+  /// In en, this message translates to:
+  /// **'Add'**
+  String get filesBatchRenameAdd;
+
+  /// No description provided for @filesBatchRenameOriginalNameToken.
+  ///
+  /// In en, this message translates to:
+  /// **'Original file name'**
+  String get filesBatchRenameOriginalNameToken;
+
+  /// No description provided for @filesBatchRenameOriginalNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Original File Name'**
+  String get filesBatchRenameOriginalNameLabel;
+
+  /// No description provided for @filesBatchRenameAutoNumbers.
+  ///
+  /// In en, this message translates to:
+  /// **'Automatic Numbers'**
+  String get filesBatchRenameAutoNumbers;
+
+  /// No description provided for @filesBatchRenameDate.
+  ///
+  /// In en, this message translates to:
+  /// **'Date (YYYY-MM-DD)'**
+  String get filesBatchRenameDate;
+
+  /// No description provided for @filesBatchRenameExistingText.
+  ///
+  /// In en, this message translates to:
+  /// **'Existing Text'**
+  String get filesBatchRenameExistingText;
+
+  /// No description provided for @filesBatchRenameReplaceWith.
+  ///
+  /// In en, this message translates to:
+  /// **'Replace With'**
+  String get filesBatchRenameReplaceWith;
+
+  /// No description provided for @filesBatchRenameErrorEmpty.
+  ///
+  /// In en, this message translates to:
+  /// **'Names cannot be empty'**
+  String get filesBatchRenameErrorEmpty;
+
+  /// No description provided for @filesBatchRenameErrorSlashes.
+  ///
+  /// In en, this message translates to:
+  /// **'Names cannot contain slashes'**
+  String get filesBatchRenameErrorSlashes;
+
+  /// No description provided for @filesBatchRenameErrorDuplicate.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” would not be a unique new name.'**
+  String filesBatchRenameErrorDuplicate(Object name);
+
+  /// No description provided for @filesBatchRenameErrorExists.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” already exists.'**
+  String filesBatchRenameErrorExists(Object name);
+
+  /// No description provided for @avatarInvalidImage.
+  ///
+  /// In en, this message translates to:
+  /// **'Please select a valid image file'**
+  String get avatarInvalidImage;
+
+  /// No description provided for @avatarExportedTo.
+  ///
+  /// In en, this message translates to:
+  /// **'Exported to {fileName}'**
+  String avatarExportedTo(String fileName);
+
+  /// No description provided for @toastsDeletedSingle.
+  ///
+  /// In en, this message translates to:
+  /// **'‘Lorem Ipsum’ deleted'**
+  String get toastsDeletedSingle;
+
+  /// No description provided for @toastsDeletedMultiple.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} items deleted'**
+  String toastsDeletedMultiple(int count);
+
+  /// No description provided for @toastsUndoSingle.
+  ///
+  /// In en, this message translates to:
+  /// **'Undoing deleting 1 item'**
+  String get toastsUndoSingle;
+
+  /// No description provided for @toastsUndoMultiple.
+  ///
+  /// In en, this message translates to:
+  /// **'Undoing deleting {count} items'**
+  String toastsUndoMultiple(int count);
+
+  /// No description provided for @dndShareOpened.
+  ///
+  /// In en, this message translates to:
+  /// **'Share sheet opened / copied'**
+  String get dndShareOpened;
+
+  /// No description provided for @dndShareFilesOpened.
+  ///
+  /// In en, this message translates to:
+  /// **'File share opened'**
+  String get dndShareFilesOpened;
+
+  /// No description provided for @dndShareStatus.
+  ///
+  /// In en, this message translates to:
+  /// **'Share {status}'**
+  String dndShareStatus(String status);
+
+  /// No description provided for @dndEmojiUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Native emoji chooser is available on Linux and Windows desktop'**
+  String get dndEmojiUnsupported;
+
+  /// No description provided for @notifSentToast.
+  ///
+  /// In en, this message translates to:
+  /// **'System notification sent'**
+  String get notifSentToast;
+
+  /// No description provided for @notifErrorToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification {status}: {message}'**
+  String notifErrorToast(String status, String message);
+
+  /// No description provided for @notifWithdrawnToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Notification withdrawn'**
+  String get notifWithdrawnToast;
+
+  /// No description provided for @polkitDetachedToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Launched detached process'**
+  String get polkitDetachedToast;
+
+  /// No description provided for @polkitExitSuccessToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Completed successfully (exit 0)'**
+  String get polkitExitSuccessToast;
+
+  /// No description provided for @polkitExitCodeToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Exited with code {code}'**
+  String polkitExitCodeToast(int code);
+
+  /// No description provided for @filesToastOpened.
+  ///
+  /// In en, this message translates to:
+  /// **'Opened “{name}”'**
+  String filesToastOpened(String name);
+
+  /// No description provided for @filesToastFolderNotFound.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder not found: {path}'**
+  String filesToastFolderNotFound(String path);
+
+  /// No description provided for @filesToastCreateDocFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not create document: {error}'**
+  String filesToastCreateDocFailed(String error);
+
+  /// No description provided for @filesToastCreateFolderFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not create folder: {error}'**
+  String filesToastCreateFolderFailed(String error);
+
+  /// No description provided for @filesToastRenamedSingle.
+  ///
+  /// In en, this message translates to:
+  /// **'Renamed to “{name}”'**
+  String filesToastRenamedSingle(String name);
+
+  /// No description provided for @filesToastRenamedMultiple.
+  ///
+  /// In en, this message translates to:
+  /// **'Renamed {count} items'**
+  String filesToastRenamedMultiple(int count);
+
+  /// No description provided for @filesToastRenamedPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Renamed {renamed} of {total} items'**
+  String filesToastRenamedPartial(int renamed, int total);
+
+  /// No description provided for @filesToastRenameFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Rename failed: {error}'**
+  String filesToastRenameFailed(String error);
+
+  /// No description provided for @filesToastDeletedSingle.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted “{name}”'**
+  String filesToastDeletedSingle(String name);
+
+  /// No description provided for @filesToastDeletedMultiple.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted {count} items'**
+  String filesToastDeletedMultiple(int count);
+
+  /// No description provided for @filesToastDeletedPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Deleted {deleted} of {total} items'**
+  String filesToastDeletedPartial(int deleted, int total);
+
+  /// No description provided for @filesToastDeleteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete failed: {error}'**
+  String filesToastDeleteFailed(String error);
+
+  /// No description provided for @filesToastMovedToTrashSingle.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved “{name}” to Trash'**
+  String filesToastMovedToTrashSingle(String name);
+
+  /// No description provided for @filesToastMovedToTrashMultiple.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved {count} items to Trash'**
+  String filesToastMovedToTrashMultiple(int count);
+
+  /// No description provided for @filesToastRestoredSingle.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored “{name}”'**
+  String filesToastRestoredSingle(String name);
+
+  /// No description provided for @filesToastRestoredMultiple.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored {count} items'**
+  String filesToastRestoredMultiple(int count);
+
+  /// No description provided for @filesToastRestoredPartial.
+  ///
+  /// In en, this message translates to:
+  /// **'Restored {restored} of {total} items'**
+  String filesToastRestoredPartial(int restored, int total);
+
+  /// No description provided for @filesToastRestoreFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to restore “{name}”: {error}'**
+  String filesToastRestoreFailed(String name, String error);
+
+  /// No description provided for @filesToastUnableToRestoreSingle.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to restore “{name}”'**
+  String filesToastUnableToRestoreSingle(String name);
+
+  /// No description provided for @filesToastUnableToRestoreMultiple.
+  ///
+  /// In en, this message translates to:
+  /// **'Unable to restore selected items'**
+  String get filesToastUnableToRestoreMultiple;
+
+  /// No description provided for @filesToastTrashEmptied.
+  ///
+  /// In en, this message translates to:
+  /// **'Trash emptied'**
+  String get filesToastTrashEmptied;
+
+  /// No description provided for @filesToastEmptyTrashFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Failed to empty Trash: {error}'**
+  String filesToastEmptyTrashFailed(String error);
+
+  /// No description provided for @filesToastImported.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported {count} items'**
+  String filesToastImported(int count);
+
+  /// No description provided for @filesToastImportedSingle.
+  ///
+  /// In en, this message translates to:
+  /// **'Imported 1 item'**
+  String get filesToastImportedSingle;
+
+  /// No description provided for @filesToastImportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Import failed: {error}'**
+  String filesToastImportFailed(String error);
+
+  /// No description provided for @filesToastExported.
+  ///
+  /// In en, this message translates to:
+  /// **'Exported “{name}”'**
+  String filesToastExported(String name);
+
+  /// No description provided for @filesToastExportFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Export failed: {error}'**
+  String filesToastExportFailed(String error);
+
+  /// No description provided for @filesToastPasteFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Paste failed: {error}'**
+  String filesToastPasteFailed(String error);
+
+  /// No description provided for @filesToastMovedSingle.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved 1 item to {destination}'**
+  String filesToastMovedSingle(String destination);
+
+  /// No description provided for @filesToastMovedMultiple.
+  ///
+  /// In en, this message translates to:
+  /// **'Moved {count} items to {destination}'**
+  String filesToastMovedMultiple(int count, String destination);
+
+  /// No description provided for @filesToastAlreadyInFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Already in this folder'**
+  String get filesToastAlreadyInFolder;
+
+  /// No description provided for @filesToastSavedDroppedText.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved dropped text as {fileName}'**
+  String filesToastSavedDroppedText(String fileName);
+
+  /// No description provided for @filesToastMoveFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Move failed: {error}'**
+  String filesToastMoveFailed(String error);
+
+  /// No description provided for @filesToastMountFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not mount {name}'**
+  String filesToastMountFailed(String name);
+
+  /// No description provided for @filesToastNoMountPoint.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} has no mount point'**
+  String filesToastNoMountPoint(String name);
+
+  /// No description provided for @filesToastUnmountFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not unmount {name}'**
+  String filesToastUnmountFailed(String name);
+
+  /// No description provided for @filesToastUnmounted.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmounted {name}'**
+  String filesToastUnmounted(String name);
+
+  /// No description provided for @filesToastEjectFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not eject {name}'**
+  String filesToastEjectFailed(String name);
+
+  /// No description provided for @filesToastEjected.
+  ///
+  /// In en, this message translates to:
+  /// **'Ejected {name}'**
+  String filesToastEjected(String name);
+
+  /// No description provided for @filesErrorFolderSlashes.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder names cannot contain slashes'**
+  String get filesErrorFolderSlashes;
+
+  /// No description provided for @filesErrorNameSlashes.
+  ///
+  /// In en, this message translates to:
+  /// **'Name cannot contain slashes'**
+  String get filesErrorNameSlashes;
+
+  /// No description provided for @filesErrorItemExists.
+  ///
+  /// In en, this message translates to:
+  /// **'A folder or file with this name already exists'**
+  String get filesErrorItemExists;
+
+  /// No description provided for @filesDeleteTitleSingle.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete “{name}”?'**
+  String filesDeleteTitleSingle(String name);
+
+  /// No description provided for @filesDeleteTitleMultiple.
+  ///
+  /// In en, this message translates to:
+  /// **'Delete {count} items?'**
+  String filesDeleteTitleMultiple(int count);
+
+  /// No description provided for @filesDeleteBodyFile.
+  ///
+  /// In en, this message translates to:
+  /// **'This file will be permanently deleted.'**
+  String get filesDeleteBodyFile;
+
+  /// No description provided for @filesDeleteBodyFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'This folder and all of its contents will be permanently deleted.'**
+  String get filesDeleteBodyFolder;
+
+  /// No description provided for @filesDeleteBodyMultiple.
+  ///
+  /// In en, this message translates to:
+  /// **'These {count} items will be permanently deleted.'**
+  String filesDeleteBodyMultiple(int count);
+
+  /// No description provided for @filesTypeFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'Folder'**
+  String get filesTypeFolder;
+
+  /// No description provided for @filesTypeFile.
+  ///
+  /// In en, this message translates to:
+  /// **'File'**
+  String get filesTypeFile;
+
+  /// No description provided for @filesUnknown.
+  ///
+  /// In en, this message translates to:
+  /// **'Unknown'**
+  String get filesUnknown;
+
+  /// No description provided for @filesItemCountSingle.
+  ///
+  /// In en, this message translates to:
+  /// **'1 item'**
+  String get filesItemCountSingle;
+
+  /// No description provided for @filesItemCountMultiple.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} items'**
+  String filesItemCountMultiple(int count);
+
+  /// No description provided for @filesStatusSelectedFolder.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” selected'**
+  String filesStatusSelectedFolder(String name);
+
+  /// No description provided for @filesStatusSelectedFile.
+  ///
+  /// In en, this message translates to:
+  /// **'“{name}” selected ({size})'**
+  String filesStatusSelectedFile(String name, String size);
+
+  /// No description provided for @filesStatusSelectedFolders.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} folders selected'**
+  String filesStatusSelectedFolders(int count);
+
+  /// No description provided for @filesStatusSelectedFiles.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} items selected (total {size})'**
+  String filesStatusSelectedFiles(int count, String size);
+
+  /// No description provided for @filesStatusSelectedMixed.
+  ///
+  /// In en, this message translates to:
+  /// **'{count} items selected ({size})'**
+  String filesStatusSelectedMixed(int count, String size);
 }
 
 class _AppLocalizationsDelegate

@@ -5,6 +5,8 @@ import 'adw_media_player_config.dart';
 import 'adw_media_track.dart';
 
 /// Atomic album/track artwork widget with rounded corners and fallback icon.
+///
+/// {@category Universal Views}
 class AdwMediaArtwork extends StatelessWidget {
   final AdwMediaTrack? track;
   final double size;

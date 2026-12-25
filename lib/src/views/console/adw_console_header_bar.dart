@@ -8,6 +8,8 @@ import 'adw_console_scope.dart';
 
 /// Atomic header bar for [AdwConsoleView] showing back/close navigation,
 /// dynamic terminal title/subtitle, restart action on exit, and primary menu.
+///
+/// {@category Universal Views}
 class AdwConsoleHeaderBar extends StatelessWidget {
   final AdwConsoleController? controller;
   final AdwConsoleConfig? config;
@@ -36,7 +38,7 @@ class AdwConsoleHeaderBar extends StatelessWidget {
     final effectiveWindowHandle = windowHandle ?? scope?.windowHandle;
     final effectiveOnClose = onClose ?? scope?.onClose;
     final bool isNativeWindow = effectiveConfig.showWindowControls ??
-        (effectiveWindowHandle?.windowController != null);
+        (effectiveWindowHandle?.isNativeWindow ?? false);
     final VoidCallback? closeAction =
         effectiveOnClose ?? effectiveWindowHandle?.close;
 

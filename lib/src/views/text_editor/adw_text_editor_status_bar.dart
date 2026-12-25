@@ -6,6 +6,8 @@ import 'adw_text_editor_controller.dart';
 import 'adw_text_editor_scope.dart';
 
 /// Atomic compact bottom status bar for [AdwTextEditorView].
+///
+/// {@category Universal Views}
 class AdwTextEditorStatusBar extends StatelessWidget {
   final AdwTextEditorController? controller;
   final AdwTextEditorConfig? config;
@@ -30,9 +32,18 @@ class AdwTextEditorStatusBar extends StatelessWidget {
       builder: (context, _) {
         final theme = AdwTheme.of(context);
         final pos = activeTab.cursorPosition;
-        final indentLabel = effectiveConfig.insertSpacesInsteadOfTabs
-            ? 'Spaces: ${effectiveConfig.tabWidth}'
-            : 'Tabs: ${effectiveConfig.tabWidth}';
+        final indentLabel = (effectiveConfig.labels.indentationLabelBuilder ??
+            (useSpaces, tabWidth) =>
+                useSpaces ? 'Spaces: $tabWidth' : 'Tabs: $tabWidth')(
+          effectiveConfig.insertSpacesInsteadOfTabs,
+          effectiveConfig.tabWidth,
+        );
+        final cursorLabel =
+            (effectiveConfig.labels.cursorPositionLabelBuilder ??
+                (line, column) => 'Ln $line, Col $column')(
+          pos.line,
+          pos.column,
+        );
 
         return Container(
           height: 28.0,
@@ -46,7 +57,7 @@ class AdwTextEditorStatusBar extends StatelessWidget {
           child: Row(
             children: [
               Text(
-                'Ln ${pos.line}, Col ${pos.column}',
+                cursorLabel,
                 style: theme.typography.caption.copyWith(
                   color: theme.colors.secondaryForeground,
                 ),

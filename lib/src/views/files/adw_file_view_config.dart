@@ -59,6 +59,7 @@ class AdwFileViewIcons {
   final Widget? refreshIcon;
   final Widget? trashIcon;
   final Widget? trashFullIcon;
+  final Widget? cutIcon;
 
   /// Optional builder for file/folder icons in the grid, list, and properties.
   final Widget Function(BuildContext context, AdwFileEntry entry, double size)?
@@ -92,6 +93,7 @@ class AdwFileViewIcons {
     this.refreshIcon,
     this.trashIcon,
     this.trashFullIcon,
+    this.cutIcon,
     this.entryIconBuilder,
   });
 
@@ -123,6 +125,7 @@ class AdwFileViewIcons {
     Widget? refreshIcon,
     Widget? trashIcon,
     Widget? trashFullIcon,
+    Widget? cutIcon,
     Widget Function(BuildContext context, AdwFileEntry entry, double size)?
         entryIconBuilder,
   }) {
@@ -154,6 +157,7 @@ class AdwFileViewIcons {
       refreshIcon: refreshIcon ?? this.refreshIcon,
       trashIcon: trashIcon ?? this.trashIcon,
       trashFullIcon: trashFullIcon ?? this.trashFullIcon,
+      cutIcon: cutIcon ?? this.cutIcon,
       entryIconBuilder: entryIconBuilder ?? this.entryIconBuilder,
     );
   }
@@ -182,6 +186,12 @@ class AdwFileViewIcons {
 
   Widget resolveZoomIn(BuildContext context) =>
       zoomInIcon ?? _fallback(context, _FileIconKind.plus, 15);
+
+  Widget resolvePlus(BuildContext context, {double size = 14}) =>
+      _fallback(context, _FileIconKind.plus, size);
+
+  Widget resolveCut(BuildContext context, {double size = 48}) =>
+      cutIcon ?? _fallback(context, _FileIconKind.cut, size);
 
   Widget resolveZoomOut(BuildContext context) =>
       zoomOutIcon ?? _fallback(context, _FileIconKind.minus, 15);
@@ -302,6 +312,7 @@ enum _FileIconKind {
   refresh,
   trash,
   trashFull,
+  cut,
 }
 
 class _FileFallbackIconPainter extends CustomPainter {
@@ -560,6 +571,21 @@ class _FileFallbackIconPainter extends CustomPainter {
         } else {
           canvas.drawRRect(body, paint);
         }
+      case _FileIconKind.cut:
+        // GNOME edit-cut-symbolic orientation: rings at top-left & bottom-left,
+        // one horizontal blade to the right and one angled blade up-right.
+        canvas.drawCircle(Offset(w * 0.28, h * 0.34), w * 0.14, paint);
+        canvas.drawCircle(Offset(w * 0.44, h * 0.74), w * 0.14, paint);
+        canvas.drawLine(
+          Offset(w * 0.28, h * 0.48),
+          Offset(w * 0.86, h * 0.48),
+          paint,
+        );
+        canvas.drawLine(
+          Offset(w * 0.54, h * 0.64),
+          Offset(w * 0.72, h * 0.20),
+          paint,
+        );
     }
   }
 
@@ -695,7 +721,78 @@ class AdwFileViewLabels {
   final String loadingActionsLabel;
   final String noAppsAvailableLabel;
   final String noSystemActionsLabel;
+  final String batchRenameConfirmLabel;
+  final String batchRenameTemplateModeLabel;
+  final String batchRenameReplaceModeLabel;
+  final String batchRenameAddLabel;
+  final String batchRenameOriginalNameToken;
+  final String batchRenameOriginalNameLabel;
+  final String batchRenameAutoNumbersLabel;
+  final String batchRenameDateLabel;
+  final String batchRenameExistingTextLabel;
+  final String batchRenameReplaceWithLabel;
+  final String batchRenameErrorEmptyLabel;
+  final String batchRenameErrorSlashesLabel;
+  final String batchRenameErrorDuplicateLabel;
+  final String batchRenameErrorExistsLabel;
+  final String Function(String name)? batchRenameErrorDuplicateBuilder;
+  final String Function(String name)? batchRenameErrorExistsBuilder;
+  final String Function(int count, int folderCount)? batchRenameTitleBuilder;
   final String Function(int count)? tabCountLabelBuilder;
+  final String Function(String name)? toastOpenedBuilder;
+  final String Function(String path)? toastFolderNotFoundBuilder;
+  final String Function(String error)? toastCreateDocumentFailedBuilder;
+  final String Function(String error)? toastCreateFolderFailedBuilder;
+  final String Function(String name)? toastRenamedSingleBuilder;
+  final String Function(int count)? toastRenamedMultipleBuilder;
+  final String Function(int renamed, int total)? toastRenamedPartialBuilder;
+  final String Function(String error)? toastRenameFailedBuilder;
+  final String Function(String name)? toastDeletedSingleBuilder;
+  final String Function(int count)? toastDeletedMultipleBuilder;
+  final String Function(int deleted, int total)? toastDeletedPartialBuilder;
+  final String Function(String error)? toastDeleteFailedBuilder;
+  final String Function(String name)? toastMovedToTrashSingleBuilder;
+  final String Function(int count)? toastMovedToTrashMultipleBuilder;
+  final String Function(String name)? toastRestoredSingleBuilder;
+  final String Function(int count)? toastRestoredMultipleBuilder;
+  final String Function(int restored, int total)? toastRestoredPartialBuilder;
+  final String Function(String name, String error)? toastRestoreFailedBuilder;
+  final String Function(String name)? toastUnableToRestoreSingleBuilder;
+  final String toastUnableToRestoreMultiple;
+  final String toastTrashEmptied;
+  final String Function(String error)? toastEmptyTrashFailedBuilder;
+  final String Function(int count)? toastImportedBuilder;
+  final String Function(String error)? toastImportFailedBuilder;
+  final String Function(String name)? toastExportedBuilder;
+  final String Function(String error)? toastExportFailedBuilder;
+  final String Function(String error)? toastPasteFailedBuilder;
+  final String Function(int count, String destination)? toastMovedItemsBuilder;
+  final String toastAlreadyInFolder;
+  final String Function(String fileName)? toastSavedDroppedTextBuilder;
+  final String Function(String error)? toastMoveFailedBuilder;
+  final String Function(String name)? toastMountFailedBuilder;
+  final String Function(String name)? toastNoMountPointBuilder;
+  final String Function(String name)? toastUnmountFailedBuilder;
+  final String Function(String name)? toastUnmountedBuilder;
+  final String Function(String name)? toastEjectFailedBuilder;
+  final String Function(String name)? toastEjectedBuilder;
+  final String folderNameSlashesError;
+  final String nameSlashesError;
+  final String itemExistsError;
+  final String Function(String name)? deleteDialogTitleSingleBuilder;
+  final String Function(int count)? deleteDialogTitleMultipleBuilder;
+  final String deleteDialogBodyFile;
+  final String deleteDialogBodyFolder;
+  final String Function(int count)? deleteDialogBodyMultipleBuilder;
+  final String propertiesTypeFolder;
+  final String propertiesTypeFile;
+  final String propertiesUnknown;
+  final String Function(int count)? propertiesItemCountBuilder;
+  final String Function(String name)? statusSelectedFolderBuilder;
+  final String Function(String name, String size)? statusSelectedFileBuilder;
+  final String Function(int count)? statusSelectedFoldersBuilder;
+  final String Function(int count, String size)? statusSelectedFilesBuilder;
+  final String Function(int count, String size)? statusSelectedMixedBuilder;
 
   const AdwFileViewLabels({
     this.defaultTitle = 'Files',
@@ -762,7 +859,80 @@ class AdwFileViewLabels {
     this.loadingActionsLabel = 'Loading…',
     this.noAppsAvailableLabel = 'No applications found',
     this.noSystemActionsLabel = 'No actions found',
+    this.batchRenameConfirmLabel = 'Rename',
+    this.batchRenameTemplateModeLabel = 'Rename using a template',
+    this.batchRenameReplaceModeLabel = 'Find and replace text',
+    this.batchRenameAddLabel = 'Add',
+    this.batchRenameOriginalNameToken = 'Original file name',
+    this.batchRenameOriginalNameLabel = 'Original File Name',
+    this.batchRenameAutoNumbersLabel = 'Automatic Numbers',
+    this.batchRenameDateLabel = 'Date (YYYY-MM-DD)',
+    this.batchRenameExistingTextLabel = 'Existing Text',
+    this.batchRenameReplaceWithLabel = 'Replace With',
+    this.batchRenameErrorEmptyLabel = 'Names cannot be empty',
+    this.batchRenameErrorSlashesLabel = 'Names cannot contain slashes',
+    this.batchRenameErrorDuplicateLabel =
+        '“{name}” would not be a unique new name.',
+    this.batchRenameErrorExistsLabel = '“{name}” already exists.',
+    this.batchRenameErrorDuplicateBuilder,
+    this.batchRenameErrorExistsBuilder,
+    this.batchRenameTitleBuilder,
     this.tabCountLabelBuilder,
+    this.toastOpenedBuilder,
+    this.toastFolderNotFoundBuilder,
+    this.toastCreateDocumentFailedBuilder,
+    this.toastCreateFolderFailedBuilder,
+    this.toastRenamedSingleBuilder,
+    this.toastRenamedMultipleBuilder,
+    this.toastRenamedPartialBuilder,
+    this.toastRenameFailedBuilder,
+    this.toastDeletedSingleBuilder,
+    this.toastDeletedMultipleBuilder,
+    this.toastDeletedPartialBuilder,
+    this.toastDeleteFailedBuilder,
+    this.toastMovedToTrashSingleBuilder,
+    this.toastMovedToTrashMultipleBuilder,
+    this.toastRestoredSingleBuilder,
+    this.toastRestoredMultipleBuilder,
+    this.toastRestoredPartialBuilder,
+    this.toastRestoreFailedBuilder,
+    this.toastUnableToRestoreSingleBuilder,
+    this.toastUnableToRestoreMultiple = 'Unable to restore selected items',
+    this.toastTrashEmptied = 'Trash emptied',
+    this.toastEmptyTrashFailedBuilder,
+    this.toastImportedBuilder,
+    this.toastImportFailedBuilder,
+    this.toastExportedBuilder,
+    this.toastExportFailedBuilder,
+    this.toastPasteFailedBuilder,
+    this.toastMovedItemsBuilder,
+    this.toastAlreadyInFolder = 'Already in this folder',
+    this.toastSavedDroppedTextBuilder,
+    this.toastMoveFailedBuilder,
+    this.toastMountFailedBuilder,
+    this.toastNoMountPointBuilder,
+    this.toastUnmountFailedBuilder,
+    this.toastUnmountedBuilder,
+    this.toastEjectFailedBuilder,
+    this.toastEjectedBuilder,
+    this.folderNameSlashesError = 'Folder names cannot contain slashes',
+    this.nameSlashesError = 'Name cannot contain slashes',
+    this.itemExistsError = 'A folder or file with this name already exists',
+    this.deleteDialogTitleSingleBuilder,
+    this.deleteDialogTitleMultipleBuilder,
+    this.deleteDialogBodyFile = 'This file will be permanently deleted.',
+    this.deleteDialogBodyFolder =
+        'This folder and all of its contents will be permanently deleted.',
+    this.deleteDialogBodyMultipleBuilder,
+    this.propertiesTypeFolder = 'Folder',
+    this.propertiesTypeFile = 'File',
+    this.propertiesUnknown = 'Unknown',
+    this.propertiesItemCountBuilder,
+    this.statusSelectedFolderBuilder,
+    this.statusSelectedFileBuilder,
+    this.statusSelectedFoldersBuilder,
+    this.statusSelectedFilesBuilder,
+    this.statusSelectedMixedBuilder,
   });
 }
 
