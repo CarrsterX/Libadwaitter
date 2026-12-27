@@ -35,17 +35,27 @@ std::unordered_map<std::string, CachedSystemAction> g_discovered_actions_cache;
 static bool IsPathWithinDirectory(const std::string& path,
                                   const std::string& dir) {
   if (path.empty() || dir.empty()) return false;
-  char resolved_path[PATH_MAX];
+  g_autofree gchar* parent_c = g_path_get_dirname(path.c_str());
+  g_autofree gchar* base_c = g_path_get_basename(path.c_str());
+  if (parent_c == nullptr || base_c == nullptr || base_c[0] == '\0' ||
+      std::strcmp(base_c, ".") == 0 || std::strcmp(base_c, "..") == 0 ||
+      std::strchr(base_c, '/') != nullptr) {
+    return false;
+  }
+  char resolved_parent[PATH_MAX];
   char resolved_dir[PATH_MAX];
-  if (::realpath(path.c_str(), resolved_path) == nullptr ||
+  if (::realpath(parent_c, resolved_parent) == nullptr ||
       ::realpath(dir.c_str(), resolved_dir) == nullptr) {
     return false;
   }
-  const std::string p(resolved_path);
+  const std::string p(resolved_parent);
   const std::string d(resolved_dir);
-  if (p == d) return false;
+  if (p == d) {
+    return g_file_test(path.c_str(), G_FILE_TEST_IS_REGULAR) == TRUE;
+  }
   const std::string prefix = (d.back() == '/') ? d : (d + '/');
-  return p.compare(0, prefix.size(), prefix) == 0;
+  return p.compare(0, prefix.size(), prefix) == 0 &&
+         g_file_test(path.c_str(), G_FILE_TEST_IS_REGULAR) == TRUE;
 }
 
 static std::string ToNativePath(const std::string& path_or_uri) {
@@ -1009,13 +1019,13 @@ class _FakeMenuProvider:
 
 _REAL_GLIB = None
 
-def _pump_glib(timeout_ms=140):
+def _pump_glib(timeout_ms=260):
     ctx = _REAL_GLIB.MainContext.default() if _REAL_GLIB is not None else None
     if ctx is None:
         return
     deadline = _time.monotonic() + (timeout_ms / 1000.0)
-    # Give async D-Bus calls (e.g. GSConnect ObjectManager) a short window
-    # to complete without stalling.
+    # Give async D-Bus calls (e.g. GSConnect ObjectManager and DBusActionGroup)
+    # enough time to receive replies without stalling excessively.
     idle_ticks = 0
     while _time.monotonic() < deadline:
         did_work = False
@@ -1026,9 +1036,9 @@ def _pump_glib(timeout_ms=140):
             idle_ticks = 0
         else:
             idle_ticks += 1
-            if idle_ticks >= 3:
+            if idle_ticks >= 8:
                 break
-        _time.sleep(0.008)
+        _time.sleep(0.01)
 
 def _install_shims():
     global _REAL_GLIB
@@ -1120,13 +1130,13 @@ def _collect_items(ext_file, files, is_bg):
         # First pump resolves async ObjectManager / DBusProxy init (GSConnect).
         # Warm-up invoke triggers lazy Gio.DBusActionGroup DescribeAll calls,
         # and the second pump receives the enabled action states.
-        _pump_glib(140)
+        _pump_glib(260)
         for prov in providers:
             try:
                 _invoke_provider(prov, files, is_bg)
             except Exception:
                 pass
-        _pump_glib(140)
+        _pump_glib(260)
     for p_idx, prov in enumerate(providers):
         try:
             raw = _invoke_provider(prov, files, is_bg)
@@ -1177,23 +1187,30 @@ def main():
             sys.exit(1)
         ext_file, idx_str = target.rsplit("::", 1)
         idx = int(idx_str)
-        real_ext = os.path.realpath(ext_file)
+        # Validate the entry's parent directory (not realpath of the file itself)
+        # so symlinked extensions inside nautilus-python/extensions (like
+        # nautilus-gsconnect.py) remain allowed while path traversal is blocked.
+        abs_ext = os.path.abspath(ext_file)
+        ext_dir = os.path.realpath(os.path.dirname(abs_ext))
+        ext_name = os.path.basename(abs_ext)
         allowed = False
-        for d in _ext_dirs():
-            real_d = os.path.realpath(d)
-            try:
-                if os.path.commonpath([real_d, real_ext]) == real_d and real_ext != real_d:
+        if ext_name.endswith(".py") and not ext_name.startswith(".") and os.path.isfile(abs_ext):
+            for d in _ext_dirs():
+                if os.path.realpath(d) == ext_dir:
                     allowed = True
                     break
-            except ValueError:
-                pass
-        if not allowed or not real_ext.endswith(".py"):
+        if not allowed:
             sys.exit(1)
         files = [_FakeFileInfo(p) for p in paths]
-        items = _collect_items(real_ext, files, is_bg)
+        items = _collect_items(abs_ext, files, is_bg)
         if 0 <= idx < len(items):
             items[idx][1].activate()
-            _pump_glib(120)
+            _pump_glib(220)
+            try:
+                from gi.repository import Gio as _gio
+                _gio.bus_get_sync(_gio.BusType.SESSION, None).flush_sync(None)
+            except Exception:
+                pass
             sys.exit(0)
         sys.exit(1)
 
@@ -2144,7 +2161,17 @@ static void on_open_with_dialog_response(GtkDialog* dialog,
         }
       }
       if (files != nullptr) {
-        launched = g_app_info_launch(app_info, files, nullptr, nullptr) == TRUE;
+        GdkDisplay* display = gtk_widget_get_display(GTK_WIDGET(dialog));
+        if (display == nullptr) {
+          display = gdk_display_get_default();
+        }
+        g_autoptr(GAppLaunchContext) launch_ctx =
+            display != nullptr
+                ? G_APP_LAUNCH_CONTEXT(
+                      gdk_display_get_app_launch_context(display))
+                : nullptr;
+        launched =
+            g_app_info_launch(app_info, files, launch_ctx, nullptr) == TRUE;
         g_list_free_full(files, g_object_unref);
       }
     }
