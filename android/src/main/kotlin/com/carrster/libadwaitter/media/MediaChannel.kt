@@ -238,7 +238,7 @@ internal class MediaChannel(
                     override fun onSkipToNext() = dispatchMediaCommand("next")
                     override fun onSkipToPrevious() = dispatchMediaCommand("previous")
                     override fun onSeekTo(pos: Long) = dispatchMediaCommand("setPosition", pos * 1000L)
-                    override fun onCustomAction(action: String?, extras: Bundle?) {
+                    override fun onCustomAction(action: String, extras: Bundle?) {
                         when (action) {
                             CUSTOM_ACTION_SHUFFLE -> toggleShuffleFromSystem()
                             CUSTOM_ACTION_LOOP -> cycleLoopFromSystem()
