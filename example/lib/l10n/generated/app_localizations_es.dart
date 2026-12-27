@@ -1608,6 +1608,19 @@ class AppLocalizationsEs extends AppLocalizations {
   String get filesSystemActions => 'Acciones del sistema';
 
   @override
+  String get filesRun => 'Ejecutar';
+
+  @override
+  String get filesRunAsAdmin => 'Ejecutar como administrador';
+
+  @override
+  String get filesRunInTerminal => 'Ejecutar en la terminal';
+
+  @override
+  String get filesRunInTerminalAsAdmin =>
+      'Ejecutar en la terminal como administrador';
+
+  @override
   String get filesOpenInTerminal => 'Abrir en la terminal';
 
   @override

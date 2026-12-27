@@ -921,6 +921,128 @@ bool RunSystemActionImpl(const std::string& id,
   return RunCommandLine(expanded, effective_cwd);
 }
 
+std::wstring LowerExt(const std::wstring& path) {
+  std::wstring ext = std::filesystem::path(path).extension().wstring();
+  for (wchar_t& ch : ext) {
+    ch = static_cast<wchar_t>(::towlower(ch));
+  }
+  return ext;
+}
+
+bool IsExecutableFileImpl(const std::string& raw_path) {
+  if (raw_path.empty()) {
+    return false;
+  }
+  const std::wstring path = NormalizeWinPath(raw_path);
+  std::error_code ec;
+  if (path.empty() || !std::filesystem::exists(path, ec) ||
+      std::filesystem::is_directory(path, ec)) {
+    return false;
+  }
+  const std::wstring ext = LowerExt(path);
+  const wchar_t* kExecExts[] = {
+      L".exe", L".com", L".bat", L".cmd", L".msi",
+      L".ps1", L".vbs", L".js",  L".wsf", L".msc",
+      L".scr",
+  };
+  for (const wchar_t* cand : kExecExts) {
+    if (ext == cand) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool RunExecutableFileImpl(const std::string& raw_path,
+                           bool in_terminal,
+                           bool as_admin) {
+  if (!IsExecutableFileImpl(raw_path)) {
+    return false;
+  }
+  const std::wstring path = NormalizeWinPath(raw_path);
+  const std::wstring dir = std::filesystem::path(path).parent_path().wstring();
+  const std::wstring ext = LowerExt(path);
+  const wchar_t* verb = as_admin ? L"runas" : L"open";
+
+  if (!in_terminal) {
+    if (ext == L".ps1") {
+      const std::wstring ps_exe =
+          BuildSystem32FilePath(L"WindowsPowerShell\\v1.0\\powershell.exe");
+      const std::wstring params =
+          L"-ExecutionPolicy Bypass -File " + QuoteArg(path);
+      if (as_admin) {
+        const INT_PTR rc = reinterpret_cast<INT_PTR>(::ShellExecuteW(
+            nullptr, L"runas", ps_exe.c_str(), params.c_str(),
+            dir.empty() ? nullptr : dir.c_str(), SW_SHOWNORMAL));
+        return rc > 32;
+      }
+      std::wstring ps_cmd = QuoteArg(ps_exe) + L" " + params;
+      return RunCommandLine(ps_cmd, dir, ps_exe.c_str());
+    }
+    const INT_PTR rc = reinterpret_cast<INT_PTR>(::ShellExecuteW(
+        nullptr, verb, path.c_str(), nullptr,
+        dir.empty() ? nullptr : dir.c_str(), SW_SHOWNORMAL));
+    return rc > 32;
+  }
+
+  wchar_t local_app_data[MAX_PATH] = {};
+  const bool has_local_app_data =
+      ::GetEnvironmentVariableW(L"LOCALAPPDATA", local_app_data, MAX_PATH) > 0;
+  std::error_code ec;
+  const std::wstring wt_path =
+      has_local_app_data
+          ? (std::wstring(local_app_data) + L"\\Microsoft\\WindowsApps\\wt.exe")
+          : L"";
+  const bool has_wt =
+      !as_admin && !wt_path.empty() && std::filesystem::exists(wt_path, ec);
+
+  if (ext == L".ps1") {
+    const std::wstring ps_exe =
+        BuildSystem32FilePath(L"WindowsPowerShell\\v1.0\\powershell.exe");
+    const std::wstring ps_args =
+        L"-NoExit -ExecutionPolicy Bypass -File " + QuoteArg(path);
+    if (as_admin) {
+      const INT_PTR rc = reinterpret_cast<INT_PTR>(::ShellExecuteW(
+          nullptr, L"runas", ps_exe.c_str(), ps_args.c_str(),
+          dir.empty() ? nullptr : dir.c_str(), SW_SHOWNORMAL));
+      return rc > 32;
+    }
+    if (has_wt) {
+      const std::wstring params =
+          L"-d " + QuoteArg(dir) + L" " + QuoteArg(ps_exe) + L" " + ps_args;
+      const INT_PTR rc = reinterpret_cast<INT_PTR>(::ShellExecuteW(
+          nullptr, L"open", wt_path.c_str(), params.c_str(),
+          dir.empty() ? nullptr : dir.c_str(), SW_SHOWNORMAL));
+      if (rc > 32) {
+        return true;
+      }
+    }
+    std::wstring ps_cmd = QuoteArg(ps_exe) + L" " + ps_args;
+    return RunCommandLine(ps_cmd, dir, ps_exe.c_str());
+  }
+
+  const std::wstring cmd_exe = BuildSystem32FilePath(L"cmd.exe");
+  if (as_admin) {
+    const std::wstring cmd_args = L"/K " + QuoteArg(path);
+    const INT_PTR rc = reinterpret_cast<INT_PTR>(::ShellExecuteW(
+        nullptr, L"runas", cmd_exe.c_str(), cmd_args.c_str(),
+        dir.empty() ? nullptr : dir.c_str(), SW_SHOWNORMAL));
+    return rc > 32;
+  }
+  if (has_wt) {
+    const std::wstring params = L"-d " + QuoteArg(dir) + L" " +
+                                QuoteArg(cmd_exe) + L" /K " + QuoteArg(path);
+    const INT_PTR rc = reinterpret_cast<INT_PTR>(::ShellExecuteW(
+        nullptr, L"open", wt_path.c_str(), params.c_str(),
+        dir.empty() ? nullptr : dir.c_str(), SW_SHOWNORMAL));
+    if (rc > 32) {
+      return true;
+    }
+  }
+  std::wstring cmd = QuoteArg(cmd_exe) + L" /K " + QuoteArg(path);
+  return RunCommandLine(cmd, dir, cmd_exe.c_str());
+}
+
 bool OpenInTerminalImpl(const std::string& raw_path) {
   if (raw_path.empty()) {
     return false;
@@ -1161,6 +1283,29 @@ void FileActionsBridge::HandleMethodCall(
     const std::string cwd = ExtractString(*args, "currentDirectory");
     result->Success(
         flutter::EncodableValue(RunSystemActionImpl(id, paths, cwd)));
+    return;
+  }
+
+  if (method == "isExecutable") {
+    if (args == nullptr) {
+      result->Success(flutter::EncodableValue(false));
+      return;
+    }
+    const std::string path = ExtractString(*args, "path");
+    result->Success(flutter::EncodableValue(IsExecutableFileImpl(path)));
+    return;
+  }
+
+  if (method == "runExecutable") {
+    if (args == nullptr) {
+      result->Success(flutter::EncodableValue(false));
+      return;
+    }
+    const std::string path = ExtractString(*args, "path");
+    const bool in_terminal = ExtractBool(*args, "inTerminal", false);
+    const bool as_admin = ExtractBool(*args, "asAdmin", false);
+    result->Success(flutter::EncodableValue(
+        RunExecutableFileImpl(path, in_terminal, as_admin)));
     return;
   }
 

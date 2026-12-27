@@ -715,6 +715,10 @@ class AdwFileViewLabels {
   final String limitedStorageBannerTitle;
   final String limitedStorageBannerAction;
   final String systemActionsLabel;
+  final String runLabel;
+  final String runAsAdminLabel;
+  final String runInTerminalLabel;
+  final String runInTerminalAsAdminLabel;
   final String openInTerminalLabel;
   final String showInFileManagerLabel;
   final String createShortcutLabel;
@@ -853,6 +857,10 @@ class AdwFileViewLabels {
         'Limited storage access — only folders are visible',
     this.limitedStorageBannerAction = 'Grant Access',
     this.systemActionsLabel = 'System Actions',
+    this.runLabel = 'Run',
+    this.runAsAdminLabel = 'Run as Administrator',
+    this.runInTerminalLabel = 'Run in Terminal',
+    this.runInTerminalAsAdminLabel = 'Run in Terminal as Administrator',
     this.openInTerminalLabel = 'Open in Terminal',
     this.showInFileManagerLabel = 'Show in File Manager',
     this.createShortcutLabel = 'Create Shortcut',
@@ -972,6 +980,7 @@ class AdwFileViewConfig {
   final bool enableProperties;
   final AdwFileSystemMenuMode systemMenuMode;
   final bool enableOpenWithSystem;
+  final bool enableRunExecutable;
   final bool enableOpenInTerminal;
   final bool enableShowInFileManager;
   final String searchPlaceholder;
@@ -1032,6 +1041,7 @@ class AdwFileViewConfig {
     this.enableProperties = true,
     this.systemMenuMode = AdwFileSystemMenuMode.submenu,
     this.enableOpenWithSystem = true,
+    this.enableRunExecutable = true,
     this.enableOpenInTerminal = true,
     this.enableShowInFileManager = true,
     this.searchPlaceholder = 'Search current folder…',
@@ -1079,6 +1089,7 @@ class AdwFileViewConfig {
     bool? enableProperties,
     AdwFileSystemMenuMode? systemMenuMode,
     bool? enableOpenWithSystem,
+    bool? enableRunExecutable,
     bool? enableOpenInTerminal,
     bool? enableShowInFileManager,
     String? searchPlaceholder,
@@ -1143,6 +1154,7 @@ class AdwFileViewConfig {
       enableProperties: enableProperties ?? this.enableProperties,
       systemMenuMode: systemMenuMode ?? this.systemMenuMode,
       enableOpenWithSystem: enableOpenWithSystem ?? this.enableOpenWithSystem,
+      enableRunExecutable: enableRunExecutable ?? this.enableRunExecutable,
       enableOpenInTerminal: enableOpenInTerminal ?? this.enableOpenInTerminal,
       enableShowInFileManager:
           enableShowInFileManager ?? this.enableShowInFileManager,

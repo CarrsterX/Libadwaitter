@@ -439,6 +439,18 @@ List<Widget> buildAdwFileItemContextMenu(
           onOpenEntry();
         },
       ),
+    if (!isMultiSelection &&
+        showNativeActions &&
+        !entry.isDirectory &&
+        config.enableRunExecutable)
+      _AdwExecutableActionsSection(
+        path: entry.path,
+        runLabel: config.labels.runLabel,
+        runAsAdminLabel: config.labels.runAsAdminLabel,
+        runInTerminalLabel: config.labels.runInTerminalLabel,
+        runInTerminalAsAdminLabel: config.labels.runInTerminalAsAdminLabel,
+        handle: handle,
+      ),
     if (showNativeActions && config.enableOpenWithSystem)
       AdwPopoverMenuItem(
         label: config.labels.openWithLabel,
@@ -980,6 +992,113 @@ class _AdwSystemActionsPageState extends State<_AdwSystemActionsPage> {
         widget.currentDirectory,
         widget.handle,
       ),
+    );
+  }
+}
+
+class _AdwExecutableActionsSection extends StatefulWidget {
+  final String path;
+  final String runLabel;
+  final String runAsAdminLabel;
+  final String runInTerminalLabel;
+  final String runInTerminalAsAdminLabel;
+  final AdwPopoverHandle handle;
+
+  const _AdwExecutableActionsSection({
+    required this.path,
+    required this.runLabel,
+    required this.runAsAdminLabel,
+    required this.runInTerminalLabel,
+    required this.runInTerminalAsAdminLabel,
+    required this.handle,
+  });
+
+  @override
+  State<_AdwExecutableActionsSection> createState() =>
+      _AdwExecutableActionsSectionState();
+}
+
+class _AdwExecutableActionsSectionState
+    extends State<_AdwExecutableActionsSection> {
+  bool _isExecutable = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _check();
+  }
+
+  Future<void> _check() async {
+    final exec = await AdwFileActions.isExecutable(widget.path);
+    if (!mounted) return;
+    if (exec != _isExecutable) {
+      setState(() => _isExecutable = exec);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_isExecutable) {
+      return const SizedBox.shrink();
+    }
+    final theme = AdwTheme.of(context);
+    return AdwPopoverMenuItem(
+      label: widget.runLabel,
+      trailing: SizedBox(
+        width: 16,
+        height: 16,
+        child: CustomPaint(
+          painter: AdwChevronPainter(
+            direction: AdwGlyphDirection.right,
+            color: theme.colors.secondaryForeground,
+          ),
+        ),
+      ),
+      onTap: () {
+        final drilldown = AdwDrilldownMenuScope.maybeOf(context);
+        if (drilldown == null) return;
+        drilldown.push(
+          widget.runLabel,
+          (_) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AdwPopoverMenuItem(
+                label: widget.runLabel,
+                onTap: () {
+                  widget.handle.dismiss();
+                  AdwFileActions.runExecutable(widget.path);
+                },
+              ),
+              AdwPopoverMenuItem(
+                label: widget.runAsAdminLabel,
+                onTap: () {
+                  widget.handle.dismiss();
+                  AdwFileActions.runExecutable(widget.path, asAdmin: true);
+                },
+              ),
+              AdwPopoverMenuItem(
+                label: widget.runInTerminalLabel,
+                onTap: () {
+                  widget.handle.dismiss();
+                  AdwFileActions.runExecutable(widget.path, inTerminal: true);
+                },
+              ),
+              AdwPopoverMenuItem(
+                label: widget.runInTerminalAsAdminLabel,
+                onTap: () {
+                  widget.handle.dismiss();
+                  AdwFileActions.runExecutable(
+                    widget.path,
+                    inTerminal: true,
+                    asAdmin: true,
+                  );
+                },
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

@@ -1860,6 +1860,205 @@ static bool RunSystemAction(const std::string& id,
   return false;
 }
 
+static bool IsExecutableFile(const std::string& path_or_uri) {
+  const std::string native = ToNativePath(path_or_uri);
+  if (native.empty() || g_file_test(native.c_str(), G_FILE_TEST_IS_DIR) ||
+      !g_file_test(native.c_str(), G_FILE_TEST_EXISTS)) {
+    return false;
+  }
+  if (!g_file_test(native.c_str(), G_FILE_TEST_IS_EXECUTABLE)) {
+    return false;
+  }
+
+  g_autofree gchar* base = g_path_get_basename(native.c_str());
+  if (base != nullptr) {
+    const std::string lower = AsciiLower(base);
+    const char* exts[] = {
+        ".appimage", ".sh", ".bash", ".zsh", ".run",
+        ".bin",      ".py", ".pl",   ".rb",  ".desktop",
+    };
+    for (const char* ext : exts) {
+      const size_t ext_len = std::strlen(ext);
+      if (lower.size() > ext_len &&
+          lower.compare(lower.size() - ext_len, ext_len, ext) == 0) {
+        return true;
+      }
+    }
+  }
+
+  // Sniff ELF magic bytes or shebang header (covers extensionless binaries
+  // and scripts while avoiding false positives on FAT/NTFS +x data files).
+  FILE* fp = std::fopen(native.c_str(), "rb");
+  if (fp != nullptr) {
+    unsigned char header[4] = {};
+    const size_t n = std::fread(header, 1, sizeof(header), fp);
+    std::fclose(fp);
+    if (n >= 4 && header[0] == 0x7F && header[1] == 'E' && header[2] == 'L' &&
+        header[3] == 'F') {
+      return true;
+    }
+    if (n >= 2 && header[0] == '#' && header[1] == '!') {
+      return true;
+    }
+  }
+
+  const std::string mime = DetectContentType(native);
+  return g_content_type_can_be_executable(mime.c_str()) == TRUE;
+}
+
+static bool RunExecutableFile(GtkWindow* parent_window,
+                              const std::string& path_or_uri,
+                              bool in_terminal,
+                              bool as_admin) {
+  const std::string native = ToNativePath(path_or_uri);
+  if (!IsExecutableFile(native)) {
+    return false;
+  }
+  g_autofree gchar* parent_dir = g_path_get_dirname(native.c_str());
+  const std::string dir = parent_dir != nullptr ? std::string(parent_dir) : "";
+
+  g_autofree gchar* pkexec_path = nullptr;
+  if (as_admin) {
+    pkexec_path = g_find_program_in_path("pkexec");
+    if (pkexec_path == nullptr) {
+      return false;
+    }
+  }
+
+  if (!in_terminal) {
+    if (as_admin) {
+      std::vector<std::string> args;
+      args.push_back(pkexec_path);
+      args.push_back("env");
+      const char* preserved_vars[] = {
+          "DISPLAY",
+          "WAYLAND_DISPLAY",
+          "XAUTHORITY",
+          "XDG_RUNTIME_DIR",
+          "DBUS_SESSION_BUS_ADDRESS",
+      };
+      for (const char* var : preserved_vars) {
+        const char* val = g_getenv(var);
+        if (val != nullptr && val[0] != '\0') {
+          args.push_back(std::string(var) + "=" + val);
+        }
+      }
+      args.push_back(native);
+      std::vector<gchar*> argv;
+      argv.reserve(args.size() + 1);
+      for (auto& a : args) {
+        argv.push_back(const_cast<gchar*>(a.c_str()));
+      }
+      argv.push_back(nullptr);
+      g_autoptr(GError) err = nullptr;
+      return g_spawn_async(dir.empty() ? nullptr : dir.c_str(), argv.data(),
+                           nullptr, G_SPAWN_DEFAULT, nullptr, nullptr, nullptr,
+                           &err) == TRUE;
+    }
+    const std::string lower = AsciiLower(native);
+    if (lower.size() > 8 &&
+        lower.compare(lower.size() - 8, 8, ".desktop") == 0) {
+      g_autoptr(GDesktopAppInfo) desktop_info =
+          g_desktop_app_info_new_from_filename(native.c_str());
+      if (desktop_info != nullptr) {
+        GdkDisplay* display =
+            parent_window != nullptr
+                ? gtk_widget_get_display(GTK_WIDGET(parent_window))
+                : gdk_display_get_default();
+        g_autoptr(GAppLaunchContext) ctx =
+            display != nullptr
+                ? G_APP_LAUNCH_CONTEXT(
+                      gdk_display_get_app_launch_context(display))
+                : nullptr;
+        g_autoptr(GError) err = nullptr;
+        return g_app_info_launch(G_APP_INFO(desktop_info), nullptr, ctx,
+                                 &err) == TRUE;
+      }
+    }
+    gchar* argv[] = {const_cast<gchar*>(native.c_str()), nullptr};
+    g_autoptr(GError) err = nullptr;
+    return g_spawn_async(dir.empty() ? nullptr : dir.c_str(), argv, nullptr,
+                         G_SPAWN_DEFAULT, nullptr, nullptr, nullptr,
+                         &err) == TRUE;
+  }
+
+  const std::string quoted = ShellQuote(native);
+  const std::string run_cmd =
+      as_admin ? (ShellQuote(pkexec_path) + " " + quoted) : quoted;
+  const std::string shell_cmd =
+      run_cmd +
+      "; status=$?; echo; printf 'Process exited with code %s. Press Enter to "
+      "close...' \"$status\"; read -r _";
+
+  const char* candidates[] = {
+      "ptyxis",
+      "kgx",
+      "gnome-terminal",
+      "konsole",
+      "kitty",
+      "alacritty",
+      "xfce4-terminal",
+      "x-terminal-emulator",
+      "xterm",
+  };
+  for (const char* term : candidates) {
+    g_autofree gchar* exe = g_find_program_in_path(term);
+    if (exe == nullptr) {
+      continue;
+    }
+    std::vector<std::string> args;
+    args.push_back(exe);
+    if (std::strcmp(term, "konsole") == 0) {
+      if (!dir.empty()) {
+        args.push_back("--workdir");
+        args.push_back(dir);
+      }
+      args.push_back("-e");
+    } else if (std::strcmp(term, "gnome-terminal") == 0 ||
+               std::strcmp(term, "ptyxis") == 0 ||
+               std::strcmp(term, "kgx") == 0) {
+      if (!dir.empty()) {
+        args.push_back(std::string("--working-directory=") + dir);
+      }
+      args.push_back("--");
+    } else if (std::strcmp(term, "kitty") == 0) {
+      if (!dir.empty()) {
+        args.push_back("--directory");
+        args.push_back(dir);
+      }
+    } else if (std::strcmp(term, "alacritty") == 0) {
+      if (!dir.empty()) {
+        args.push_back("--working-directory");
+        args.push_back(dir);
+      }
+      args.push_back("-e");
+    } else if (std::strcmp(term, "xfce4-terminal") == 0) {
+      if (!dir.empty()) {
+        args.push_back(std::string("--working-directory=") + dir);
+      }
+      args.push_back("-e");
+    } else {
+      args.push_back("-e");
+    }
+    args.push_back("/bin/sh");
+    args.push_back("-c");
+    args.push_back(shell_cmd);
+
+    std::vector<gchar*> argv;
+    argv.reserve(args.size() + 1);
+    for (auto& a : args) {
+      argv.push_back(const_cast<gchar*>(a.c_str()));
+    }
+    argv.push_back(nullptr);
+    g_autoptr(GError) err = nullptr;
+    if (g_spawn_async(dir.empty() ? nullptr : dir.c_str(), argv.data(), nullptr,
+                      G_SPAWN_SEARCH_PATH, nullptr, nullptr, nullptr, &err)) {
+      return true;
+    }
+  }
+  return false;
+}
+
 static bool OpenInTerminal(const std::string& path_or_uri) {
   std::string dir = ToNativePath(path_or_uri);
   if (!dir.empty() && !g_file_test(dir.c_str(), G_FILE_TEST_IS_DIR)) {
@@ -2276,6 +2475,17 @@ static void file_actions_method_call_handler(FlMethodChannel* channel,
     const std::string current_dir = ExtractString(args, "currentDirectory");
     g_autoptr(FlValue) ok =
         fl_value_new_bool(RunSystemAction(id, paths, current_dir));
+    fl_method_call_respond_success(method_call, ok, nullptr);
+  } else if (std::strcmp(method, "isExecutable") == 0) {
+    const std::string path = ExtractString(args, "path");
+    g_autoptr(FlValue) ok = fl_value_new_bool(IsExecutableFile(path));
+    fl_method_call_respond_success(method_call, ok, nullptr);
+  } else if (std::strcmp(method, "runExecutable") == 0) {
+    const std::string path = ExtractString(args, "path");
+    const bool in_terminal = ExtractBool(args, "inTerminal", false);
+    const bool as_admin = ExtractBool(args, "asAdmin", false);
+    g_autoptr(FlValue) ok = fl_value_new_bool(
+        RunExecutableFile(parent_window, path, in_terminal, as_admin));
     fl_method_call_respond_success(method_call, ok, nullptr);
   } else if (std::strcmp(method, "openInTerminal") == 0) {
     const std::string path = ExtractString(args, "path");
