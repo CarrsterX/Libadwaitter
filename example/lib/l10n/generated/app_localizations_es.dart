@@ -2119,9 +2119,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get avatarExportError => 'No se pudo exportar el avatar';
 
   @override
-  String get carouselNavigationButtons => 'Botones de navegación';
-
-  @override
   String get progressBarOsdDeterminate => 'Usar progreso determinado';
 
   @override

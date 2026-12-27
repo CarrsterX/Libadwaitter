@@ -115,7 +115,6 @@ class _ViewSwitcherDemoDialogState extends State<_ViewSwitcherDemoDialog> {
             ),
             content: pages[_currentIndex],
             bottomBar: AdwViewSwitcherBar(
-              isFlat: false,
               items: items,
               currentIndex: _currentIndex,
               reveal: isNarrow,

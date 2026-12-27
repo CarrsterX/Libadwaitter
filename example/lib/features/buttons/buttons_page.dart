@@ -10,26 +10,13 @@ class ButtonsPage extends StatelessWidget {
 
   List<AdwSplitButtonMenuItem> _buildSampleMenu(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
-    void notify(String item) {
-      AdwToastOverlay.of(context).addToast(
-        AdwToast(title: Text(l10n.buttonsItemSelected(item))),
-      );
-    }
-
     return [
       for (var i = 1; i <= 3; i++)
         AdwSplitButtonMenuItem(
           label: l10n.buttonsItemLabel(i),
-          onPressed: () => notify(l10n.buttonsItemLabel(i)),
+          onPressed: () {},
         ),
     ];
-  }
-
-  void _onOpenPressed(BuildContext context) {
-    final l10n = AppLocalizations.of(context)!;
-    AdwToastOverlay.of(context).addToast(
-      AdwToast(title: Text(l10n.buttonsOpenClicked)),
-    );
   }
 
   @override
@@ -53,18 +40,18 @@ class ButtonsPage extends StatelessWidget {
               children: [
                 AdwSplitButton(
                   icon: const AdwIcon(AdwIcons.document_open_symbolic),
-                  onPressed: () => _onOpenPressed(context),
+                  onPressed: () {},
                   menuItems: menuItems,
                 ),
                 AdwSplitButton(
                   label: l10n.buttonsOpenLabel,
-                  onPressed: () => _onOpenPressed(context),
+                  onPressed: () {},
                   menuItems: menuItems,
                 ),
                 AdwSplitButton(
                   icon: const AdwIcon(AdwIcons.document_open_symbolic),
                   label: l10n.buttonsOpenLabel,
-                  onPressed: () => _onOpenPressed(context),
+                  onPressed: () {},
                   menuItems: menuItems,
                 ),
               ],
@@ -78,43 +65,21 @@ class ButtonsPage extends StatelessWidget {
                 AdwSplitButton(
                   isFlat: true,
                   icon: const AdwIcon(AdwIcons.document_open_symbolic),
-                  onPressed: () => _onOpenPressed(context),
+                  onPressed: () {},
                   menuItems: menuItems,
                 ),
                 AdwSplitButton(
                   isFlat: true,
                   label: l10n.buttonsOpenLabel,
-                  onPressed: () => _onOpenPressed(context),
+                  onPressed: () {},
                   menuItems: menuItems,
                 ),
                 AdwSplitButton(
                   isFlat: true,
                   icon: const AdwIcon(AdwIcons.document_open_symbolic),
                   label: l10n.buttonsOpenLabel,
-                  onPressed: () => _onOpenPressed(context),
+                  onPressed: () {},
                   menuItems: menuItems,
-                ),
-              ],
-            ),
-            const SizedBox(height: 18),
-            Wrap(
-              alignment: WrapAlignment.center,
-              spacing: 12,
-              runSpacing: 12,
-              children: [
-                AdwButton(
-                  onPressed: () => _onOpenPressed(context),
-                  child: AdwButtonContent(
-                    icon: const AdwIcon(AdwIcons.document_open_symbolic),
-                    label: l10n.buttonsOpenLabel,
-                  ),
-                ),
-                AdwButton.flat(
-                  onPressed: () => _onOpenPressed(context),
-                  child: AdwButtonContent(
-                    icon: const AdwIcon(AdwIcons.document_open_symbolic),
-                    label: l10n.buttonsOpenLabel,
-                  ),
                 ),
               ],
             ),

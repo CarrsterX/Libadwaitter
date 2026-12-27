@@ -814,7 +814,6 @@
   "avatarSelectTitle": "Select an Avatar",
   "avatarSaveTitle": "Save Avatar",
   "avatarExportError": "Could not export avatar",
-  "carouselNavigationButtons": "Navigation Buttons",
   "progressBarOsdDeterminate": "Use Determinate Progress",
   "styleClassesHint": "Hover over widgets to see their exact style class names",
   "styleClassesButtonsDesc": "The \"flat\", \"suggested-action\" and \"destructive-action\" style classes can be used together with \"pill\" or \"circular\".\n\nThe \"opaque\" style class allows creating buttons with custom colors that look similar to \"suggested-action\".",

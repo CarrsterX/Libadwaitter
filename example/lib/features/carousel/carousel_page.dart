@@ -20,7 +20,6 @@ class _CarouselPageState extends State<CarouselPage> {
   _CarouselIndicatorStyle _indicatorStyle = _CarouselIndicatorStyle.dots;
   bool _allowScrollWheel = true;
   bool _allowLongSwipes = false;
-  bool _showNavigationButtons = false;
 
   @override
   void dispose() {
@@ -54,7 +53,7 @@ class _CarouselPageState extends State<CarouselPage> {
       scrollDirection: _orientation,
       allowScrollWheel: _allowScrollWheel,
       allowLongSwipes: _allowLongSwipes,
-      showNavigationButtons: _showNavigationButtons,
+      showNavigationButtons: false,
       children: [
         AdwStatusPage(
           icon: const DemoWidgetIcon(DemoIconType.carousel, size: 128),
@@ -66,7 +65,6 @@ class _CarouselPageState extends State<CarouselPage> {
           indicatorStyle: _indicatorStyle,
           allowScrollWheel: _allowScrollWheel,
           allowLongSwipes: _allowLongSwipes,
-          showNavigationButtons: _showNavigationButtons,
           onOrientationChanged: (value) => setState(() => _orientation = value),
           onIndicatorStyleChanged: (value) =>
               setState(() => _indicatorStyle = value),
@@ -74,8 +72,6 @@ class _CarouselPageState extends State<CarouselPage> {
               setState(() => _allowScrollWheel = value),
           onAllowLongSwipesChanged: (value) =>
               setState(() => _allowLongSwipes = value),
-          onShowNavigationButtonsChanged: (value) =>
-              setState(() => _showNavigationButtons = value),
         ),
         AdwStatusPage(
           title: Text(l10n.carouselAnotherPage),
@@ -127,24 +123,20 @@ class _CarouselSettingsPage extends StatelessWidget {
   final _CarouselIndicatorStyle indicatorStyle;
   final bool allowScrollWheel;
   final bool allowLongSwipes;
-  final bool showNavigationButtons;
   final ValueChanged<Axis> onOrientationChanged;
   final ValueChanged<_CarouselIndicatorStyle> onIndicatorStyleChanged;
   final ValueChanged<bool> onAllowScrollWheelChanged;
   final ValueChanged<bool> onAllowLongSwipesChanged;
-  final ValueChanged<bool> onShowNavigationButtonsChanged;
 
   const _CarouselSettingsPage({
     required this.orientation,
     required this.indicatorStyle,
     required this.allowScrollWheel,
     required this.allowLongSwipes,
-    required this.showNavigationButtons,
     required this.onOrientationChanged,
     required this.onIndicatorStyleChanged,
     required this.onAllowScrollWheelChanged,
     required this.onAllowLongSwipesChanged,
-    required this.onShowNavigationButtonsChanged,
   });
 
   @override
@@ -185,11 +177,6 @@ class _CarouselSettingsPage extends StatelessWidget {
                 title: Text(l10n.carouselLongSwipes),
                 value: allowLongSwipes,
                 onChanged: onAllowLongSwipesChanged,
-              ),
-              AdwSwitchRow(
-                title: Text(l10n.carouselNavigationButtons),
-                value: showNavigationButtons,
-                onChanged: onShowNavigationButtonsChanged,
               ),
             ],
           ),

@@ -638,7 +638,6 @@
   "avatarSelectTitle": "Seleccionar un avatar",
   "avatarSaveTitle": "Guardar avatar",
   "avatarExportError": "No se pudo exportar el avatar",
-  "carouselNavigationButtons": "Botones de navegación",
   "progressBarOsdDeterminate": "Usar progreso determinado",
   "styleClassesHint": "Pasa el cursor sobre los widgets para ver el nombre exacto de su clase de estilo",
   "styleClassesButtonsDesc": "Las clases de estilo \"flat\", \"suggested-action\" y \"destructive-action\" pueden usarse junto con \"pill\" o \"circular\".\n\nLa clase de estilo \"opaque\" permite crear botones con colores personalizados similares a \"suggested-action\".",

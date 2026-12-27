@@ -21,7 +21,7 @@ class AboutDialogPage extends StatelessWidget {
             showAdwAboutDialog(
               context: context,
               applicationIcon: const AdwaitterAppLogo(size: 140),
-              applicationName: 'Typeset',
+              applicationName: 'Adwaitter',
               developerName: 'Claudio Carrasco',
               version: '1.2.3',
               releaseNotesVersion: '1.2.0',

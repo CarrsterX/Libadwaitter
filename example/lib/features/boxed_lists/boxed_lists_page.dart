@@ -256,20 +256,20 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
             AdwButtonRow(
               startIcon: const AdwIcon(AdwIcons.list_add_symbolic, size: 16),
               title: Text(l10n.boxedAddInputSource),
-              onPressed: () => _showToast(context, l10n.boxedAddInputSource),
+              onPressed: () {},
             ),
             AdwButtonRow(
               title: Text(l10n.boxedAddCalendar),
               endIcon: const AdwIcon(AdwIcons.go_next_symbolic, size: 16),
-              onPressed: () => _showToast(context, l10n.boxedAddCalendar),
+              onPressed: () {},
             ),
             AdwButtonRow.destructive(
               title: Text(l10n.boxedDeleteEvent),
-              onPressed: () => _showToast(context, l10n.boxedDeleteEvent),
+              onPressed: () {},
             ),
             AdwButtonRow.suggested(
               title: Text(l10n.boxedSearch),
-              onPressed: () => _showToast(context, l10n.boxedSearch),
+              onPressed: () {},
             ),
           ],
         ),

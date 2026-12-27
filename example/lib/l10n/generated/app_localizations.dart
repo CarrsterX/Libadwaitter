@@ -3923,12 +3923,6 @@ abstract class AppLocalizations {
   /// **'Could not export avatar'**
   String get avatarExportError;
 
-  /// No description provided for @carouselNavigationButtons.
-  ///
-  /// In en, this message translates to:
-  /// **'Navigation Buttons'**
-  String get carouselNavigationButtons;
-
   /// No description provided for @progressBarOsdDeterminate.
   ///
   /// In en, this message translates to:

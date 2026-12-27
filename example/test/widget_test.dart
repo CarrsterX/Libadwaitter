@@ -248,7 +248,7 @@ void main() {
       await tester.drag(find.byType(AdwCarousel), const Offset(-400, 0));
       await tester.pumpAndSettle();
 
-      expect(find.text('Navigation Buttons'), findsOneWidget);
+      expect(find.text('Long Swipes'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
