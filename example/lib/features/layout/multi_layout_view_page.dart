@@ -31,20 +31,17 @@ class MultiLayoutViewPage extends StatelessWidget {
       builder: (dialogContext) {
         final l10n = AppLocalizations.of(dialogContext)!;
         final theme = AdwTheme.of(dialogContext);
-        final textScale =
-            MediaQuery.maybeTextScalerOf(dialogContext)?.scale(1.0) ?? 1.0;
-        final breakpointPx = adwLengthUnitToPx(
-          AdwLengthUnit.sp,
-          500.0,
-          textScale: textScale,
-        );
 
         return AdwDialog(
+          title: l10n.pageMultiLayoutView,
           contentWidth: 800.0,
           contentHeight: 600.0,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final isNarrow = constraints.maxWidth <= breakpointPx;
+          child: AdwBreakpointBin(
+            breakpoints: const [
+              AdwBreakpoint(name: 'narrow', maxWidth: 500.0),
+            ],
+            builder: (context, breakpoint, _) {
+              final isNarrow = breakpoint?.name == 'narrow';
 
               return AdwMultiLayoutView(
                 layoutName: isNarrow ? 'narrow' : 'wide',
@@ -62,11 +59,14 @@ class MultiLayoutViewPage extends StatelessWidget {
                   AdwLayout(
                     name: 'wide',
                     content: AdwOverlaySplitView(
+                      collapsed: false,
                       sidebar: AdwToolbarView(
                         topBar: AdwHeaderBar(
                           isFlat: true,
                           showTitle: false,
-                          showWindowControls: false,
+                          showWindowControls: true,
+                          showStartWindowControls: true,
+                          showEndWindowControls: false,
                         ),
                         content: AdwLayoutSlot(id: 'sidebar'),
                       ),
@@ -74,6 +74,9 @@ class MultiLayoutViewPage extends StatelessWidget {
                         topBar: AdwHeaderBar(
                           isFlat: true,
                           showTitle: false,
+                          showWindowControls: true,
+                          showStartWindowControls: false,
+                          showEndWindowControls: true,
                         ),
                         content: AdwLayoutSlot(id: 'content'),
                       ),

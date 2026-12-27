@@ -10,7 +10,7 @@ import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
 import java.io.File
 import java.io.FileNotFoundException
-import java.util.concurrent.ConcurrentHashMap
+import java.util.UUID
 
 /**
  * Lightweight zero-dependency ContentProvider that exposes explicitly shared
@@ -19,11 +19,19 @@ import java.util.concurrent.ConcurrentHashMap
  */
 class LibadwaitterFileProvider : ContentProvider() {
     companion object {
-        private val sharedFiles = ConcurrentHashMap<String, File>()
+        private const val MAX_SHARED_FILES = 256
+        private val lock = Any()
+        private val sharedFiles = object : LinkedHashMap<String, File>(64, 0.75f, false) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, File>?): Boolean {
+                return size > MAX_SHARED_FILES
+            }
+        }
 
         fun registerFile(authority: String, file: File): Uri {
-            val token = "${System.nanoTime()}_${file.name.hashCode()}"
-            sharedFiles[token] = file
+            val token = UUID.randomUUID().toString()
+            synchronized(lock) {
+                sharedFiles[token] = file
+            }
             return Uri.Builder()
                 .scheme("content")
                 .authority(authority)
@@ -33,14 +41,17 @@ class LibadwaitterFileProvider : ContentProvider() {
         }
     }
 
-    private fun resolveFile(uri: Uri): File {
+    private fun resolveFile(uri: Uri, allowDirectory: Boolean = false): File {
         val segments = uri.pathSegments
         val token = segments.firstOrNull()
             ?: throw FileNotFoundException("Invalid shared file URI: $uri")
-        val file = sharedFiles[token]
+        val file = synchronized(lock) { sharedFiles[token] }
             ?: throw FileNotFoundException("Shared file not found for token: $token")
         if (!file.exists() || !file.canRead()) {
             throw FileNotFoundException("File not readable: ${file.absolutePath}")
+        }
+        if (!allowDirectory && !file.isFile) {
+            throw FileNotFoundException("Shared path is not a regular file: ${file.absolutePath}")
         }
         return file
     }
@@ -48,15 +59,21 @@ class LibadwaitterFileProvider : ContentProvider() {
     override fun onCreate(): Boolean = true
 
     override fun openFile(uri: Uri, mode: String): ParcelFileDescriptor {
-        val file = resolveFile(uri)
+        if (mode != "r") {
+            throw SecurityException("LibadwaitterFileProvider only permits read-only access (mode=$mode)")
+        }
+        val file = resolveFile(uri, allowDirectory = false)
         return ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
     }
 
     override fun getType(uri: Uri): String {
         val file = try {
-            resolveFile(uri)
+            resolveFile(uri, allowDirectory = true)
         } catch (_: Exception) {
             return "application/octet-stream"
+        }
+        if (file.isDirectory) {
+            return "resource/folder"
         }
         val ext = file.extension.lowercase()
         return MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext)
@@ -70,14 +87,18 @@ class LibadwaitterFileProvider : ContentProvider() {
         selectionArgs: Array<out String>?,
         sortOrder: String?,
     ): Cursor {
-        val file = resolveFile(uri)
         val cols = projection ?: arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE)
         val cursor = MatrixCursor(cols, 1)
+        val file = try {
+            resolveFile(uri, allowDirectory = true)
+        } catch (_: FileNotFoundException) {
+            return cursor
+        }
         val row = arrayOfNulls<Any>(cols.size)
         for (i in cols.indices) {
             row[i] = when (cols[i]) {
                 OpenableColumns.DISPLAY_NAME -> file.name
-                OpenableColumns.SIZE -> file.length()
+                OpenableColumns.SIZE -> if (file.isFile) file.length() else 0L
                 else -> null
             }
         }

@@ -9,12 +9,12 @@ import '../../l10n/generated/app_localizations.dart';
 AdwSubWindowHandle openDocumentViewerDemoWindow(BuildContext context) {
   final l10n = AppLocalizations.of(context)!;
   return AdwSubWindowManager.instance.openWindow(
+    context: context,
     size: const Size(980, 680),
     title: l10n.pageDocumentViewer,
     delegateSafeAreaToChild: true,
     builder: (context, handle) => _DocumentViewerWindowContent(
       windowHandle: handle,
-      l10n: l10n,
     ),
   );
 }
@@ -45,20 +45,35 @@ class DocumentViewerPage extends StatelessWidget {
   }
 }
 
-class _DocumentViewerWindowContent extends StatelessWidget {
+class _DocumentViewerWindowContent extends StatefulWidget {
   final AdwSubWindowHandle windowHandle;
-  final AppLocalizations l10n;
 
   const _DocumentViewerWindowContent({
     required this.windowHandle,
-    required this.l10n,
   });
 
   @override
+  State<_DocumentViewerWindowContent> createState() =>
+      _DocumentViewerWindowContentState();
+}
+
+class _DocumentViewerWindowContentState
+    extends State<_DocumentViewerWindowContent> {
+  List<AdwDocumentItem>? _initialDocuments;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _initialDocuments ??= _buildSampleDocuments(AppLocalizations.of(context)!);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return AdwDocumentView(
-      windowHandle: windowHandle,
-      initialDocuments: _buildSampleDocuments(l10n),
+      windowHandle: widget.windowHandle,
+      initialDocuments: _initialDocuments ?? const <AdwDocumentItem>[],
+      onTapLink: (href, _) => AdwPortal.openUri(href),
       config: AdwDocumentViewConfig(
         labels: AdwDocumentViewLabels(
           defaultTitle: l10n.pageDocumentViewer,
@@ -94,6 +109,7 @@ class _DocumentViewerWindowContent extends StatelessWidget {
           zoomOutIcon: AdwIcon(AdwIcons.zoom_out_symbolic, size: 16),
           zoomResetIcon: AdwIcon(AdwIcons.zoom_original_symbolic, size: 16),
           copyIcon: AdwIcon(AdwIcons.edit_copy_symbolic, size: 14),
+          copiedIcon: AdwIcon(AdwIcons.object_select_symbolic, size: 14),
           closeIcon: AdwIcon(AdwIcons.window_close_symbolic, size: 16),
           menuIcon: AdwIcon(AdwIcons.open_menu_symbolic, size: 16),
           documentIcon: AdwIcon(AdwIcons.text_x_generic_symbolic, size: 15),

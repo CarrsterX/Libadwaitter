@@ -11,15 +11,17 @@ AdwTabViewController openTabViewDemoWindow(
   BuildContext context, {
   bool createInitialTab = true,
 }) {
-  final l10n = AppLocalizations.of(context)!;
-  return _openTabViewDemoWindowWithL10n(
-    l10n,
+  final initialTitle = AppLocalizations.of(context)!.tabViewDemoTitle;
+  return _openTabViewDemoWindow(
+    context: context,
+    initialTitle: initialTitle,
     createInitialTab: createInitialTab,
   );
 }
 
-AdwTabViewController _openTabViewDemoWindowWithL10n(
-  AppLocalizations l10n, {
+AdwTabViewController _openTabViewDemoWindow({
+  BuildContext? context,
+  required String initialTitle,
   bool createInitialTab = true,
 }) {
   final tabController = AdwTabViewController();
@@ -28,20 +30,24 @@ AdwTabViewController _openTabViewDemoWindowWithL10n(
     windowHandle.close();
   };
   tabController.onCreateWindow = (page) {
-    return _openTabViewDemoWindowWithL10n(l10n, createInitialTab: false);
+    return _openTabViewDemoWindow(
+      initialTitle: initialTitle,
+      createInitialTab: false,
+    );
   };
 
   windowHandle = AdwSubWindowManager.instance.openWindow(
+    context: context,
     size: const Size(800, 600),
-    title: l10n.tabViewDemoTitle,
-    builder: (context, handle) => _TabViewDemoWindowContent(
+    title: initialTitle,
+    builder: (windowContext, handle) => _TabViewDemoWindowContent(
       controller: tabController,
       windowHandle: handle,
-      l10n: l10n,
       createInitialTab: createInitialTab,
       onOpenNewWindow: ({bool createInitialTab = true}) =>
-          _openTabViewDemoWindowWithL10n(
-        l10n,
+          _openTabViewDemoWindow(
+        context: windowContext,
+        initialTitle: AppLocalizations.of(windowContext)!.tabViewDemoTitle,
         createInitialTab: createInitialTab,
       ),
     ),
@@ -68,14 +74,12 @@ class _TabPageMeta {
 class _TabViewDemoWindowContent extends StatefulWidget {
   final AdwTabViewController controller;
   final AdwSubWindowHandle windowHandle;
-  final AppLocalizations l10n;
   final bool createInitialTab;
   final AdwTabViewController Function({bool createInitialTab}) onOpenNewWindow;
 
   const _TabViewDemoWindowContent({
     required this.controller,
     required this.windowHandle,
-    required this.l10n,
     required this.createInitialTab,
     required this.onOpenNewWindow,
   });
@@ -98,32 +102,53 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
     DemoIconType.tabView,
   ];
 
+  bool _initialized = false;
+  bool _disposed = false;
   bool _overviewOpen = false;
   AdwPopoverHandle? _contextMenuHandle;
-
-  @override
-  void dispose() {
-    _contextMenuHandle?.dismiss();
-    _contextMenuHandle = null;
-    super.dispose();
-  }
 
   @override
   void initState() {
     super.initState();
     widget.controller.onIndicatorActivated = _handleIndicatorActivated;
-    if (widget.createInitialTab && widget.controller.nPages == 0) {
-      _addNewTab();
-      _addNewTab();
-      _addNewTab();
-      widget.controller.selectPage(widget.controller.pages.first);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initialized) {
+      _initialized = true;
+      if (widget.createInitialTab && widget.controller.nPages == 0) {
+        _addNewTab();
+        _addNewTab();
+        _addNewTab();
+        widget.controller.selectPage(widget.controller.pages.first);
+      }
     }
   }
 
-  static Color _resolveTabPageColor(int colorIndex, bool isDark) {
+  @override
+  void dispose() {
+    _disposed = true;
+    _contextMenuHandle?.dismiss();
+    _contextMenuHandle = null;
+    widget.controller.onIndicatorActivated = null;
+    widget.controller.onEmpty = null;
+    widget.controller.onCreateWindow = null;
+    final remainingPages = List<AdwTabPage>.of(widget.controller.pages);
+    widget.controller.dispose();
+    for (final page in remainingPages) {
+      page.dispose();
+    }
+    super.dispose();
+  }
+
+  static Color _resolveTabPageColor(int colorIndex, AdwThemeData theme) {
     final idx = colorIndex % 8;
     if (idx == 7) {
-      return isDark ? const Color(0xFF363636) : const Color(0xFFFFFFFF);
+      return theme.colors.isDark
+          ? theme.colors.dialogBackground
+          : AdwColors.light1;
     }
     const hues = <double>[
       211.0,
@@ -139,14 +164,18 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
       1.0,
       hues[idx],
       sats[idx],
-      isDark ? 0.20 : 0.92,
+      theme.colors.isDark ? 0.20 : 0.92,
     ).toColor();
   }
 
-  void _syncPageAppearance(AdwTabPage page, bool isDark) {
+  void _syncPageAppearance(
+    AdwTabPage page,
+    AdwThemeData theme,
+    AppLocalizations l10n,
+  ) {
     final meta = page.userData as _TabPageMeta?;
     if (meta == null) return;
-    page.thumbnailColor = _resolveTabPageColor(meta.colorIndex, isDark);
+    page.thumbnailColor = _resolveTabPageColor(meta.colorIndex, theme);
     page.icon = meta.hasIcon
         ? DemoWidgetIcon(
             _demoSymbolicIcons[meta.iconIndex % _demoSymbolicIcons.length],
@@ -154,14 +183,9 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
           )
         : null;
     if (meta.hasIndicator) {
-      page.indicatorIcon = AdwAudioIndicatorIcon(
-        isMuted: meta.isMuted,
-        size: 16,
-        color: isDark ? const Color(0xFFFFFFFF) : const Color(0xFF1E1E1E),
-      );
-      page.indicatorTooltip = meta.isMuted
-          ? widget.l10n.tabViewUnmuteTab
-          : widget.l10n.tabViewMuteTab;
+      page.indicatorIcon = AdwAudioIndicatorIcon(isMuted: meta.isMuted);
+      page.indicatorTooltip =
+          meta.isMuted ? l10n.tabViewUnmuteTab : l10n.tabViewMuteTab;
     } else {
       page.indicatorIcon = null;
       page.indicatorTooltip = null;
@@ -169,42 +193,50 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
   }
 
   void _handleIndicatorActivated(AdwTabPage page) {
+    if (!mounted) return;
     final meta = page.userData as _TabPageMeta?;
     if (meta == null || !meta.hasIndicator) return;
     meta.isMuted = !meta.isMuted;
-    final isDark = AdwTheme.of(context).colors.isDark;
-    _syncPageAppearance(page, isDark);
+    _syncPageAppearance(
+        page, AdwTheme.of(context), AppLocalizations.of(context)!);
   }
 
   AdwTabPage _createPage({
     required String title,
     required _TabPageMeta meta,
   }) {
+    final theme = AdwTheme.of(context);
+    final l10n = AppLocalizations.of(context)!;
     late final AdwTabPage page;
     page = AdwTabPage(
       title: title,
       userData: meta,
       child: Builder(
         builder: (pageContext) {
-          final isDark = AdwTheme.of(pageContext).colors.isDark;
-          final bgColor = _resolveTabPageColor(meta.colorIndex, isDark);
-          WidgetsBinding.instance.addPostFrameCallback((_) {
-            page.thumbnailColor = bgColor;
-          });
+          final pageTheme = AdwTheme.of(pageContext);
+          final bgColor = _resolveTabPageColor(meta.colorIndex, pageTheme);
+          if (page.thumbnailColor != bgColor) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (!_disposed &&
+                  widget.controller.pages.contains(page) &&
+                  page.thumbnailColor != bgColor) {
+                page.thumbnailColor = bgColor;
+              }
+            });
+          }
           return _TabViewDemoPageBody(
             page: page,
             backgroundColor: bgColor,
-            isDark: isDark,
           );
         },
       ),
     );
-    final isDark = AdwStyleManager.instance.isDark;
-    _syncPageAppearance(page, isDark);
+    _syncPageAppearance(page, theme, l10n);
     return page;
   }
 
   void _addNewTab() {
+    final l10n = AppLocalizations.of(context)!;
     final num = _globalTabCounter++;
     final colorIdx = _globalColorCounter++;
     final meta = _TabPageMeta(
@@ -213,7 +245,7 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
       iconIndex: colorIdx,
     );
     final page = _createPage(
-      title: widget.l10n.tabViewTabLabel(num),
+      title: l10n.tabViewTabLabel(num),
       meta: meta,
     );
     widget.controller.addPage(page, select: true);
@@ -242,7 +274,7 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
   ) {
     _dismissContextMenu();
     final theme = AdwTheme.of(context);
-    final isDark = theme.colors.isDark;
+    final l10n = AppLocalizations.of(context)!;
     final meta = page.userData as _TabPageMeta?;
 
     final handle = showAdwPopover(
@@ -254,7 +286,7 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
       constraints: const BoxConstraints(
         minWidth: 220,
         maxWidth: 220,
-        maxHeight: 420,
+        maxHeight: 520,
       ),
       onDismiss: () {
         if (mounted) {
@@ -263,128 +295,128 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
       },
       builder: (popoverContext, handle) {
         return AdwPopoverSurface(
-          padding: const EdgeInsets.symmetric(vertical: 6),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (!page.pinned) ...[
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (!page.pinned) ...[
+                  AdwPopoverMenuItem(
+                    label: l10n.tabViewMoveToNewWindow,
+                    enabled: widget.controller.nPages > 1,
+                    onTap: () {
+                      handle.dismiss();
+                      final target =
+                          widget.onOpenNewWindow(createInitialTab: false);
+                      widget.controller.transferPage(page, target);
+                    },
+                  ),
+                  AdwPopoverMenuItem(
+                    label: l10n.tabViewDuplicate,
+                    onTap: () {
+                      handle.dismiss();
+                      _duplicateTab(page);
+                    },
+                  ),
+                  const AdwPopoverDivider(),
+                ],
                 AdwPopoverMenuItem(
-                  label: widget.l10n.tabViewMoveToNewWindow,
-                  enabled: widget.controller.nPages > 1,
+                  label:
+                      page.pinned ? l10n.tabViewUnpinTab : l10n.tabViewPinTab,
                   onTap: () {
                     handle.dismiss();
-                    final target =
-                        widget.onOpenNewWindow(createInitialTab: false);
-                    widget.controller.transferPage(page, target);
+                    widget.controller.setPagePinned(page, !page.pinned);
+                  },
+                ),
+                const AdwPopoverDivider(),
+                AdwPopoverMenuItem(
+                  label: l10n.tabViewIcon,
+                  checked: meta?.hasIcon ?? false,
+                  onTap: () {
+                    if (meta != null) {
+                      meta.hasIcon = !meta.hasIcon;
+                      _syncPageAppearance(page, theme, l10n);
+                    }
+                    handle.dismiss();
                   },
                 ),
                 AdwPopoverMenuItem(
-                  label: widget.l10n.tabViewDuplicate,
+                  label: l10n.tabViewRefreshIcon,
+                  enabled: meta?.hasIcon ?? false,
                   onTap: () {
+                    if (meta != null) {
+                      meta.iconIndex++;
+                      _syncPageAppearance(page, theme, l10n);
+                    }
                     handle.dismiss();
-                    _duplicateTab(page);
                   },
                 ),
-                _buildMenuDivider(theme),
+                const AdwPopoverDivider(),
+                AdwPopoverMenuItem(
+                  label: l10n.tabViewLoading,
+                  checked: page.loading,
+                  onTap: () {
+                    page.loading = !page.loading;
+                    handle.dismiss();
+                  },
+                ),
+                AdwPopoverMenuItem(
+                  label: l10n.tabViewNeedsAttention,
+                  checked: page.needsAttention,
+                  onTap: () {
+                    page.needsAttention = !page.needsAttention;
+                    handle.dismiss();
+                  },
+                ),
+                AdwPopoverMenuItem(
+                  label: l10n.tabViewIndicator,
+                  checked: meta?.hasIndicator ?? false,
+                  onTap: () {
+                    if (meta != null) {
+                      meta.hasIndicator = !meta.hasIndicator;
+                      _syncPageAppearance(page, theme, l10n);
+                    }
+                    handle.dismiss();
+                  },
+                ),
+                if (!page.pinned) ...[
+                  const AdwPopoverDivider(),
+                  AdwPopoverMenuItem(
+                    label: l10n.tabViewCloseOtherTabs,
+                    enabled: widget.controller.unpinnedPages.length > 1,
+                    onTap: () {
+                      handle.dismiss();
+                      widget.controller.closeOtherPages(page);
+                    },
+                  ),
+                  AdwPopoverMenuItem(
+                    label: l10n.tabViewCloseLeft,
+                    enabled: widget.controller.unpinnedPages.indexOf(page) > 0,
+                    onTap: () {
+                      handle.dismiss();
+                      widget.controller.closePagesBefore(page);
+                    },
+                  ),
+                  AdwPopoverMenuItem(
+                    label: l10n.tabViewCloseRight,
+                    enabled: widget.controller.unpinnedPages.indexOf(page) <
+                        widget.controller.unpinnedPages.length - 1,
+                    onTap: () {
+                      handle.dismiss();
+                      widget.controller.closePagesAfter(page);
+                    },
+                  ),
+                  const AdwPopoverDivider(),
+                  AdwPopoverMenuItem(
+                    label: l10n.tabViewClose,
+                    onTap: () {
+                      handle.dismiss();
+                      widget.controller.closePage(page);
+                    },
+                  ),
+                ],
               ],
-              AdwPopoverMenuItem(
-                label: page.pinned
-                    ? widget.l10n.tabViewUnpinTab
-                    : widget.l10n.tabViewPinTab,
-                onTap: () {
-                  handle.dismiss();
-                  widget.controller.setPagePinned(page, !page.pinned);
-                },
-              ),
-              _buildMenuDivider(theme),
-              AdwPopoverMenuItem(
-                label: widget.l10n.tabViewIcon,
-                checked: meta?.hasIcon ?? false,
-                onTap: () {
-                  if (meta != null) {
-                    meta.hasIcon = !meta.hasIcon;
-                    _syncPageAppearance(page, isDark);
-                  }
-                  handle.dismiss();
-                },
-              ),
-              AdwPopoverMenuItem(
-                label: widget.l10n.tabViewRefreshIcon,
-                enabled: meta?.hasIcon ?? false,
-                onTap: () {
-                  if (meta != null) {
-                    meta.iconIndex++;
-                    _syncPageAppearance(page, isDark);
-                  }
-                  handle.dismiss();
-                },
-              ),
-              _buildMenuDivider(theme),
-              AdwPopoverMenuItem(
-                label: widget.l10n.tabViewLoading,
-                checked: page.loading,
-                onTap: () {
-                  page.loading = !page.loading;
-                  handle.dismiss();
-                },
-              ),
-              AdwPopoverMenuItem(
-                label: widget.l10n.tabViewNeedsAttention,
-                checked: page.needsAttention,
-                onTap: () {
-                  page.needsAttention = !page.needsAttention;
-                  handle.dismiss();
-                },
-              ),
-              AdwPopoverMenuItem(
-                label: widget.l10n.tabViewIndicator,
-                checked: meta?.hasIndicator ?? false,
-                onTap: () {
-                  if (meta != null) {
-                    meta.hasIndicator = !meta.hasIndicator;
-                    _syncPageAppearance(page, isDark);
-                  }
-                  handle.dismiss();
-                },
-              ),
-              if (!page.pinned) ...[
-                _buildMenuDivider(theme),
-                AdwPopoverMenuItem(
-                  label: widget.l10n.tabViewCloseOtherTabs,
-                  enabled: widget.controller.unpinnedPages.length > 1,
-                  onTap: () {
-                    handle.dismiss();
-                    widget.controller.closeOtherPages(page);
-                  },
-                ),
-                AdwPopoverMenuItem(
-                  label: widget.l10n.tabViewCloseLeft,
-                  enabled: widget.controller.unpinnedPages.indexOf(page) > 0,
-                  onTap: () {
-                    handle.dismiss();
-                    widget.controller.closePagesBefore(page);
-                  },
-                ),
-                AdwPopoverMenuItem(
-                  label: widget.l10n.tabViewCloseRight,
-                  enabled: widget.controller.unpinnedPages.indexOf(page) <
-                      widget.controller.unpinnedPages.length - 1,
-                  onTap: () {
-                    handle.dismiss();
-                    widget.controller.closePagesAfter(page);
-                  },
-                ),
-                _buildMenuDivider(theme),
-                AdwPopoverMenuItem(
-                  label: widget.l10n.tabViewClose,
-                  onTap: () {
-                    handle.dismiss();
-                    widget.controller.closePage(page);
-                  },
-                ),
-              ],
-            ],
+            ),
           ),
         );
       },
@@ -405,126 +437,110 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
   @override
   Widget build(BuildContext context) {
     final theme = AdwTheme.of(context);
+    final l10n = AppLocalizations.of(context)!;
     final fg = theme.colors.windowForeground;
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final isNarrow = constraints.maxWidth <= 600;
 
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            AdwTabOverview(
-              controller: widget.controller,
-              open: _overviewOpen,
-              onOpenChanged: (open) => setState(() => _overviewOpen = open),
-              enableNewTab: true,
-              newTabLabel: widget.l10n.shortcutsNewTab,
-              tabCountLabelBuilder: (count) => widget.l10n.tabViewCount(count),
-              onCreateTab: _addNewTab,
-              onContextMenu: (_, page, pos) =>
-                  _showContextMenu(context, page, pos),
-              child: AdwToolbarView(
-                topBarStyle: AdwToolbarStyle.raised,
-                bottomBarStyle: AdwToolbarStyle.raised,
-                bottomSafeArea: isNarrow,
-                bottomBarBackgroundColor:
-                    isNarrow ? theme.colors.headerBarBackground : null,
-                bottomBar: isNarrow
-                    ? AdwTabBottomBar(
-                        controller: widget.controller,
-                        onOverviewPressed: () =>
-                            setState(() => _overviewOpen = true),
-                        showNewTabButton: true,
-                        onNewTabPressed: _addNewTab,
-                        respectBottomSafeArea: false,
-                      )
-                    : null,
-                topBar: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    AdwHeaderBar(
-                      isFlat: true,
-                      windowControls: const AdwWindowControls(
-                        showMinimize: false,
-                        showMaximize: false,
-                        showClose: true,
-                      ),
-                      title: Text(widget.l10n.tabViewDemoTitle),
-                      start: !widget.windowHandle.isNativeWindow
-                          ? AdwButton.flat(
+        return AdwTabOverview(
+          controller: widget.controller,
+          open: _overviewOpen,
+          onOpenChanged: (open) => setState(() => _overviewOpen = open),
+          enableNewTab: true,
+          newTabLabel: l10n.shortcutsNewTab,
+          tabCountLabelBuilder: (count) => l10n.tabViewCount(count),
+          onCreateTab: _addNewTab,
+          onContextMenu: (_, page, pos) => _showContextMenu(context, page, pos),
+          child: AdwToolbarView(
+            topBarStyle: AdwToolbarStyle.raised,
+            bottomBarStyle: AdwToolbarStyle.raised,
+            bottomSafeArea: isNarrow,
+            bottomBarBackgroundColor:
+                isNarrow ? theme.colors.headerBarBackground : null,
+            bottomBar: isNarrow
+                ? AdwTabBottomBar(
+                    controller: widget.controller,
+                    onOverviewPressed: () =>
+                        setState(() => _overviewOpen = true),
+                    showNewTabButton: true,
+                    onNewTabPressed: _addNewTab,
+                    showTopBorder: false,
+                    respectBottomSafeArea: false,
+                  )
+                : null,
+            topBar: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AdwHeaderBar(
+                  isFlat: true,
+                  showWindowControls: widget.windowHandle.isNativeWindow,
+                  title: Text(l10n.tabViewDemoTitle),
+                  start: !widget.windowHandle.isNativeWindow
+                      ? AdwButton.flat(
+                          width: 34,
+                          height: 34,
+                          padding: EdgeInsets.zero,
+                          onPressed: () => widget.windowHandle.close(),
+                          child: AdwIcon(
+                            AdwIcons.go_previous_symbolic,
+                            size: 16,
+                            color: fg,
+                          ),
+                        )
+                      : AdwButton.flat(
+                          width: 34,
+                          height: 34,
+                          padding: EdgeInsets.zero,
+                          onPressed: () => widget.onOpenNewWindow(
+                            createInitialTab: true,
+                          ),
+                          child: AdwWindowNewIcon(size: 16, color: fg),
+                        ),
+                  end: isNarrow
+                      ? null
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AdwButton.flat(
                               width: 34,
                               height: 34,
                               padding: EdgeInsets.zero,
-                              onPressed: () => Navigator.of(context).maybePop(),
-                              child: AdwIcon(
-                                AdwIcons.go_previous_symbolic,
-                                size: 16,
-                                color: fg,
-                              ),
-                            )
-                          : AdwButton.flat(
+                              onPressed: _addNewTab,
+                              child: AdwTabNewIcon(size: 16, color: fg),
+                            ),
+                            const SizedBox(width: 6),
+                            AdwButton.flat(
                               width: 34,
                               height: 34,
                               padding: EdgeInsets.zero,
-                              onPressed: () => widget.onOpenNewWindow(
-                                createInitialTab: true,
-                              ),
-                              child: AdwWindowNewIcon(size: 16, color: fg),
+                              onPressed: () =>
+                                  setState(() => _overviewOpen = true),
+                              child: AdwViewGridIcon(size: 16, color: fg),
                             ),
-                      end: isNarrow
-                          ? null
-                          : Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                AdwButton.flat(
-                                  width: 34,
-                                  height: 34,
-                                  padding: EdgeInsets.zero,
-                                  onPressed: _addNewTab,
-                                  child: AdwTabNewIcon(size: 16, color: fg),
-                                ),
-                                const SizedBox(width: 6),
-                                AdwButton.flat(
-                                  width: 34,
-                                  height: 34,
-                                  padding: EdgeInsets.zero,
-                                  onPressed: () =>
-                                      setState(() => _overviewOpen = true),
-                                  child: AdwViewGridIcon(size: 16, color: fg),
-                                ),
-                              ],
-                            ),
-                    ),
-                    if (!isNarrow)
-                      AdwTabBar(
-                        controller: widget.controller,
-                        autohide: true,
-                        isInline: true,
-                        onContextMenu: (_, page, pos) =>
-                            _showContextMenu(context, page, pos),
-                      ),
-                  ],
+                          ],
+                        ),
                 ),
-                content: AdwTabView(
-                  controller: widget.controller,
-                  onNewTabShortcut: _addNewTab,
-                  onNewWindowShortcut: () =>
-                      widget.onOpenNewWindow(createInitialTab: true),
-                ),
-              ),
+                if (!isNarrow)
+                  AdwTabBar(
+                    controller: widget.controller,
+                    autohide: true,
+                    isInline: true,
+                    onContextMenu: (_, page, pos) =>
+                        _showContextMenu(context, page, pos),
+                  ),
+              ],
             ),
-          ],
+            content: AdwTabView(
+              controller: widget.controller,
+              onNewTabShortcut: _addNewTab,
+              onNewWindowShortcut: () =>
+                  widget.onOpenNewWindow(createInitialTab: true),
+            ),
+          ),
         );
       },
-    );
-  }
-
-  Widget _buildMenuDivider(AdwThemeData theme) {
-    return Container(
-      height: 1,
-      margin: const EdgeInsets.symmetric(vertical: 4, horizontal: 6),
-      color: theme.colors.dividerColor,
     );
   }
 }
@@ -532,12 +548,10 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
 class _TabViewDemoPageBody extends StatefulWidget {
   final AdwTabPage page;
   final Color backgroundColor;
-  final bool isDark;
 
   const _TabViewDemoPageBody({
     required this.page,
     required this.backgroundColor,
-    required this.isDark,
   });
 
   @override
@@ -546,73 +560,29 @@ class _TabViewDemoPageBody extends StatefulWidget {
 
 class _TabViewDemoPageBodyState extends State<_TabViewDemoPageBody> {
   late final TextEditingController _textController;
-  final FocusNode _focusNode = FocusNode();
-  bool _focused = false;
 
   @override
   void initState() {
     super.initState();
     _textController = TextEditingController(text: widget.page.title);
-    _focusNode.addListener(() {
-      if (mounted) {
-        setState(() => _focused = _focusNode.hasFocus);
-      }
-    });
   }
 
   @override
   void dispose() {
     _textController.dispose();
-    _focusNode.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final theme = AdwTheme.of(context);
-    final fg =
-        widget.isDark ? const Color(0xFFFFFFFF) : const Color(0xFF1E1E1E);
-    final entryBg =
-        widget.isDark ? const Color(0x1AFFFFFF) : const Color(0x1A000000);
-    final focusRing =
-        widget.isDark ? const Color(0x60FFFFFF) : const Color(0x60000000);
-
     return ColoredBox(
       color: widget.backgroundColor,
       child: Center(
-        child: GestureDetector(
-          onTap: () => _focusNode.requestFocus(),
-          child: AnimatedContainer(
-            duration: AdwCurves.shortDuration,
-            width: 192,
-            height: 34,
-            padding: const EdgeInsets.symmetric(horizontal: 10),
-            decoration: BoxDecoration(
-              color: entryBg,
-              borderRadius: BorderRadius.circular(AdwMetrics.entryRadius),
-              border: _focused
-                  ? Border.all(
-                      color: focusRing,
-                      width: 2.0,
-                    )
-                  : null,
-            ),
-            alignment: Alignment.centerLeft,
-            child: AdwEditableText(
-              controller: _textController,
-              focusNode: _focusNode,
-              style: theme.typography.body.copyWith(
-                color: fg,
-                height: 1.0,
-                leadingDistribution: TextLeadingDistribution.even,
-              ),
-              cursorColor: fg,
-              backgroundCursorColor: fg.withValues(alpha: 0.24),
-              selectionColor: theme.colors.accentColor.withValues(alpha: 0.3),
-              onChanged: (val) {
-                widget.page.title = val;
-              },
-            ),
+        child: SizedBox(
+          width: 192,
+          child: AdwEntry(
+            controller: _textController,
+            onChanged: (val) => widget.page.title = val,
           ),
         ),
       ),

@@ -22,7 +22,7 @@
             <data android:mimeType="application/vnd.android.package-archive" />
         </intent>
     </queries>
-    <application android:enableOnBackInvokedCallback="true">
+    <application>
         <provider
             android:name="com.carrster.libadwaitter.LibadwaitterFileProvider"
             android:authorities="${applicationId}.libadwaitter.fileprovider"

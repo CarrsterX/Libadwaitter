@@ -248,7 +248,8 @@ LRESULT CALLBACK EmojiBridge::EditSubclassProc(HWND hwnd,
           self->edit_hwnd_ == hwnd &&
           (::GetTickCount64() - self->started_tick_) > kKillFocusGraceMs &&
           ::GetWindowTextLengthW(hwnd) == 0) {
-        self->Finish("cancelled", nullptr);
+        self->Finish("cancelled", nullptr, false);
+        return 0;
       }
       break;
 
@@ -256,7 +257,7 @@ LRESULT CALLBACK EmojiBridge::EditSubclassProc(HWND hwnd,
       ::RemoveWindowSubclass(hwnd, EditSubclassProc, subclass_id);
       if (self != nullptr && self->edit_hwnd_ == hwnd) {
         self->edit_hwnd_ = nullptr;
-        self->Finish("cancelled", nullptr);
+        self->Finish("cancelled", nullptr, false);
       }
       return ::DefSubclassProc(hwnd, message, wparam, lparam);
 
@@ -267,13 +268,17 @@ LRESULT CALLBACK EmojiBridge::EditSubclassProc(HWND hwnd,
   return ::DefSubclassProc(hwnd, message, wparam, lparam);
 }
 
-void EmojiBridge::Finish(const char* status, const std::string* emoji) {
+void EmojiBridge::Finish(const char* status,
+                         const std::string* emoji,
+                         bool restore_view_focus) {
   HWND hwnd = edit_hwnd_;
   edit_hwnd_ = nullptr;
   panel_triggered_ = false;
   auto result = std::move(pending_result_);
   HWND restore_focus =
-      (view_hwnd_ != nullptr && ::IsWindow(view_hwnd_)) ? view_hwnd_ : nullptr;
+      (restore_view_focus && view_hwnd_ != nullptr && ::IsWindow(view_hwnd_))
+          ? view_hwnd_
+          : nullptr;
   view_hwnd_ = nullptr;
   top_level_hwnd_ = nullptr;
 

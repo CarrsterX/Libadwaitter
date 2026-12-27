@@ -23,109 +23,129 @@ class _ToastPageState extends State<ToastPage> {
       icon: const DemoWidgetIcon(DemoIconType.toasts, size: 128),
       title: Text(l10n.pageToasts),
       description: Text(l10n.toastsDesc),
-      child: AdwClamp(
-        maximumSize: 400,
-        child: AdwPreferencesGroup(
-          children: [
-            AdwActionRow(
-              title: Text(l10n.toastsSimple),
-              trailing: AdwButton(
-                onPressed: () {
-                  AdwToastOverlay.of(context).addToast(
-                    AdwToast(title: Text(l10n.toastsSimple)),
-                  );
-                },
-                child: Text(l10n.prefsShow),
-              ),
+      maxWidth: 400.0,
+      child: AdwPreferencesGroup(
+        children: [
+          AdwActionRow(
+            title: Text(l10n.toastsSimple),
+            trailing: AdwButton(
+              onPressed: () {
+                AdwToastOverlay.of(context).addToast(
+                  AdwToast(title: Text(l10n.toastsSimple)),
+                );
+              },
+              child: Text(l10n.prefsShow),
             ),
-            AdwActionRow(
-              title: Text(l10n.toastsWithAction),
-              trailing: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  AdwButton.flat(
-                    padding: const EdgeInsets.all(6),
-                    onPressed: _undoToast == null
-                        ? null
-                        : () {
-                            AdwToastOverlay.of(context)
-                                .dismissToast(_undoToast!);
-                            setState(() => _undoToast = null);
-                          },
-                    child:
-                        const AdwIcon(AdwIcons.user_trash_symbolic, size: 16),
-                  ),
-                  const SizedBox(width: 6),
-                  AdwButton(
-                    onPressed: () {
-                      _toastUndoCount++;
-                      final prevToast = _undoToast;
-                      final toast = AdwToast(
-                        title: Text(
-                          _toastUndoCount == 1
-                              ? l10n.toastsDeletedSingle
-                              : l10n.toastsDeletedMultiple(_toastUndoCount),
-                        ),
-                        action: AdwButton(
-                          onPressed: () {
-                            final count = _toastUndoCount;
+          ),
+          AdwActionRow(
+            title: Text(l10n.toastsWithAction),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                AdwButton.flat(
+                  padding: const EdgeInsets.all(6),
+                  onPressed: _undoToast == null
+                      ? null
+                      : () {
+                          AdwToastOverlay.of(context).dismissToast(_undoToast!);
+                          setState(() {
+                            _undoToast = null;
+                            _toastUndoCount = 0;
+                          });
+                        },
+                  child: const AdwIcon(AdwIcons.user_trash_symbolic, size: 16),
+                ),
+                const SizedBox(width: 6),
+                AdwButton(
+                  onPressed: () {
+                    final overlay = AdwToastOverlay.of(context);
+                    final deletedCount = _toastUndoCount + 1;
+                    final prevToast = _undoToast;
+                    var undone = false;
+                    late final AdwToast toast;
+                    toast = AdwToast(
+                      title: Text(
+                        deletedCount == 1
+                            ? l10n.toastsDeletedSingle
+                            : l10n.toastsDeletedMultiple(deletedCount),
+                      ),
+                      onDismissed: () {
+                        if (mounted && identical(_undoToast, toast)) {
+                          setState(() {
+                            _undoToast = null;
+                            _toastUndoCount = 0;
+                          });
+                        }
+                      },
+                      action: AdwButton(
+                        onPressed: () {
+                          if (undone) return;
+                          undone = true;
+                          if (mounted) {
                             setState(() {
                               _toastUndoCount = 0;
                               _undoToast = null;
                             });
-                            AdwToastOverlay.of(context).addToast(
-                              AdwToast(
-                                title: Text(
-                                  count == 1
-                                      ? l10n.toastsUndoSingle
-                                      : l10n.toastsUndoMultiple(count),
-                                ),
-                                timeout: const Duration(seconds: 2),
+                          }
+                          overlay.replaceOrAddToast(
+                            AdwToast(
+                              title: Text(
+                                deletedCount == 1
+                                    ? l10n.toastsUndoSingle
+                                    : l10n.toastsUndoMultiple(deletedCount),
                               ),
-                            );
-                          },
-                          child: Text(l10n.toastsUndo),
-                        ),
-                      );
-                      setState(() => _undoToast = toast);
-                      AdwToastOverlay.of(context).replaceOrAddToast(
-                        toast,
-                        replacing: prevToast,
-                      );
-                    },
-                    child: Text(l10n.prefsShow),
-                  ),
-                ],
-              ),
-            ),
-            AdwActionRow(
-              title: Text(l10n.toastsLongTitle),
-              trailing: AdwButton(
-                onPressed: () {
-                  AdwToastOverlay.of(context).addToast(
-                    const AdwToast(
-                      title: Text(
-                        'Lorem ipsum dolor sit amet, consectetur adipiscing elit, '
-                        'sed do eiusmod tempor incididunt ut labore et dolore.',
+                              timeout: const Duration(seconds: 2),
+                            ),
+                            replacing: toast,
+                          );
+                        },
+                        child: Text(l10n.toastsUndo),
                       ),
+                    );
+                    setState(() {
+                      _toastUndoCount = deletedCount;
+                      _undoToast = toast;
+                    });
+                    overlay.replaceOrAddToast(
+                      toast,
+                      replacing: prevToast,
+                    );
+                  },
+                  child: Text(l10n.prefsShow),
+                ),
+              ],
+            ),
+          ),
+          AdwActionRow(
+            title: Text(l10n.toastsLongTitle),
+            trailing: AdwButton(
+              onPressed: () {
+                AdwToastOverlay.of(context).addToast(
+                  const AdwToast(
+                    title: Text(
+                      'Lorem ipsum dolor sit amet, consectetur adipiscing elit, '
+                      'sed do eiusmod tempor incididunt ut labore et dolore.',
                     ),
-                  );
-                },
-                child: const Text('Show'),
-              ),
+                  ),
+                );
+              },
+              child: Text(l10n.prefsShow),
             ),
-            AdwActionRow(
-              title: const Text('Dismiss all Toasts'),
-              trailing: AdwButton(
-                onPressed: () {
-                  AdwToastOverlay.of(context).dismissAll();
-                  setState(() => _undoToast = null);
-                },
-                child: const Text('Dismiss'),
-              ),
+          ),
+          AdwActionRow(
+            title: Text(l10n.toastsDismissAll),
+            trailing: AdwButton(
+              onPressed: () {
+                AdwToastOverlay.of(context).dismissAll();
+                setState(() {
+                  _undoToast = null;
+                  _toastUndoCount = 0;
+                });
+              },
+              child: Text(l10n.toastsDismiss),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

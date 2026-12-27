@@ -40,14 +40,18 @@ class AdwMemoryDocumentBackend implements AdwDocumentBackend {
       final path = paths.first;
       final fileName = AdwPortal.webFileNameFor(path) ?? path;
       if (!isAdwAllowedDocumentPath(fileName, allowedExtensions)) {
+        await AdwPortal.readWebTextFile(path);
         throw AdwUnsupportedDocumentFormatException(fileName);
       }
+      final content =
+          await AdwPortal.readWebTextFile(path) ?? files[path] ?? '';
+      files[path] = content;
       return AdwDocumentItem(
         id: path,
         title: fileName,
         subtitle: 'Web File',
         path: path,
-        content: files[path] ?? '',
+        content: content,
       );
     }
     return null;

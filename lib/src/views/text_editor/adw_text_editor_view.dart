@@ -114,6 +114,13 @@ class AdwTextEditorView extends StatefulWidget {
 
 class _AdwTextEditorViewState extends State<AdwTextEditorView> {
   AdwTextEditorController? _ownedController;
+  AdwTextEditorController? _wiredController;
+  Widget Function(BuildContext context, AdwTextDocumentTab tab)?
+      _wiredTabBodyBuilder;
+  bool Function(AdwTabPage page)? _wiredOnClosePage;
+  VoidCallback? _wiredOnEmpty;
+  void Function(String message)? _wiredOnToast;
+  final Set<String> _closingTabIds = <String>{};
 
   AdwTextEditorController get _effectiveController =>
       widget.controller ?? _ownedController!;
@@ -201,6 +208,29 @@ class _AdwTextEditorViewState extends State<AdwTextEditorView> {
     return bindings;
   }
 
+  void _initializeEmptyController(AdwTextEditorController controller) {
+    if (controller.tabs.isNotEmpty) return;
+    if (widget.initialFilePath != null && widget.initialFilePath!.isNotEmpty) {
+      final path = widget.initialFilePath!;
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted || !identical(_effectiveController, controller)) return;
+        final opened = await controller.openFileFromPath(path);
+        if (!mounted || !identical(_effectiveController, controller)) return;
+        if (opened == null && controller.tabs.isEmpty) {
+          controller.newDocument(
+            title: widget.initialTitle,
+            initialContent: widget.initialContent ?? '',
+          );
+        }
+      });
+    } else {
+      controller.newDocument(
+        title: widget.initialTitle,
+        initialContent: widget.initialContent ?? '',
+      );
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -211,28 +241,37 @@ class _AdwTextEditorViewState extends State<AdwTextEditorView> {
       );
     }
     _wireController(_effectiveController);
-    if (_effectiveController.tabs.isEmpty) {
-      if (widget.initialFilePath != null &&
-          widget.initialFilePath!.isNotEmpty) {
-        _effectiveController.newDocument(
-          title: widget.initialTitle,
-          initialContent: widget.initialContent ?? '',
-        );
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
-          _effectiveController.openFileFromPath(widget.initialFilePath!);
-        });
-      } else {
-        _effectiveController.newDocument(
-          title: widget.initialTitle,
-          initialContent: widget.initialContent ?? '',
-        );
-      }
+    _initializeEmptyController(_effectiveController);
+  }
+
+  void _unwireController(AdwTextEditorController? controller) {
+    if (controller == null) return;
+    if (identical(controller.tabBodyBuilder, _wiredTabBodyBuilder)) {
+      controller.tabBodyBuilder = null;
+    }
+    if (identical(controller.tabController.onClosePage, _wiredOnClosePage)) {
+      controller.tabController.onClosePage = null;
+    }
+    if (identical(controller.tabController.onEmpty, _wiredOnEmpty)) {
+      controller.tabController.onEmpty = null;
+    }
+    if (identical(controller.onToast, _wiredOnToast)) {
+      controller.onToast = null;
+    }
+    if (identical(_wiredController, controller)) {
+      _wiredController = null;
+      _wiredTabBodyBuilder = null;
+      _wiredOnClosePage = null;
+      _wiredOnEmpty = null;
+      _wiredOnToast = null;
     }
   }
 
   void _wireController(AdwTextEditorController controller) {
-    controller.tabBodyBuilder = (context, tab) {
+    if (!identical(_wiredController, controller)) {
+      _unwireController(_wiredController);
+    }
+    Widget buildTabBody(BuildContext context, AdwTextDocumentTab tab) {
       final content = _buildTabEditor(tab);
       if (AdwTextEditorScope.maybeOf(context) != null) {
         return content;
@@ -244,8 +283,9 @@ class _AdwTextEditorViewState extends State<AdwTextEditorView> {
         onClose: widget.onClose,
         child: content,
       );
-    };
-    controller.tabController.onClosePage = (page) {
+    }
+
+    bool handleClosePage(AdwTabPage page) {
       final tab =
           controller.tabs.where((t) => t.id == page.userData).firstOrNull;
       if (tab == null) return true;
@@ -255,8 +295,9 @@ class _AdwTextEditorViewState extends State<AdwTextEditorView> {
       }
       _requestCloseTab(tab);
       return false;
-    };
-    controller.tabController.onEmpty = () {
+    }
+
+    void handleEmpty() {
       if (!mounted) return;
       controller.setOverviewOpen(false);
       final closeAction = widget.onClose ?? widget.windowHandle?.close;
@@ -270,13 +311,24 @@ class _AdwTextEditorViewState extends State<AdwTextEditorView> {
           controller.newDocument();
         }
       }
-    };
-    controller.onToast = (message) {
+    }
+
+    void handleToast(String message) {
       if (!mounted) return;
       AdwToastOverlay.maybeOf(context)?.addToast(
         AdwToast(title: Text(message)),
       );
-    };
+    }
+
+    _wiredController = controller;
+    _wiredTabBodyBuilder = buildTabBody;
+    _wiredOnClosePage = handleClosePage;
+    _wiredOnEmpty = handleEmpty;
+    _wiredOnToast = handleToast;
+    controller.tabBodyBuilder = buildTabBody;
+    controller.tabController.onClosePage = handleClosePage;
+    controller.tabController.onEmpty = handleEmpty;
+    controller.onToast = handleToast;
   }
 
   Widget _buildTabEditor(AdwTextDocumentTab tab) {
@@ -315,6 +367,7 @@ class _AdwTextEditorViewState extends State<AdwTextEditorView> {
   void didUpdateWidget(covariant AdwTextEditorView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
+      _unwireController(_wiredController);
       if (widget.controller == null && _ownedController == null) {
         _ownedController = AdwTextEditorController(
           backend: widget.backend,
@@ -325,37 +378,45 @@ class _AdwTextEditorViewState extends State<AdwTextEditorView> {
         _ownedController = null;
       }
       _wireController(_effectiveController);
+      _initializeEmptyController(_effectiveController);
     }
   }
 
   @override
   void dispose() {
+    _unwireController(_wiredController);
     _ownedController?.dispose();
     super.dispose();
   }
 
   Future<void> _requestCloseTab(AdwTextDocumentTab tab) async {
+    if (_closingTabIds.contains(tab.id)) return;
     if (!tab.isModified) {
       _effectiveController.closeTabImmediate(tab);
       return;
     }
-    final action = await showAdwUnsavedChangesDialog(
-      context,
-      documentTitle: tab.title,
-    );
-    if (!mounted) return;
-    switch (action) {
-      case AdwUnsavedChangesAction.cancel:
-        return;
-      case AdwUnsavedChangesAction.discard:
-        _effectiveController.closeTabImmediate(tab);
-        return;
-      case AdwUnsavedChangesAction.save:
-        final saved = await _effectiveController.saveTab(tab);
-        if (saved && mounted) {
+    _closingTabIds.add(tab.id);
+    try {
+      final action = await showAdwUnsavedChangesDialog(
+        context,
+        documentTitle: tab.title,
+      );
+      if (!mounted) return;
+      switch (action) {
+        case AdwUnsavedChangesAction.cancel:
+          return;
+        case AdwUnsavedChangesAction.discard:
           _effectiveController.closeTabImmediate(tab);
-        }
-        return;
+          return;
+        case AdwUnsavedChangesAction.save:
+          final saved = await _effectiveController.saveTab(tab);
+          if (saved && mounted) {
+            _effectiveController.closeTabImmediate(tab);
+          }
+          return;
+      }
+    } finally {
+      _closingTabIds.remove(tab.id);
     }
   }
 
@@ -405,8 +466,12 @@ class _AdwTextEditorViewState extends State<AdwTextEditorView> {
                       ? (widget.findBar ?? const AdwTextEditorFindBar())
                       : null;
 
+                  final bool hasBuiltInMobileTabBar =
+                      widget.bottomBar == null &&
+                          isMobileLayout &&
+                          config.enableMultipleTabs;
                   final Widget? bottomBar = widget.bottomBar ??
-                      ((isMobileLayout && config.enableMultipleTabs)
+                      (hasBuiltInMobileTabBar
                           ? Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
@@ -426,10 +491,9 @@ class _AdwTextEditorViewState extends State<AdwTextEditorView> {
 
                   final toolbarView = AdwToolbarView(
                     bottomSafeArea: true,
-                    bottomBarBackgroundColor:
-                        (isMobileLayout && config.enableMultipleTabs)
-                            ? AdwTheme.of(context).colors.headerBarBackground
-                            : null,
+                    bottomBarBackgroundColor: hasBuiltInMobileTabBar
+                        ? AdwTheme.of(context).colors.headerBarBackground
+                        : null,
                     topBar: config.showHeaderBar
                         ? (widget.headerBar ??
                             AdwTextEditorHeaderBar(
@@ -450,6 +514,7 @@ class _AdwTextEditorViewState extends State<AdwTextEditorView> {
                               : (config.enableMultipleTabs
                                   ? AdwTabView(
                                       controller: controller.tabController,
+                                      enableCloseShortcut: false,
                                     )
                                   : _buildTabEditor(activeTab)),
                         ),
@@ -460,7 +525,7 @@ class _AdwTextEditorViewState extends State<AdwTextEditorView> {
                     ),
                   );
 
-                  if (widget.controller != null) {
+                  if (!config.enableMultipleTabs) {
                     return toolbarView;
                   }
 

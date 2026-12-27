@@ -15,22 +15,19 @@ class AppLocalizationsEs extends AppLocalizations {
   String get welcomeTitle => 'Bienvenido a la Demo de Adwaitter';
 
   @override
-  String get welcomeDescription =>
-      'Este es un recorrido por las funciones que ofrece la librería';
+  String get welcomeDescription => 'Este es un recorrido por las funciones que ofrece la librería';
 
   @override
   String get menuInspector => 'Inspector';
 
   @override
-  String get menuInspectorToast =>
-      'Redimensiona la ventana o usa Flutter DevTools para inspeccionar';
+  String get menuInspectorToast => 'Redimensiona la ventana o usa Flutter DevTools para inspeccionar';
 
   @override
   String get menuAdaptivePreview => 'Vista adaptativa';
 
   @override
-  String get menuAdaptivePreviewToast =>
-      'Redimensiona la ventana para previsualizar diseños adaptativos';
+  String get menuAdaptivePreviewToast => 'Redimensiona la ventana para previsualizar diseños adaptativos';
 
   @override
   String get menuTheme => 'Tema';
@@ -237,26 +234,22 @@ class AppLocalizationsEs extends AppLocalizations {
   String get aboutFlutterSummary => 'Crea apps para cualquier pantalla';
 
   @override
-  String get aboutLibadwaitaSummary =>
-      'Bloques de construcción para apps modernas de GNOME';
+  String get aboutLibadwaitaSummary => 'Bloques de construcción para apps modernas de GNOME';
 
   @override
   String get prefsPageLayout => 'Diseño';
 
   @override
-  String get prefsPageLayoutDesc =>
-      'Las páginas de preferencias pueden tener una descripción';
+  String get prefsPageLayoutDesc => 'Las páginas de preferencias pueden tener una descripción';
 
   @override
-  String get prefsPageLayoutBanner =>
-      'Las páginas de preferencias pueden tener un banner';
+  String get prefsPageLayoutBanner => 'Las páginas de preferencias pueden tener un banner';
 
   @override
   String get prefsGroupPages => 'Páginas';
 
   @override
-  String get prefsGroupPagesDesc =>
-      'Las preferencias se organizan en páginas; este ejemplo tiene las siguientes páginas:';
+  String get prefsGroupPagesDesc => 'Las preferencias se organizan en páginas; este ejemplo tiene las siguientes páginas:';
 
   @override
   String get prefsPageSearch => 'Búsqueda';
@@ -265,8 +258,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get prefsGroupGroups => 'Grupos';
 
   @override
-  String get prefsGroupGroupsDesc =>
-      'Las preferencias se agrupan; un grupo puede tener título y descripción. Las descripciones se ajustan si son muy largas. Esta página tiene los siguientes grupos:';
+  String get prefsGroupGroupsDesc => 'Las preferencias se agrupan; un grupo puede tener título y descripción. Las descripciones se ajustan si son muy largas. Esta página tiene los siguientes grupos:';
 
   @override
   String get prefsUntitledGroup => 'Un grupo sin título';
@@ -275,8 +267,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get prefsGroupPreferences => 'Preferencias';
 
   @override
-  String get prefsRowAppended =>
-      'Las filas de preferencias se añaden a la lista';
+  String get prefsRowAppended => 'Las filas de preferencias se añaden a la lista';
 
   @override
   String get prefsOtherWidgets => 'Otros widgets se añaden después de la lista';
@@ -297,8 +288,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get prefsGroupSubpages => 'Subpáginas';
 
   @override
-  String get prefsGroupSubpagesDesc =>
-      'Los diálogos de preferencias pueden tener subpáginas';
+  String get prefsGroupSubpagesDesc => 'Los diálogos de preferencias pueden tener subpáginas';
 
   @override
   String get prefsOpenSubpage => 'Abrir subpágina';
@@ -310,8 +300,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get prefsGroupSearching => 'Cómo buscar';
 
   @override
-  String get prefsGroupSearchingDesc =>
-      'Se puede buscar en las preferencias usando cualquiera de estas formas:';
+  String get prefsGroupSearchingDesc => 'Se puede buscar en las preferencias usando cualquiera de estas formas:';
 
   @override
   String get prefsSearchActivateButton => 'Activar el botón de búsqueda';
@@ -332,23 +321,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get prefsThisIsAnotherSubpage => 'Esta es otra subpágina';
 
   @override
-  String get appearanceTitle => 'Apariencia y acento';
-
-  @override
-  String get appearanceDesc =>
-      'Configura esquemas de color y el color de acento del sistema.';
-
-  @override
   String get colorSchemeTitle => 'Esquema de color';
-
-  @override
-  String get colorSchemeDesc => 'Elige claro, oscuro o seguir al sistema';
-
-  @override
-  String get themeModeTitle => 'Modo de tema';
-
-  @override
-  String get themeModeSystemDefault => 'Predeterminado del sistema';
 
   @override
   String get themeModeSystem => 'Sistema';
@@ -363,19 +336,16 @@ class AppLocalizationsEs extends AppLocalizations {
   String get accentColorTitle => 'Color de acento';
 
   @override
-  String get accentColorDescWeb =>
-      'Elige un color de resaltado para la aplicación.';
+  String get accentColorDescWeb => 'Elige un color de resaltado para la aplicación.';
 
   @override
-  String get accentColorDescNative =>
-      'Elige un color de resaltado o usa el color de acento adaptativo del sistema.';
+  String get accentColorDescNative => 'Elige un color de resaltado o usa el color de acento adaptativo del sistema.';
 
   @override
   String get adaptiveSystemColor => 'Color adaptativo del sistema';
 
   @override
-  String get adaptiveSystemColorDesc =>
-      'Sigue automáticamente el color de acento de tu sistema';
+  String get adaptiveSystemColorDesc => 'Sigue automáticamente el color de acento de tu sistema';
 
   @override
   String get accessibilityTitle => 'Accesibilidad';
@@ -384,8 +354,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get switchStatusShapes => 'Indicadores en interruptores';
 
   @override
-  String get switchStatusShapesDesc =>
-      'Mostrar indicadores de estado I/O dentro de los interruptores';
+  String get switchStatusShapesDesc => 'Mostrar indicadores de estado I/O dentro de los interruptores';
 
   @override
   String get commonRunDemo => 'Probar demo';
@@ -542,15 +511,13 @@ class AppLocalizationsEs extends AppLocalizations {
   String get pageProgressBar => 'Barra de progreso';
 
   @override
-  String get progressBarDesc =>
-      'Indicador lineal de carga determinado, indeterminado (pulsante) y estilo .osd.';
+  String get progressBarDesc => 'Indicador lineal de carga determinado, indeterminado (pulsante) y estilo .osd.';
 
   @override
   String get progressBarIndeterminateTitle => 'Carga lineal indeterminada';
 
   @override
-  String get progressBarIndeterminateSubtitle =>
-      'Animación pulsante (value: null)';
+  String get progressBarIndeterminateSubtitle => 'Animación pulsante (value: null)';
 
   @override
   String get progressBarIndeterminateMode => 'Modo indeterminado';
@@ -582,8 +549,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get alertDialogHeading => '¿Guardar cambios?';
 
   @override
-  String get alertDialogBody =>
-      'El documento abierto contiene cambios sin guardar. Los cambios que no se guarden se perderán permanentemente.';
+  String get alertDialogBody => 'El documento abierto contiene cambios sin guardar. Los cambios que no se guarden se perderán permanentemente.';
 
   @override
   String get alertDialogCancel => 'Cancelar';
@@ -598,8 +564,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get aboutDialogDesc => 'Un About Dialog';
 
   @override
-  String get clampDesc =>
-      'Esta página se ajusta suavemente hasta un ancho máximo';
+  String get clampDesc => 'Esta página se ajusta suavemente hasta un ancho máximo';
 
   @override
   String get clampMaxWidth => 'Ancho máximo';
@@ -611,18 +576,16 @@ class AppLocalizationsEs extends AppLocalizations {
   String get clampUnit => 'Unidad';
 
   @override
-  String get wrapBoxDesc =>
-      'Un widget tipo caja que puede ajustarse en múltiples líneas.';
+  String get wrapBoxDesc => 'Un widget tipo caja que puede ajustarse en múltiples líneas.';
 
   @override
-  String get multiLayoutDesc =>
-      'Un widget para cambiar entre diferentes diseños';
-
-  @override
-  String get buttonsDesc => 'Widgets auxiliares para botones';
+  String get multiLayoutDesc => 'Un widget para cambiar entre diferentes diseños';
 
   @override
   String get buttonsOpenClicked => 'Se presionó Abrir';
+
+  @override
+  String get buttonsDesc => 'Widgets auxiliares para botones';
 
   @override
   String get buttonsOpenLabel => 'Abrir';
@@ -634,40 +597,31 @@ class AppLocalizationsEs extends AppLocalizations {
   String get boxedListsDesc => 'Filas para el patrón de lista en recuadro';
 
   @override
-  String get styleClassesDesc =>
-      'Varios estilos de widgets disponibles para usar';
+  String get styleClassesDesc => 'Varios estilos de widgets disponibles para usar';
 
   @override
-  String get consoleDesc =>
-      'Vista de terminal única con PTY nativo, WSL y gráficos Flutter en línea';
+  String get consoleDesc => 'Vista de terminal multipestaña con PTY nativo, WSL y gráficos Flutter en línea';
 
   @override
   String get consoleOpen => 'Abrir Consola';
 
   @override
-  String get textEditorDesc =>
-      'Editor de texto de GNOME con edición multipestaña, números de línea y buscar y reemplazar';
+  String get textEditorDesc => 'Editor de texto de GNOME con edición multipestaña, números de línea y buscar y reemplazar';
 
   @override
   String get textEditorOpen => 'Abrir Editor de texto';
 
   @override
-  String get imageViewerDesc =>
-      'Visor de imágenes de GNOME con zoom táctil/rueda, rotación, controles OSD e inspector de propiedades';
+  String get imageViewerDesc => 'Visor de imágenes de GNOME con zoom táctil/rueda, rotación, controles OSD e inspector de propiedades';
 
   @override
   String get imageViewerOpen => 'Abrir Visor de imágenes';
 
   @override
-  String get documentViewerDesc =>
-      'AdwDocumentView universal (AdwMarkdownView + AdwDocumentSidebar + AdwDocumentSearchBar) integrado con AdwTheme';
+  String get documentViewerDesc => 'AdwDocumentView universal (AdwMarkdownView + AdwDocumentSidebar + AdwDocumentSearchBar) integrado con AdwTheme';
 
   @override
   String get documentViewerOpen => 'Abrir Visor de documentos';
-
-  @override
-  String get avatarDesc =>
-      'Un Avatar de usuario o entidad con iniciales o imagen propia';
 
   @override
   String get notificationsDesc => 'Notificaciones nativas mediante AdwPortal';
@@ -676,19 +630,16 @@ class AppLocalizationsEs extends AppLocalizations {
   String get mediaPlayerDesc => 'Controles nativos MPRIS2, SMTC y MediaSession';
 
   @override
-  String get systemTrayDesc =>
-      'Ícono y menú contextual nativo en la bandeja del sistema';
+  String get systemTrayDesc => 'Ícono y menú contextual nativo en la bandeja del sistema';
 
   @override
-  String get dragDropDesc =>
-      'Drag & Drop bidireccional, Compartir y selector de emojis';
+  String get dragDropDesc => 'Drag & Drop bidireccional, Compartir y selector de emojis';
 
   @override
   String get polkitDesc => 'Elevación de privilegios con Polkit o Windows UAC';
 
   @override
-  String get bannerDefaultTitle =>
-      'Conexión de uso medido — actualizaciones en pausa';
+  String get bannerDefaultTitle => 'Conexión de uso medido — actualizaciones en pausa';
 
   @override
   String get bannerDefaultButton => 'Ajustes de red';
@@ -749,12 +700,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get toggleGroupAmPm => 'AM / PM';
 
   @override
-  String get aboutDialogReleaseNotes =>
-      'Esta versión añade las siguientes funciones:\n\n• Exportación de fuentes.\n• Mejor soporte para fuentes monoespaciadas.\n• Vista previa de texto en cursiva.\n• Correcciones y mejoras de rendimiento.\n• Actualizaciones de traducción.';
+  String get aboutDialogReleaseNotes => 'Esta versión añade las siguientes funciones:\n\n• Exportación de fuentes.\n• Mejor soporte para fuentes monoespaciadas.\n• Vista previa de texto en cursiva.\n• Correcciones y mejoras de rendimiento.\n• Actualizaciones de traducción.';
 
   @override
-  String get aboutDialogComments =>
-      'Typeset es una app ficticia usada como contenido de ejemplo para este About Dialog.';
+  String get aboutDialogComments => 'Typeset es una app ficticia usada como contenido de ejemplo para este About Dialog.';
 
   @override
   String get aboutDialogDocs => 'Documentación';
@@ -763,8 +712,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get aboutDialogFonts => 'Fuentes';
 
   @override
-  String get aboutDialogFontsLicense =>
-      'Esta aplicación usa datos de fuentes de <a href=\'https://example.org\'>algún lugar</a>.';
+  String get aboutDialogFontsLicense => 'Esta aplicación usa datos de fuentes de <a href=\'https://example.org\'>algún lugar</a>.';
 
   @override
   String get aboutDialogMyCat => 'Mi gato';
@@ -826,8 +774,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get boxedEnumComboRow => 'Fila combinada de enumeración';
 
   @override
-  String get boxedEnumComboSubtitle =>
-      'Esta Combo Row se creó desde una enumeración';
+  String get boxedEnumComboSubtitle => 'Esta Combo Row se creó desde una enumeración';
 
   @override
   String get boxedRowHaveTitle => 'Las filas tienen un título';
@@ -848,8 +795,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get boxedExpanderRowAction => 'Fila expandible con acción';
 
   @override
-  String get boxedExpanderActionTriggered =>
-      'Acción de fila expandible ejecutada';
+  String get boxedExpanderActionTriggered => 'Acción de fila expandible ejecutada';
 
   @override
   String get boxedExpanderRowToggleable => 'Fila expandible activable';
@@ -870,8 +816,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get boxedSuffixLabel => 'Sufijo';
 
   @override
-  String get boxedGroupHeaderSuffix =>
-      'Los grupos pueden tener un sufijo en la cabecera';
+  String get boxedGroupHeaderSuffix => 'Los grupos pueden tener un sufijo en la cabecera';
 
   @override
   String get boxedAddInputSource => 'Añadir fuente de entrada';
@@ -955,12 +900,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get polkitAuthPolkit => 'Autorización Polkit';
 
   @override
-  String get polkitAuthDescWin =>
-      'Comprueba la elevación del token o abre el diálogo UAC de Windows.';
+  String get polkitAuthDescWin => 'Comprueba la elevación del token o abre el diálogo UAC de Windows.';
 
   @override
-  String get polkitAuthDescLinux =>
-      'Llama a org.freedesktop.PolicyKit1.Authority.CheckAuthorization en el D-Bus del sistema.';
+  String get polkitAuthDescLinux => 'Llama a org.freedesktop.PolicyKit1.Authority.CheckAuthorization en el D-Bus del sistema.';
 
   @override
   String get polkitAdminAuth => 'Autorización de administrador';
@@ -975,12 +918,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get polkitQuickTests => 'Pruebas rápidas (normal y elevado)';
 
   @override
-  String get polkitQuickTestsDescWin =>
-      'Comandos seguros de solo lectura para probar ejecución normal (CreateProcessW) y elevada (UAC).';
+  String get polkitQuickTestsDescWin => 'Comandos seguros de solo lectura para probar ejecución normal (CreateProcessW) y elevada (UAC).';
 
   @override
-  String get polkitQuickTestsDescLinux =>
-      'Comandos seguros de solo lectura para probar ejecución normal (GSubprocess) y elevada (pkexec).';
+  String get polkitQuickTestsDescLinux => 'Comandos seguros de solo lectura para probar ejecución normal (GSubprocess) y elevada (pkexec).';
 
   @override
   String get polkitCurrentUser => 'Usuario actual (Normal)';
@@ -1069,8 +1010,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get notifIncludeActions => 'Incluir botones de acción';
 
   @override
-  String get notifIncludeActionsDesc =>
-      'Agrega los botones \"Abrir\" y \"Confirmar\"';
+  String get notifIncludeActionsDesc => 'Agrega los botones \"Abrir\" y \"Confirmar\"';
 
   @override
   String get notifSend => 'Enviar notificación';
@@ -1082,8 +1022,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get notifReceivedEvents => 'Eventos recibidos';
 
   @override
-  String get notifReceivedEventsDesc =>
-      'Pulsa la notificación o sus botones para verificar los callbacks nativos.';
+  String get notifReceivedEventsDesc => 'Pulsa la notificación o sus botones para verificar los callbacks nativos.';
 
   @override
   String get notifNoEvents => 'Sin eventos aún';
@@ -1119,8 +1058,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get mediaReceivedCommands => 'Comandos del sistema';
 
   @override
-  String get mediaReceivedCommandsDesc =>
-      'Usa los controles de GNOME Shell, teclas multimedia o el panel de Android.';
+  String get mediaReceivedCommandsDesc => 'Usa los controles de GNOME Shell, teclas multimedia o el panel de Android.';
 
   @override
   String get mediaNoCommands => 'Sin comandos del sistema aún';
@@ -1144,8 +1082,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get trayHideOnClose => 'Ocultar al cerrar';
 
   @override
-  String get trayHideOnCloseDesc =>
-      'Al cerrar la ventana se oculta en la bandeja en lugar de salir';
+  String get trayHideOnCloseDesc => 'Al cerrar la ventana se oculta en la bandeja en lugar de salir';
 
   @override
   String get trayHideWindow => 'Ocultar en bandeja';
@@ -1163,8 +1100,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get dndShareSampleText => 'Compartir texto de ejemplo';
 
   @override
-  String get dndShareSampleDesc =>
-      'Abre la hoja nativa en Windows/Android o copia al portapapeles en Linux';
+  String get dndShareSampleDesc => 'Abre la hoja nativa en Windows/Android o copia al portapapeles en Linux';
 
   @override
   String get dndShare => 'Compartir';
@@ -1173,8 +1109,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get dndShareDroppedFiles => 'Compartir archivos soltados';
 
   @override
-  String get dndShareDroppedEmpty =>
-      'Suelta un archivo abajo primero para compartir';
+  String get dndShareDroppedEmpty => 'Suelta un archivo abajo primero para compartir';
 
   @override
   String get dndShareFiles => 'Compartir archivos';
@@ -1186,12 +1121,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get dndDragOut => 'Arrastrar hacia afuera';
 
   @override
-  String get dndDragOutDesc =>
-      'Toma el archivo de abajo y arrástralo a tu gestor de archivos, editor o cualquier app.';
+  String get dndDragOutDesc => 'Toma el archivo de abajo y arrástralo a tu gestor de archivos, editor o cualquier app.';
 
   @override
-  String get filesDesc =>
-      'Explorador GNOME Files con pestañas, barra de ruta, vista de cuadrícula/lista y Drag & Drop';
+  String get filesDesc => 'Explorador GNOME Files con pestañas, barra de ruta, vista de cuadrícula/lista y Drag & Drop';
 
   @override
   String get filesOpen => 'Abrir Archivos';
@@ -1206,8 +1139,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get docEmptyTitle => 'Sin documento abierto';
 
   @override
-  String get docEmptyDescription =>
-      'Abre un documento Markdown o selecciona uno de la barra lateral';
+  String get docEmptyDescription => 'Abre un documento Markdown o selecciona uno de la barra lateral';
 
   @override
   String get docSearchPlaceholder => 'Buscar en el documento…';
@@ -1237,15 +1169,13 @@ class AppLocalizationsEs extends AppLocalizations {
   String get docUnsupportedBinaryTitle => 'Formato no compatible';
 
   @override
-  String get docUnsupportedBinaryDescription =>
-      'Este archivo no es un documento Markdown UTF-8 ni texto plano.';
+  String get docUnsupportedBinaryDescription => 'Este archivo no es un documento Markdown UTF-8 ni texto plano.';
 
   @override
   String get docOpenExternalAction => 'Abrir con app del sistema';
 
   @override
-  String get docMarkdownOnlyMessage =>
-      'Solo se admiten archivos Markdown (.md)';
+  String get docMarkdownOnlyMessage => 'Solo se admiten archivos Markdown (.md)';
 
   @override
   String get docContentsTabLabel => 'Contenido';
@@ -1266,8 +1196,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get mpEmptyTitle => 'Sin medios cargados';
 
   @override
-  String get mpEmptyDescription =>
-      'Agrega pistas a la cola para iniciar la reproducción';
+  String get mpEmptyDescription => 'Agrega pistas a la cola para iniciar la reproducción';
 
   @override
   String get mpQueueTitle => 'A continuación';
@@ -1547,15 +1476,13 @@ class AppLocalizationsEs extends AppLocalizations {
   String get filesEmptyTrashTitle => '¿Vaciar la papelera?';
 
   @override
-  String get filesEmptyTrashBody =>
-      'Todos los elementos de la papelera se eliminarán permanentemente.';
+  String get filesEmptyTrashBody => 'Todos los elementos de la papelera se eliminarán permanentemente.';
 
   @override
   String get filesInternalStorage => 'Almacenamiento';
 
   @override
-  String get filesLimitedStorageBannerTitle =>
-      'Acceso limitado al almacenamiento — solo se ven carpetas';
+  String get filesLimitedStorageBannerTitle => 'Acceso limitado al almacenamiento — solo se ven carpetas';
 
   @override
   String get filesLimitedStorageBannerAction => 'Conceder acceso';
@@ -1576,8 +1503,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get imageViewerViewImagesTitle => 'Ver imágenes';
 
   @override
-  String get imageViewerViewImagesDesc =>
-      'Arrastra y suelta imágenes aquí o abre archivos';
+  String get imageViewerViewImagesDesc => 'Arrastra y suelta imágenes aquí o abre archivos';
 
   @override
   String get imageViewerOpenFiles => 'Abrir archivos…';
@@ -1706,8 +1632,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get shortcutsSearchPlaceholder => 'Buscar atajos';
 
   @override
-  String get aboutLegalNoWarrantyPrefix =>
-      'Esta aplicación se distribuye sin ninguna garantía. Consulta la ';
+  String get aboutLegalNoWarrantyPrefix => 'Esta aplicación se distribuye sin ninguna garantía. Consulta la ';
 
   @override
   String get aboutLegalNoWarrantySuffix => ' para más detalles.';
@@ -1776,12 +1701,11 @@ class AppLocalizationsEs extends AppLocalizations {
   String get filesBatchRenameErrorEmpty => 'Los nombres no pueden estar vacíos';
 
   @override
-  String get filesBatchRenameErrorSlashes =>
-      'Los nombres no pueden contener barras';
+  String get filesBatchRenameErrorSlashes => 'Los nombres no pueden contener barras';
 
   @override
   String filesBatchRenameErrorDuplicate(Object name) {
-    return '«$name» no debe ser un nombre nuevo único.';
+    return '«$name» no sería un nombre nuevo único.';
   }
 
   @override
@@ -1825,8 +1749,7 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get dndEmojiUnsupported =>
-      'El selector nativo de emojis está disponible en Linux y Windows';
+  String get dndEmojiUnsupported => 'El selector nativo de emojis está disponible en Linux y Windows';
 
   @override
   String get notifSentToast => 'Notificación del sistema enviada';
@@ -1946,8 +1869,7 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get filesToastUnableToRestoreMultiple =>
-      'No se pudieron restaurar los elementos seleccionados';
+  String get filesToastUnableToRestoreMultiple => 'No se pudieron restaurar los elementos seleccionados';
 
   @override
   String get filesToastTrashEmptied => 'Papelera vaciada';
@@ -2039,15 +1961,13 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get filesErrorFolderSlashes =>
-      'Los nombres de carpeta no pueden contener barras';
+  String get filesErrorFolderSlashes => 'Los nombres de carpeta no pueden contener barras';
 
   @override
   String get filesErrorNameSlashes => 'El nombre no puede contener barras';
 
   @override
-  String get filesErrorItemExists =>
-      'Ya existe un archivo o carpeta con este nombre';
+  String get filesErrorItemExists => 'Ya existe un archivo o carpeta con este nombre';
 
   @override
   String filesDeleteTitleSingle(String name) {
@@ -2060,12 +1980,10 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get filesDeleteBodyFile =>
-      'Este archivo se eliminará permanentemente.';
+  String get filesDeleteBodyFile => 'Este archivo se eliminará permanentemente.';
 
   @override
-  String get filesDeleteBodyFolder =>
-      'Esta carpeta y todo su contenido se eliminarán permanentemente.';
+  String get filesDeleteBodyFolder => 'Esta carpeta y todo su contenido se eliminarán permanentemente.';
 
   @override
   String filesDeleteBodyMultiple(int count) {
@@ -2113,4 +2031,485 @@ class AppLocalizationsEs extends AppLocalizations {
   String filesStatusSelectedMixed(int count, String size) {
     return '$count elementos seleccionados ($size)';
   }
+
+  @override
+  String get boxedExpanderRows => 'Filas desplegables';
+
+  @override
+  String get boxedPropertyRows => 'Filas de propiedades';
+
+  @override
+  String get boxedButtonRows => 'Filas de botón';
+
+  @override
+  String get toastsDismissAll => 'Descartar todos los avisos';
+
+  @override
+  String get toastsDismiss => 'Descartar';
+
+  @override
+  String get avatarSelectTitle => 'Seleccionar un avatar';
+
+  @override
+  String get avatarSaveTitle => 'Guardar avatar';
+
+  @override
+  String get avatarExportError => 'No se pudo exportar el avatar';
+
+  @override
+  String get carouselNavigationButtons => 'Botones de navegación';
+
+  @override
+  String get progressBarOsdDeterminate => 'Usar progreso determinado';
+
+  @override
+  String get styleClassesHint => 'Pasa el cursor sobre los widgets para ver el nombre exacto de su clase de estilo';
+
+  @override
+  String get styleClassesButtonsDesc => 'Las clases de estilo \"flat\", \"suggested-action\" y \"destructive-action\" pueden usarse junto con \"pill\" o \"circular\".\n\nLa clase de estilo \"opaque\" permite crear botones con colores personalizados similares a \"suggested-action\".';
+
+  @override
+  String get styleClassesRegular => 'Normal';
+
+  @override
+  String get styleClassesFlat => 'Plano';
+
+  @override
+  String get styleClassesSuggested => 'Sugerido';
+
+  @override
+  String get styleClassesDestructive => 'Destructivo';
+
+  @override
+  String get styleClassesPillButton => 'Botón píldora';
+
+  @override
+  String get styleClassesEntries => 'Campos de texto';
+
+  @override
+  String get styleClassesSuccess => 'Éxito';
+
+  @override
+  String get styleClassesWarning => 'Advertencia';
+
+  @override
+  String get styleClassesError => 'Error';
+
+  @override
+  String get styleClassesRound => 'Redondeado';
+
+  @override
+  String get styleClassesOsd => 'OSD';
+
+  @override
+  String get styleClassesToggleGroupsDesc => 'Las clases de estilo \"flat\", \"round\" y \"osd\" pueden usarse todas juntas';
+
+  @override
+  String get styleClassesLinkedControls => 'Controles enlazados';
+
+  @override
+  String get styleClassesLinkedControlsDesc => 'El estilo \"linked\" en GtkBox y contenedores similares permite unir visualmente botones y campos de texto relacionados';
+
+  @override
+  String get styleClassesEntry => 'Campo';
+
+  @override
+  String get styleClassesButton => 'Botón';
+
+  @override
+  String get styleClassesStreet => 'Calle';
+
+  @override
+  String get styleClassesCity => 'Ciudad';
+
+  @override
+  String get styleClassesProvince => 'Provincia';
+
+  @override
+  String get styleClassesLabels => 'Etiquetas';
+
+  @override
+  String get styleClassesTitle1 => 'Título 1';
+
+  @override
+  String get styleClassesTitle2 => 'Título 2';
+
+  @override
+  String get styleClassesTitle3 => 'Título 3';
+
+  @override
+  String get styleClassesTitle4 => 'Título 4';
+
+  @override
+  String get styleClassesMonospace => 'Monoespaciado';
+
+  @override
+  String get styleClassesNumeric => 'Numérico (1234567890)';
+
+  @override
+  String get styleClassesAccent => 'Acento';
+
+  @override
+  String get styleClassesDocumentText => 'Este es un párrafo de documento. Debe usarse para el contenido principal de la aplicación.';
+
+  @override
+  String get styleClassesHeading => 'Encabezado';
+
+  @override
+  String get styleClassesBodyText => 'Este es un párrafo de texto normal, usado para textos de longitud media como descripciones en la interfaz.';
+
+  @override
+  String get styleClassesCaptionHeading => 'Encabezado de leyenda';
+
+  @override
+  String get styleClassesCaptionText => 'Texto de leyenda, usado para pies de imagen y textos similares';
+
+  @override
+  String get styleClassesDimmedText => 'Este es un párrafo atenuado, usado principalmente para etiquetas secundarias o descripciones.';
+
+  @override
+  String get styleClassesCardsAndLists => 'Tarjetas y listas en recuadro';
+
+  @override
+  String get styleClassesCardsAndListsDesc => 'La clase de estilo \"boxed-list\" puede usarse con GtkListBox para crear listas en recuadro.\n\nLa clase de estilo \"card\" logra el mismo estilo con GtkBox o contenedores similares y con GtkButton. Si se usa junto con \"activatable\" o en un GtkButton, la tarjeta también tendrá estilos al pasar el cursor y pulsar.';
+
+  @override
+  String get styleClassesCard => 'Tarjeta';
+
+  @override
+  String get styleClassesCardActivatable => 'Tarjeta (Activable)';
+
+  @override
+  String get styleClassesCardButton => 'Tarjeta (Botón)';
+
+  @override
+  String get styleClassesRow => 'Fila';
+
+  @override
+  String get styleClassesRowActivatable => 'Fila (Activable)';
+
+  @override
+  String get styleClassesAppIcons => 'Iconos de aplicación';
+
+  @override
+  String get styleClassesAppIconsDesc => 'La clase de estilo \"icon-dropshadow\" asegura la legibilidad al mostrar iconos de aplicación. Para iconos de 32×32 o menores, debe usarse \"lowres-icon\".';
+
+  @override
+  String get styleClassesCheckButtons => 'Casillas de verificación';
+
+  @override
+  String get styleClassesCheckButtonsDesc => 'La clase de estilo \"selection-mode\" puede usarse con GtkCheckButton para hacerlas grandes y redondas';
+
+  @override
+  String get styleClassesSelectionMode => 'Modo de selección';
+
+  @override
+  String get styleClassesToolbars => 'Barras de herramientas';
+
+  @override
+  String get styleClassesToolbarsDesc => 'La clase de estilo \"toolbar\" en GtkBox y contenedores similares aplica el mismo relleno, espaciado y apariencia de botones que GtkHeaderBar y GtkActionBar. Una barra también puede usar \"osd\", útil para controles multimedia flotantes.\n\nLa clase \"raised\" hace que un botón dentro de una barra use la apariencia estándar.';
+
+  @override
+  String get styleClassesBackgrounds => 'Fondos';
+
+  @override
+  String get styleClassesBackgroundsDesc => 'Estas clases de estilo pueden aplicarse a cualquier widget que necesite un color específico de fondo y texto';
+
+  @override
+  String get styleClassesBackground => 'Fondo';
+
+  @override
+  String get styleClassesView => 'Vista';
+
+  @override
+  String get styleClassesMisc => 'Varios';
+
+  @override
+  String get styleClassesStatusPages => 'Páginas de estado';
+
+  @override
+  String get styleClassesCompact => 'Compacto';
+
+  @override
+  String get styleClassesCompactDesc => 'Esta página de estado tiene la clase de estilo \"compact\"';
+
+  @override
+  String get styleClassesRegularStatusDesc => 'Esta es una página de estado normal para comparar';
+
+  @override
+  String get styleClassesSidebarDesc => 'Selecciona un elemento de la barra lateral';
+
+  @override
+  String get styleClassesDevWindow => 'Ventana de desarrollo';
+
+  @override
+  String get styleClassesDevWindowDesc => 'Clase de estilo \"devel\" en GtkWindow';
+
+  @override
+  String get styleClassesOsdProgress => 'Barra de progreso OSD';
+
+  @override
+  String get styleClassesOsdProgressDesc => 'Clase de estilo \"osd\" en GtkProgressBar';
+
+  @override
+  String get consoleRunLiveDemo => 'Ejecutar demo en vivo';
+
+  @override
+  String get consoleInlineBlockTitle => 'Bloque gráfico Flutter en línea';
+
+  @override
+  String get consoleInlineBlockSubtitle => 'Imágenes, gráficos y widgets interactivos en el historial del terminal';
+
+  @override
+  String get consoleWebFileManagerUnsupported => 'Abrir carpetas en el gestor de archivos no es compatible con Web.';
+
+  @override
+  String textEditorCursorPos(int line, int column) {
+    return 'Lín $line, Col $column';
+  }
+
+  @override
+  String textEditorSpaces(int width) {
+    return 'Espacios: $width';
+  }
+
+  @override
+  String textEditorTabs(int width) {
+    return 'Tabulaciones: $width';
+  }
+
+  @override
+  String get dndShareTitle => 'Compartir desde Adwaitter Demo';
+
+  @override
+  String dndDroppedFileSubtitle(String time, String path) {
+    return '[$time] Archivo: $path';
+  }
+
+  @override
+  String dndDroppedTextSubtitle(String time) {
+    return '[$time] Texto soltado';
+  }
+
+  @override
+  String dndFilesReadyToShare(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count archivos listos para compartir',
+      one: '1 archivo listo para compartir',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String dndEmojiSelected(String emoji) {
+    return 'Seleccionado: $emoji';
+  }
+
+  @override
+  String dndEmojiPick(String emoji) {
+    return 'Elegir $emoji';
+  }
+
+  @override
+  String dndFileSizeBytes(int bytes) {
+    return '$bytes bytes';
+  }
+
+  @override
+  String get dndDropHereTitle => 'Suelta archivos o texto aquí';
+
+  @override
+  String get dndDropHereSubtitle => 'Admite múltiples archivos y texto plano / URLs';
+
+  @override
+  String get dndDroppedItemsTitle => 'Elementos soltados';
+
+  @override
+  String get dndNothingDropped => 'Aún no se ha soltado nada';
+
+  @override
+  String mediaLoopShuffleValue(String loop, String shuffle) {
+    return 'Repetición: $loop  •  Aleatorio: $shuffle';
+  }
+
+  @override
+  String get mediaLoopNone => 'Ninguna';
+
+  @override
+  String get mediaLoopPlaylist => 'Lista';
+
+  @override
+  String get mediaLoopTrack => 'Pista';
+
+  @override
+  String get mediaOn => 'Activado';
+
+  @override
+  String get mediaOff => 'Desactivado';
+
+  @override
+  String get notifDefaultBody => 'Notificación interactiva del sistema desde Libadwaitter.';
+
+  @override
+  String get notifPriorityLow => 'Baja';
+
+  @override
+  String get notifPriorityNormal => 'Normal';
+
+  @override
+  String get notifPriorityHigh => 'Alta';
+
+  @override
+  String get notifPriorityUrgent => 'Urgente';
+
+  @override
+  String get notifActionOpen => 'Abrir';
+
+  @override
+  String get notifActionAck => 'Confirmar';
+
+  @override
+  String get notifStatusUnsupported => 'No soportado';
+
+  @override
+  String get notifStatusCancelled => 'Cancelado';
+
+  @override
+  String get notifStatusError => 'Error';
+
+  @override
+  String get notifEventTappedBody => 'Se tocó el cuerpo de la notificación';
+
+  @override
+  String notifEventClickedAction(String action) {
+    return 'Se pulsó la acción «$action»';
+  }
+
+  @override
+  String notifWithdrawErrorToast(String status) {
+    return 'No se pudo retirar la notificación ($status)';
+  }
+
+  @override
+  String get trayCheckingWin => 'Comprobando puente del área de notificación de Windows...';
+
+  @override
+  String get trayCheckingLinux => 'Comprobando D-Bus StatusNotifierWatcher...';
+
+  @override
+  String get trayAvailableWin => 'Disponible (Windows Shell_NotifyIconW activo)';
+
+  @override
+  String get trayAvailableLinux => 'Disponible (StatusNotifierHost / AppIndicator detectado)';
+
+  @override
+  String get trayUnavailableWin => 'No disponible (requiere runner de escritorio de Windows)';
+
+  @override
+  String get trayUnavailableLinux => 'No disponible (requiere escritorio Linux con AppIndicator / SNI)';
+
+  @override
+  String get trayShowIconDescWin => 'Registra un icono de bandeja Shell_NotifyIconW y menú Win32';
+
+  @override
+  String get trayShowIconDescLinux => 'Publica org.kde.StatusNotifierItem + com.canonical.dbusmenu';
+
+  @override
+  String get trayTooltip => 'Adwaitter Demo — Ejecutándose en segundo plano';
+
+  @override
+  String get trayMenuShow => 'Mostrar Adwaitter Demo';
+
+  @override
+  String get trayMenuPing => 'Enviar ping';
+
+  @override
+  String trayMenuPingCount(int count) {
+    return 'Enviar ping ($count)';
+  }
+
+  @override
+  String get trayMenuRemove => 'Quitar icono de bandeja';
+
+  @override
+  String get trayShowFailed => 'No se pudo registrar el icono en la bandeja del sistema';
+
+  @override
+  String get trayEventRegistered => 'Icono de bandeja registrado';
+
+  @override
+  String get trayEventRemoved => 'Icono de bandeja quitado';
+
+  @override
+  String get trayEventActivated => 'Icono de bandeja activado (clic principal)';
+
+  @override
+  String trayEventMenuClicked(String id) {
+    return 'Elemento de menú pulsado: «$id»';
+  }
+
+  @override
+  String get trayEventHidden => 'Ventana ocultada en segundo plano';
+
+  @override
+  String get trayEventRestored => 'Ventana restaurada desde segundo plano';
+
+  @override
+  String get polkitNotChecked => 'Sin comprobar aún';
+
+  @override
+  String get polkitNoCommandYet => 'Ningún comando ejecutado aún';
+
+  @override
+  String get polkitWaitingUac => 'Esperando confirmación de UAC de Windows...';
+
+  @override
+  String get polkitWaitingPolkit => 'Esperando autenticación de Polkit...';
+
+  @override
+  String get polkitCheckingSilently => 'Comprobando autorización en silencio...';
+
+  @override
+  String get polkitAuthGrantedUac => 'Autorizado (UAC concedido)';
+
+  @override
+  String get polkitAuthGrantedPolkit => 'Autorizado (Polkit concedido)';
+
+  @override
+  String polkitRunningCmd(String command) {
+    return 'Ejecutando $command...';
+  }
+
+  @override
+  String polkitExitCodeLabel(int code) {
+    return 'Código de salida: $code';
+  }
+
+  @override
+  String polkitSubtitleNoPrompt(String command) {
+    return '$command (sin solicitud de elevación)';
+  }
+
+  @override
+  String get polkitSubtitleElevatedUac => 'whoami /priv (token elevado de administrador)';
+
+  @override
+  String get polkitSubtitlePkexec => 'pkexec id -un (debería imprimir «root»)';
+
+  @override
+  String get polkitExampleExecWin => 'ej. whoami, cmd, notepad';
+
+  @override
+  String get polkitExampleExecLinux => 'ej. id, whoami, gnome-calculator';
+
+  @override
+  String get polkitExampleArgsWin => 'ej. /priv';
+
+  @override
+  String get polkitExampleArgsLinux => 'ej. -un';
+
+  @override
+  String get polkitUnsupportedPlatform => 'La elevación de privilegios solo está disponible en Linux (Polkit) y Windows (UAC).';
 }

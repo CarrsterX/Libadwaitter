@@ -386,7 +386,7 @@ void main() {
       expect(sheetOpen, isTrue);
 
       // Simulate Android predictive back gesture via real SystemChannels.backGesture
-      final codec = const StandardMethodCodec();
+      const codec = StandardMethodCodec();
       await tester.binding.defaultBinaryMessenger.handlePlatformMessage(
         'flutter/backgesture',
         codec.encodeMethodCall(

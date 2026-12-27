@@ -68,41 +68,42 @@ class _BannerPageState extends State<BannerPage> {
             icon: const DemoWidgetIcon(DemoIconType.banner, size: 128),
             title: Text(l10n.pageBanner),
             description: Text(l10n.bannerDesc),
-            child: AdwClamp(
-              maximumSize: 400,
-              child: AdwPreferencesGroup(
-                children: [
-                  AdwSwitchRow(
-                    title: Text(l10n.bannerShow),
-                    value: _showBanner,
-                    onChanged: (value) => setState(() => _showBanner = value),
+            maxWidth: 400.0,
+            child: AdwPreferencesGroup(
+              children: [
+                AdwSwitchRow(
+                  title: Text(l10n.bannerShow),
+                  value: _showBanner,
+                  onChanged: (value) => setState(() => _showBanner = value),
+                ),
+                AdwEntryRow(
+                  title: Text(l10n.bannerTitle),
+                  controller: _titleController,
+                  editIcon: const AdwIcon(
+                    AdwIcons.document_edit_symbolic,
+                    size: 16,
                   ),
-                  AdwEntryRow(
-                    title: Text(l10n.bannerTitle),
-                    controller: _titleController,
-                    editIcon: const AdwIcon(AdwIcons.document_edit_symbolic,
-                        size: 16),
-                    onChanged: (_) => setState(() {}),
+                  onChanged: (_) => setState(() {}),
+                ),
+                AdwEntryRow(
+                  title: Text(l10n.bannerButton),
+                  controller: _buttonController,
+                  editIcon: const AdwIcon(
+                    AdwIcons.document_edit_symbolic,
+                    size: 16,
                   ),
-                  AdwEntryRow(
-                    title: Text(l10n.bannerButton),
-                    controller: _buttonController,
-                    editIcon: const AdwIcon(AdwIcons.document_edit_symbolic,
-                        size: 16),
-                    onChanged: (_) => setState(() {}),
-                    suffix: AdwSwitch(
-                      value: _showButton,
-                      onChanged: (value) => setState(() => _showButton = value),
-                    ),
+                  onChanged: (_) => setState(() {}),
+                  suffix: AdwSwitch(
+                    value: _showButton,
+                    onChanged: (value) => setState(() => _showButton = value),
                   ),
-                  AdwSwitchRow(
-                    title: Text(l10n.bannerSuggestedStyle),
-                    value: _suggestedStyle,
-                    onChanged: (value) =>
-                        setState(() => _suggestedStyle = value),
-                  ),
-                ],
-              ),
+                ),
+                AdwSwitchRow(
+                  title: Text(l10n.bannerSuggestedStyle),
+                  value: _suggestedStyle,
+                  onChanged: (value) => setState(() => _suggestedStyle = value),
+                ),
+              ],
             ),
           ),
         ),

@@ -16,12 +16,109 @@ AdwFileBackend createVirtualBackend() => AdwMemoryFileBackend();
 class AdwLocalFileBackend implements AdwFileBackend {
   static const String trashPath = 'trash:///';
 
+  int? _cachedLinuxUid;
+
   String get _linuxTrashFilesDir {
     final dataHome = Platform.environment['XDG_DATA_HOME'];
     if (dataHome != null && dataHome.isNotEmpty) {
       return '$dataHome/Trash/files';
     }
     return '$homePath/.local/share/Trash/files';
+  }
+
+  int? _linuxUid() {
+    if (!Platform.isLinux) return null;
+    if (_cachedLinuxUid != null) return _cachedLinuxUid;
+    try {
+      for (final line in File('/proc/self/status').readAsLinesSync()) {
+        if (line.startsWith('Uid:')) {
+          final parts = line.substring(4).trim().split(RegExp(r'\s+'));
+          if (parts.isNotEmpty) {
+            _cachedLinuxUid = int.tryParse(parts.first);
+            return _cachedLinuxUid;
+          }
+        }
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  List<({String trashRoot, String filesDir, String baseDir})>
+      _linuxTrashLocations() {
+    final homeFiles = _normalize(_linuxTrashFilesDir);
+    final homeRoot = Directory(homeFiles).parent.path;
+    final results = <({String trashRoot, String filesDir, String baseDir})>[
+      (trashRoot: homeRoot, filesDir: homeFiles, baseDir: homePath),
+    ];
+    final seenRoots = <String>{homeRoot};
+    final uid = _linuxUid();
+    if (uid == null) return results;
+    try {
+      const pseudoFs = {
+        'proc',
+        'sysfs',
+        'tmpfs',
+        'devtmpfs',
+        'devpts',
+        'cgroup',
+        'cgroup2',
+        'pstore',
+        'securityfs',
+        'debugfs',
+        'tracefs',
+        'configfs',
+        'fusectl',
+        'mqueue',
+        'hugetlbfs',
+        'autofs',
+        'overlay',
+        'squashfs',
+        'efivarfs',
+      };
+      for (final line in File('/proc/mounts').readAsLinesSync()) {
+        final parts = line.split(' ');
+        if (parts.length < 3) continue;
+        if (pseudoFs.contains(parts[2])) continue;
+        final mountPoint = parts[1]
+            .replaceAll(r'\040', ' ')
+            .replaceAll(r'\011', '\t')
+            .replaceAll(r'\012', '\n')
+            .replaceAll(r'\134', '\\');
+        if (mountPoint.isEmpty || mountPoint == '/') continue;
+        final trashRoot = _normalize('$mountPoint/.Trash-$uid');
+        if (!seenRoots.add(trashRoot)) continue;
+        final filesDir = '$trashRoot/files';
+        if (Directory(filesDir).existsSync()) {
+          results.add((
+            trashRoot: trashRoot,
+            filesDir: filesDir,
+            baseDir: _normalize(mountPoint),
+          ));
+        }
+      }
+    } catch (_) {}
+    return results;
+  }
+
+  String _joinPath(String dir, String name) {
+    if (dir == '/') return '/$name';
+    if (dir.endsWith(pathSeparator)) return '$dir$name';
+    return '$dir$pathSeparator$name';
+  }
+
+  static String? _parseSourcePath(String rawSource) {
+    final trimmed = rawSource.trim();
+    if (trimmed.isEmpty) return null;
+    if (trimmed.startsWith('file://')) {
+      try {
+        final uri = Uri.tryParse(trimmed);
+        if (uri == null || !uri.isScheme('file')) return null;
+        return uri.toFilePath(windows: Platform.isWindows);
+      } catch (_) {
+        return null;
+      }
+    }
+    return trimmed;
   }
 
   @override
@@ -114,7 +211,11 @@ class AdwLocalFileBackend implements AdwFileBackend {
       return const Stream<void>.empty();
     }
     try {
-      final dir = Directory(_normalize(path));
+      final resolved = path == trashPath
+          ? (Platform.isLinux ? _normalize(_linuxTrashFilesDir) : null)
+          : _normalize(path);
+      if (resolved == null) return const Stream<void>.empty();
+      final dir = Directory(resolved);
       if (!dir.existsSync()) return const Stream<void>.empty();
       return dir.watch(events: FileSystemEvent.all).map((_) {});
     } catch (_) {
@@ -179,6 +280,9 @@ class AdwLocalFileBackend implements AdwFileBackend {
 
   @override
   Future<bool> directoryExists(String path) async {
+    if (path == trashPath) {
+      return Platform.isLinux || Platform.isWindows;
+    }
     try {
       return await Directory(_normalize(path)).exists();
     } catch (_) {
@@ -289,9 +393,15 @@ class AdwLocalFileBackend implements AdwFileBackend {
 
   Future<List<AdwFileEntry>> _listTrashDirectory() async {
     if (Platform.isLinux) {
-      final dir = Directory(_linuxTrashFilesDir);
-      if (!dir.existsSync()) return const [];
-      return listDirectory(dir.path);
+      final result = <AdwFileEntry>[];
+      for (final loc in _linuxTrashLocations()) {
+        final dir = Directory(loc.filesDir);
+        if (!dir.existsSync()) continue;
+        try {
+          result.addAll(await listDirectory(dir.path));
+        } catch (_) {}
+      }
+      return result;
     }
     if (Platform.isWindows) {
       try {
@@ -299,6 +409,7 @@ class AdwLocalFileBackend implements AdwFileBackend {
           'powershell',
           [
             '-NoProfile',
+            '-NonInteractive',
             '-Command',
             r'(New-Object -ComObject Shell.Application).Namespace(10).Items() | ForEach-Object { [PSCustomObject]@{ Name = $_.Name; Path = $_.Path; IsFolder = $_.IsFolder; Size = $_.Size; ModifyDate = $_.ModifyDate.ToString("o") } } | ConvertTo-Json -Compress',
           ],
@@ -518,20 +629,68 @@ class AdwLocalFileBackend implements AdwFileBackend {
     return segments;
   }
 
+  static void _validateEntryName(String name) {
+    if (name.isEmpty ||
+        name == '.' ||
+        name == '..' ||
+        name.contains('/') ||
+        name.contains('\\') ||
+        name.contains('\x00')) {
+      throw ArgumentError.value(name, 'name', 'Invalid file or folder name');
+    }
+  }
+
+  static bool _isCrossDeviceError(FileSystemException e) {
+    final code = e.osError?.errorCode;
+    if (code == null) return false;
+    return Platform.isWindows ? code == 17 : code == 18;
+  }
+
+  Future<void> _moveCrossDevice(
+    String source,
+    String destination,
+    FileSystemEntityType type,
+  ) async {
+    if (type == FileSystemEntityType.directory) {
+      await _copyDirectory(Directory(source), Directory(destination));
+      await Directory(source).delete(recursive: true);
+    } else if (type == FileSystemEntityType.link) {
+      final linkTarget = await Link(source).target();
+      await Link(destination).create(linkTarget);
+      await Link(source).delete();
+    } else {
+      await File(source).copy(destination);
+      await File(source).delete();
+    }
+  }
+
   @override
   Future<void> createFolder(String parentDir, String name) async {
+    _validateEntryName(name);
     final norm = _normalize(parentDir);
-    final prefix = norm == '/' ? '' : norm;
-    await Directory('$prefix$pathSeparator$name').create();
+    final targetPath = _joinPath(norm, name);
+    if (FileSystemEntity.typeSync(targetPath, followLinks: false) !=
+        FileSystemEntityType.notFound) {
+      throw FileSystemException('Destination already exists', targetPath);
+    }
+    await Directory(targetPath).create();
   }
 
   @override
   Future<void> renameEntry(String oldPath, String newName) async {
+    _validateEntryName(newName);
     final normOld = _normalize(oldPath);
     final parent = parentPath(normOld);
     if (parent == null) return;
-    final prefix = parent == '/' ? '' : parent;
-    final newPath = '$prefix$pathSeparator$newName';
+    final newPath = _joinPath(parent, newName);
+    if (newPath == normOld) return;
+    final caseInsensitiveSame = (Platform.isWindows || Platform.isMacOS) &&
+        newPath.toLowerCase() == normOld.toLowerCase();
+    if (!caseInsensitiveSame &&
+        FileSystemEntity.typeSync(newPath, followLinks: false) !=
+            FileSystemEntityType.notFound) {
+      throw FileSystemException('Destination already exists', newPath);
+    }
     final type = FileSystemEntity.typeSync(normOld, followLinks: false);
     if (type == FileSystemEntityType.directory) {
       await Directory(normOld).rename(newPath);
@@ -545,12 +704,47 @@ class AdwLocalFileBackend implements AdwFileBackend {
   @override
   Future<void> deleteEntry(AdwFileEntry entry) async {
     final norm = _normalize(entry.path);
-    if (entry.isSymlink) {
+    final type = FileSystemEntity.typeSync(norm, followLinks: false);
+    if (type == FileSystemEntityType.notFound) return;
+    if (type == FileSystemEntityType.link) {
       await Link(norm).delete();
-    } else if (entry.isDirectory) {
+    } else if (type == FileSystemEntityType.directory) {
       await Directory(norm).delete(recursive: true);
     } else {
       await File(norm).delete();
+    }
+    // Remove companion Trash metadata when deleting individual entries inside
+    // any XDG Trash directory so .trashinfo / $I* files are not orphaned.
+    if (Platform.isLinux) {
+      final normParent = parentPath(norm);
+      for (final loc in _linuxTrashLocations()) {
+        if (normParent == loc.filesDir) {
+          final infoFile =
+              File('${loc.trashRoot}/info/${_baseName(norm)}.trashinfo');
+          if (infoFile.existsSync()) {
+            try {
+              await infoFile.delete();
+            } catch (_) {}
+          }
+          break;
+        }
+      }
+    } else if (Platform.isWindows) {
+      final base = _baseName(norm);
+      final lowerNorm = norm.toLowerCase();
+      if (lowerNorm.contains(r'\$recycle.bin\') &&
+          base.length > 2 &&
+          base.toUpperCase().startsWith(r'$R')) {
+        final parent = parentPath(norm);
+        if (parent != null) {
+          final metaFile = File(_joinPath(parent, '\$I${base.substring(2)}'));
+          if (metaFile.existsSync()) {
+            try {
+              await metaFile.delete();
+            } catch (_) {}
+          }
+        }
+      }
     }
   }
 
@@ -590,10 +784,20 @@ class AdwLocalFileBackend implements AdwFileBackend {
   Future<bool> _restoreLinuxTrashEntry(AdwFileEntry entry) async {
     try {
       final norm = _normalize(entry.path);
+      final normParent = parentPath(norm);
+      ({String trashRoot, String filesDir, String baseDir})? matchedLoc;
+      for (final loc in _linuxTrashLocations()) {
+        if (normParent == loc.filesDir) {
+          matchedLoc = loc;
+          break;
+        }
+      }
+      if (matchedLoc == null) return false;
       final name = _baseName(norm);
-      final filesDir = Directory(_linuxTrashFilesDir);
-      final trashRoot = filesDir.parent.path;
-      final infoFile = File('$trashRoot/info/$name.trashinfo');
+      if (name.isEmpty || name == '.' || name == '..' || name.contains('/')) {
+        return false;
+      }
+      final infoFile = File('${matchedLoc.trashRoot}/info/$name.trashinfo');
       if (!infoFile.existsSync()) return false;
 
       String? originalPath;
@@ -604,9 +808,21 @@ class AdwLocalFileBackend implements AdwFileBackend {
           break;
         }
       }
-      if (originalPath == null || originalPath.isEmpty) return false;
+      if (originalPath == null ||
+          originalPath.isEmpty ||
+          originalPath.contains('\x00') ||
+          originalPath.contains('\\')) {
+        return false;
+      }
+      // Reject path traversal segments ('.' / '..') in Trash Path=.
+      final rawSegments = originalPath.split('/');
+      if (rawSegments.any((seg) => seg == '..' || seg == '.')) {
+        return false;
+      }
       if (!originalPath.startsWith('/')) {
-        originalPath = _normalize('$trashRoot/$originalPath');
+        // Per XDG Trash Spec, relative paths resolve against the trash base
+        // directory (home directory for home trash, mount root for .Trash-$uid).
+        originalPath = _normalize('${matchedLoc.baseDir}/$originalPath');
       } else {
         originalPath = _normalize(originalPath);
       }
@@ -635,14 +851,9 @@ class AdwLocalFileBackend implements AdwFileBackend {
         } else {
           await File(norm).rename(destPath);
         }
-      } on FileSystemException {
-        if (type == FileSystemEntityType.directory) {
-          await _copyDirectory(Directory(norm), Directory(destPath));
-          await Directory(norm).delete(recursive: true);
-        } else {
-          await File(norm).copy(destPath);
-          await File(norm).delete();
-        }
+      } on FileSystemException catch (e) {
+        if (!_isCrossDeviceError(e)) rethrow;
+        await _moveCrossDevice(norm, destPath, type);
       }
 
       await infoFile.delete();
@@ -658,14 +869,18 @@ class AdwLocalFileBackend implements AdwFileBackend {
         'powershell',
         [
           '-NoProfile',
+          '-NonInteractive',
           '-Command',
           r'$target = $env:ADW_RESTORE_PATH; '
-              r'$item = (New-Object -ComObject Shell.Application).Namespace(10).Items() | '
-              r'Where-Object { $_.Path -eq $target } | Select-Object -First 1; '
+              r'$shell = New-Object -ComObject Shell.Application; '
+              r'$bin = $shell.Namespace(10); '
+              r'$item = $bin.Items() | Where-Object { $_.Path -eq $target } | Select-Object -First 1; '
               r'if (-not $item) { exit 1 }; '
               r'$verb = $item.Verbs() | Where-Object { ($_.Name -replace "&", "") -match "^(Restore|Restaurar)$" } | Select-Object -First 1; '
-              r'if ($verb) { $verb.DoIt(); exit 0 }; '
-              r'$item.InvokeVerb("undelete"); exit 0',
+              r'if ($verb) { $verb.DoIt() } else { $item.InvokeVerb("undelete") }; '
+              r'Start-Sleep -Milliseconds 150; '
+              r'$stillThere = $bin.Items() | Where-Object { $_.Path -eq $target } | Select-Object -First 1; '
+              r'if ($stillThere) { exit 1 } else { exit 0 }',
         ],
         environment: {'ADW_RESTORE_PATH': entry.path},
       );
@@ -678,13 +893,16 @@ class AdwLocalFileBackend implements AdwFileBackend {
   @override
   Future<bool> hasTrashItems() async {
     if (Platform.isLinux) {
-      try {
-        final dir = Directory(_linuxTrashFilesDir);
-        if (!dir.existsSync()) return false;
-        return await dir.list(followLinks: false).isEmpty.then((e) => !e);
-      } catch (_) {
-        return false;
+      for (final loc in _linuxTrashLocations()) {
+        try {
+          final dir = Directory(loc.filesDir);
+          if (!dir.existsSync()) continue;
+          final hasAny =
+              await dir.list(followLinks: false).isEmpty.then((e) => !e);
+          if (hasAny) return true;
+        } catch (_) {}
       }
+      return false;
     }
     if (Platform.isWindows) {
       return _Win32ShellTrash.hasItems();
@@ -696,14 +914,14 @@ class AdwLocalFileBackend implements AdwFileBackend {
   Future<bool> emptyTrash() async {
     if (Platform.isLinux) {
       try {
-        final filesDir = Directory(_linuxTrashFilesDir);
-        final infoDir = Directory(
-          filesDir.parent.path + pathSeparator + 'info',
-        );
-        for (final dir in [filesDir, infoDir]) {
-          if (!dir.existsSync()) continue;
-          await for (final entity in dir.list(followLinks: false)) {
-            await entity.delete(recursive: true);
+        for (final loc in _linuxTrashLocations()) {
+          final filesDir = Directory(loc.filesDir);
+          final infoDir = Directory('${loc.trashRoot}${pathSeparator}info');
+          for (final dir in [filesDir, infoDir]) {
+            if (!dir.existsSync()) continue;
+            await for (final entity in dir.list(followLinks: false)) {
+              await entity.delete(recursive: true);
+            }
           }
         }
         return true;
@@ -725,20 +943,18 @@ class AdwLocalFileBackend implements AdwFileBackend {
     final normalizedDest = _normalize(destinationDir);
     int imported = 0;
     for (final rawSource in sourcePaths) {
-      var source = rawSource.trim();
-      if (source.isEmpty) continue;
-      if (source.startsWith('file://')) {
-        final uri = Uri.tryParse(source);
-        if (uri != null) {
-          source = uri.toFilePath(windows: Platform.isWindows);
-        }
-      }
+      final parsed = _parseSourcePath(rawSource);
+      if (parsed == null) continue;
+      final source = _normalize(parsed);
       final type = FileSystemEntity.typeSync(source, followLinks: false);
       if (type == FileSystemEntityType.notFound) continue;
       final name = _baseName(source);
       final destPath = _uniqueDestinationPath(normalizedDest, name);
       if (type == FileSystemEntityType.directory) {
         await _copyDirectory(Directory(source), Directory(destPath));
+      } else if (type == FileSystemEntityType.link) {
+        final linkTarget = await Link(source).target();
+        await Link(destPath).create(linkTarget);
       } else {
         await File(source).copy(destPath);
       }
@@ -753,24 +969,24 @@ class AdwLocalFileBackend implements AdwFileBackend {
     String destinationDir,
   ) async {
     final normalizedDest = _normalize(destinationDir);
+    final cmpDest =
+        Platform.isWindows ? normalizedDest.toLowerCase() : normalizedDest;
     int moved = 0;
     for (final rawSource in sourcePaths) {
-      var source = rawSource.trim();
-      if (source.isEmpty) continue;
-      if (source.startsWith('file://')) {
-        final uri = Uri.tryParse(source);
-        if (uri != null) {
-          source = uri.toFilePath(windows: Platform.isWindows);
-        }
-      }
-      source = _normalize(source);
+      final parsed = _parseSourcePath(rawSource);
+      if (parsed == null) continue;
+      final source = _normalize(parsed);
       final type = FileSystemEntity.typeSync(source, followLinks: false);
       if (type == FileSystemEntityType.notFound) continue;
 
       final srcParent = parentPath(source);
-      if (srcParent != null && srcParent == normalizedDest) continue;
-      if (normalizedDest == source ||
-          normalizedDest.startsWith('$source$pathSeparator')) {
+      final cmpSrc = Platform.isWindows ? source.toLowerCase() : source;
+      final cmpParent =
+          Platform.isWindows ? srcParent?.toLowerCase() : srcParent;
+      final cmpSrcPrefix =
+          cmpSrc.endsWith(pathSeparator) ? cmpSrc : '$cmpSrc$pathSeparator';
+      if (cmpParent != null && cmpParent == cmpDest) continue;
+      if (cmpDest == cmpSrc || cmpDest.startsWith(cmpSrcPrefix)) {
         continue;
       }
 
@@ -784,14 +1000,9 @@ class AdwLocalFileBackend implements AdwFileBackend {
         } else {
           await File(source).rename(destPath);
         }
-      } on FileSystemException {
-        if (type == FileSystemEntityType.directory) {
-          await _copyDirectory(Directory(source), Directory(destPath));
-          await Directory(source).delete(recursive: true);
-        } else {
-          await File(source).copy(destPath);
-          await File(source).delete();
-        }
+      } on FileSystemException catch (e) {
+        if (!_isCrossDeviceError(e)) rethrow;
+        await _moveCrossDevice(source, destPath, type);
       }
       moved++;
     }
@@ -821,8 +1032,7 @@ class AdwLocalFileBackend implements AdwFileBackend {
   }
 
   String _uniqueDestinationPath(String destDir, String fileName) {
-    final prefix = destDir == '/' ? '' : destDir;
-    var candidate = '$prefix$pathSeparator$fileName';
+    var candidate = _joinPath(destDir, fileName);
     if (FileSystemEntity.typeSync(candidate, followLinks: false) ==
         FileSystemEntityType.notFound) {
       return candidate;
@@ -831,21 +1041,27 @@ class AdwLocalFileBackend implements AdwFileBackend {
     final stem = dot > 0 ? fileName.substring(0, dot) : fileName;
     final ext = dot > 0 ? fileName.substring(dot) : '';
     for (int i = 1; i < 1000; i++) {
-      candidate = '$prefix$pathSeparator$stem ($i)$ext';
+      candidate = _joinPath(destDir, '$stem ($i)$ext');
       if (FileSystemEntity.typeSync(candidate, followLinks: false) ==
           FileSystemEntityType.notFound) {
         return candidate;
       }
     }
-    return '$prefix$pathSeparator${DateTime.now().millisecondsSinceEpoch}_$fileName';
+    return _joinPath(
+      destDir,
+      '${DateTime.now().millisecondsSinceEpoch}_$fileName',
+    );
   }
 
   Future<void> _copyDirectory(Directory source, Directory target) async {
     await target.create(recursive: true);
     await for (final entity in source.list(followLinks: false)) {
       final name = _baseName(entity.path);
-      final targetChildPath = '${target.path}$pathSeparator$name';
-      if (entity is Directory) {
+      final targetChildPath = _joinPath(target.path, name);
+      if (entity is Link) {
+        final linkTarget = await entity.target();
+        await Link(targetChildPath).create(linkTarget);
+      } else if (entity is Directory) {
         await _copyDirectory(entity, Directory(targetChildPath));
       } else if (entity is File) {
         await entity.copy(targetChildPath);
@@ -985,10 +1201,12 @@ abstract final class _Win32ShellTrash {
 
   static bool _ensureInitialized() {
     if (_initialized) {
-      return _shFileOperationW != null &&
-          _processHeap != null &&
+      return _processHeap != null &&
           _heapAlloc != null &&
-          _heapFree != null;
+          _heapFree != null &&
+          _shFileOperationW != null &&
+          _shQueryRecycleBinW != null &&
+          _shEmptyRecycleBinW != null;
     }
     _initialized = true;
     // Only use the natural-aligned struct layout on 64-bit Windows.
@@ -1034,6 +1252,12 @@ abstract final class _Win32ShellTrash {
           )>('SHEmptyRecycleBinW');
       return true;
     } catch (_) {
+      _processHeap = null;
+      _heapAlloc = null;
+      _heapFree = null;
+      _shFileOperationW = null;
+      _shQueryRecycleBinW = null;
+      _shEmptyRecycleBinW = null;
       return false;
     }
   }

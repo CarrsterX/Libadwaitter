@@ -54,17 +54,36 @@ class AdwLocalImageViewerBackend implements AdwImageViewerBackend {
   Future<List<AdwImageItem>> listSiblingImages(String path) async {
     final file = File(path);
     final parent = file.parent;
-    if (!await parent.exists()) {
+    List<FileSystemEntity> entities;
+    try {
+      if (!await parent.exists()) {
+        final single = await loadFromPath(path);
+        return single == null ? const [] : [single];
+      }
+      entities = await parent.list(followLinks: false).toList();
+    } catch (_) {
       final single = await loadFromPath(path);
       return single == null ? const [] : [single];
     }
 
-    final entities = await parent.list(followLinks: false).toList();
     final imageFiles = <File>[];
     for (final entity in entities) {
-      if (entity is File && isSupportedImagePath(entity.path)) {
+      if (!isSupportedImagePath(entity.path)) continue;
+      if (entity is File) {
         imageFiles.add(entity);
+      } else if (entity is Link) {
+        try {
+          final targetStat = await FileStat.stat(entity.path);
+          if (targetStat.type == FileSystemEntityType.file) {
+            imageFiles.add(File(entity.path));
+          }
+        } catch (_) {
+          // Ignore broken or inaccessible symlinks.
+        }
       }
+    }
+    if (!imageFiles.any((f) => f.path == path) && await file.exists()) {
+      imageFiles.add(file);
     }
     imageFiles.sort(
       (a, b) => _basename(a.path)

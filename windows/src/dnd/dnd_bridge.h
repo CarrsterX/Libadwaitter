@@ -12,6 +12,7 @@
 #include <wrl/client.h>
 #pragma warning(pop)
 
+#include <atomic>
 #include <memory>
 #include <optional>
 #include <string>
@@ -58,7 +59,15 @@ class DndBridge {
     HWND hwnd = nullptr;
     std::shared_ptr<DropCallbackState> state;
     Microsoft::WRL::ComPtr<IDropTarget> target;
+    bool subclass_attached = false;
   };
+
+  static LRESULT CALLBACK DropTargetSubclassProc(HWND hwnd,
+                                                 UINT message,
+                                                 WPARAM wparam,
+                                                 LPARAM lparam,
+                                                 UINT_PTR uIdSubclass,
+                                                 DWORD_PTR dwRefData);
 
   void HandleMethodCall(
       const flutter::MethodCall<flutter::EncodableValue>& call,
@@ -73,6 +82,7 @@ class DndBridge {
   void InitializeOleAndDropTarget();
   void EnsureDropTargetRegistered();
   bool RegisterDropTargetForWindow(HWND target);
+  void RevokeDropTargetForWindow(HWND target);
   HWND ResolveActiveSourceView() const;
   void RevokeDropTarget();
   void ExecutePendingDrag();
@@ -85,6 +95,8 @@ class DndBridge {
   bool dnd_initialized_ = false;
   bool ole_initialized_ = false;
   bool drag_in_progress_ = false;
+  std::shared_ptr<std::atomic<bool>> alive_ =
+      std::make_shared<std::atomic<bool>>(true);
   std::optional<PendingDragPayload> pending_drag_;
   std::vector<RegisteredDropTarget> drop_targets_;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> channel_;

@@ -1,0 +1,13 @@
+analyzer:
+  exclude:
+    - build/**
+    - android/**
+    - windows/**
+    - linux/**
+include: package:flutter_lints/flutter.yaml
+
+linter:
+  rules:
+    # Keep package exports and public API comments clean without forcing
+    # breaking renames on existing APIs.
+    constant_identifier_names: false

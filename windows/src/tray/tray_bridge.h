@@ -6,6 +6,7 @@
 
 #include <windows.h>
 
+#include <atomic>
 #include <memory>
 #include <optional>
 #include <string>
@@ -71,6 +72,8 @@ class TrayBridge {
   std::wstring tooltip_;
   std::string current_icon_name_;
   std::vector<TrayMenuItem> menu_items_;
+  std::shared_ptr<std::atomic<bool>> alive_ =
+      std::make_shared<std::atomic<bool>>(true);
 };
 
 }  // namespace libadwaitter

@@ -45,7 +45,9 @@ class EmojiBridge {
                                            UINT_PTR subclass_id,
                                            DWORD_PTR ref_data);
 
-  void Finish(const char* status, const std::string* emoji);
+  void Finish(const char* status,
+              const std::string* emoji,
+              bool restore_view_focus = true);
 
   HWND top_level_hwnd_ = nullptr;
   HWND view_hwnd_ = nullptr;

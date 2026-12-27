@@ -12,8 +12,12 @@ import 'adw_media_track.dart';
 /// Controller managing playlist state, playback, volume, loop/shuffle modes,
 /// queue visibility, and bidirectional [AdwMediaSession] synchronization.
 class AdwMediaPlayerController extends ChangeNotifier {
+  static int _activeSystemSessionCount = 0;
+
   final AdwMediaPlayerBackend backend;
+  final bool _ownsBackend;
   AdwMediaPlayerConfig _config;
+  bool _registeredSystemSession = false;
 
   final List<AdwMediaTrack> _tracks = [];
   int _currentIndex = 0;
@@ -26,6 +30,7 @@ class AdwMediaPlayerController extends ChangeNotifier {
   double _rate = 1.0;
   bool _showQueue = false;
   bool _disposed = false;
+  int _trackOpGeneration = 0;
 
   StreamSubscription<Duration>? _positionSub;
   StreamSubscription<void>? _completedSub;
@@ -43,6 +48,7 @@ class AdwMediaPlayerController extends ChangeNotifier {
     Duration initialPosition = Duration.zero,
     AdwPlaybackStatus initialStatus = AdwPlaybackStatus.paused,
   })  : backend = backend ?? AdwSimulatedMediaPlayerBackend(),
+        _ownsBackend = backend == null,
         _config = config,
         _position = initialPosition,
         _status = initialStatus {
@@ -56,7 +62,7 @@ class AdwMediaPlayerController extends ChangeNotifier {
       _handleTrackCompleted();
     });
     if (_config.syncSystemMediaSession) {
-      _commandSub = AdwMediaSession.commands.listen(_handleSystemCommand);
+      _attachSystemSession();
     }
     if (initialTracks.isNotEmpty) {
       _tracks.addAll(initialTracks);
@@ -67,8 +73,29 @@ class AdwMediaPlayerController extends ChangeNotifier {
         if (initialPosition > Duration.zero) {
           this.backend.seek(initialPosition);
         }
+        if (_status == AdwPlaybackStatus.playing) {
+          this.backend.play();
+        }
       }
       _syncSystemSession(includeMetadata: true);
+    }
+  }
+
+  void _attachSystemSession() {
+    if (_registeredSystemSession) return;
+    _registeredSystemSession = true;
+    _activeSystemSessionCount++;
+    _commandSub = AdwMediaSession.commands.listen(_handleSystemCommand);
+  }
+
+  void _detachSystemSession() {
+    _commandSub?.cancel();
+    _commandSub = null;
+    if (!_registeredSystemSession) return;
+    _registeredSystemSession = false;
+    _activeSystemSessionCount = math.max(0, _activeSystemSessionCount - 1);
+    if (_activeSystemSessionCount == 0) {
+      AdwMediaSession.dispose();
     }
   }
 
@@ -79,13 +106,11 @@ class AdwMediaPlayerController extends ChangeNotifier {
         _config.syncSystemMediaSession != config.syncSystemMediaSession;
     _config = config;
     if (syncChanged) {
-      _commandSub?.cancel();
-      _commandSub = null;
       if (_config.syncSystemMediaSession) {
-        _commandSub = AdwMediaSession.commands.listen(_handleSystemCommand);
+        _attachSystemSession();
         _syncSystemSession(includeMetadata: true);
       } else {
-        AdwMediaSession.dispose();
+        _detachSystemSession();
       }
     }
   }
@@ -121,7 +146,7 @@ class AdwMediaPlayerController extends ChangeNotifier {
       _tracks.isNotEmpty &&
       (_currentIndex < _tracks.length - 1 ||
           _loopMode == AdwLoopMode.playlist ||
-          _shuffle);
+          (_shuffle && _tracks.length > 1));
 
   bool get hasPrevious =>
       _tracks.isNotEmpty &&
@@ -132,6 +157,8 @@ class AdwMediaPlayerController extends ChangeNotifier {
     int initialIndex = 0,
     bool autoPlay = false,
   }) async {
+    if (_disposed) return;
+    final gen = ++_trackOpGeneration;
     _tracks
       ..clear()
       ..addAll(items);
@@ -141,8 +168,10 @@ class AdwMediaPlayerController extends ChangeNotifier {
     final current = currentTrack;
     if (current != null) {
       await backend.loadTrack(current);
+      if (_disposed || gen != _trackOpGeneration) return;
       if (autoPlay) {
-        await play();
+        _status = AdwPlaybackStatus.playing;
+        await backend.play();
       } else {
         _status = AdwPlaybackStatus.paused;
         await backend.pause();
@@ -151,12 +180,14 @@ class AdwMediaPlayerController extends ChangeNotifier {
       _status = AdwPlaybackStatus.stopped;
       await backend.stop();
     }
+    if (_disposed || gen != _trackOpGeneration) return;
     await _syncSystemSession(includeMetadata: true);
+    if (_disposed || gen != _trackOpGeneration) return;
     notifyListeners();
   }
 
   void addTracks(List<AdwMediaTrack> items) {
-    if (items.isEmpty) return;
+    if (_disposed || items.isEmpty) return;
     final wasEmpty = _tracks.isEmpty;
     _tracks.addAll(items);
     if (wasEmpty) {
@@ -171,34 +202,46 @@ class AdwMediaPlayerController extends ChangeNotifier {
   }
 
   Future<void> selectTrack(int index, {bool autoPlay = true}) async {
-    if (_tracks.isEmpty) return;
+    if (_disposed || _tracks.isEmpty) return;
+    final gen = ++_trackOpGeneration;
     final clamped = index.clamp(0, _tracks.length - 1);
     _currentIndex = clamped;
     _position = Duration.zero;
     final current = currentTrack;
     if (current != null) {
       await backend.loadTrack(current);
+      if (_disposed || gen != _trackOpGeneration) return;
       if (autoPlay) {
         _status = AdwPlaybackStatus.playing;
         await backend.play();
+      } else {
+        _status = AdwPlaybackStatus.paused;
+        await backend.pause();
       }
     }
+    if (_disposed || gen != _trackOpGeneration) return;
     await _syncSystemSession(includeMetadata: true);
+    if (_disposed || gen != _trackOpGeneration) return;
     notifyListeners();
   }
 
   Future<void> play() async {
-    if (_tracks.isEmpty) return;
+    if (_disposed || _tracks.isEmpty) return;
     _status = AdwPlaybackStatus.playing;
     await backend.play();
+    if (_disposed) return;
     await _syncSystemSession();
+    if (_disposed) return;
     notifyListeners();
   }
 
   Future<void> pause() async {
+    if (_disposed) return;
     _status = AdwPlaybackStatus.paused;
     await backend.pause();
+    if (_disposed) return;
     await _syncSystemSession();
+    if (_disposed) return;
     notifyListeners();
   }
 
@@ -211,15 +254,19 @@ class AdwMediaPlayerController extends ChangeNotifier {
   }
 
   Future<void> stop() async {
+    if (_disposed) return;
+    final gen = ++_trackOpGeneration;
     _status = AdwPlaybackStatus.stopped;
     _position = Duration.zero;
     await backend.stop();
+    if (_disposed || gen != _trackOpGeneration) return;
     await _syncSystemSession();
+    if (_disposed || gen != _trackOpGeneration) return;
     notifyListeners();
   }
 
   Future<void> next() async {
-    if (_tracks.isEmpty) return;
+    if (_disposed || _tracks.isEmpty) return;
     int nextIndex;
     if (_shuffle && _tracks.length > 1) {
       do {
@@ -232,7 +279,7 @@ class AdwMediaPlayerController extends ChangeNotifier {
   }
 
   Future<void> previous() async {
-    if (_tracks.isEmpty) return;
+    if (_disposed || _tracks.isEmpty) return;
     if (_position > const Duration(seconds: 3)) {
       await seek(Duration.zero);
       return;
@@ -242,15 +289,17 @@ class AdwMediaPlayerController extends ChangeNotifier {
   }
 
   Future<void> seek(Duration target) async {
+    if (_disposed) return;
     final maxMs = duration.inMilliseconds;
     final clampedMs = maxMs > 0
         ? target.inMilliseconds.clamp(0, maxMs)
         : (target.inMilliseconds < 0 ? 0 : target.inMilliseconds);
     _position = Duration(milliseconds: clampedMs);
     await backend.seek(_position);
+    if (_disposed) return;
     if (_config.syncSystemMediaSession) {
       await AdwMediaSession.setPosition(_position);
-      await _syncSystemSession();
+      if (_disposed) return;
     }
     notifyListeners();
   }
@@ -260,37 +309,47 @@ class AdwMediaPlayerController extends ChangeNotifier {
   }
 
   Future<void> setVolume(double value) async {
+    if (_disposed) return;
     _volume = value.clamp(0.0, 1.0);
     if (_volume > 0 && _isMuted) {
       _isMuted = false;
     }
     await backend.setVolume(effectiveVolume);
+    if (_disposed) return;
     notifyListeners();
   }
 
   Future<void> toggleMute() async {
+    if (_disposed) return;
     _isMuted = !_isMuted;
     await backend.setVolume(effectiveVolume);
+    if (_disposed) return;
     notifyListeners();
   }
 
   Future<void> setRate(double value) async {
+    if (_disposed || !value.isFinite || value <= 0) return;
     _rate = value.clamp(0.25, 4.0);
     await backend.setRate(_rate);
+    if (_disposed) return;
     await _syncSystemSession();
+    if (_disposed) return;
     notifyListeners();
   }
 
   Future<void> toggleShuffle() async {
+    if (_disposed) return;
     _shuffle = !_shuffle;
     await _syncSystemSession();
+    if (_disposed) return;
     notifyListeners();
   }
 
   Future<void> setLoopMode(AdwLoopMode mode) async {
-    if (_loopMode == mode) return;
+    if (_disposed || _loopMode == mode) return;
     _loopMode = mode;
     await _syncSystemSession();
+    if (_disposed) return;
     notifyListeners();
   }
 
@@ -312,15 +371,16 @@ class AdwMediaPlayerController extends ChangeNotifier {
   }
 
   Future<void> _handleTrackCompleted() async {
-    if (_tracks.isEmpty) return;
+    if (_disposed || _tracks.isEmpty) return;
     if (_loopMode == AdwLoopMode.track) {
       await seek(Duration.zero);
+      if (_disposed) return;
       await play();
       return;
     }
     if (_currentIndex < _tracks.length - 1 ||
         _loopMode == AdwLoopMode.playlist ||
-        _shuffle) {
+        (_shuffle && _tracks.length > 1)) {
       await next();
     } else {
       await stop();
@@ -364,10 +424,11 @@ class AdwMediaPlayerController extends ChangeNotifier {
   }
 
   Future<void> _syncSystemSession({bool includeMetadata = false}) async {
-    if (!_config.syncSystemMediaSession) return;
+    if (_disposed || !_config.syncSystemMediaSession) return;
     final track = currentTrack;
     if (includeMetadata && track != null) {
       await AdwMediaSession.setMetadata(track.toMediaMetadata());
+      if (_disposed) return;
     }
     await AdwMediaSession.setPlaybackState(
       status: _status,
@@ -385,14 +446,14 @@ class AdwMediaPlayerController extends ChangeNotifier {
 
   @override
   void dispose() {
+    if (_disposed) return;
     _disposed = true;
     _positionSub?.cancel();
     _completedSub?.cancel();
-    _commandSub?.cancel();
-    if (_config.syncSystemMediaSession) {
-      AdwMediaSession.dispose();
+    _detachSystemSession();
+    if (_ownsBackend) {
+      backend.dispose();
     }
-    backend.dispose();
     super.dispose();
   }
 }

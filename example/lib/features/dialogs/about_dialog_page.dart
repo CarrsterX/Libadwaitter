@@ -21,7 +21,7 @@ class AboutDialogPage extends StatelessWidget {
             showAdwAboutDialog(
               context: context,
               applicationIcon: const AdwaitterAppLogo(size: 140),
-              applicationName: 'Adwaitter',
+              applicationName: 'Typeset',
               developerName: 'Claudio Carrasco',
               version: '1.2.3',
               releaseNotesVersion: '1.2.0',
@@ -34,6 +34,7 @@ class AboutDialogPage extends StatelessWidget {
               license: 'GNU Lesser General Public License v2.1',
               developers: const ['Claudio Carrasco <claudio@example.com>'],
               artists: const ['GNOME Design Team'],
+              translatorCredits: 'GNOME Translation Project',
               links: [
                 AdwAboutLink(
                   title: l10n.aboutDialogDocs,

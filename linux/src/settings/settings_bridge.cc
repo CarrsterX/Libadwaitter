@@ -241,6 +241,45 @@ static void settings_method_call_handler(FlMethodChannel *channel,
   }
 }
 
+struct SettingsBridgeState {
+  FlMethodChannel *channel = nullptr;
+  GSettings *wm_settings = nullptr;
+  GSettings *iface_settings = nullptr;
+  GSettings *a11y_settings = nullptr;
+  GWeakRef gtk_settings_ref;
+  gulong gtk_anim_handler_id = 0;
+  gulong gtk_layout_handler_id = 0;
+  gulong gtk_overlay_handler_id = 0;
+};
+
+static void settings_bridge_state_free(gpointer data) {
+  auto *state = static_cast<SettingsBridgeState *>(data);
+  if (state == nullptr) return;
+  if (state->channel != nullptr) {
+    fl_method_channel_set_method_call_handler(state->channel, nullptr, nullptr,
+                                              nullptr);
+  }
+  g_autoptr(GtkSettings) gtk_settings =
+      GTK_SETTINGS(g_weak_ref_get(&state->gtk_settings_ref));
+  if (gtk_settings != nullptr) {
+    if (state->gtk_anim_handler_id != 0) {
+      g_signal_handler_disconnect(gtk_settings, state->gtk_anim_handler_id);
+    }
+    if (state->gtk_layout_handler_id != 0) {
+      g_signal_handler_disconnect(gtk_settings, state->gtk_layout_handler_id);
+    }
+    if (state->gtk_overlay_handler_id != 0) {
+      g_signal_handler_disconnect(gtk_settings, state->gtk_overlay_handler_id);
+    }
+  }
+  g_weak_ref_clear(&state->gtk_settings_ref);
+  g_clear_object(&state->wm_settings);
+  g_clear_object(&state->iface_settings);
+  g_clear_object(&state->a11y_settings);
+  g_clear_object(&state->channel);
+  g_free(state);
+}
+
 }  // namespace
 
 namespace libadwaitter {
@@ -250,9 +289,14 @@ void RegisterSettingsBridge(FlPluginRegistrar* registrar, GtkWindow* window) {
   g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
   FlMethodChannel* settings_channel = fl_method_channel_new(
       messenger, kSettingsChannelName, FL_METHOD_CODEC(codec));
+  auto* state = g_new0(SettingsBridgeState, 1);
+  state->channel = settings_channel;
+  g_weak_ref_init(&state->gtk_settings_ref, nullptr);
+  g_object_set_data_full(G_OBJECT(window), "libadwaitter-settings-bridge",
+                         state, settings_bridge_state_free);
   fl_method_channel_set_method_call_handler(settings_channel,
                                             settings_method_call_handler,
-                                            settings_channel, nullptr);
+                                            state, nullptr);
 
   GSettingsSchemaSource* schema_source = g_settings_schema_source_get_default();
   if (schema_source != nullptr) {
@@ -260,79 +304,77 @@ void RegisterSettingsBridge(FlPluginRegistrar* registrar, GtkWindow* window) {
         schema_source, "org.gnome.desktop.wm.preferences", TRUE);
     if (wm_schema != nullptr &&
         g_settings_schema_has_key(wm_schema, "button-layout")) {
-      GSettings* wm_settings =
+      state->wm_settings =
           g_settings_new("org.gnome.desktop.wm.preferences");
-      g_object_set_data_full(G_OBJECT(window), "libadwaitter-wm-gsettings",
-                             wm_settings, g_object_unref);
-      g_signal_connect(wm_settings, "changed::button-layout",
+      g_signal_connect(state->wm_settings, "changed::button-layout",
                        G_CALLBACK(on_wm_button_layout_changed),
                        settings_channel);
-      g_free(g_settings_get_string(wm_settings, "button-layout"));
+      g_free(g_settings_get_string(state->wm_settings, "button-layout"));
     }
 
     g_autoptr(GSettingsSchema) iface_schema = g_settings_schema_source_lookup(
         schema_source, "org.gnome.desktop.interface", TRUE);
     if (iface_schema != nullptr) {
-      GSettings* iface_settings =
+      state->iface_settings =
           g_settings_new("org.gnome.desktop.interface");
-      g_object_set_data_full(G_OBJECT(window),
-                             "libadwaitter-interface-a11y-gsettings",
-                             iface_settings, g_object_unref);
       if (g_settings_schema_has_key(iface_schema, "text-scaling-factor")) {
-        g_signal_connect(iface_settings, "changed::text-scaling-factor",
+        g_signal_connect(state->iface_settings, "changed::text-scaling-factor",
                          G_CALLBACK(on_interface_a11y_settings_changed),
                          settings_channel);
-        (void)g_settings_get_double(iface_settings, "text-scaling-factor");
+        (void)g_settings_get_double(state->iface_settings,
+                                    "text-scaling-factor");
       }
       if (g_settings_schema_has_key(iface_schema, "overlay-scrolling")) {
-        g_signal_connect(iface_settings, "changed::overlay-scrolling",
+        g_signal_connect(state->iface_settings, "changed::overlay-scrolling",
                          G_CALLBACK(on_interface_a11y_settings_changed),
                          settings_channel);
-        (void)g_settings_get_boolean(iface_settings, "overlay-scrolling");
+        (void)g_settings_get_boolean(state->iface_settings,
+                                     "overlay-scrolling");
       }
       if (g_settings_schema_has_key(iface_schema, "enable-animations")) {
-        g_signal_connect(iface_settings, "changed::enable-animations",
+        g_signal_connect(state->iface_settings, "changed::enable-animations",
                          G_CALLBACK(on_interface_animations_changed),
                          settings_channel);
-        (void)g_settings_get_boolean(iface_settings, "enable-animations");
+        (void)g_settings_get_boolean(state->iface_settings,
+                                     "enable-animations");
       }
     }
 
     g_autoptr(GSettingsSchema) a11y_schema = g_settings_schema_source_lookup(
         schema_source, "org.gnome.desktop.a11y.interface", TRUE);
     if (a11y_schema != nullptr) {
-      GSettings* a11y_settings =
+      state->a11y_settings =
           g_settings_new("org.gnome.desktop.a11y.interface");
-      g_object_set_data_full(G_OBJECT(window),
-                             "libadwaitter-a11y-interface-gsettings",
-                             a11y_settings, g_object_unref);
       if (g_settings_schema_has_key(a11y_schema, "show-status-shapes")) {
-        g_signal_connect(a11y_settings, "changed::show-status-shapes",
+        g_signal_connect(state->a11y_settings, "changed::show-status-shapes",
                          G_CALLBACK(on_interface_a11y_settings_changed),
                          settings_channel);
-        (void)g_settings_get_boolean(a11y_settings, "show-status-shapes");
+        (void)g_settings_get_boolean(state->a11y_settings,
+                                     "show-status-shapes");
       }
       if (g_settings_schema_has_key(a11y_schema, "reduced-motion")) {
-        g_signal_connect(a11y_settings, "changed::reduced-motion",
+        g_signal_connect(state->a11y_settings, "changed::reduced-motion",
                          G_CALLBACK(on_interface_animations_changed),
                          settings_channel);
-        g_free(g_settings_get_string(a11y_settings, "reduced-motion"));
+        g_free(g_settings_get_string(state->a11y_settings, "reduced-motion"));
       }
     }
   }
 
   GtkSettings* default_settings = gtk_settings_get_default();
   if (default_settings != nullptr) {
-    g_signal_connect(default_settings, "notify::gtk-enable-animations",
-                     G_CALLBACK(on_gtk_animations_changed), settings_channel);
-    g_signal_connect(default_settings, "notify::gtk-decoration-layout",
-                     G_CALLBACK(on_gtk_decoration_layout_changed),
-                     settings_channel);
+    g_weak_ref_set(&state->gtk_settings_ref, default_settings);
+    state->gtk_anim_handler_id = g_signal_connect(
+        default_settings, "notify::gtk-enable-animations",
+        G_CALLBACK(on_gtk_animations_changed), settings_channel);
+    state->gtk_layout_handler_id = g_signal_connect(
+        default_settings, "notify::gtk-decoration-layout",
+        G_CALLBACK(on_gtk_decoration_layout_changed), settings_channel);
     if (g_object_class_find_property(G_OBJECT_GET_CLASS(default_settings),
                                      "gtk-overlay-scrolling") != nullptr) {
-      g_signal_connect(default_settings, "notify::gtk-overlay-scrolling",
-                       G_CALLBACK(on_gtk_overlay_scrolling_changed),
-                       settings_channel);
+      state->gtk_overlay_handler_id = g_signal_connect(
+          default_settings, "notify::gtk-overlay-scrolling",
+          G_CALLBACK(on_gtk_overlay_scrolling_changed), settings_channel);
     }
   }
 }

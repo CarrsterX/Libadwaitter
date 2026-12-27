@@ -18,6 +18,9 @@ static GdkEvent *g_last_press_event = nullptr;
 static gboolean g_dnd_active = FALSE;
 static std::vector<std::string> g_outgoing_files;
 static std::string g_outgoing_text;
+static GWeakRef g_dnd_app_ref;
+static gboolean g_dnd_app_ref_inited = FALSE;
+static gulong g_dnd_app_window_added_id = 0;
 
 static void ClearLastPressEvent() {
   if (g_last_press_event != nullptr) {
@@ -358,58 +361,132 @@ static cairo_surface_t *CreateDragIconSurface(
   return surface;
 }
 
-static std::vector<std::string> g_clipboard_files;
-static bool g_clipboard_is_cut = false;
+struct ClipboardFilesPayload {
+  std::vector<std::string> files;
+  bool is_cut = false;
+};
+
+static gchar *PathToFileUri(const std::string &path) {
+  if (g_str_has_prefix(path.c_str(), "file://")) {
+    return g_strdup(path.c_str());
+  }
+  return g_filename_to_uri(path.c_str(), nullptr, nullptr);
+}
 
 static void on_clipboard_get(GtkClipboard *clipboard,
                              GtkSelectionData *selection_data, guint info,
                              gpointer user_data) {
-  if (g_clipboard_files.empty()) return;
+  auto *payload = static_cast<ClipboardFilesPayload *>(user_data);
+  if (payload == nullptr || payload->files.empty()) return;
   if (info == 0) {
     // x-special/gnome-copied-files
-    std::string payload = g_clipboard_is_cut ? "cut" : "copy";
-    for (const auto &path : g_clipboard_files) {
-      gchar *uri = g_filename_to_uri(path.c_str(), nullptr, nullptr);
+    std::string body = payload->is_cut ? "cut" : "copy";
+    for (const auto &path : payload->files) {
+      g_autofree gchar *uri = PathToFileUri(path);
       if (uri != nullptr) {
-        payload += "\n";
-        payload += uri;
-        g_free(uri);
+        body += "\n";
+        body += uri;
       }
     }
     gtk_selection_data_set(
         selection_data,
         gdk_atom_intern("x-special/gnome-copied-files", FALSE), 8,
-        reinterpret_cast<const guchar *>(payload.data()),
-        static_cast<gint>(payload.size()));
+        reinterpret_cast<const guchar *>(body.data()),
+        static_cast<gint>(body.size()));
   } else if (info == 1) {
     // text/uri-list
-    std::string payload;
-    for (const auto &path : g_clipboard_files) {
-      gchar *uri = g_filename_to_uri(path.c_str(), nullptr, nullptr);
+    std::string body;
+    for (const auto &path : payload->files) {
+      g_autofree gchar *uri = PathToFileUri(path);
       if (uri != nullptr) {
-        payload += uri;
-        payload += "\r\n";
-        g_free(uri);
+        body += uri;
+        body += "\r\n";
       }
     }
     gtk_selection_data_set(selection_data,
                            gdk_atom_intern("text/uri-list", FALSE), 8,
-                           reinterpret_cast<const guchar *>(payload.data()),
-                           static_cast<gint>(payload.size()));
+                           reinterpret_cast<const guchar *>(body.data()),
+                           static_cast<gint>(body.size()));
   } else {
-    std::string payload;
-    for (size_t i = 0; i < g_clipboard_files.size(); ++i) {
-      if (i > 0) payload += "\n";
-      payload += g_clipboard_files[i];
+    std::string body;
+    for (size_t i = 0; i < payload->files.size(); ++i) {
+      if (i > 0) body += "\n";
+      body += payload->files[i];
     }
-    gtk_selection_data_set_text(selection_data, payload.c_str(),
-                                static_cast<gint>(payload.size()));
+    gtk_selection_data_set_text(selection_data, body.c_str(),
+                                static_cast<gint>(body.size()));
   }
 }
 
 static void on_clipboard_clear(GtkClipboard *clipboard, gpointer user_data) {
-  g_clipboard_files.clear();
-  g_clipboard_is_cut = false;
+  delete static_cast<ClipboardFilesPayload *>(user_data);
+}
+
+static void RespondClipboardFiles(FlMethodCall *method_call,
+                                  FlValue *files_list, gboolean is_cut) {
+  g_autoptr(FlValue) result = fl_value_new_map();
+  fl_value_set_string(result, "files", files_list);
+  fl_value_set_string_take(result, "isCut", fl_value_new_bool(is_cut));
+  fl_method_call_respond_success(method_call, result, nullptr);
+}
+
+static void on_clipboard_uris_received(GtkClipboard *clipboard, gchar **uris,
+                                       gpointer user_data) {
+  FlMethodCall *method_call = FL_METHOD_CALL(user_data);
+  g_autoptr(FlValue) files_list = fl_value_new_list();
+  if (uris != nullptr) {
+    for (gint i = 0; uris[i] != nullptr; ++i) {
+      g_autofree gchar *local = g_filename_from_uri(uris[i], nullptr, nullptr);
+      if (local != nullptr) {
+        fl_value_append_take(files_list, fl_value_new_string(local));
+      }
+    }
+  }
+  RespondClipboardFiles(method_call, files_list, FALSE);
+  g_object_unref(method_call);
+}
+
+static void on_clipboard_gnome_received(GtkClipboard *clipboard,
+                                        GtkSelectionData *sel,
+                                        gpointer user_data) {
+  FlMethodCall *method_call = FL_METHOD_CALL(user_data);
+  if (sel != nullptr && gtk_selection_data_get_length(sel) > 0) {
+    const guchar *data = gtk_selection_data_get_data(sel);
+    const gint len = gtk_selection_data_get_length(sel);
+    if (data != nullptr && len > 0) {
+      g_autoptr(FlValue) files_list = fl_value_new_list();
+      gboolean is_cut = FALSE;
+      std::string raw(reinterpret_cast<const char *>(data),
+                      static_cast<size_t>(len));
+      gchar **lines = g_strsplit(raw.c_str(), "\n", -1);
+      if (lines != nullptr) {
+        if (lines[0] != nullptr) {
+          g_strstrip(lines[0]);
+          is_cut = (strcmp(lines[0], "cut") == 0);
+        }
+        for (gint i = 1; lines[i] != nullptr; ++i) {
+          g_strstrip(lines[i]);
+          if (lines[i][0] == '\0') continue;
+          g_autofree gchar *local =
+              g_filename_from_uri(lines[i], nullptr, nullptr);
+          if (local != nullptr) {
+            fl_value_append_take(files_list, fl_value_new_string(local));
+          }
+        }
+        g_strfreev(lines);
+      }
+      RespondClipboardFiles(method_call, files_list, is_cut);
+      g_object_unref(method_call);
+      return;
+    }
+  }
+  gtk_clipboard_request_uris(clipboard, on_clipboard_uris_received,
+                             method_call);
+}
+
+static void RespondBool(FlMethodCall *method_call, gboolean value) {
+  g_autoptr(FlValue) res = fl_value_new_bool(value);
+  fl_method_call_respond_success(method_call, res, nullptr);
 }
 
 static void on_dnd_method_call(FlMethodChannel *channel,
@@ -419,8 +496,7 @@ static void on_dnd_method_call(FlMethodChannel *channel,
     FlValue *args = fl_method_call_get_args(method_call);
     if (args == nullptr ||
         fl_value_get_type(args) != FL_VALUE_TYPE_MAP) {
-      fl_method_call_respond_success(method_call, fl_value_new_bool(FALSE),
-                                     nullptr);
+      RespondBool(method_call, FALSE);
       return;
     }
 
@@ -453,8 +529,7 @@ static void on_dnd_method_call(FlMethodChannel *channel,
     }
 
     if (g_outgoing_files.empty() && g_outgoing_text.empty()) {
-      fl_method_call_respond_success(method_call, fl_value_new_bool(FALSE),
-                                     nullptr);
+      RespondBool(method_call, FALSE);
       return;
     }
 
@@ -487,8 +562,7 @@ static void on_dnd_method_call(FlMethodChannel *channel,
     FlView *source_view = ResolveActiveDragSourceView();
     if (source_view == nullptr) {
       gtk_target_list_unref(target_list);
-      fl_method_call_respond_success(method_call, fl_value_new_bool(FALSE),
-                                     nullptr);
+      RespondBool(method_call, FALSE);
       return;
     }
     GdkEvent *drag_event =
@@ -517,22 +591,19 @@ static void on_dnd_method_call(FlMethodChannel *channel,
         }
         gtk_drag_set_icon_name(ctx, icon_name, 0, 0);
       }
-      fl_method_call_respond_success(method_call, fl_value_new_bool(TRUE),
-                                     nullptr);
+      RespondBool(method_call, TRUE);
     } else {
       SetDndDragFlagOnToplevels(false, true);
       g_outgoing_files.clear();
       g_outgoing_text.clear();
-      fl_method_call_respond_success(method_call, fl_value_new_bool(FALSE),
-                                     nullptr);
+      RespondBool(method_call, FALSE);
     }
     return;
   }
 
   if (strcmp(method, "setClipboardFiles") == 0) {
     FlValue *args = fl_method_call_get_args(method_call);
-    g_clipboard_files.clear();
-    g_clipboard_is_cut = false;
+    auto *payload = new ClipboardFilesPayload();
     if (args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_MAP) {
       FlValue *files_val = fl_value_lookup_string(args, "files");
       if (files_val != nullptr &&
@@ -544,85 +615,50 @@ static void on_dnd_method_call(FlMethodChannel *channel,
               fl_value_get_type(item) == FL_VALUE_TYPE_STRING) {
             const gchar *s = fl_value_get_string(item);
             if (s != nullptr && s[0] != '\0') {
-              g_clipboard_files.emplace_back(s);
+              payload->files.emplace_back(s);
             }
           }
         }
       }
       FlValue *cut_val = fl_value_lookup_string(args, "isCut");
-      if (cut_val != nullptr && fl_value_get_type(cut_val) == FL_VALUE_TYPE_BOOL) {
-        g_clipboard_is_cut = fl_value_get_bool(cut_val);
+      if (cut_val != nullptr &&
+          fl_value_get_type(cut_val) == FL_VALUE_TYPE_BOOL) {
+        payload->is_cut = fl_value_get_bool(cut_val);
       }
     }
     GtkClipboard *cb = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
-    if (cb != nullptr && !g_clipboard_files.empty()) {
+    if (cb != nullptr && !payload->files.empty()) {
       static const GtkTargetEntry kClipboardTargets[] = {
           {const_cast<gchar *>("x-special/gnome-copied-files"), 0, 0},
           {const_cast<gchar *>("text/uri-list"), 0, 1},
           {const_cast<gchar *>("UTF8_STRING"), 0, 2},
       };
-      gtk_clipboard_set_with_data(cb, kClipboardTargets,
-                                  G_N_ELEMENTS(kClipboardTargets),
-                                  on_clipboard_get, on_clipboard_clear, nullptr);
-      fl_method_call_respond_success(method_call, fl_value_new_bool(TRUE),
-                                     nullptr);
+      if (gtk_clipboard_set_with_data(cb, kClipboardTargets,
+                                      G_N_ELEMENTS(kClipboardTargets),
+                                      on_clipboard_get, on_clipboard_clear,
+                                      payload)) {
+        RespondBool(method_call, TRUE);
+      } else {
+        delete payload;
+        RespondBool(method_call, FALSE);
+      }
     } else {
-      fl_method_call_respond_success(method_call, fl_value_new_bool(FALSE),
-                                     nullptr);
+      delete payload;
+      RespondBool(method_call, FALSE);
     }
     return;
   }
 
   if (strcmp(method, "getClipboardFiles") == 0) {
-    g_autoptr(FlValue) files_list = fl_value_new_list();
-    gboolean is_cut = FALSE;
     GtkClipboard *cb = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
-    if (cb != nullptr) {
-      GtkSelectionData *sel = gtk_clipboard_wait_for_contents(
-          cb, gdk_atom_intern("x-special/gnome-copied-files", FALSE));
-      if (sel != nullptr) {
-        gint len = gtk_selection_data_get_length(sel);
-        const guchar *data = gtk_selection_data_get_data(sel);
-        if (len > 0 && data != nullptr) {
-          std::string raw(reinterpret_cast<const char *>(data),
-                          static_cast<size_t>(len));
-          gchar **lines = g_strsplit(raw.c_str(), "\n", -1);
-          if (lines != nullptr) {
-            if (lines[0] != nullptr) {
-              g_strstrip(lines[0]);
-              is_cut = (strcmp(lines[0], "cut") == 0);
-            }
-            for (gint i = 1; lines[i] != nullptr; ++i) {
-              g_strstrip(lines[i]);
-              if (lines[i][0] == '\0') continue;
-              gchar *local = g_filename_from_uri(lines[i], nullptr, nullptr);
-              if (local != nullptr) {
-                fl_value_append_take(files_list, fl_value_new_string(local));
-                g_free(local);
-              }
-            }
-            g_strfreev(lines);
-          }
-        }
-        gtk_selection_data_free(sel);
-      } else {
-        gchar **uris = gtk_clipboard_wait_for_uris(cb);
-        if (uris != nullptr) {
-          for (gint i = 0; uris[i] != nullptr; ++i) {
-            gchar *local = g_filename_from_uri(uris[i], nullptr, nullptr);
-            if (local != nullptr) {
-              fl_value_append_take(files_list, fl_value_new_string(local));
-              g_free(local);
-            }
-          }
-          g_strfreev(uris);
-        }
-      }
+    if (cb == nullptr) {
+      g_autoptr(FlValue) empty_list = fl_value_new_list();
+      RespondClipboardFiles(method_call, empty_list, FALSE);
+      return;
     }
-    g_autoptr(FlValue) result = fl_value_new_map();
-    fl_value_set_string(result, "files", files_list);
-    fl_value_set_string_take(result, "isCut", fl_value_new_bool(is_cut));
-    fl_method_call_respond_success(method_call, result, nullptr);
+    gtk_clipboard_request_contents(
+        cb, gdk_atom_intern("x-special/gnome-copied-files", FALSE),
+        on_clipboard_gnome_received, g_object_ref(method_call));
     return;
   }
 
@@ -634,6 +670,11 @@ static void on_dnd_method_call(FlMethodChannel *channel,
 namespace libadwaitter {
 
 void RegisterDndBridge(FlPluginRegistrar* registrar, FlView* view) {
+  if (g_dnd_channel != nullptr) {
+    fl_method_channel_set_method_call_handler(g_dnd_channel, nullptr, nullptr,
+                                              nullptr);
+    g_clear_object(&g_dnd_channel);
+  }
   FlBinaryMessenger* messenger = fl_plugin_registrar_get_messenger(registrar);
   g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
   FlMethodChannel* dnd_channel = fl_method_channel_new(
@@ -647,16 +688,40 @@ void RegisterDndBridge(FlPluginRegistrar* registrar, FlView* view) {
   GtkWidget *toplevel = gtk_widget_get_toplevel(GTK_WIDGET(view));
   if (toplevel != nullptr && GTK_IS_WINDOW(toplevel)) {
     GtkApplication *app = gtk_window_get_application(GTK_WINDOW(toplevel));
-    if (app != nullptr &&
-        GPOINTER_TO_INT(
-            g_object_get_data(G_OBJECT(app), "libadwaitter-dnd-app-hooked")) ==
-            0) {
-      g_object_set_data(G_OBJECT(app), "libadwaitter-dnd-app-hooked",
-                        GINT_TO_POINTER(1));
-      g_signal_connect(app, "window-added", G_CALLBACK(on_app_window_added),
-                       nullptr);
+    if (app != nullptr && g_dnd_app_window_added_id == 0) {
+      if (!g_dnd_app_ref_inited) {
+        g_weak_ref_init(&g_dnd_app_ref, app);
+        g_dnd_app_ref_inited = TRUE;
+      } else {
+        g_weak_ref_set(&g_dnd_app_ref, app);
+      }
+      g_dnd_app_window_added_id = g_signal_connect(
+          app, "window-added", G_CALLBACK(on_app_window_added), nullptr);
     }
   }
+}
+
+void UnregisterDndBridge() {
+  if (g_dnd_app_ref_inited) {
+    g_autoptr(GtkApplication) app =
+        GTK_APPLICATION(g_weak_ref_get(&g_dnd_app_ref));
+    if (app != nullptr && g_dnd_app_window_added_id != 0) {
+      g_signal_handler_disconnect(app, g_dnd_app_window_added_id);
+    }
+    g_dnd_app_window_added_id = 0;
+    g_weak_ref_clear(&g_dnd_app_ref);
+    g_dnd_app_ref_inited = FALSE;
+  }
+  if (g_dnd_channel != nullptr) {
+    fl_method_channel_set_method_call_handler(g_dnd_channel, nullptr, nullptr,
+                                              nullptr);
+    g_clear_object(&g_dnd_channel);
+  }
+  ClearLastPressEvent();
+  g_dnd_view = nullptr;
+  g_dnd_active = FALSE;
+  g_outgoing_files.clear();
+  g_outgoing_text.clear();
 }
 
 }  // namespace libadwaitter

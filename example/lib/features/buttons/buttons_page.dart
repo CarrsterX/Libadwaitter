@@ -46,21 +46,21 @@ class ButtonsPage extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 12,
+              runSpacing: 12,
               children: [
                 AdwSplitButton(
                   icon: const AdwIcon(AdwIcons.document_open_symbolic),
                   onPressed: () => _onOpenPressed(context),
                   menuItems: menuItems,
                 ),
-                const SizedBox(width: 12),
                 AdwSplitButton(
                   label: l10n.buttonsOpenLabel,
                   onPressed: () => _onOpenPressed(context),
                   menuItems: menuItems,
                 ),
-                const SizedBox(width: 12),
                 AdwSplitButton(
                   icon: const AdwIcon(AdwIcons.document_open_symbolic),
                   label: l10n.buttonsOpenLabel,
@@ -70,8 +70,10 @@ class ButtonsPage extends StatelessWidget {
               ],
             ),
             const SizedBox(height: 12),
-            Row(
-              mainAxisSize: MainAxisSize.min,
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 12,
+              runSpacing: 12,
               children: [
                 AdwSplitButton(
                   isFlat: true,
@@ -79,20 +81,40 @@ class ButtonsPage extends StatelessWidget {
                   onPressed: () => _onOpenPressed(context),
                   menuItems: menuItems,
                 ),
-                const SizedBox(width: 12),
                 AdwSplitButton(
                   isFlat: true,
                   label: l10n.buttonsOpenLabel,
                   onPressed: () => _onOpenPressed(context),
                   menuItems: menuItems,
                 ),
-                const SizedBox(width: 12),
                 AdwSplitButton(
                   isFlat: true,
                   icon: const AdwIcon(AdwIcons.document_open_symbolic),
                   label: l10n.buttonsOpenLabel,
                   onPressed: () => _onOpenPressed(context),
                   menuItems: menuItems,
+                ),
+              ],
+            ),
+            const SizedBox(height: 18),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 12,
+              runSpacing: 12,
+              children: [
+                AdwButton(
+                  onPressed: () => _onOpenPressed(context),
+                  child: AdwButtonContent(
+                    icon: const AdwIcon(AdwIcons.document_open_symbolic),
+                    label: l10n.buttonsOpenLabel,
+                  ),
+                ),
+                AdwButton.flat(
+                  onPressed: () => _onOpenPressed(context),
+                  child: AdwButtonContent(
+                    icon: const AdwIcon(AdwIcons.document_open_symbolic),
+                    label: l10n.buttonsOpenLabel,
+                  ),
                 ),
               ],
             ),

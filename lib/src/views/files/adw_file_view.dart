@@ -136,6 +136,11 @@ class AdwFileView extends StatefulWidget {
 
 class _AdwFileViewState extends State<AdwFileView> {
   AdwFileViewController? _ownedController;
+  AdwFileViewController? _wiredController;
+  Widget Function(BuildContext context, AdwFileTabState tab)?
+      _wiredTabBodyBuilder;
+  VoidCallback? _wiredOnEmpty;
+  void Function(String message)? _wiredOnToast;
 
   AdwFileViewController get _effectiveController =>
       widget.controller ?? _ownedController!;
@@ -283,8 +288,30 @@ class _AdwFileViewState extends State<AdwFileView> {
     }
   }
 
+  void _unwireController(AdwFileViewController? controller) {
+    if (controller == null) return;
+    if (identical(controller.tabBodyBuilder, _wiredTabBodyBuilder)) {
+      controller.tabBodyBuilder = null;
+    }
+    if (identical(controller.tabController.onEmpty, _wiredOnEmpty)) {
+      controller.tabController.onEmpty = null;
+    }
+    if (identical(controller.onToast, _wiredOnToast)) {
+      controller.onToast = null;
+    }
+    if (identical(_wiredController, controller)) {
+      _wiredController = null;
+      _wiredTabBodyBuilder = null;
+      _wiredOnEmpty = null;
+      _wiredOnToast = null;
+    }
+  }
+
   void _wireController(AdwFileViewController controller) {
-    controller.tabBodyBuilder = (context, tab) {
+    if (!identical(_wiredController, controller)) {
+      _unwireController(_wiredController);
+    }
+    Widget buildTabBody(BuildContext context, AdwFileTabState tab) {
       final defaultContent = AdwFileContentArea(
         tab: tab,
         statusBarBuilder: widget.statusBarBuilder,
@@ -302,8 +329,9 @@ class _AdwFileViewState extends State<AdwFileView> {
         onClose: widget.onClose,
         child: content,
       );
-    };
-    controller.tabController.onEmpty = () {
+    }
+
+    void handleEmpty() {
       if (!mounted) return;
       controller.setOverviewOpen(false);
       controller.setSidebarVisible(false, collapsed: true);
@@ -316,19 +344,29 @@ class _AdwFileViewState extends State<AdwFileView> {
           nav.pop();
         }
       }
-    };
-    controller.onToast = (message) {
+    }
+
+    void handleToast(String message) {
       if (!mounted) return;
       AdwToastOverlay.maybeOf(context)?.addToast(
         AdwToast(title: Text(message)),
       );
-    };
+    }
+
+    _wiredController = controller;
+    _wiredTabBodyBuilder = buildTabBody;
+    _wiredOnEmpty = handleEmpty;
+    _wiredOnToast = handleToast;
+    controller.tabBodyBuilder = buildTabBody;
+    controller.tabController.onEmpty = handleEmpty;
+    controller.onToast = handleToast;
   }
 
   @override
   void didUpdateWidget(covariant AdwFileView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
+      _unwireController(_wiredController);
       if (widget.controller == null && _ownedController == null) {
         _ownedController = AdwFileViewController(
           backend: widget.backend,
@@ -352,18 +390,22 @@ class _AdwFileViewState extends State<AdwFileView> {
 
   @override
   void dispose() {
+    _unwireController(_wiredController);
     _ownedController?.dispose();
     super.dispose();
   }
 
   Future<void> _promptNewFolder() async {
     final tab = _effectiveController.activeTab;
-    if (tab == null) return;
+    if (tab == null || AdwFileViewController.isTrashPath(tab.currentPath)) {
+      return;
+    }
     final existing = {for (final e in tab.rawEntries) e.name};
     final name = await showAdwNewFolderDialog(
       context,
       existingNames: existing,
     );
+    if (!mounted) return;
     if (name != null && name.isNotEmpty) {
       await _effectiveController.createFolder(name);
     }
@@ -443,11 +485,43 @@ class _AdwFileViewState extends State<AdwFileView> {
                         effectiveShowSidebar &&
                         !sidebarCollapsed;
 
+                    final Widget? effectiveBottomBar = widget.bottomBar ??
+                        ((isMobileLayout && config.enableTabs)
+                            ? AdwTabBottomBar(
+                                controller: controller.tabController,
+                                onOverviewPressed: controller.showAllTabs,
+                                startActions: [
+                                  AdwButton.flat(
+                                    width: 34,
+                                    height: 34,
+                                    padding: EdgeInsets.zero,
+                                    onPressed: (activeTab?.canGoBack ?? false)
+                                        ? controller.goBack
+                                        : null,
+                                    child: config.icons.resolveBack(context),
+                                  ),
+                                  AdwButton.flat(
+                                    width: 34,
+                                    height: 34,
+                                    padding: EdgeInsets.zero,
+                                    onPressed:
+                                        (activeTab?.canGoForward ?? false)
+                                            ? controller.goForward
+                                            : null,
+                                    child: config.icons.resolveForward(context),
+                                  ),
+                                ],
+                                endActions: [
+                                  viewSplitButton,
+                                ],
+                              )
+                            : null);
+
                     final toolbarView = AdwToolbarView(
                       topBarStyle: config.isHeaderFlat
                           ? AdwToolbarStyle.flat
                           : AdwToolbarStyle.raised,
-                      bottomSafeArea: !isMobileLayout,
+                      bottomSafeArea: effectiveBottomBar == null,
                       topBar: config.showHeaderBar
                           ? (widget.headerBar ??
                               AdwFileHeaderBar(
@@ -460,41 +534,11 @@ class _AdwFileViewState extends State<AdwFileView> {
                                 extraEndActions: widget.extraHeaderEndActions,
                               ))
                           : null,
-                      bottomBar: widget.bottomBar ??
-                          ((isMobileLayout && config.enableTabs)
-                              ? AdwTabBottomBar(
-                                  controller: controller.tabController,
-                                  onOverviewPressed: controller.showAllTabs,
-                                  startActions: [
-                                    AdwButton.flat(
-                                      width: 34,
-                                      height: 34,
-                                      padding: EdgeInsets.zero,
-                                      onPressed: (activeTab?.canGoBack ?? false)
-                                          ? controller.goBack
-                                          : null,
-                                      child: config.icons.resolveBack(context),
-                                    ),
-                                    AdwButton.flat(
-                                      width: 34,
-                                      height: 34,
-                                      padding: EdgeInsets.zero,
-                                      onPressed:
-                                          (activeTab?.canGoForward ?? false)
-                                              ? controller.goForward
-                                              : null,
-                                      child:
-                                          config.icons.resolveForward(context),
-                                    ),
-                                  ],
-                                  endActions: [
-                                    viewSplitButton,
-                                  ],
-                                )
-                              : null),
+                      bottomBar: effectiveBottomBar,
                       content: AdwTabView(
                         controller: controller.tabController,
                         onNewTabShortcut: controller.openNewTab,
+                        enableCloseShortcut: false,
                       ),
                     );
 
@@ -526,7 +570,7 @@ class _AdwFileViewState extends State<AdwFileView> {
                           )
                         : toolbarView;
 
-                    if (widget.controller != null) {
+                    if (!config.enableTabs) {
                       return mainContent;
                     }
 

@@ -89,7 +89,8 @@ class AdwSimulatedMediaPlayerBackend implements AdwMediaPlayerBackend {
 
   @override
   Future<void> setRate(double rate) async {
-    _rate = rate > 0 ? rate : 1.0;
+    if (!rate.isFinite || rate <= 0) return;
+    _rate = rate.clamp(0.25, 4.0);
   }
 
   void _startTicker() {
@@ -100,6 +101,9 @@ class AdwSimulatedMediaPlayerBackend implements AdwMediaPlayerBackend {
       _position += Duration(milliseconds: stepMs);
       if (_duration > Duration.zero && _position >= _duration) {
         _position = _duration;
+        _isPlaying = false;
+        _ticker?.cancel();
+        _ticker = null;
         _positionController.add(_position);
         _completedController.add(null);
       } else {

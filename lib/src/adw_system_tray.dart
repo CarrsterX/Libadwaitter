@@ -109,11 +109,6 @@ class AdwSystemTray {
   static final StreamController<AdwTrayEvent> _eventController =
       StreamController<AdwTrayEvent>.broadcast();
 
-  static bool get _isSupported =>
-      !kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.linux ||
-          defaultTargetPlatform == TargetPlatform.windows);
-
   /// Broadcast stream of system tray interactions and background-mode transitions.
   static Stream<AdwTrayEvent> get events {
     _ensureHandlerRegistered();
@@ -152,7 +147,7 @@ class AdwSystemTray {
   /// StatusNotifier host such as GNOME AppIndicator, KDE Plasma, Waybar, or
   /// XFCE) or on Windows desktop.
   static Future<bool> isAvailable() async {
-    if (!_isSupported) return false;
+    if (!isSupported) return false;
     try {
       final result = await _channel.invokeMethod<bool>('isAvailable');
       return result == true;
@@ -171,7 +166,7 @@ class AdwSystemTray {
     String? iconName,
     List<AdwTrayMenuItem> menuItems = const [],
   }) async {
-    if (!_isSupported) return false;
+    if (!isSupported) return false;
     _ensureHandlerRegistered();
     try {
       final result = await _channel.invokeMethod<bool>('show', {
@@ -190,20 +185,22 @@ class AdwSystemTray {
 
   /// Updates the tray icon's context menu items live.
   static Future<void> updateMenu(List<AdwTrayMenuItem> menuItems) async {
-    if (!_isSupported) return;
+    if (!isSupported) return;
     try {
       await _channel.invokeMethod<void>('updateMenu', {
         'menuItems': menuItems.map((m) => m.toMap()).toList(growable: false),
       });
     } on MissingPluginException {
       // Runner does not register libadwaitter/tray.
+    } on PlatformException {
+      // Native tray bridge rejected menu update.
     }
   }
 
   /// When enabled, closing the main window hides it to the background instead
   /// of terminating the process.
   static Future<void> setHideOnClose(bool enabled) async {
-    if (!_isSupported) return;
+    if (!isSupported) return;
     _ensureHandlerRegistered();
     try {
       await _channel.invokeMethod<void>('setHideOnClose', {
@@ -211,47 +208,61 @@ class AdwSystemTray {
       });
     } on MissingPluginException {
       // Runner does not register libadwaitter/tray.
+    } on PlatformException {
+      // Native tray bridge rejected hide-on-close state.
     }
   }
 
   /// Hides the main window to background (e.g. minimize to tray).
   static Future<void> hideWindow() async {
-    if (!_isSupported) return;
+    if (!isSupported) return;
     try {
       await _channel.invokeMethod<void>('hideWindow');
     } on MissingPluginException {
       // Runner does not register libadwaitter/tray.
+    } on PlatformException {
+      // Native tray bridge could not hide window.
     }
   }
 
   /// Restores and presents the main window from background.
   static Future<void> showWindow() async {
-    if (!_isSupported) return;
+    if (!isSupported) return;
     try {
       await _channel.invokeMethod<void>('showWindow');
     } on MissingPluginException {
       // Runner does not register libadwaitter/tray.
+    } on PlatformException {
+      // Native tray bridge could not restore window.
     }
   }
 
   /// Unregisters the system tray icon and disables hide-on-close.
   static Future<void> hide() async {
-    if (!_isSupported) return;
+    if (!isSupported) return;
     try {
       await _channel.invokeMethod<void>('hide');
     } on MissingPluginException {
       // Runner does not register libadwaitter/tray.
+    } on PlatformException {
+      // Native tray bridge already hidden.
     }
   }
 
   @visibleForTesting
   static void setChannelForTesting(MethodChannel channel) {
+    if (_handlerRegistered) {
+      _channel.setMethodCallHandler(null);
+    }
     _channel = channel;
     _handlerRegistered = false;
   }
 
   @visibleForTesting
   static void resetChannelForTesting() {
+    if (_handlerRegistered) {
+      _channel.setMethodCallHandler(null);
+    }
     _channel = _defaultChannel;
     _handlerRegistered = false;
   }

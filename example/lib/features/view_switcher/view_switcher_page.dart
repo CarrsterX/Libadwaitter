@@ -89,24 +89,33 @@ class _ViewSwitcherDemoDialogState extends State<_ViewSwitcherDemoDialog> {
       contentWidth: 640,
       contentHeight: 480,
       title: l10n.viewSwitcherDemoTitle,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final isNarrow = constraints.maxWidth <= 550;
+      child: AdwBreakpointBin(
+        breakpoints: const [
+          AdwBreakpoint(name: 'narrow', maxWidth: 550.0),
+        ],
+        builder: (context, breakpoint, _) {
+          final isNarrow = breakpoint?.name == 'narrow';
           return AdwToolbarView(
+            bottomSafeArea: false,
             topBar: AdwHeaderBar(
               isFlat: true,
               title: isNarrow ? Text(l10n.viewSwitcherDemoTitle) : null,
               titleWidget: isNarrow
                   ? null
-                  : AdwViewSwitcher(
-                      items: items,
-                      currentIndex: _currentIndex,
-                      policy: AdwViewSwitcherPolicy.wide,
-                      onIndexChanged: (i) => setState(() => _currentIndex = i),
+                  : FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: AdwViewSwitcher(
+                        items: items,
+                        currentIndex: _currentIndex,
+                        policy: AdwViewSwitcherPolicy.wide,
+                        onIndexChanged: (i) =>
+                            setState(() => _currentIndex = i),
+                      ),
                     ),
             ),
             content: pages[_currentIndex],
             bottomBar: AdwViewSwitcherBar(
+              isFlat: false,
               items: items,
               currentIndex: _currentIndex,
               reveal: isNarrow,

@@ -266,6 +266,33 @@ static void first_frame_cb(MyApplication *self, FlView *view) {
   gtk_widget_show(toplevel);
 }
 
+static void configure_window_icon(GtkWindow *window) {
+  g_autofree gchar *exe_path = g_file_read_link("/proc/self/exe", nullptr);
+  if (exe_path != nullptr) {
+    g_autofree gchar *exe_dir = g_path_get_dirname(exe_path);
+    const gchar *candidates[] = {
+        "adwaitter_demo.png",
+        APPLICATION_ID ".png",
+    };
+    for (const gchar *filename : candidates) {
+      g_autofree gchar *icon_path =
+          g_build_filename(exe_dir, "data", filename, nullptr);
+      if (g_file_test(icon_path, G_FILE_TEST_EXISTS)) {
+        gtk_window_set_icon_from_file(window, icon_path, nullptr);
+        gtk_window_set_default_icon_from_file(icon_path, nullptr);
+        g_object_set_data_full(G_OBJECT(window), "libadwaitter-app-icon-path",
+                               g_strdup(icon_path), g_free);
+        return;
+      }
+    }
+  }
+  GtkIconTheme *theme = gtk_icon_theme_get_default();
+  if (theme != nullptr && gtk_icon_theme_has_icon(theme, APPLICATION_ID)) {
+    gtk_window_set_icon_name(window, APPLICATION_ID);
+    gtk_window_set_default_icon_name(APPLICATION_ID);
+  }
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication *application) {
   g_setenv("GTK_USE_PORTAL", "1", FALSE);
@@ -395,19 +422,7 @@ static void my_application_activate(GApplication *application) {
   gtk_window_set_decorated(window, TRUE);
 
   gtk_window_set_title(window, "Adwaitter Demo");
-
-  g_autofree gchar *exe_path = g_file_read_link("/proc/self/exe", nullptr);
-  if (exe_path != nullptr) {
-    g_autofree gchar *exe_dir = g_path_get_dirname(exe_path);
-    g_autofree gchar *icon_path =
-        g_build_filename(exe_dir, "data", "adwaitter_demo.png", nullptr);
-    if (g_file_test(icon_path, G_FILE_TEST_EXISTS)) {
-      gtk_window_set_icon_from_file(window, icon_path, nullptr);
-      gtk_window_set_default_icon_from_file(icon_path, nullptr);
-      g_object_set_data_full(G_OBJECT(window), "libadwaitter-app-icon-path",
-                             g_strdup(icon_path), g_free);
-    }
-  }
+  configure_window_icon(window);
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(

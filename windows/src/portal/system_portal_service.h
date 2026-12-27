@@ -45,7 +45,10 @@ class SystemPortalService {
 
   bool CheckCameraPermission(bool* granted_out, std::string* error_out);
 
-  bool TakeScreenshot(std::string* uri_out, std::string* error_out);
+  PortalDialogStatus TakeScreenshot(HWND owner,
+                                    bool interactive,
+                                    std::string* uri_out,
+                                    std::string* error_out);
 
   std::string Inhibit(HWND owner,
                       const std::string& reason,

@@ -96,13 +96,17 @@ void OnRegistryGlobal(void* data, struct wl_registry* registry, uint32_t name,
                       const char* interface, uint32_t version) {
   auto* state = static_cast<RegistryState*>(data);
   if (std::strcmp(interface, wl_shm_interface.name) == 0) {
-    state->shm = static_cast<struct wl_shm*>(
-        wl_registry_bind(registry, name, &wl_shm_interface, 1));
+    if (state->shm == nullptr) {
+      state->shm = static_cast<struct wl_shm*>(
+          wl_registry_bind(registry, name, &wl_shm_interface, 1));
+    }
   } else if (std::strcmp(interface, kXdgToplevelIconManagerV1Interface.name) ==
              0) {
-    state->icon_manager = static_cast<struct xdg_toplevel_icon_manager_v1*>(
-        wl_registry_bind(registry, name, &kXdgToplevelIconManagerV1Interface,
-                         1));
+    if (state->icon_manager == nullptr) {
+      state->icon_manager = static_cast<struct xdg_toplevel_icon_manager_v1*>(
+          wl_registry_bind(registry, name, &kXdgToplevelIconManagerV1Interface,
+                           1));
+    }
   }
 }
 
@@ -141,11 +145,12 @@ const IconManagerListener kIconManagerListener = {
 
 GdkPixbuf* PickLargestPixbuf(GList* list) {
   GdkPixbuf* best = nullptr;
-  int best_area = -1;
+  int64_t best_area = -1;
   for (GList* l = list; l != nullptr; l = l->next) {
     if (GDK_IS_PIXBUF(l->data)) {
       auto* pb = GDK_PIXBUF(l->data);
-      int area = gdk_pixbuf_get_width(pb) * gdk_pixbuf_get_height(pb);
+      const int64_t area = static_cast<int64_t>(gdk_pixbuf_get_width(pb)) *
+                           static_cast<int64_t>(gdk_pixbuf_get_height(pb));
       if (area > best_area) {
         best_area = area;
         best = pb;
@@ -205,7 +210,7 @@ int CreateAnonymousShmFile(size_t size) {
     const gchar* runtime_dir = g_get_user_runtime_dir();
     g_autofree gchar* tmpl =
         g_build_filename(runtime_dir, "libadwaitter-icon-XXXXXX", nullptr);
-    fd = g_mkstemp(tmpl);
+    fd = g_mkstemp_full(tmpl, O_RDWR | O_CLOEXEC, 0600);
     if (fd >= 0) {
       unlink(tmpl);
     }
@@ -403,8 +408,10 @@ void ApplyWaylandWindowIcon(GtkWindow* window) {
 
   RegistryState state;
   struct wl_registry* registry = wl_display_get_registry(display_wrapper);
-  wl_registry_add_listener(registry, &kRegistryListener, &state);
-  wl_display_roundtrip_queue(wl_display, queue);
+  if (registry != nullptr) {
+    wl_registry_add_listener(registry, &kRegistryListener, &state);
+    wl_display_roundtrip_queue(wl_display, queue);
+  }
 
   std::vector<struct wl_buffer*> buffers;
   struct xdg_toplevel_icon_v1* icon = nullptr;
@@ -446,7 +453,6 @@ void ApplyWaylandWindowIcon(GtkWindow* window) {
       if (icon_name != nullptr || !buffers.empty()) {
         wl_proxy_marshal(reinterpret_cast<struct wl_proxy*>(state.icon_manager),
                          2 /* set_icon */, toplevel, icon);
-        wl_surface_commit(wl_surface);
       }
 
       // Per xdg_toplevel_icon_v1 spec, destroy the icon before its wl_buffers.

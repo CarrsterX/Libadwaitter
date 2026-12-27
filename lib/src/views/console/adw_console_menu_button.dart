@@ -75,7 +75,7 @@ class _AdwConsoleMenuButtonState extends State<AdwConsoleMenuButton> {
                   onTap: () async {
                     handle.dismiss();
                     final copied = await controller.copySelection();
-                    if (copied) {
+                    if (copied && mounted) {
                       toastOverlay?.addToast(
                         AdwToast(title: Text(config.copiedToastMessage)),
                       );
@@ -102,6 +102,7 @@ class _AdwConsoleMenuButtonState extends State<AdwConsoleMenuButton> {
                     label: config.labels.terminalOptionsMenuLabel,
                     onTap: () {
                       handle.dismiss();
+                      if (!mounted) return;
                       showAdwConsoleOptionsDialog(
                         context,
                         controller: controller,

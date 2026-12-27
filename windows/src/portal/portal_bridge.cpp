@@ -58,7 +58,7 @@ PortalBridge::PortalBridge(flutter::PluginRegistrarWindows* registrar)
       share_(std::make_unique<ShareService>()),
       emoji_(std::make_unique<EmojiBridge>()),
       elevation_(std::make_unique<ElevationService>()),
-      system_portal_(std::make_unique<SystemPortalService>()) {
+      system_portal_(std::make_shared<SystemPortalService>()) {
   if (registrar_ == nullptr) {
     return;
   }
@@ -85,6 +85,9 @@ PortalBridge::PortalBridge(flutter::PluginRegistrarWindows* registrar)
 }
 
 PortalBridge::~PortalBridge() {
+  if (alive_) {
+    alive_->store(false);
+  }
   if (registrar_ != nullptr && window_proc_id_ != -1) {
     registrar_->UnregisterTopLevelWindowProcDelegate(window_proc_id_);
     window_proc_id_ = -1;
@@ -230,6 +233,9 @@ void PortalBridge::HandleMethodCall(
     NotificationRequest request;
     request.id = "default";
     TryGetStringArg(call.arguments(), "id", &request.id);
+    if (request.id.empty()) {
+      request.id = "default";
+    }
     TryGetStringArg(call.arguments(), "title", &request.title);
     TryGetStringArg(call.arguments(), "body", &request.body);
     TryGetStringArg(call.arguments(), "iconName", &request.icon_name);
@@ -266,6 +272,9 @@ void PortalBridge::HandleMethodCall(
   } else if (method == "withdrawNotification") {
     std::string id = "default";
     TryGetStringArg(call.arguments(), "id", &id);
+    if (id.empty()) {
+      id = "default";
+    }
     std::string error;
     if (notifications_->WithdrawNotification(id, &error)) {
       result->Success(flutter::EncodableValue(BuildPortalResult("granted")));
@@ -361,12 +370,17 @@ void PortalBridge::HandleMethodCall(
     TryGetBoolArg(call.arguments(), "directory", &directory);
     std::vector<std::string> paths;
     std::string error;
+    auto alive = alive_;
+    auto portal = system_portal_;
+    const HWND owner = ResolveActiveOwnerHwnd(top_level_hwnd_);
     const PortalDialogStatus status =
-        system_portal_
-            ? system_portal_->OpenFiles(
-                  ResolveActiveOwnerHwnd(top_level_hwnd_), title, multiple,
-                  directory, &paths, &error)
-            : PortalDialogStatus::kError;
+        portal ? portal->OpenFiles(owner, title, multiple, directory, &paths,
+                                   &error)
+               : PortalDialogStatus::kError;
+    if (!alive || !alive->load()) {
+      result->Success(flutter::EncodableValue(BuildPortalResult("cancelled")));
+      return;
+    }
     if (status == PortalDialogStatus::kGranted) {
       flutter::EncodableList list;
       list.reserve(paths.size());
@@ -389,12 +403,16 @@ void PortalBridge::HandleMethodCall(
     TryGetStringArg(call.arguments(), "currentName", &current_name);
     std::string path;
     std::string error;
+    auto alive = alive_;
+    auto portal = system_portal_;
+    const HWND owner = ResolveActiveOwnerHwnd(top_level_hwnd_);
     const PortalDialogStatus status =
-        system_portal_
-            ? system_portal_->SaveFile(
-                  ResolveActiveOwnerHwnd(top_level_hwnd_), title, current_name,
-                  &path, &error)
-            : PortalDialogStatus::kError;
+        portal ? portal->SaveFile(owner, title, current_name, &path, &error)
+               : PortalDialogStatus::kError;
+    if (!alive || !alive->load()) {
+      result->Success(flutter::EncodableValue(BuildPortalResult("cancelled")));
+      return;
+    }
     if (status == PortalDialogStatus::kGranted) {
       const flutter::EncodableValue val(path);
       result->Success(flutter::EncodableValue(
@@ -436,12 +454,25 @@ void PortalBridge::HandleMethodCall(
       }
     }
   } else if (method == "takeScreenshot") {
+    bool interactive = true;
+    TryGetBoolArg(call.arguments(), "interactive", &interactive);
     std::string uri;
     std::string error;
-    if (system_portal_ && system_portal_->TakeScreenshot(&uri, &error)) {
+    auto alive = alive_;
+    auto portal = system_portal_;
+    const PortalDialogStatus status =
+        portal ? portal->TakeScreenshot(top_level_hwnd_, interactive, &uri,
+                                        &error)
+               : PortalDialogStatus::kError;
+    if (!alive || !alive->load()) {
+      return;
+    }
+    if (status == PortalDialogStatus::kGranted) {
       const flutter::EncodableValue val(uri);
       result->Success(flutter::EncodableValue(
           BuildPortalResult("granted", &val)));
+    } else if (status == PortalDialogStatus::kCancelled) {
+      result->Success(flutter::EncodableValue(BuildPortalResult("cancelled")));
     } else {
       result->Success(flutter::EncodableValue(
           BuildPortalResult("error", nullptr, &error)));
@@ -470,11 +501,10 @@ void PortalBridge::HandleMethodCall(
   } else if (method == "uninhibit") {
     std::string handle;
     TryGetStringArg(call.arguments(), "handle", &handle);
-    if (system_portal_) {
-      system_portal_->Uninhibit(top_level_hwnd_, handle);
+    if (system_portal_ && system_portal_->Uninhibit(top_level_hwnd_, handle)) {
       result->Success(flutter::EncodableValue(BuildPortalResult("granted")));
     } else {
-      const std::string err = "System portal service unavailable.";
+      const std::string err = "Unknown or already released inhibit handle.";
       result->Success(flutter::EncodableValue(
           BuildPortalResult("error", nullptr, &err)));
     }

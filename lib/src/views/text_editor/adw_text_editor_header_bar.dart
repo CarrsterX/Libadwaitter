@@ -221,28 +221,33 @@ class _AdwTextEditorHeaderBarState extends State<AdwTextEditorHeaderBar> {
         widget.config ?? scope?.config ?? const AdwTextEditorConfig();
     final windowHandle = widget.windowHandle ?? scope?.windowHandle;
     final onClose = widget.onClose ?? scope?.onClose;
-    final activeTab = controller.activeTab;
 
-    if (activeTab != null) {
-      return ListenableBuilder(
-        listenable: activeTab,
-        builder: (context, _) => _buildContent(
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final activeTab = controller.activeTab;
+        if (activeTab != null) {
+          return ListenableBuilder(
+            listenable: activeTab,
+            builder: (context, _) => _buildContent(
+              context,
+              controller,
+              config,
+              windowHandle,
+              onClose,
+              activeTab,
+            ),
+          );
+        }
+        return _buildContent(
           context,
           controller,
           config,
           windowHandle,
           onClose,
-          activeTab,
-        ),
-      );
-    }
-    return _buildContent(
-      context,
-      controller,
-      config,
-      windowHandle,
-      onClose,
-      null,
+          null,
+        );
+      },
     );
   }
 

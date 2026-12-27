@@ -124,6 +124,9 @@ class AdwImageViewer extends StatefulWidget {
 class _AdwImageViewerState extends State<AdwImageViewer> {
   AdwImageViewerController? _ownedController;
   AdwWindowController? _windowController;
+  AdwImageViewerController? _wiredController;
+  void Function(bool isFullscreen)? _wiredFullscreenCallback;
+  void Function(String message)? _wiredToastCallback;
 
   AdwImageViewerController get _effectiveController =>
       widget.controller ?? _ownedController!;
@@ -162,8 +165,20 @@ class _AdwImageViewerState extends State<AdwImageViewer> {
     );
   }
 
+  void _onWindowStateChanged() {
+    if (!mounted) return;
+    final wc = _windowController;
+    if (wc != null && wc.isFullscreen != _effectiveController.isFullscreen) {
+      _effectiveController.setFullscreen(wc.isFullscreen);
+    }
+  }
+
   void _attachWindowController(AdwWindowController? controller) {
+    if (identical(_windowController, controller)) return;
+    _windowController?.windowStateListenable
+        ?.removeListener(_onWindowStateChanged);
     _windowController = controller;
+    controller?.windowStateListenable?.addListener(_onWindowStateChanged);
     if (controller != null &&
         controller.isFullscreen != _effectiveController.isFullscreen) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -173,9 +188,27 @@ class _AdwImageViewerState extends State<AdwImageViewer> {
     }
   }
 
+  void _unwireController(AdwImageViewerController? controller) {
+    if (controller == null) return;
+    if (identical(controller.onFullscreenChanged, _wiredFullscreenCallback)) {
+      controller.onFullscreenChanged = null;
+    }
+    if (identical(controller.onToast, _wiredToastCallback)) {
+      controller.onToast = null;
+    }
+    if (identical(_wiredController, controller)) {
+      _wiredController = null;
+      _wiredFullscreenCallback = null;
+      _wiredToastCallback = null;
+    }
+  }
+
   void _wireController(AdwImageViewerController controller) {
+    if (!identical(_wiredController, controller)) {
+      _unwireController(_wiredController);
+    }
     controller.updateConfig(widget.config);
-    controller.onFullscreenChanged = (isFullscreen) {
+    void handleFullscreen(bool isFullscreen) {
       final wc = _windowController;
       if (wc != null && wc.isFullscreen != isFullscreen) {
         wc.setFullscreen(isFullscreen);
@@ -186,13 +219,20 @@ class _AdwImageViewerState extends State<AdwImageViewer> {
         );
       }
       widget.onFullscreenChanged?.call(isFullscreen);
-    };
-    controller.onToast = (message) {
+    }
+
+    void handleToast(String message) {
       if (!mounted) return;
       AdwToastOverlay.maybeOf(context)?.addToast(
         AdwToast(title: Text(message)),
       );
-    };
+    }
+
+    _wiredController = controller;
+    _wiredFullscreenCallback = handleFullscreen;
+    _wiredToastCallback = handleToast;
+    controller.onFullscreenChanged = handleFullscreen;
+    controller.onToast = handleToast;
   }
 
   @override
@@ -205,7 +245,11 @@ class _AdwImageViewerState extends State<AdwImageViewer> {
       );
     }
     if (oldWidget.controller != widget.controller) {
-      if (widget.controller == null && _ownedController == null) {
+      _unwireController(_wiredController);
+      if (widget.controller != null && _ownedController != null) {
+        _ownedController!.dispose();
+        _ownedController = null;
+      } else if (widget.controller == null && _ownedController == null) {
         _ownedController = AdwImageViewerController(
           backend: widget.backend,
           config: widget.config,
@@ -222,9 +266,13 @@ class _AdwImageViewerState extends State<AdwImageViewer> {
 
   @override
   void dispose() {
+    _windowController?.windowStateListenable
+        ?.removeListener(_onWindowStateChanged);
+    _windowController = null;
     if (_isMobilePlatform && _effectiveController.isFullscreen) {
       SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
     }
+    _unwireController(_wiredController);
     _ownedController?.dispose();
     super.dispose();
   }

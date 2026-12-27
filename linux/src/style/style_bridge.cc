@@ -26,6 +26,10 @@ static void style_bridge_state_free(gpointer data) {
   StyleBridgeState *state = static_cast<StyleBridgeState *>(data);
   if (state == nullptr)
     return;
+  if (state->channel != nullptr) {
+    fl_method_channel_set_method_call_handler(state->channel, nullptr, nullptr,
+                                              nullptr);
+  }
   if (state->bus != nullptr && state->portal_sub_id != 0) {
     g_dbus_connection_signal_unsubscribe(state->bus, state->portal_sub_id);
   }
@@ -58,8 +62,10 @@ static gboolean parse_portal_accent_color(GVariant *variant,
   gdouble g = -1.0;
   gdouble b = -1.0;
   g_variant_get(variant, "(ddd)", &r, &g, &b);
-  // Per XDG Desktop Portal spec, values outside [0.0, 1.0] mean "no preference".
-  if (r < 0.0 || r > 1.0 || g < 0.0 || g > 1.0 || b < 0.0 || b > 1.0) {
+  // Per XDG Desktop Portal spec, values outside [0.0, 1.0] (or NaN/Inf) mean
+  // "no preference".
+  if (!std::isfinite(r) || !std::isfinite(g) || !std::isfinite(b) ||
+      r < 0.0 || r > 1.0 || g < 0.0 || g > 1.0 || b < 0.0 || b > 1.0) {
     return FALSE;
   }
   const uint32_t rb = static_cast<uint32_t>(std::lround(r * 255.0));
@@ -368,22 +374,9 @@ static void on_session_bus_ready(GObject *source_object, GAsyncResult *res,
 }
 
 static gchar *g_cached_emoji_font_path = nullptr;
+static gboolean g_emoji_font_lookup_done = FALSE;
 
-static const gchar *resolve_system_emoji_font_path() {
-  if (g_cached_emoji_font_path != nullptr) {
-    return g_cached_emoji_font_path;
-  }
-  g_autofree gchar *out = nullptr;
-  gint status = 0;
-  if (g_spawn_command_line_sync("fc-match --format=%{file} emoji:color=true",
-                                &out, nullptr, &status, nullptr) &&
-      status == 0 && out != nullptr) {
-    g_strstrip(out);
-    if (out[0] != '\0' && g_file_test(out, G_FILE_TEST_EXISTS)) {
-      g_cached_emoji_font_path = g_strdup(out);
-      return g_cached_emoji_font_path;
-    }
-  }
+static const gchar *resolve_fallback_emoji_font_path() {
   static const char *kFallbackPaths[] = {
       "/usr/share/fonts/google-noto-color-emoji-fonts/Noto-COLRv1.ttf",
       "/usr/share/fonts/google-noto-color-emoji-fonts/NotoColorEmoji.ttf",
@@ -399,6 +392,62 @@ static const gchar *resolve_system_emoji_font_path() {
   return nullptr;
 }
 
+static void on_fc_match_emoji_done(GObject *source_object, GAsyncResult *res,
+                                   gpointer user_data) {
+  FlMethodCall *method_call = FL_METHOD_CALL(user_data);
+  GSubprocess *proc = G_SUBPROCESS(source_object);
+  g_autoptr(GError) error = nullptr;
+  g_autofree gchar *out = nullptr;
+  gboolean ok = g_subprocess_communicate_utf8_finish(proc, res, &out, nullptr,
+                                                     &error);
+  const gchar *path = g_cached_emoji_font_path;
+  if (path == nullptr && ok && g_subprocess_get_if_exited(proc) &&
+      g_subprocess_get_exit_status(proc) == 0 && out != nullptr) {
+    g_strstrip(out);
+    if (out[0] != '\0' && g_file_test(out, G_FILE_TEST_EXISTS)) {
+      g_cached_emoji_font_path = g_strdup(out);
+      path = g_cached_emoji_font_path;
+    }
+  }
+  if (path == nullptr) {
+    path = resolve_fallback_emoji_font_path();
+  }
+  g_emoji_font_lookup_done = TRUE;
+  g_autoptr(FlValue) val =
+      path != nullptr ? fl_value_new_string(path) : fl_value_new_null();
+  fl_method_call_respond_success(method_call, val, nullptr);
+  g_object_unref(method_call);
+}
+
+static void handle_get_system_emoji_font_path(FlMethodCall *method_call) {
+  if (g_emoji_font_lookup_done || g_cached_emoji_font_path != nullptr) {
+    g_autoptr(FlValue) val = g_cached_emoji_font_path != nullptr
+                                 ? fl_value_new_string(g_cached_emoji_font_path)
+                                 : fl_value_new_null();
+    fl_method_call_respond_success(method_call, val, nullptr);
+    return;
+  }
+  const gchar *argv[] = {"fc-match", "--format=%{file}", "emoji:color=true",
+                         nullptr};
+  g_autoptr(GError) error = nullptr;
+  g_autoptr(GSubprocess) proc = g_subprocess_newv(
+      argv,
+      static_cast<GSubprocessFlags>(G_SUBPROCESS_FLAGS_STDOUT_PIPE |
+                                    G_SUBPROCESS_FLAGS_STDERR_SILENCE),
+      &error);
+  if (proc == nullptr) {
+    const gchar *path = resolve_fallback_emoji_font_path();
+    g_emoji_font_lookup_done = TRUE;
+    g_autoptr(FlValue) val =
+        path != nullptr ? fl_value_new_string(path) : fl_value_new_null();
+    fl_method_call_respond_success(method_call, val, nullptr);
+    return;
+  }
+  g_subprocess_communicate_utf8_async(proc, nullptr, nullptr,
+                                      on_fc_match_emoji_done,
+                                      g_object_ref(method_call));
+}
+
 static void style_method_call_handler(FlMethodChannel *channel,
                                       FlMethodCall *method_call,
                                       gpointer user_data) {
@@ -408,10 +457,7 @@ static void style_method_call_handler(FlMethodChannel *channel,
     g_autoptr(FlValue) map = build_system_appearance_map(state);
     fl_method_call_respond_success(method_call, map, nullptr);
   } else if (strcmp(method, "getSystemEmojiFontPath") == 0) {
-    const gchar *path = resolve_system_emoji_font_path();
-    g_autoptr(FlValue) val =
-        path != nullptr ? fl_value_new_string(path) : fl_value_new_null();
-    fl_method_call_respond_success(method_call, val, nullptr);
+    handle_get_system_emoji_font_path(method_call);
   } else {
     fl_method_call_respond_not_implemented(method_call, nullptr);
   }

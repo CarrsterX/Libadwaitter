@@ -4,6 +4,7 @@
 #include <flutter/encodable_value.h>
 #include <windows.h>
 
+#include <atomic>
 #include <cstdint>
 #include <string>
 #include <variant>
@@ -192,16 +193,24 @@ inline bool IsSnapLayoutsFlyoutEnabled() {
   if (!IsWindows11OrGreater()) {
     return false;
   }
+  static std::atomic<ULONGLONG> last_checked_ms{0};
+  static std::atomic<bool> cached_enabled{true};
+  constexpr ULONGLONG kCacheTtlMs = 5000;
+  const ULONGLONG now = ::GetTickCount64();
+  const ULONGLONG prev = last_checked_ms.load(std::memory_order_relaxed);
+  if (prev != 0 && now >= prev && (now - prev) < kCacheTtlMs) {
+    return cached_enabled.load(std::memory_order_relaxed);
+  }
   DWORD enabled = 1;
   DWORD size = sizeof(enabled);
   const LSTATUS status = ::RegGetValueW(
       HKEY_CURRENT_USER,
       L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced",
       L"EnableSnapAssistFlyout", RRF_RT_REG_DWORD, nullptr, &enabled, &size);
-  if (status == ERROR_SUCCESS && enabled == 0) {
-    return false;
-  }
-  return true;
+  const bool result = !(status == ERROR_SUCCESS && enabled == 0);
+  cached_enabled.store(result, std::memory_order_relaxed);
+  last_checked_ms.store(now != 0 ? now : 1, std::memory_order_relaxed);
+  return result;
 }
 
 /// Returns whether Windows app personalization currently prefers dark mode.

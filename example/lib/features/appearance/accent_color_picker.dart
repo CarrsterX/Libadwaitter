@@ -66,7 +66,7 @@ class _AccentColorSwatchState extends State<_AccentColorSwatch> {
     return Semantics(
       button: true,
       selected: widget.isSelected,
-      label: widget.accent.name,
+      label: widget.accent.label,
       onTap: widget.onTap,
       child: FocusableActionDetector(
         mouseCursor: SystemMouseCursors.click,

@@ -169,75 +169,81 @@ class _AdwImageViewerHeaderBarState extends State<AdwImageViewerHeaderBar> {
     final windowHandle = widget.windowHandle ?? scope?.windowHandle;
     final onClose = widget.onClose ?? scope?.onClose;
     final icons = config.icons;
-    final current = controller.currentImage;
-    final isVisible = controller.showControls ||
-        controller.isEmpty ||
-        controller.showProperties;
 
     final hasNativeWindowControls = windowHandle?.isNativeWindow ?? false;
     final canClose = onClose != null ||
         windowHandle != null ||
         (Navigator.maybeOf(context)?.canPop() ?? false);
 
-    return IgnorePointer(
-      ignoring: !isVisible,
-      child: AnimatedOpacity(
-        opacity: isVisible ? 1.0 : 0.0,
-        duration: AdwCurves.resolve(
-          context,
-          const Duration(milliseconds: 180),
-        ),
-        curve: Curves.easeOutCubic,
-        child: AdwHeaderBar(
-          showWindowControls:
-              config.showWindowControls && !controller.isFullscreen,
-          start: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (!hasNativeWindowControls && canClose)
-                AdwButton.flat(
-                  onPressed: () {
-                    if (onClose != null) {
-                      onClose();
-                    } else if (windowHandle != null) {
-                      windowHandle.close();
-                    } else {
-                      Navigator.maybeOf(context)?.maybePop();
-                    }
-                  },
-                  child: icons.resolveBack(context),
-                ),
-              AdwButton.flat(
-                onPressed: controller.toggleFullscreen,
-                child: controller.isFullscreen
-                    ? icons.resolveUnfullscreen(context)
-                    : icons.resolveFullscreen(context),
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final current = controller.currentImage;
+        final isVisible = controller.showControls ||
+            controller.isEmpty ||
+            controller.showProperties;
+
+        return IgnorePointer(
+          ignoring: !isVisible,
+          child: AnimatedOpacity(
+            opacity: isVisible ? 1.0 : 0.0,
+            duration: AdwCurves.resolve(
+              context,
+              const Duration(milliseconds: 180),
+            ),
+            curve: Curves.easeOutCubic,
+            child: AdwHeaderBar(
+              showWindowControls:
+                  config.showWindowControls && !controller.isFullscreen,
+              start: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (!hasNativeWindowControls && canClose)
+                    AdwButton.flat(
+                      onPressed: () {
+                        if (onClose != null) {
+                          onClose();
+                        } else if (windowHandle != null) {
+                          windowHandle.close();
+                        } else {
+                          Navigator.maybeOf(context)?.maybePop();
+                        }
+                      },
+                      child: icons.resolveBack(context),
+                    ),
+                  AdwButton.flat(
+                    onPressed: controller.toggleFullscreen,
+                    child: controller.isFullscreen
+                        ? icons.resolveUnfullscreen(context)
+                        : icons.resolveFullscreen(context),
+                  ),
+                  ...widget.extraStartActions,
+                ],
               ),
-              ...widget.extraStartActions,
-            ],
-          ),
-          titleWidget: AdwWindowTitle(
-            title: current?.title ?? config.labels.defaultTitle,
-          ),
-          end: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              ...widget.extraEndActions,
-              if (!controller.isEmpty)
-                AdwButton.flat(
-                  isChecked: controller.showProperties,
-                  onPressed: controller.toggleProperties,
-                  child: icons.resolveInfo(context),
-                ),
-              AdwButton.flat(
-                key: _menuButtonKey,
-                onPressed: () => _showPrimaryMenu(controller, config),
-                child: icons.resolveMenu(context),
+              titleWidget: AdwWindowTitle(
+                title: current?.title ?? config.labels.defaultTitle,
               ),
-            ],
+              end: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ...widget.extraEndActions,
+                  if (!controller.isEmpty)
+                    AdwButton.flat(
+                      isChecked: controller.showProperties,
+                      onPressed: controller.toggleProperties,
+                      child: icons.resolveInfo(context),
+                    ),
+                  AdwButton.flat(
+                    key: _menuButtonKey,
+                    onPressed: () => _showPrimaryMenu(controller, config),
+                    child: icons.resolveMenu(context),
+                  ),
+                ],
+              ),
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

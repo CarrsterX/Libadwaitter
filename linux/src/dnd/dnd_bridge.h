@@ -7,6 +7,7 @@
 namespace libadwaitter {
 
 void RegisterDndBridge(FlPluginRegistrar* registrar, FlView* view);
+void UnregisterDndBridge();
 
 }  // namespace libadwaitter
 

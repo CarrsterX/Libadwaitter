@@ -24,81 +24,88 @@ class AdwTextEditorStatusBar extends StatelessWidget {
     final effectiveController = controller ?? scope!.controller;
     final effectiveConfig =
         config ?? scope?.config ?? const AdwTextEditorConfig();
-    final activeTab = effectiveController.activeTab;
-    if (activeTab == null) return const SizedBox.shrink();
 
     return ListenableBuilder(
-      listenable: activeTab,
+      listenable: effectiveController,
       builder: (context, _) {
-        final theme = AdwTheme.of(context);
-        final pos = activeTab.cursorPosition;
-        final indentLabel = (effectiveConfig.labels.indentationLabelBuilder ??
-            (useSpaces, tabWidth) =>
-                useSpaces ? 'Spaces: $tabWidth' : 'Tabs: $tabWidth')(
-          effectiveConfig.insertSpacesInsteadOfTabs,
-          effectiveConfig.tabWidth,
-        );
-        final cursorLabel =
-            (effectiveConfig.labels.cursorPositionLabelBuilder ??
-                (line, column) => 'Ln $line, Col $column')(
-          pos.line,
-          pos.column,
-        );
+        final activeTab = effectiveController.activeTab;
+        if (activeTab == null) return const SizedBox.shrink();
 
-        return Container(
-          height: 28.0,
-          padding: const EdgeInsets.symmetric(horizontal: 12.0),
-          decoration: BoxDecoration(
-            color: theme.colors.headerBarBackground,
-            border: Border(
-              top: BorderSide(color: theme.colors.borderColor, width: 1.0),
-            ),
-          ),
-          child: Row(
-            children: [
-              Text(
-                cursorLabel,
-                style: theme.typography.caption.copyWith(
-                  color: theme.colors.secondaryForeground,
+        return ListenableBuilder(
+          listenable: activeTab,
+          builder: (context, _) {
+            final theme = AdwTheme.of(context);
+            final pos = activeTab.cursorPosition;
+            final indentLabel =
+                (effectiveConfig.labels.indentationLabelBuilder ??
+                    (useSpaces, tabWidth) =>
+                        useSpaces ? 'Spaces: $tabWidth' : 'Tabs: $tabWidth')(
+              effectiveConfig.insertSpacesInsteadOfTabs,
+              effectiveConfig.tabWidth,
+            );
+            final cursorLabel =
+                (effectiveConfig.labels.cursorPositionLabelBuilder ??
+                    (line, column) => 'Ln $line, Col $column')(
+              pos.line,
+              pos.column,
+            );
+
+            return Container(
+              height: 28.0,
+              padding: const EdgeInsets.symmetric(horizontal: 12.0),
+              decoration: BoxDecoration(
+                color: theme.colors.headerBarBackground,
+                border: Border(
+                  top: BorderSide(color: theme.colors.borderColor, width: 1.0),
                 ),
               ),
-              const SizedBox(width: 16.0),
-              Text(
-                indentLabel,
-                style: theme.typography.caption.copyWith(
-                  color: theme.colors.secondaryForeground,
-                ),
-              ),
-              const Spacer(),
-              if (activeTab.isModified) ...[
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6.0,
-                    vertical: 1.5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: theme.colors.accentColor.withValues(alpha: 0.16),
-                    borderRadius: BorderRadius.circular(4.0),
-                  ),
-                  child: Text(
-                    effectiveConfig.labels.modifiedLabel,
+              child: Row(
+                children: [
+                  Text(
+                    cursorLabel,
                     style: theme.typography.caption.copyWith(
-                      color: theme.colors.accentColor,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 11.0,
+                      color: theme.colors.secondaryForeground,
                     ),
                   ),
-                ),
-                const SizedBox(width: 10.0),
-              ],
-              Text(
-                'UTF-8',
-                style: theme.typography.caption.copyWith(
-                  color: theme.colors.secondaryForeground,
-                ),
+                  const SizedBox(width: 16.0),
+                  Text(
+                    indentLabel,
+                    style: theme.typography.caption.copyWith(
+                      color: theme.colors.secondaryForeground,
+                    ),
+                  ),
+                  const Spacer(),
+                  if (activeTab.isModified) ...[
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6.0,
+                        vertical: 1.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: theme.colors.accentColor.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(4.0),
+                      ),
+                      child: Text(
+                        effectiveConfig.labels.modifiedLabel,
+                        style: theme.typography.caption.copyWith(
+                          color: theme.colors.accentColor,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 11.0,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10.0),
+                  ],
+                  Text(
+                    'UTF-8',
+                    style: theme.typography.caption.copyWith(
+                      color: theme.colors.secondaryForeground,
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            );
+          },
         );
       },
     );

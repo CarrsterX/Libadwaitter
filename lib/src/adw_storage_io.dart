@@ -33,6 +33,11 @@ class AdwPlatformStorageProvider implements AdwStorageProvider {
     return const [];
   }
 
+  static const Map<String, String> _cLocaleEnv = <String, String>{
+    'LC_ALL': 'C',
+    'LANG': 'C',
+  };
+
   @override
   Future<AdwStorageActionResult> mountVolume(AdwStorageVolume volume) async {
     final dev = volume.devicePath;
@@ -44,6 +49,7 @@ class AdwPlatformStorageProvider implements AdwStorageProvider {
         final res = await Process.run(
           'udisksctl',
           ['mount', '-b', dev, '--no-user-interaction'],
+          environment: _cLocaleEnv,
         );
         if (res.exitCode == 0) {
           final out = res.stdout.toString().trim();
@@ -168,6 +174,7 @@ class AdwPlatformStorageProvider implements AdwStorageProvider {
         final res = await Process.run(
           'udisksctl',
           ['power-off', '-b', dev, '--no-user-interaction'],
+          environment: _cLocaleEnv,
         );
         if (res.exitCode == 0) {
           return AdwStorageActionResult.ok(message: 'Ejected ${volume.name}');
@@ -192,20 +199,32 @@ class AdwPlatformStorageProvider implements AdwStorageProvider {
     }
     if (Platform.isWindows) {
       final driveId = volume.mountPoint ?? volume.devicePath ?? volume.id;
-      final letter = driveId.replaceAll('\\', '').trim();
+      final letter = driveId.replaceAll('\\', '').trim().toUpperCase();
+      if (!RegExp(r'^[A-Za-z]:$').hasMatch(letter)) {
+        return AdwStorageActionResult.error(
+          'Invalid drive identifier for ${volume.name}',
+        );
+      }
       try {
         final res = await Process.run(
           'powershell',
           [
             '-NoProfile',
+            '-NonInteractive',
             '-Command',
-            "(New-Object -ComObject Shell.Application).Namespace(17).ParseName('$letter').InvokeVerb('Eject')",
+            r"$ErrorActionPreference = 'Stop'; "
+                "\$item = (New-Object -ComObject Shell.Application).Namespace(17).ParseName('$letter'); "
+                r"if ($null -eq $item) { throw 'Drive not found'; } "
+                r"$item.InvokeVerb('Eject')",
           ],
         );
         if (res.exitCode == 0) {
           return AdwStorageActionResult.ok(message: 'Ejected ${volume.name}');
         }
-        return AdwStorageActionResult.error(res.stderr.toString().trim());
+        final err = res.stderr.toString().trim();
+        return AdwStorageActionResult.error(
+          err.isEmpty ? 'Failed to eject ${volume.name}' : err,
+        );
       } catch (e) {
         return AdwStorageActionResult.error('Eject failed: $e');
       }
@@ -235,12 +254,42 @@ class AdwPlatformStorageProvider implements AdwStorageProvider {
     late final StreamController<List<AdwStorageVolume>> controller;
     Timer? timer;
     List<AdwStorageVolume>? last;
+    String? lastWindowsDriveMask;
+    DateTime? lastWindowsFullRefresh;
     bool busy = false;
+
+    String probeWindowsDriveMask() {
+      final buf = StringBuffer();
+      for (var code = 65; code <= 90; code++) {
+        final letter = String.fromCharCode(code);
+        try {
+          if (Directory('$letter:\\').existsSync()) {
+            buf.write(letter);
+          }
+        } catch (_) {}
+      }
+      return buf.toString();
+    }
 
     Future<void> poll() async {
       if (busy || controller.isClosed) return;
       busy = true;
       try {
+        if (Platform.isWindows && last != null) {
+          final now = DateTime.now();
+          final driveMask = probeWindowsDriveMask();
+          final stale = lastWindowsFullRefresh == null ||
+              now.difference(lastWindowsFullRefresh!) >=
+                  const Duration(seconds: 30);
+          if (driveMask == lastWindowsDriveMask && !stale) {
+            return;
+          }
+          lastWindowsDriveMask = driveMask;
+          lastWindowsFullRefresh = now;
+        } else if (Platform.isWindows) {
+          lastWindowsDriveMask = probeWindowsDriveMask();
+          lastWindowsFullRefresh = DateTime.now();
+        }
         final next = await listVolumes();
         if (!controller.isClosed && (last == null || !listEquals(last, next))) {
           last = next;
@@ -439,6 +488,7 @@ class AdwPlatformStorageProvider implements AdwStorageProvider {
       'powershell',
       [
         '-NoProfile',
+        '-NonInteractive',
         '-Command',
         'Get-CimInstance Win32_LogicalDisk | Select-Object DeviceID,VolumeName,FileSystem,Size,FreeSpace,DriveType | ConvertTo-Json -Compress',
       ],

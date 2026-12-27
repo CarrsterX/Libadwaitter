@@ -24,6 +24,7 @@ class AdwImageViewerController extends ChangeNotifier {
   String? _errorMessage;
   Size? _resolvedImageSize;
   int _transformVersion = 0;
+  int _loadGeneration = 0;
 
   void Function(String message)? onToast;
   void Function(bool isFullscreen)? onFullscreenChanged;
@@ -80,6 +81,7 @@ class AdwImageViewerController extends ChangeNotifier {
   int get transformVersion => _transformVersion;
 
   void setImages(List<AdwImageItem> items, {int initialIndex = 0}) {
+    _loadGeneration++;
     _images
       ..clear()
       ..addAll(items);
@@ -104,19 +106,26 @@ class AdwImageViewerController extends ChangeNotifier {
 
   void removeImageAt(int index) {
     if (index < 0 || index >= _images.length) return;
+    final previousIndex = _currentIndex;
     final removed = _images.removeAt(index);
     _zoomById.remove(removed.id);
     _quarterTurnsById.remove(removed.id);
     if (_images.isEmpty) {
       _currentIndex = 0;
+      _restoreCurrentImageTransform();
+    } else if (index < _currentIndex) {
+      _currentIndex--;
     } else if (_currentIndex >= _images.length) {
       _currentIndex = _images.length - 1;
+      _restoreCurrentImageTransform();
+    } else if (index == previousIndex) {
+      _restoreCurrentImageTransform();
     }
-    _restoreCurrentImageTransform();
     notifyListeners();
   }
 
   void clear() {
+    _loadGeneration++;
     if (_images.isEmpty) return;
     _images.clear();
     _zoomById.clear();
@@ -188,12 +197,21 @@ class AdwImageViewerController extends ChangeNotifier {
     notifyListeners();
   }
 
+  bool _disposed = false;
+
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
   void rotateClockwise() {
     _quarterTurns++;
     final current = currentImage;
     if (current != null) {
       _quarterTurnsById[current.id] = _quarterTurns;
     }
+    _transformVersion++;
     notifyListeners();
   }
 
@@ -203,6 +221,7 @@ class AdwImageViewerController extends ChangeNotifier {
     if (current != null) {
       _quarterTurnsById[current.id] = _quarterTurns;
     }
+    _transformVersion++;
     notifyListeners();
   }
 
@@ -250,14 +269,15 @@ class AdwImageViewerController extends ChangeNotifier {
   }
 
   Future<void> openImagesFromPortal({String? title}) async {
+    if (_disposed) return;
+    final gen = ++_loadGeneration;
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
     try {
       final picked = await backend.openImages(title: title);
+      if (_disposed || gen != _loadGeneration) return;
       if (picked.isEmpty) {
-        _isLoading = false;
-        notifyListeners();
         return;
       }
       if (picked.length == 1 &&
@@ -265,34 +285,38 @@ class AdwImageViewerController extends ChangeNotifier {
           picked.first.path != null) {
         final targetPath = picked.first.path!;
         final siblings = await backend.listSiblingImages(targetPath);
+        if (_disposed || gen != _loadGeneration) return;
         if (siblings.isNotEmpty) {
           final targetIndex = siblings.indexWhere((e) => e.path == targetPath);
           setImages(
             siblings,
             initialIndex: targetIndex >= 0 ? targetIndex : 0,
           );
-          _isLoading = false;
-          notifyListeners();
           return;
         }
       }
       setImages(picked, initialIndex: 0);
     } catch (e) {
+      if (_disposed || gen != _loadGeneration) return;
       _errorMessage = 'Failed to open image: $e';
       onToast?.call('Failed to open image');
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (!_disposed && gen == _loadGeneration) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
   }
 
   Future<void> openImagePaths(List<String> paths) async {
+    if (_disposed) return;
     final supported = paths.where(isSupportedImagePath).toList();
     if (supported.isEmpty) {
       onToast?.call('No supported image files found');
       return;
     }
 
+    final gen = ++_loadGeneration;
     _isLoading = true;
     _errorMessage = null;
     notifyListeners();
@@ -300,14 +324,13 @@ class AdwImageViewerController extends ChangeNotifier {
       if (supported.length == 1 && _config.loadSiblingImages) {
         final targetPath = supported.first;
         final siblings = await backend.listSiblingImages(targetPath);
+        if (_disposed || gen != _loadGeneration) return;
         if (siblings.isNotEmpty) {
           final targetIndex = siblings.indexWhere((e) => e.path == targetPath);
           setImages(
             siblings,
             initialIndex: targetIndex >= 0 ? targetIndex : 0,
           );
-          _isLoading = false;
-          notifyListeners();
           return;
         }
       }
@@ -315,17 +338,21 @@ class AdwImageViewerController extends ChangeNotifier {
       final loaded = <AdwImageItem>[];
       for (final path in supported) {
         final item = await backend.loadFromPath(path);
+        if (_disposed || gen != _loadGeneration) return;
         if (item != null) loaded.add(item);
       }
       if (loaded.isNotEmpty) {
         setImages(loaded, initialIndex: 0);
       }
     } catch (e) {
+      if (_disposed || gen != _loadGeneration) return;
       _errorMessage = 'Failed to load image: $e';
       onToast?.call('Failed to load image');
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      if (!_disposed && gen == _loadGeneration) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
   }
 

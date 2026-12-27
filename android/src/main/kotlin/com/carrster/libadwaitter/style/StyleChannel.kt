@@ -37,8 +37,10 @@ internal class StyleChannel(
      */
     fun applySoftInputMode(act: Activity) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val currentState = act.window.attributes.softInputMode and
+                WindowManager.LayoutParams.SOFT_INPUT_MASK_STATE
             act.window.setSoftInputMode(
-                WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING,
+                currentState or WindowManager.LayoutParams.SOFT_INPUT_ADJUST_NOTHING,
             )
         }
     }
@@ -50,9 +52,13 @@ internal class StyleChannel(
                 val inDesktopWindow = if (act != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N && act.isInMultiWindowMode) {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
                         val insets = act.window?.decorView?.rootWindowInsets
-                        val hasCaptionBar = (insets?.getInsets(WindowInsets.Type.captionBar())?.top ?: 0) > 0
-                        val hasStatusBar = (insets?.getInsets(WindowInsets.Type.statusBars())?.top ?: 0) > 0
-                        hasCaptionBar || !hasStatusBar
+                        if (insets == null) {
+                            false
+                        } else {
+                            val hasCaptionBar = insets.getInsets(WindowInsets.Type.captionBar()).top > 0
+                            val hasStatusBar = insets.getInsets(WindowInsets.Type.statusBars()).top > 0
+                            hasCaptionBar || !hasStatusBar
+                        }
                     } else {
                         true
                     }

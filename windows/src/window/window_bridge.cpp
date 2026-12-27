@@ -365,7 +365,7 @@ LRESULT CALLBACK WindowBridge::ViewSubclassProc(HWND hwnd,
         entry->bridge->UpdateMaximizeButtonHover(*entry);
         break;
       case WM_NCHITTEST:
-        if (entry->maximize_button_hovered && !entry->is_fullscreen) {
+        if (entry->bridge->IsPointInMaximizeButton(*entry, lparam)) {
           return HTMAXBUTTON;
         }
         break;
@@ -479,8 +479,12 @@ void WindowBridge::ApplyDwmAttributes(HWND hwnd) const {
                           &corner_preference, sizeof(corner_preference));
 
   BOOL dark_mode = IsSystemDarkTheme() ? TRUE : FALSE;
-  ::DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark_mode,
-                          sizeof(dark_mode));
+  if (FAILED(::DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE,
+                                     &dark_mode, sizeof(dark_mode)))) {
+    constexpr DWORD kDwmwaUseImmersiveDarkModeBefore20H1 = 19;
+    ::DwmSetWindowAttribute(hwnd, kDwmwaUseImmersiveDarkModeBefore20H1,
+                            &dark_mode, sizeof(dark_mode));
+  }
 
   MARGINS margins = {0, 0, 0, 0};
   ::DwmExtendFrameIntoClientArea(hwnd, &margins);
@@ -940,7 +944,7 @@ std::optional<LRESULT> WindowBridge::HandleEntryWindowProc(WindowEntry& entry,
       if (entry.is_fullscreen) {
         return HTCLIENT;
       }
-      if (entry.maximize_button_hovered) {
+      if (IsPointInMaximizeButton(entry, lparam)) {
         return HTMAXBUTTON;
       }
       if (::IsZoomed(hwnd)) {
@@ -1169,12 +1173,24 @@ void WindowBridge::HandleMethodCall(
         raw_hwnd != 0 && view_id > 0) {
       HWND sub_hwnd =
           reinterpret_cast<HWND>(static_cast<uintptr_t>(raw_hwnd));
-      if (::IsWindow(sub_hwnd)) {
+      const DWORD current_tid = ::GetCurrentThreadId();
+      const auto primary_it = windows_.find(0);
+      const bool is_primary_hwnd = primary_it != windows_.end() &&
+                                   primary_it->second != nullptr &&
+                                   primary_it->second->hwnd == sub_hwnd;
+      if (::IsWindow(sub_hwnd) && !is_primary_hwnd &&
+          ::GetWindowThreadProcessId(sub_hwnd, nullptr) == current_tid) {
         int64_t raw_view = 0;
         HWND sub_view = nullptr;
         if (TryGetInt64Arg(call.arguments(), "viewHandle", &raw_view) &&
             raw_view != 0) {
-          sub_view = reinterpret_cast<HWND>(static_cast<uintptr_t>(raw_view));
+          HWND candidate_view =
+              reinterpret_cast<HWND>(static_cast<uintptr_t>(raw_view));
+          if (::IsWindow(candidate_view) &&
+              ::GetWindowThreadProcessId(candidate_view, nullptr) ==
+                  current_tid) {
+            sub_view = candidate_view;
+          }
         }
         if (sub_view == nullptr) {
           HWND child = ::GetWindow(sub_hwnd, GW_CHILD);
@@ -1183,20 +1199,26 @@ void WindowBridge::HandleMethodCall(
           }
         }
 
-        const auto existing = windows_.find(view_id);
-        if (existing != windows_.end() && existing->second != nullptr) {
-          StopHoverMonitorTimer(*existing->second);
-          if (existing->second->view_subclass_attached &&
-              existing->second->view_hwnd != nullptr &&
-              ::IsWindow(existing->second->view_hwnd)) {
-            ::RemoveWindowSubclass(existing->second->view_hwnd,
-                                   ViewSubclassProc, kViewSubclassId);
-            existing->second->view_subclass_attached = false;
-          }
-          if (existing->second->hwnd != nullptr &&
-              ::IsWindow(existing->second->hwnd)) {
-            ::RemoveWindowSubclass(existing->second->hwnd,
-                                   SubWindowSubclassProc, kSubWindowSubclassId);
+        // Remove any prior subwindow entry bound to the same viewId or HWND so
+        // two entries never own or subclass the same native window.
+        for (auto it = windows_.begin(); it != windows_.end();) {
+          if (it->first != 0 && it->second != nullptr &&
+              (it->first == view_id || it->second->hwnd == sub_hwnd)) {
+            StopHoverMonitorTimer(*it->second);
+            if (it->second->view_subclass_attached &&
+                it->second->view_hwnd != nullptr &&
+                ::IsWindow(it->second->view_hwnd)) {
+              ::RemoveWindowSubclass(it->second->view_hwnd, ViewSubclassProc,
+                                     kViewSubclassId);
+              it->second->view_subclass_attached = false;
+            }
+            if (it->second->hwnd != nullptr && ::IsWindow(it->second->hwnd)) {
+              ::RemoveWindowSubclass(it->second->hwnd, SubWindowSubclassProc,
+                                     kSubWindowSubclassId);
+            }
+            it = windows_.erase(it);
+          } else {
+            ++it;
           }
         }
 

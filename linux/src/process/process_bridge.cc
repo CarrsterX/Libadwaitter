@@ -6,31 +6,37 @@
 
 namespace {
 
+static gchar *bytes_to_valid_utf8(GBytes *bytes) {
+  if (bytes == nullptr) return g_strdup("");
+  gsize len = 0;
+  const gchar *data = static_cast<const gchar *>(g_bytes_get_data(bytes, &len));
+  if (data == nullptr || len == 0) return g_strdup("");
+  return g_utf8_make_valid(data, static_cast<gssize>(len));
+}
+
 static void on_command_communicate_done(GObject *source_object,
                                         GAsyncResult *res, gpointer user_data) {
   FlMethodCall *method_call = FL_METHOD_CALL(user_data);
   GSubprocess *proc = G_SUBPROCESS(source_object);
   g_autoptr(GError) error = nullptr;
-  g_autofree gchar *stdout_buf = nullptr;
-  g_autofree gchar *stderr_buf = nullptr;
-  gboolean ok = g_subprocess_communicate_utf8_finish(proc, res, &stdout_buf,
-                                                     &stderr_buf, &error);
+  g_autoptr(GBytes) stdout_bytes = nullptr;
+  g_autoptr(GBytes) stderr_bytes = nullptr;
+  gboolean ok = g_subprocess_communicate_finish(proc, res, &stdout_bytes,
+                                                &stderr_bytes, &error);
   g_autoptr(FlValue) reply = nullptr;
   if (!ok) {
     reply = libadwaitter::BuildPortalResult(
         "error", nullptr,
         error != nullptr ? error->message : "Failed to run command.");
   } else {
+    g_autofree gchar *stdout_buf = bytes_to_valid_utf8(stdout_bytes);
+    g_autofree gchar *stderr_buf = bytes_to_valid_utf8(stderr_bytes);
     gint exit_code =
         g_subprocess_get_if_exited(proc) ? g_subprocess_get_exit_status(proc) : -1;
     FlValue *val = fl_value_new_map();
     fl_value_set_string_take(val, "exitCode", fl_value_new_int(exit_code));
-    fl_value_set_string_take(
-        val, "stdout",
-        fl_value_new_string(stdout_buf != nullptr ? stdout_buf : ""));
-    fl_value_set_string_take(
-        val, "stderr",
-        fl_value_new_string(stderr_buf != nullptr ? stderr_buf : ""));
+    fl_value_set_string_take(val, "stdout", fl_value_new_string(stdout_buf));
+    fl_value_set_string_take(val, "stderr", fl_value_new_string(stderr_buf));
     reply = libadwaitter::BuildPortalResult("granted", val, nullptr);
   }
   fl_method_call_respond_success(method_call, reply, nullptr);
@@ -117,9 +123,9 @@ void HandleRunCommand(FlMethodCall* method_call, FlValue* args) {
       fl_method_call_respond_success(method_call, reply, nullptr);
       return;
     }
-    g_subprocess_communicate_utf8_async(proc, nullptr, nullptr,
-                                        on_command_communicate_done,
-                                        g_object_ref(method_call));
+    g_subprocess_communicate_async(proc, nullptr, nullptr,
+                                   on_command_communicate_done,
+                                   g_object_ref(method_call));
 
 }
 

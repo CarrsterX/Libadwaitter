@@ -52,6 +52,7 @@ flutter:
       android:
         package: com.carrster.libadwaitter
         pluginClass: LibadwaitterPlugin
+        dartPluginClass: LibadwaitterDartPlugin
       linux:
         pluginClass: LibadwaitterPlugin
         dartPluginClass: LibadwaitterDartPlugin

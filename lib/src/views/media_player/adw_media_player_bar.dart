@@ -95,7 +95,7 @@ class AdwMediaPlayerBar extends StatelessWidget {
                   SizedBox(
                     height: 2,
                     child: Align(
-                      alignment: Alignment.centerLeft,
+                      alignment: AlignmentDirectional.centerStart,
                       child: FractionallySizedBox(
                         widthFactor: effectiveController.progress,
                         child: ColoredBox(

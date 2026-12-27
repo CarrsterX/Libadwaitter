@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
 import 'package:example/app/adwaitter_logo.dart';
+import 'package:example/l10n/generated/app_localizations.dart';
 
 class StatusPageDemoDialog extends StatefulWidget {
   const StatusPageDemoDialog({super.key});
@@ -16,14 +17,16 @@ class _StatusPageDemoDialogState extends State<StatusPageDemoDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return AdwDialog(
-      title: 'Status Pages',
+      title: l10n.styleClassesStatusPages,
       contentWidth: 640.0,
       contentHeight: 480.0,
       child: AdwToolbarView(
+        bottomSafeArea: false,
         topBarStyle: AdwToolbarStyle.raised,
         topBar: AdwHeaderBar(
-          title: const Text('Status Pages'),
+          title: Text(l10n.styleClassesStatusPages),
           start: AdwButton.flat(
             isChecked: _showSidebar,
             padding: const EdgeInsets.all(6.0),
@@ -35,23 +38,19 @@ class _StatusPageDemoDialogState extends State<StatusPageDemoDialog> {
           showSidebar: _showSidebar,
           collapseBreakpoint: 400.0,
           onShowSidebarChanged: (v) => setState(() => _showSidebar = v),
-          sidebar: const AdwTooltip(
+          sidebar: AdwTooltip(
             message: 'compact',
             child: AdwStatusPage(
               compact: true,
-              icon: AdwaitterSymbolicLogo(),
-              title: Text('Compact'),
-              description: Text(
-                'This status page has the "compact" style class',
-              ),
+              icon: const AdwaitterSymbolicLogo(),
+              title: Text(l10n.styleClassesCompact),
+              description: Text(l10n.styleClassesCompactDesc),
             ),
           ),
-          content: const AdwStatusPage(
-            icon: AdwaitterSymbolicLogo(size: 128.0),
-            title: Text('Regular'),
-            description: Text(
-              'This is a regular status page for comparison',
-            ),
+          content: AdwStatusPage(
+            icon: const AdwaitterSymbolicLogo(size: 128.0),
+            title: Text(l10n.styleClassesRegular),
+            description: Text(l10n.styleClassesRegularStatusDesc),
           ),
         ),
       ),
@@ -71,16 +70,18 @@ class _SidebarDemoDialogState extends State<SidebarDemoDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return AdwDialog(
-      title: 'Sidebar',
+      title: l10n.splitViewSidebar,
       contentWidth: 720.0,
       contentHeight: 480.0,
       child: AdwNavigationSplitView(
         sidebarWidth: 220.0,
         breakpoint: 400.0,
-        sidebarTitle: 'Sidebar',
-        contentTitle: 'Sidebar',
+        sidebarTitle: l10n.splitViewSidebar,
+        contentTitle: l10n.splitViewSidebar,
         sidebar: AdwToolbarView(
+          bottomSafeArea: false,
           topBar: Builder(
             builder: (ctx) {
               final isCollapsed =
@@ -89,7 +90,9 @@ class _SidebarDemoDialogState extends State<SidebarDemoDialog> {
               return AdwHeaderBar(
                 isFlat: true,
                 showTitle: false,
-                showWindowControls: isCollapsed,
+                showWindowControls: true,
+                showStartWindowControls: true,
+                showEndWindowControls: isCollapsed,
               );
             },
           ),
@@ -105,7 +108,7 @@ class _SidebarDemoDialogState extends State<SidebarDemoDialog> {
                       items: [
                         for (var i = 0; i < 5; i++)
                           AdwSidebarItem(
-                            title: Text('Item ${i + 1}'),
+                            title: Text(l10n.buttonsItemLabel(i + 1)),
                             isSelected: !isCollapsed && _selectedIndex == i,
                             onTap: () {
                               setState(() => _selectedIndex = i);
@@ -122,14 +125,25 @@ class _SidebarDemoDialogState extends State<SidebarDemoDialog> {
             ),
           ),
         ),
-        content: const AdwToolbarView(
-          topBar: AdwHeaderBar(
-            isFlat: true,
-            title: Text('Sidebar'),
+        content: AdwToolbarView(
+          bottomSafeArea: false,
+          topBar: Builder(
+            builder: (ctx) {
+              final isCollapsed =
+                  AdwNavigationSplitViewScope.maybeOf(ctx)?.isCollapsed ??
+                      false;
+              return AdwHeaderBar(
+                isFlat: true,
+                title: Text(l10n.splitViewSidebar),
+                showWindowControls: true,
+                showStartWindowControls: isCollapsed,
+                showEndWindowControls: true,
+              );
+            },
           ),
           content: AdwStatusPage(
-            title: Text('Sidebar'),
-            description: Text('Select an item from the sidebar'),
+            title: Text(l10n.splitViewSidebar),
+            description: Text(l10n.styleClassesSidebarDesc),
           ),
         ),
       ),

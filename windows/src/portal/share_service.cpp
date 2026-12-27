@@ -4,6 +4,7 @@
 #pragma warning(disable : 4265 4458)
 #include <roapi.h>
 #include <shellapi.h>
+#include <shlobj.h>
 #include <windows.foundation.collections.h>
 #include <windows.storage.h>
 #include <wrl/implements.h>
@@ -51,18 +52,66 @@ std::string FormatShareHResult(const char* prefix, HRESULT hr) {
   return std::string(buf);
 }
 
+int ShareHexDigit(char c) {
+  if (c >= '0' && c <= '9') return c - '0';
+  if (c >= 'a' && c <= 'f') return 10 + (c - 'a');
+  if (c >= 'A' && c <= 'F') return 10 + (c - 'A');
+  return -1;
+}
+
+bool PercentDecodeShareUtf8(const std::string& input, std::string* out) {
+  out->clear();
+  out->reserve(input.size());
+  for (size_t i = 0; i < input.size(); ++i) {
+    if (input[i] == '\0') {
+      return false;
+    }
+    if (input[i] == '%' && i + 2 < input.size()) {
+      const int hi = ShareHexDigit(input[i + 1]);
+      const int lo = ShareHexDigit(input[i + 2]);
+      if (hi >= 0 && lo >= 0) {
+        const char decoded = static_cast<char>((hi << 4) | lo);
+        if (decoded == '\0') {
+          return false;
+        }
+        out->push_back(decoded);
+        i += 2;
+        continue;
+      }
+    }
+    out->push_back(input[i]);
+  }
+  return true;
+}
+
 std::wstring NormalizeWinPath(const std::string& raw_utf8) {
   if (raw_utf8.empty()) {
     return std::wstring();
   }
-  std::wstring wide = Utf8ToWide(raw_utf8);
+  std::string normalized_utf8 = raw_utf8;
+  bool is_unc_file_uri = false;
+  if (normalized_utf8.size() >= 8 &&
+      _strnicmp(normalized_utf8.c_str(), "file:///", 8) == 0) {
+    std::string decoded;
+    if (!PercentDecodeShareUtf8(normalized_utf8.substr(8), &decoded)) {
+      return std::wstring();
+    }
+    normalized_utf8 = std::move(decoded);
+  } else if (normalized_utf8.size() >= 7 &&
+             _strnicmp(normalized_utf8.c_str(), "file://", 7) == 0) {
+    std::string decoded;
+    if (!PercentDecodeShareUtf8(normalized_utf8.substr(7), &decoded)) {
+      return std::wstring();
+    }
+    normalized_utf8 = std::move(decoded);
+    is_unc_file_uri = true;
+  }
+  std::wstring wide = Utf8ToWide(normalized_utf8);
   if (wide.empty()) {
     return std::wstring();
   }
-  if (wide.size() >= 8 && _wcsnicmp(wide.c_str(), L"file:///", 8) == 0) {
-    wide = wide.substr(8);
-  } else if (wide.size() >= 7 && _wcsnicmp(wide.c_str(), L"file://", 7) == 0) {
-    wide = L"\\\\" + wide.substr(7);
+  if (is_unc_file_uri) {
+    wide = L"\\\\" + wide;
   }
   std::replace(wide.begin(), wide.end(), L'/', L'\\');
   const DWORD needed = ::GetFullPathNameW(wide.c_str(), 0, nullptr, nullptr);
@@ -184,6 +233,19 @@ bool CopyTextToClipboard(HWND owner, const std::string& utf8_text) {
   return true;
 }
 
+bool RevealFileInExplorer(const std::wstring& path) {
+  if (path.empty()) {
+    return false;
+  }
+  PIDLIST_ABSOLUTE pidl = ::ILCreateFromPathW(path.c_str());
+  if (pidl == nullptr) {
+    return false;
+  }
+  const HRESULT hr = ::SHOpenFolderAndSelectItems(pidl, 0, nullptr, 0);
+  ::ILFree(pidl);
+  return SUCCEEDED(hr);
+}
+
 bool TryFallbackShare(HWND hwnd, const ShareRequest& request) {
   bool any_ok = false;
   if (!request.text.empty()) {
@@ -191,13 +253,10 @@ bool TryFallbackShare(HWND hwnd, const ShareRequest& request) {
   }
   if (!request.file_paths.empty()) {
     const std::wstring first_path = NormalizeWinPath(request.file_paths.front());
-    if (!first_path.empty()) {
-      const HINSTANCE shell_res =
-          ::ShellExecuteW(hwnd, L"open", first_path.c_str(), nullptr, nullptr,
-                          SW_SHOWNORMAL);
-      if (reinterpret_cast<INT_PTR>(shell_res) > 32) {
-        any_ok = true;
-      }
+    // Safely reveal the file in File Explorer instead of executing it via
+    // ShellExecuteW("open"), which could run executable payloads.
+    if (!first_path.empty() && RevealFileInExplorer(first_path)) {
+      any_ok = true;
     }
   }
   return any_ok;

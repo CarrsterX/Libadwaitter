@@ -64,7 +64,8 @@ struct MprisState {
   guint root_reg_id;
   guint player_reg_id;
   FlMethodChannel *channel;
-  GtkWindow *window;
+  GWeakRef window_ref;
+  gboolean window_ref_inited;
   gchar *title;
   gchar *artist;
   gchar *album;
@@ -161,8 +162,11 @@ mpris_root_method_call(GDBusConnection *connection, const gchar *sender,
                        const gchar *method_name, GVariant *parameters,
                        GDBusMethodInvocation *invocation, gpointer user_data) {
   if (strcmp(method_name, "Raise") == 0) {
-    if (g_mpris.window != nullptr) {
-      gtk_window_present(g_mpris.window);
+    if (g_mpris.window_ref_inited) {
+      g_autoptr(GtkWindow) win = GTK_WINDOW(g_weak_ref_get(&g_mpris.window_ref));
+      if (win != nullptr) {
+        gtk_window_present(win);
+      }
     }
     mpris_dispatch_command("raise", FALSE, 0, FALSE, 0);
   } else if (strcmp(method_name, "Quit") == 0) {
@@ -194,6 +198,8 @@ static GVariant *mpris_root_get_property(GDBusConnection *connection,
       strcmp(property_name, "SupportedMimeTypes") == 0) {
     return g_variant_new_strv(nullptr, 0);
   }
+  g_set_error(error, G_DBUS_ERROR, G_DBUS_ERROR_UNKNOWN_PROPERTY,
+              "Unknown MPRIS property: %s", property_name);
   return nullptr;
 }
 
@@ -271,6 +277,8 @@ static GVariant *mpris_player_get_property(GDBusConnection *connection,
     return g_variant_new_boolean(g_mpris.can_seek);
   if (strcmp(property_name, "CanControl") == 0)
     return g_variant_new_boolean(TRUE);
+  g_set_error(error, G_DBUS_ERROR, G_DBUS_ERROR_UNKNOWN_PROPERTY,
+              "Unknown MPRIS Player property: %s", property_name);
   return nullptr;
 }
 
@@ -337,6 +345,8 @@ mpris_player_set_property(GDBusConnection *connection, const gchar *sender,
     }
     return TRUE;
   }
+  g_set_error(error, G_DBUS_ERROR, G_DBUS_ERROR_INVALID_ARGS,
+              "Unsupported or invalid property write: %s", property_name);
   return FALSE;
 }
 
@@ -363,12 +373,14 @@ static void mpris_ensure_registered() {
       return;
   }
   if (g_mpris.root_reg_id == 0) {
+    g_clear_error(&error);
     g_mpris.root_reg_id = g_dbus_connection_register_object(
         g_mpris.bus, "/org/mpris/MediaPlayer2",
         g_mpris.node_info->interfaces[0], &kMprisRootVTable, nullptr, nullptr,
         &error);
   }
   if (g_mpris.player_reg_id == 0) {
+    g_clear_error(&error);
     g_mpris.player_reg_id = g_dbus_connection_register_object(
         g_mpris.bus, "/org/mpris/MediaPlayer2",
         g_mpris.node_info->interfaces[1], &kMprisPlayerVTable, nullptr, nullptr,
@@ -569,18 +581,46 @@ static void media_method_call_handler(FlMethodChannel *channel,
 namespace libadwaitter {
 
 void RegisterMprisBridge(FlPluginRegistrar* registrar, GtkWindow* window) {
+  if (g_mpris.channel != nullptr) {
+    fl_method_channel_set_method_call_handler(g_mpris.channel, nullptr, nullptr,
+                                              nullptr);
+    g_clear_object(&g_mpris.channel);
+  }
   FlBinaryMessenger* messenger = fl_plugin_registrar_get_messenger(registrar);
   g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
   FlMethodChannel* media_channel = fl_method_channel_new(
       messenger, kMediaChannelName, FL_METHOD_CODEC(codec));
   g_mpris.channel = media_channel;
-  g_mpris.window = window;
+  if (!g_mpris.window_ref_inited) {
+    g_weak_ref_init(&g_mpris.window_ref, window);
+    g_mpris.window_ref_inited = TRUE;
+  } else {
+    g_weak_ref_set(&g_mpris.window_ref, window);
+  }
   fl_method_channel_set_method_call_handler(
-      media_channel, media_method_call_handler, window, nullptr);
+      media_channel, media_method_call_handler, nullptr, nullptr);
 }
 
 void UnregisterMprisBridge() {
   mpris_unregister();
+  if (g_mpris.channel != nullptr) {
+    fl_method_channel_set_method_call_handler(g_mpris.channel, nullptr, nullptr,
+                                              nullptr);
+    g_clear_object(&g_mpris.channel);
+  }
+  if (g_mpris.window_ref_inited) {
+    g_weak_ref_clear(&g_mpris.window_ref);
+    g_mpris.window_ref_inited = FALSE;
+  }
+  g_clear_object(&g_mpris.bus);
+  g_clear_pointer(&g_mpris.node_info, g_dbus_node_info_unref);
+  g_clear_pointer(&g_mpris.title, g_free);
+  g_clear_pointer(&g_mpris.artist, g_free);
+  g_clear_pointer(&g_mpris.album, g_free);
+  g_clear_pointer(&g_mpris.art_url, g_free);
+  g_clear_pointer(&g_mpris.track_id, g_free);
+  g_clear_pointer(&g_mpris.playback_status, g_free);
+  g_clear_pointer(&g_mpris.loop_status, g_free);
 }
 
 }  // namespace libadwaitter

@@ -42,12 +42,16 @@ class AdwDocumentSidebar extends StatefulWidget {
 
 class _AdwDocumentSidebarState extends State<AdwDocumentSidebar> {
   final ScrollController _contentsScrollController = ScrollController();
-  final Map<String, GlobalKey> _headingKeys = <String, GlobalKey>{};
+  final Map<int, GlobalKey> _headingKeys = <int, GlobalKey>{};
   String? _lastActiveHeadingId;
   AdwDocumentSidebarMode? _lastMode;
 
-  GlobalKey _keyForHeading(String id) =>
-      _headingKeys.putIfAbsent(id, GlobalKey.new);
+  GlobalKey _keyForHeadingIndex(int index) =>
+      _headingKeys.putIfAbsent(index, GlobalKey.new);
+
+  void _pruneHeadingKeys(int headingCount) {
+    _headingKeys.removeWhere((idx, _) => idx >= headingCount);
+  }
 
   @override
   void dispose() {
@@ -60,7 +64,8 @@ class _AdwDocumentSidebarState extends State<AdwDocumentSidebar> {
     List<AdwMarkdownHeading> headings,
   ) {
     if (!mounted || activeHeadingId == null) return;
-    final ctx = _headingKeys[activeHeadingId]?.currentContext;
+    final idx = headings.indexWhere((h) => h.id == activeHeadingId);
+    final ctx = idx >= 0 ? _headingKeys[idx]?.currentContext : null;
     if (ctx != null) {
       Scrollable.ensureVisible(
         ctx,
@@ -72,7 +77,6 @@ class _AdwDocumentSidebarState extends State<AdwDocumentSidebar> {
       return;
     }
     if (_contentsScrollController.hasClients && headings.length > 1) {
-      final idx = headings.indexWhere((h) => h.id == activeHeadingId);
       if (idx >= 0) {
         final target = (idx / (headings.length - 1)) *
             _contentsScrollController.position.maxScrollExtent;
@@ -98,6 +102,7 @@ class _AdwDocumentSidebarState extends State<AdwDocumentSidebar> {
       builder: (context, _) {
         final docs = effectiveController.documents;
         final headings = effectiveController.headings;
+        _pruneHeadingKeys(headings.length);
         final activeHeadingId = effectiveController.activeHeadingId;
         final pages = effectiveController.pages;
         final currentPageIndex = effectiveController.currentPageIndex;
@@ -183,19 +188,20 @@ class _AdwDocumentSidebarState extends State<AdwDocumentSidebar> {
                       ),
                     ]
                   : [
-                      for (final heading in headings)
+                      for (var i = 0; i < headings.length; i++)
                         AdwSidebarItem(
-                          key: _keyForHeading(heading.id),
+                          key: _keyForHeadingIndex(i),
                           title: Padding(
-                            padding: EdgeInsets.only(
-                              left: (heading.level - 1).clamp(0, 4) * 12.0,
+                            padding: EdgeInsetsDirectional.only(
+                              start: (headings[i].level - 1).clamp(0, 4) * 12.0,
                             ),
-                            child: Text(heading.title),
+                            child: Text(headings[i].title),
                           ),
-                          isSelected: heading.id == activeHeadingId,
+                          isSelected: headings[i].id == activeHeadingId,
                           onTap: () {
-                            effectiveController.setActiveHeading(heading.id);
-                            widget.onSelectHeading?.call(heading.id);
+                            effectiveController
+                                .setActiveHeading(headings[i].id);
+                            widget.onSelectHeading?.call(headings[i].id);
                           },
                         ),
                     ],
@@ -208,6 +214,7 @@ class _AdwDocumentSidebarState extends State<AdwDocumentSidebar> {
                 currentPageIndex: currentPageIndex,
                 config: effectiveConfig,
                 autoScrollToActive: effectiveConfig.autoScrollSidebarToActive,
+                addBottomSafeArea: !showModeSwitcher,
                 pageThumbnailBuilder: widget.pageThumbnailBuilder,
                 onSelectPage: (index) {
                   effectiveController.selectPage(index);
@@ -236,19 +243,36 @@ class _AdwDocumentSidebarState extends State<AdwDocumentSidebar> {
               effectiveConfig.labels.defaultTitle,
               overflow: TextOverflow.ellipsis,
             ),
-            end: effectiveConfig.showOpenButton
-                ? AdwButton.flat(
-                    onPressed: () =>
-                        effectiveController.openDocumentWithBackend(
-                      title: effectiveConfig.labels.openFileAction,
-                    ),
-                    child: effectiveConfig.icons.resolveOpen(context),
+            end: (effectiveConfig.showOpenButton || widget.showCloseButton)
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      if (effectiveConfig.showOpenButton)
+                        AdwButton.flat(
+                          onPressed: () =>
+                              effectiveController.openDocumentWithBackend(
+                            title: effectiveConfig.labels.openFileAction,
+                          ),
+                          child: effectiveConfig.icons.resolveOpen(context),
+                        ),
+                      if (widget.showCloseButton)
+                        AdwButton.flat(
+                          onPressed: () =>
+                              effectiveController.setShowSidebar(false),
+                          child: effectiveConfig.icons.resolveClose(context),
+                        ),
+                    ],
                   )
                 : null,
           ),
           bottomBar: showModeSwitcher
               ? Padding(
-                  padding: const EdgeInsets.fromLTRB(8, 4, 8, 8),
+                  padding: EdgeInsets.fromLTRB(
+                    8,
+                    4,
+                    8,
+                    8 + adwBottomSystemInset(context),
+                  ),
                   child: modeSwitcher,
                 )
               : null,
@@ -289,6 +313,7 @@ class _AdwDocumentPagesList extends StatefulWidget {
   final int currentPageIndex;
   final AdwDocumentViewConfig config;
   final bool autoScrollToActive;
+  final bool addBottomSafeArea;
   final Widget Function(
     BuildContext context,
     AdwDocumentPage page,
@@ -302,6 +327,7 @@ class _AdwDocumentPagesList extends StatefulWidget {
     required this.currentPageIndex,
     required this.config,
     required this.autoScrollToActive,
+    required this.addBottomSafeArea,
     required this.pageThumbnailBuilder,
     required this.onSelectPage,
   });
@@ -317,6 +343,10 @@ class _AdwDocumentPagesListState extends State<_AdwDocumentPagesList> {
   GlobalKey _keyForPage(int index) =>
       _pageKeys.putIfAbsent(index, GlobalKey.new);
 
+  void _prunePageKeys() {
+    _pageKeys.removeWhere((idx, _) => idx >= widget.pages.length);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -329,6 +359,9 @@ class _AdwDocumentPagesListState extends State<_AdwDocumentPagesList> {
   @override
   void didUpdateWidget(covariant _AdwDocumentPagesList oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.pages.length != oldWidget.pages.length) {
+      _prunePageKeys();
+    }
     if (widget.autoScrollToActive &&
         (widget.currentPageIndex != oldWidget.currentPageIndex ||
             (!oldWidget.autoScrollToActive && widget.autoScrollToActive))) {
@@ -393,7 +426,7 @@ class _AdwDocumentPagesListState extends State<_AdwDocumentPagesList> {
           10,
           10,
           10,
-          12 + adwBottomSystemInset(context),
+          12 + (widget.addBottomSafeArea ? adwBottomSystemInset(context) : 0.0),
         ),
         itemCount: widget.pages.length,
         separatorBuilder: (_, __) => const SizedBox(height: 8),
@@ -454,11 +487,9 @@ class _AdwDocumentPageTileState extends State<_AdwDocumentPageTile> {
         ? '${page.pageNumber}. ${page.label}'
         : '${widget.pageLabelPrefix} ${page.pageNumber}';
 
-    final bg = widget.selected
+    final Color? bg = widget.selected
         ? theme.colors.sidebarSelectedBackground
-        : (_hovered
-            ? theme.colors.sidebarHoverBackground
-            : const Color(0x00000000));
+        : (_hovered ? theme.colors.sidebarHoverBackground : null);
 
     return MouseRegion(
       cursor: SystemMouseCursors.click,

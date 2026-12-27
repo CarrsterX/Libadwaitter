@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter/foundation.dart' show immutable;
 import 'package:flutter/services.dart';
@@ -38,6 +39,9 @@ class AdwPty {
   static final Map<int, AdwPty> _sessions = <int, AdwPty>{};
   static final Map<int, List<String>> _pendingData = <int, List<String>>{};
   static final Map<int, int> _pendingExit = <int, int>{};
+  static final Map<int, DateTime> _pendingTimestamps = <int, DateTime>{};
+  static const int _maxPendingChunksPerSession = 256;
+  static const Duration _pendingTtl = Duration(seconds: 30);
   static bool _handlerRegistered = false;
 
   final int? _sessionId;
@@ -109,19 +113,41 @@ class AdwPty {
       );
       if (result.exitCode != 0) return const <String>[];
       final rawBytes = result.stdout as List<int>? ?? const <int>[];
-      // wsl.exe outputs UTF-16LE on Windows; strip NUL bytes and BOM cleanly.
-      final text = utf8
-          .decode(rawBytes, allowMalformed: true)
-          .replaceAll('\u0000', '')
-          .replaceAll('\uFEFF', '');
-      return text
-          .split(RegExp(r'\r?\n'))
-          .map((line) => line.trim())
-          .where((line) => line.isNotEmpty)
-          .toList(growable: false);
+      return _decodeWslOutputLines(rawBytes);
     } catch (_) {
       return const <String>[];
     }
+  }
+
+  static List<String> _decodeWslOutputLines(List<int> bytes) {
+    if (bytes.isEmpty) return const <String>[];
+    final hasBom = bytes.length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xFE;
+    final looksUtf16 = hasBom || bytes.contains(0);
+    final String text;
+    if (looksUtf16) {
+      final offset = hasBom ? 2 : 0;
+      final evenLen = (bytes.length - offset) & ~1;
+      final data = ByteData.sublistView(
+        Uint8List.fromList(bytes),
+        offset,
+        offset + evenLen,
+      );
+      final units = List<int>.generate(
+        evenLen ~/ 2,
+        (i) => data.getUint16(i * 2, Endian.little),
+        growable: false,
+      );
+      text = String.fromCharCodes(units);
+    } else {
+      text = utf8.decode(bytes, allowMalformed: true);
+    }
+    return text
+        .replaceAll('\uFEFF', '')
+        .replaceAll('\u0000', '')
+        .split(RegExp(r'\r?\n'))
+        .map((line) => line.trim())
+        .where((line) => line.isNotEmpty)
+        .toList(growable: false);
   }
 
   /// Whether WSL is available on the current system.
@@ -230,6 +256,20 @@ class AdwPty {
   /// Completes with the shell exit code when the session terminates.
   Future<int> get exitCode => _exitCompleter.future;
 
+  static void _pruneStalePending() {
+    if (_pendingTimestamps.isEmpty) return;
+    final cutoff = DateTime.now().subtract(_pendingTtl);
+    final staleIds = <int>[
+      for (final entry in _pendingTimestamps.entries)
+        if (entry.value.isBefore(cutoff)) entry.key,
+    ];
+    for (final id in staleIds) {
+      _pendingTimestamps.remove(id);
+      _pendingData.remove(id);
+      _pendingExit.remove(id);
+    }
+  }
+
   static void _ensureHandler() {
     if (_handlerRegistered) return;
     _handlerRegistered = true;
@@ -240,10 +280,15 @@ class AdwPty {
       if (id == null) return;
       final session = _sessions[id];
       if (session == null) {
+        _pruneStalePending();
+        _pendingTimestamps[id] = DateTime.now();
         if (call.method == 'onData') {
           final data = args['data'] as String?;
           if (data != null) {
-            (_pendingData[id] ??= <String>[]).add(data);
+            final queue = _pendingData[id] ??= <String>[];
+            if (queue.length < _maxPendingChunksPerSession) {
+              queue.add(data);
+            }
           }
         } else if (call.method == 'onExit') {
           final code = (args['exitCode'] as int?) ?? 0;
@@ -286,6 +331,7 @@ class AdwPty {
             'arguments': arguments,
             'workingDirectory': effectiveCwd,
             'environment': environment,
+            'includeParentEnvironment': includeParentEnvironment,
             'cols': cols,
             'rows': rows,
           },
@@ -293,6 +339,7 @@ class AdwPty {
         if (sessionId != null) {
           final pty = AdwPty._native(sessionId);
           _sessions[sessionId] = pty;
+          _pendingTimestamps.remove(sessionId);
           final buffered = _pendingData.remove(sessionId);
           if (buffered != null) {
             for (final chunk in buffered) {
@@ -307,8 +354,10 @@ class AdwPty {
           return pty;
         }
       } on MissingPluginException {
+        _pruneStalePending();
         // Fall through to dart:io Process fallback in unit tests.
       } on PlatformException {
+        _pruneStalePending();
         // Fall through to dart:io Process fallback if native PTY is blocked.
       }
     }
@@ -322,17 +371,60 @@ class AdwPty {
       includeParentEnvironment: includeParentEnvironment,
     );
     final pty = AdwPty._process(proc);
-    String normalizeLineEndings(String chunk) =>
-        chunk.replaceAll('\r\n', '\n').replaceAll('\n', '\r\n');
+    String normalizeChunk(
+      String chunk,
+      bool Function() getPrevCr,
+      void Function(bool) setPrevCr,
+    ) {
+      if (chunk.isEmpty) return chunk;
+      final buf = StringBuffer();
+      var prevCr = getPrevCr();
+      for (var i = 0; i < chunk.length; i++) {
+        final unit = chunk.codeUnitAt(i);
+        if (unit == 0x0A) {
+          // '\n': only emit '\r\n' if not already preceded by '\r'.
+          if (prevCr) {
+            buf.write('\n');
+          } else {
+            buf.write('\r\n');
+          }
+          prevCr = false;
+        } else {
+          buf.writeCharCode(unit);
+          prevCr = unit == 0x0D;
+        }
+      }
+      setPrevCr(prevCr);
+      return buf.toString();
+    }
+
+    var stdoutPrevCr = false;
+    var stderrPrevCr = false;
     proc.stdout
         .transform(const Utf8Decoder(allowMalformed: true))
         .listen((chunk) {
-      if (!pty._closed) pty._outputController.add(normalizeLineEndings(chunk));
+      if (!pty._closed) {
+        pty._outputController.add(
+          normalizeChunk(
+            chunk,
+            () => stdoutPrevCr,
+            (v) => stdoutPrevCr = v,
+          ),
+        );
+      }
     });
     proc.stderr
         .transform(const Utf8Decoder(allowMalformed: true))
         .listen((chunk) {
-      if (!pty._closed) pty._outputController.add(normalizeLineEndings(chunk));
+      if (!pty._closed) {
+        pty._outputController.add(
+          normalizeChunk(
+            chunk,
+            () => stderrPrevCr,
+            (v) => stderrPrevCr = v,
+          ),
+        );
+      }
     });
     proc.exitCode.then(pty._finish);
     return pty;
@@ -342,12 +434,26 @@ class AdwPty {
   Future<void> write(String data) async {
     if (_closed || data.isEmpty) return;
     if (_sessionId != null) {
-      await _channel.invokeMethod<void>(
-        'write',
-        <String, dynamic>{'sessionId': _sessionId, 'data': data},
-      );
+      try {
+        await _channel.invokeMethod<void>(
+          'write',
+          <String, dynamic>{'sessionId': _sessionId, 'data': data},
+        );
+      } on MissingPluginException {
+        // Channel unavailable during shutdown or test teardown.
+      } on PlatformException {
+        // Session may have exited concurrently on native side.
+      }
     } else if (_process != null) {
-      _process!.stdin.write(data);
+      try {
+        _process!.stdin.write(data);
+      } on SocketException {
+        // Child process closed stdin.
+      } on FileSystemException {
+        // Child process closed stdin.
+      } on StateError {
+        // StreamSink already closed.
+      }
     }
   }
 
@@ -355,14 +461,20 @@ class AdwPty {
   Future<void> resize(int cols, int rows) async {
     if (_closed) return;
     if (_sessionId != null) {
-      await _channel.invokeMethod<void>(
-        'resize',
-        <String, dynamic>{
-          'sessionId': _sessionId,
-          'cols': cols,
-          'rows': rows,
-        },
-      );
+      try {
+        await _channel.invokeMethod<void>(
+          'resize',
+          <String, dynamic>{
+            'sessionId': _sessionId,
+            'cols': cols,
+            'rows': rows,
+          },
+        );
+      } on MissingPluginException {
+        // Channel unavailable during shutdown or test teardown.
+      } on PlatformException {
+        // Session may have exited concurrently on native side.
+      }
     }
   }
 

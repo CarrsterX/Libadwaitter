@@ -40,10 +40,15 @@ target_include_directories(${PLUGIN_NAME} PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}/include"
   "${CMAKE_CURRENT_SOURCE_DIR}/src")
 
+find_package(PkgConfig REQUIRED)
+find_library(UTIL_LIBRARY util)
+
 target_link_libraries(${PLUGIN_NAME} PRIVATE flutter)
 target_link_libraries(${PLUGIN_NAME} PRIVATE PkgConfig::GTK)
+if(UTIL_LIBRARY)
+  target_link_libraries(${PLUGIN_NAME} PRIVATE ${UTIL_LIBRARY})
+endif()
 
-find_package(PkgConfig REQUIRED)
 pkg_check_modules(WAYLAND_CLIENT IMPORTED_TARGET wayland-client)
 if(WAYLAND_CLIENT_FOUND)
   target_compile_definitions(${PLUGIN_NAME} PRIVATE HAVE_WAYLAND_CLIENT=1)

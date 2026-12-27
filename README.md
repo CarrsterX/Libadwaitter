@@ -169,7 +169,7 @@ No `dart run libadwaitter:setup` command and no manual edits to `windows/runner/
 
 #### Setup (Zero-Config)
 
-No manual edits to `MainActivity.kt` or `AndroidManifest.xml` are needed. Adding `libadwaitter` automatically bundles `LibadwaitterPlugin` and merges `POST_NOTIFICATIONS`, `VIEW`/`PROCESS_TEXT` queries, `android:enableOnBackInvokedCallback="true"`, and `LibadwaitterFileProvider`.
+No manual edits to `MainActivity.kt` or `AndroidManifest.xml` are needed for core functionality. Adding `libadwaitter` automatically bundles `LibadwaitterPlugin` and merges `POST_NOTIFICATIONS`, `VIEW`/`PROCESS_TEXT` queries, and `LibadwaitterFileProvider`. To opt into Android 14+ Predictive Back, add `android:enableOnBackInvokedCallback="true"` to `<application>` in your app's `AndroidManifest.xml`.
 
 #### Native Integrations
 

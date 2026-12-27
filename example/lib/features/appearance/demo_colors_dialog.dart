@@ -74,6 +74,7 @@ class _DemoColorsDialogState extends State<_DemoColorsDialog> {
       contentWidth: 480,
       contentHeight: dialogHeight,
       child: AdwToolbarView(
+        bottomSafeArea: false,
         topBar: AdwHeaderBar(
           isFlat: true,
           showBackButton: false,
@@ -307,11 +308,11 @@ class _ThemeSwatchState extends State<_ThemeSwatch> {
                             color: widget.accentColor,
                             shape: BoxShape.circle,
                           ),
-                          child: const Center(
+                          child: Center(
                             child: AdwIcon(
                               AdwIcons.object_select_symbolic,
                               size: 14,
-                              color: Color(0xFFFFFFFF),
+                              color: theme.colors.accentForeground,
                             ),
                           ),
                         ),

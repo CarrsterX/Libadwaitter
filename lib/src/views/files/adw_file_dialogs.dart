@@ -1,10 +1,39 @@
 import 'package:adwaitter/adwaitter.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/widgets.dart';
 
 import 'adw_file_backend.dart';
 import 'adw_file_entry.dart';
 import 'adw_file_view_config.dart';
 import 'adw_file_view_scope.dart';
+
+bool get _isCaseInsensitiveFs =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.windows ||
+        defaultTargetPlatform == TargetPlatform.macOS);
+
+String _collisionKey(String name) =>
+    _isCaseInsensitiveFs ? name.toLowerCase() : name;
+
+bool _hasNameCollision(
+  Set<String> existingNames,
+  String candidate, {
+  String? currentName,
+}) {
+  if (!_isCaseInsensitiveFs) {
+    return existingNames.contains(candidate);
+  }
+  final key = candidate.toLowerCase();
+  final currentKey = currentName?.toLowerCase();
+  for (final existing in existingNames) {
+    final existingKey = existing.toLowerCase();
+    if (existingKey == key && existingKey != currentKey) {
+      return true;
+    }
+  }
+  return false;
+}
 
 /// Opens the GNOME-style "New Folder" dialog and returns the entered folder name.
 Future<String?> showAdwNewFolderDialog(
@@ -48,10 +77,13 @@ class _AdwNewFolderDialogState extends State<_AdwNewFolderDialog> {
   String? _validationError(AdwFileViewLabels labels) {
     final trimmed = _controller.text.trim();
     if (trimmed.isEmpty) return null;
-    if (trimmed.contains('/') || trimmed.contains('\\')) {
+    if (trimmed == '.' ||
+        trimmed == '..' ||
+        trimmed.contains('/') ||
+        trimmed.contains('\\')) {
       return labels.folderNameSlashesError;
     }
-    if (widget.existingNames.contains(trimmed)) {
+    if (_hasNameCollision(widget.existingNames, trimmed)) {
       return labels.itemExistsError;
     }
     return null;
@@ -217,10 +249,17 @@ class _AdwRenamePopoverContentState extends State<_AdwRenamePopoverContent> {
   String? _validationError(AdwFileViewLabels labels) {
     final trimmed = _controller.text.trim();
     if (trimmed.isEmpty || trimmed == widget.entry.name) return null;
-    if (trimmed.contains('/') || trimmed.contains('\\')) {
+    if (trimmed == '.' ||
+        trimmed == '..' ||
+        trimmed.contains('/') ||
+        trimmed.contains('\\')) {
       return labels.nameSlashesError;
     }
-    if (widget.existingNames.contains(trimmed)) {
+    if (_hasNameCollision(
+      widget.existingNames,
+      trimmed,
+      currentName: widget.entry.name,
+    )) {
       return labels.itemExistsError;
     }
     return null;
@@ -766,7 +805,8 @@ class _AdwBatchRenameDialogState extends State<_AdwBatchRenameDialog> {
 
     final nameCounts = <String, int>{};
     for (final p in previews) {
-      nameCounts[p.newName] = (nameCounts[p.newName] ?? 0) + 1;
+      final key = _collisionKey(p.newName);
+      nameCounts[key] = (nameCounts[key] ?? 0) + 1;
     }
 
     final rowErrors = <String?>[];
@@ -778,14 +818,17 @@ class _AdwBatchRenameDialogState extends State<_AdwBatchRenameDialog> {
       String? rowError;
       if (p.newName.isEmpty) {
         rowError = labels.batchRenameErrorEmptyLabel;
-      } else if (p.newName.contains('/') || p.newName.contains('\\')) {
+      } else if (p.newName == '.' ||
+          p.newName == '..' ||
+          p.newName.contains('/') ||
+          p.newName.contains('\\')) {
         rowError = labels.batchRenameErrorSlashesLabel;
-      } else if ((nameCounts[p.newName] ?? 0) > 1) {
+      } else if ((nameCounts[_collisionKey(p.newName)] ?? 0) > 1) {
         rowError = labels.batchRenameErrorDuplicateBuilder != null
             ? labels.batchRenameErrorDuplicateBuilder!(p.newName)
             : labels.batchRenameErrorDuplicateLabel
                 .replaceAll('{name}', p.newName);
-      } else if (_otherExistingNames.contains(p.newName)) {
+      } else if (_hasNameCollision(_otherExistingNames, p.newName)) {
         rowError = labels.batchRenameErrorExistsBuilder != null
             ? labels.batchRenameErrorExistsBuilder!(p.newName)
             : labels.batchRenameErrorExistsLabel
@@ -809,7 +852,7 @@ class _AdwBatchRenameDialogState extends State<_AdwBatchRenameDialog> {
       alpha: theme.colors.isDark ? 0.12 : 0.10,
     );
     final conflictBg = theme.colors.warningColor;
-    final conflictFg = AdwColors.dark5;
+    const conflictFg = AdwColors.dark5;
     final conflictBorderColor = AdwColors.dark5.withValues(alpha: 0.22);
     final findQuery = _findController.text;
     final highlightMatches =

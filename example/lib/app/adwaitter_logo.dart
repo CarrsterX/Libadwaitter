@@ -2,27 +2,28 @@ import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
 /// Crisp vector symbolic outline logo for Adwaitter Demo, matching
-/// `example/assets/icons/libadwaiiter-symbolic-outline.svg`.
+/// `example/assets/icons/libadwaitter-symbolic-outline.svg`.
 class AdwaitterSymbolicLogo extends StatelessWidget {
   const AdwaitterSymbolicLogo({
     super.key,
-    this.size = 128,
+    this.size,
     this.color,
     this.strokeWidth = 1.45,
   });
 
-  final double size;
+  final double? size;
   final Color? color;
   final double strokeWidth;
 
   @override
   Widget build(BuildContext context) {
+    final resolvedSize = size ?? IconTheme.of(context).size ?? 128.0;
     final resolvedColor = color ??
         IconTheme.of(context).color ??
         AdwTheme.of(context).colors.windowForeground;
     return SizedBox(
-      width: size,
-      height: size,
+      width: resolvedSize,
+      height: resolvedSize,
       child: CustomPaint(
         painter: _AdwaitterSymbolicOutlinePainter(
           color: resolvedColor,
@@ -52,7 +53,7 @@ class _AdwaitterSymbolicOutlinePainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeJoin = StrokeJoin.round
       ..strokeCap = StrokeCap.round
-      // Scale stroke proportionally with icon size (1.1px at 16px, 8.8px at 128px).
+      // Scale stroke proportionally with icon size (1.45px at 16px, 11.6px at 128px).
       ..strokeWidth = strokeWidth / 0.25;
 
     canvas.save();

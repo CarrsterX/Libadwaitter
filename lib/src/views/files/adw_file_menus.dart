@@ -98,6 +98,7 @@ void showAdwFileFolderMenu(
   );
   final tab = controller.activeTab;
   if (tab == null) return;
+  final isInTrash = AdwFileViewController.isTrashPath(tab.currentPath);
 
   showAdwPopover(
     context: context,
@@ -117,7 +118,7 @@ void showAdwFileFolderMenu(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (config.enableNewFolder)
+              if (!isInTrash && config.enableNewFolder)
                 AdwPopoverMenuItem(
                   label: config.labels.newFolderLabel,
                   trailing: Text(
@@ -126,6 +127,7 @@ void showAdwFileFolderMenu(
                   ),
                   onTap: () async {
                     handle.dismiss();
+                    if (!context.mounted) return;
                     final existing = {for (final e in tab.rawEntries) e.name};
                     final name = await showAdwNewFolderDialog(
                       context,
@@ -136,7 +138,7 @@ void showAdwFileFolderMenu(
                     }
                   },
                 ),
-              if (config.enableNewDocument)
+              if (!isInTrash && config.enableNewDocument)
                 AdwPopoverMenuItem(
                   label: config.labels.newDocumentLabel,
                   onTap: () {
@@ -144,7 +146,7 @@ void showAdwFileFolderMenu(
                     controller.createNewDocument();
                   },
                 ),
-              if (config.enableImportExport) ...[
+              if (!isInTrash && config.enableImportExport) ...[
                 AdwPopoverMenuItem(
                   label: config.labels.importFilesLabel,
                   onTap: () {
@@ -161,7 +163,8 @@ void showAdwFileFolderMenu(
                     },
                   ),
               ],
-              if (!controller.backend.isVirtual &&
+              if (!isInTrash &&
+                  !controller.backend.isVirtual &&
                   config.enableOpenInTerminal &&
                   AdwFileActions.isSupported)
                 AdwPopoverMenuItem(
@@ -171,7 +174,8 @@ void showAdwFileFolderMenu(
                     AdwFileActions.openInTerminal(tab.currentPath);
                   },
                 ),
-              if (!controller.backend.isVirtual &&
+              if (!isInTrash &&
+                  !controller.backend.isVirtual &&
                   config.enableShowInFileManager &&
                   AdwFileActions.isSupported)
                 AdwPopoverMenuItem(
@@ -181,20 +185,21 @@ void showAdwFileFolderMenu(
                     AdwFileActions.revealInFileManager(tab.currentPath);
                   },
                 ),
-              if (!controller.backend.isVirtual)
+              if (!isInTrash &&
+                  !controller.backend.isVirtual &&
+                  config.enableOpenWithSystem &&
+                  AdwFileActions.isSupported)
                 AdwPopoverMenuItem(
                   label: config.labels.openWithLabel,
                   onTap: () {
                     handle.dismiss();
-                    AdwPortal.share(
-                      title: tab.folderTitle(controller.backend),
-                      filePaths: [tab.currentPath],
-                    );
+                    AdwFileActions.showOpenWithDialog([tab.currentPath]);
                   },
                 ),
               if (config.extraFolderMenuItems != null)
                 ...config.extraFolderMenuItems!(popoverContext, handle),
-              const AdwPopoverDivider(),
+              if (!isInTrash || config.extraFolderMenuItems != null)
+                const AdwPopoverDivider(),
               AdwPopoverMenuItem(
                 label: config.labels.reloadLabel,
                 trailing: Text('F5', style: shortcutStyle),
@@ -576,6 +581,45 @@ List<Widget> buildAdwFileBackgroundContextMenu(
   required AdwPopoverHandle handle,
   required VoidCallback onNewFolder,
 }) {
+  final isInTrash = AdwFileViewController.isTrashPath(tab.currentPath);
+  if (isInTrash) {
+    final trashItems = <Widget>[
+      AdwPopoverMenuItem(
+        label: config.labels.reloadLabel,
+        onTap: () {
+          handle.dismiss();
+          controller.refresh();
+        },
+      ),
+      if (entries.isNotEmpty)
+        AdwPopoverMenuItem(
+          label: config.labels.selectAllLabel,
+          onTap: () {
+            handle.dismiss();
+            tab.selectedKeys = {for (final e in entries) e.path};
+            tab.notify();
+          },
+        ),
+      if (!controller.backend.isVirtual && controller.trashHasItems) ...[
+        const AdwPopoverDivider(),
+        AdwPopoverMenuItem(
+          label: config.labels.emptyTrashLabel,
+          onTap: () async {
+            handle.dismiss();
+            if (!context.mounted) return;
+            final confirmed =
+                await showAdwEmptyTrashConfirmationDialog(context);
+            if (confirmed == true) {
+              await controller.emptyTrash();
+            }
+          },
+        ),
+      ],
+    ];
+    return [
+      AdwDrilldownMenu(rootItems: trashItems),
+    ];
+  }
   final showNativeActions =
       !controller.backend.isVirtual && AdwFileActions.isSupported;
   final rootItems = <Widget>[
@@ -707,6 +751,14 @@ class _AdwSystemActionsSectionState extends State<_AdwSystemActionsSection> {
         });
       }
       return actions;
+    }).catchError((Object _) {
+      if (mounted) {
+        setState(() {
+          _actions = const <AdwFileSystemAction>[];
+          _inFlight = null;
+        });
+      }
+      return const <AdwFileSystemAction>[];
     });
     _inFlight = future;
     return future;

@@ -80,11 +80,12 @@ class SettingsBridge {
     HANDLE event_handle = nullptr;
     HANDLE wait_handle = nullptr;
     bool watch_subtree = false;
+    std::atomic<bool> dirty{false};
     SettingsBridge* owner = nullptr;
   };
 
   void StartRegistryWatcher(const wchar_t* subkey, bool watch_subtree);
-  void RearmRegistryWatchers();
+  bool RearmDirtyRegistryWatchers();
   void StopRegistryWatchers();
   static VOID CALLBACK OnRegistryChangedCallback(PVOID context,
                                                  BOOLEAN timed_out);

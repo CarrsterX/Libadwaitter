@@ -72,7 +72,7 @@ class AdwMemoryFileBackend implements AdwFileBackend {
         modified: now.subtract(const Duration(days: 1)),
       ),
     ];
-    _tree['/home/user/Desktop'] = const [];
+    _tree['/home/user/Desktop'] = <AdwFileEntry>[];
     _tree['/home/user/Documents'] = [
       AdwFileEntry(
         path: '/home/user/Documents/Project Proposal.pdf',
@@ -132,7 +132,7 @@ class AdwMemoryFileBackend implements AdwFileBackend {
         modified: now.subtract(const Duration(days: 7)),
       ),
     ];
-    _tree['/home/user/.config'] = const [];
+    _tree['/home/user/.config'] = <AdwFileEntry>[];
     _tree['/home'] = [
       AdwFileEntry(
         path: '/home/user',
@@ -271,10 +271,58 @@ class AdwMemoryFileBackend implements AdwFileBackend {
     return segments;
   }
 
+  static void _validateEntryName(String name) {
+    if (name.isEmpty ||
+        name == '.' ||
+        name == '..' ||
+        name.contains('/') ||
+        name.contains('\\') ||
+        name.contains('\x00')) {
+      throw ArgumentError.value(name, 'name', 'Invalid file or folder name');
+    }
+  }
+
+  static String _joinPath(String dir, String name) {
+    if (dir == '/' || dir.isEmpty) return '/$name';
+    final trimmed = dir.endsWith('/') ? dir.substring(0, dir.length - 1) : dir;
+    return '$trimmed/$name';
+  }
+
+  void _rewriteSubtreePaths(String oldPrefix, String newPrefix) {
+    final prefixSlash = '$oldPrefix/';
+    final matchingKeys = _tree.keys
+        .where((k) => k == oldPrefix || k.startsWith(prefixSlash))
+        .toList(growable: false);
+    final updated = <String, List<AdwFileEntry>>{};
+    for (final key in matchingKeys) {
+      final entries = _tree.remove(key)!;
+      final nextKey = '$newPrefix${key.substring(oldPrefix.length)}';
+      updated[nextKey] = entries.map((e) {
+        final nextEntryPath = e.path.startsWith(prefixSlash)
+            ? '$newPrefix${e.path.substring(oldPrefix.length)}'
+            : e.path;
+        return AdwFileEntry(
+          path: nextEntryPath,
+          name: e.name,
+          isDirectory: e.isDirectory,
+          sizeBytes: e.sizeBytes,
+          modified: e.modified,
+          isHidden: e.isHidden,
+          isSymlink: e.isSymlink,
+        );
+      }).toList();
+    }
+    _tree.addAll(updated);
+  }
+
   @override
   Future<void> createFolder(String parentDir, String name) async {
-    final list = _tree.putIfAbsent(parentDir, () => []);
-    final newPath = parentDir == '/' ? '/$name' : '$parentDir/$name';
+    _validateEntryName(name);
+    final list = _tree.putIfAbsent(parentDir, () => <AdwFileEntry>[]);
+    final newPath = _joinPath(parentDir, name);
+    if (list.any((e) => e.name == name)) {
+      throw StateError('Destination already exists: $newPath');
+    }
     list.add(
       AdwFileEntry(
         path: newPath,
@@ -284,11 +332,12 @@ class AdwMemoryFileBackend implements AdwFileBackend {
         modified: DateTime.now(),
       ),
     );
-    _tree[newPath] = [];
+    _tree[newPath] = <AdwFileEntry>[];
   }
 
   @override
   Future<void> renameEntry(String oldPath, String newName) async {
+    _validateEntryName(newName);
     final parent = parentPath(oldPath);
     if (parent == null) return;
     final list = _tree[parent];
@@ -296,7 +345,11 @@ class AdwMemoryFileBackend implements AdwFileBackend {
     final idx = list.indexWhere((e) => e.path == oldPath);
     if (idx == -1) return;
     final old = list[idx];
-    final newPath = parent == '/' ? '/$newName' : '$parent/$newName';
+    final newPath = _joinPath(parent, newName);
+    if (newPath == oldPath) return;
+    if (list.any((e) => e.path == newPath)) {
+      throw StateError('Destination already exists: $newPath');
+    }
     list[idx] = AdwFileEntry(
       path: newPath,
       name: newName,
@@ -306,8 +359,8 @@ class AdwMemoryFileBackend implements AdwFileBackend {
       isHidden: newName.startsWith('.'),
       isSymlink: old.isSymlink,
     );
-    if (old.isDirectory && _tree.containsKey(oldPath)) {
-      _tree[newPath] = _tree.remove(oldPath)!;
+    if (old.isDirectory) {
+      _rewriteSubtreePaths(oldPath, newPath);
     }
   }
 
@@ -317,7 +370,8 @@ class AdwMemoryFileBackend implements AdwFileBackend {
     if (parent == null) return;
     _tree[parent]?.removeWhere((e) => e.path == entry.path);
     if (entry.isDirectory) {
-      _tree.remove(entry.path);
+      final prefix = '${entry.path}/';
+      _tree.removeWhere((k, _) => k == entry.path || k.startsWith(prefix));
     }
   }
 
@@ -338,7 +392,7 @@ class AdwMemoryFileBackend implements AdwFileBackend {
     List<String> sourcePaths,
     String destinationDir,
   ) async {
-    final list = _tree.putIfAbsent(destinationDir, () => []);
+    final list = _tree.putIfAbsent(destinationDir, () => <AdwFileEntry>[]);
     int count = 0;
     for (final src in sourcePaths) {
       final rawName = src.split('/').where((s) => s.isNotEmpty).lastOrNull ??
@@ -346,7 +400,7 @@ class AdwMemoryFileBackend implements AdwFileBackend {
       final name = _uniqueName(list, rawName);
       list.add(
         AdwFileEntry(
-          path: '$destinationDir/$name',
+          path: _joinPath(destinationDir, name),
           name: name,
           isDirectory: false,
           sizeBytes: 1024,
@@ -363,7 +417,7 @@ class AdwMemoryFileBackend implements AdwFileBackend {
     List<String> sourcePaths,
     String destinationDir,
   ) async {
-    final destList = _tree.putIfAbsent(destinationDir, () => []);
+    final destList = _tree.putIfAbsent(destinationDir, () => <AdwFileEntry>[]);
     int moved = 0;
     for (final source in sourcePaths) {
       final srcParent = parentPath(source);
@@ -376,9 +430,7 @@ class AdwMemoryFileBackend implements AdwFileBackend {
       if (srcList != null && idx != -1) {
         final existing = srcList.removeAt(idx);
         final uniqueName = _uniqueName(destList, existing.name);
-        final newPath = destinationDir == '/'
-            ? '/$uniqueName'
-            : '$destinationDir/$uniqueName';
+        final newPath = _joinPath(destinationDir, uniqueName);
         destList.add(
           AdwFileEntry(
             path: newPath,
@@ -390,8 +442,8 @@ class AdwMemoryFileBackend implements AdwFileBackend {
             isSymlink: existing.isSymlink,
           ),
         );
-        if (existing.isDirectory && _tree.containsKey(source)) {
-          _tree[newPath] = _tree.remove(source)!;
+        if (existing.isDirectory) {
+          _rewriteSubtreePaths(source, newPath);
         }
         moved++;
       } else {
@@ -407,11 +459,11 @@ class AdwMemoryFileBackend implements AdwFileBackend {
     String baseName,
     String content,
   ) async {
-    final list = _tree.putIfAbsent(destinationDir, () => []);
+    final list = _tree.putIfAbsent(destinationDir, () => <AdwFileEntry>[]);
     final uniqueName = _uniqueName(list, baseName);
     list.add(
       AdwFileEntry(
-        path: '$destinationDir/$uniqueName',
+        path: _joinPath(destinationDir, uniqueName),
         name: uniqueName,
         isDirectory: false,
         sizeBytes: content.length,

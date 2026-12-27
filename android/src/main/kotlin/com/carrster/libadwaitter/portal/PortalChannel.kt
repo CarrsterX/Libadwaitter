@@ -12,6 +12,8 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import com.carrster.libadwaitter.LibadwaitterFileProvider
 import com.carrster.libadwaitter.core.UriCacheHelper
 import io.flutter.plugin.common.BinaryMessenger
@@ -20,6 +22,7 @@ import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.MethodChannel.MethodCallHandler
 import io.flutter.plugin.common.MethodChannel.Result
 import java.io.File
+import java.util.concurrent.Executors
 
 internal class PortalChannel(
     messenger: BinaryMessenger,
@@ -30,23 +33,62 @@ internal class PortalChannel(
         const val REQ_OPEN_FILES = 41001
         const val REQ_SAVE_FILE = 41002
         const val REQ_POST_NOTIFICATIONS = 41003
+        const val REQ_OPEN_DIRECTORY = 41005
+        const val REQ_LEGACY_STORAGE = 41006
+        const val MAX_CACHED_PATH_INFO = 256
+        const val MAX_PENDING_NOTIFICATIONS = 32
         const val EXTRA_NOTIF_ID = "libadwaitter_notif_id"
         const val EXTRA_NOTIF_ACTION = "libadwaitter_notif_action"
         const val EXTRA_NOTIF_PAYLOAD = "libadwaitter_notif_payload"
     }
 
     private val channel = MethodChannel(messenger, "libadwaitter/portal")
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val ioExecutor = Executors.newSingleThreadExecutor()
+    @Volatile
+    private var disposed: Boolean = false
+    private var dartReady: Boolean = false
+    private val pendingNotificationEvents = mutableListOf<Map<String, String>>()
     private var pendingPortalResult: Result? = null
     private var pendingPortalRequestCode: Int = 0
     private var pendingNotificationPermissionResult: Result? = null
-    private val cachedPathInfo = mutableMapOf<String, Map<String, String>>()
+    private var pendingLegacyStorageResult: Result? = null
+    private val cacheLock = Any()
+    private val cachedPathInfo = object : LinkedHashMap<String, Map<String, String>>(32, 0.75f, false) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, Map<String, String>>?): Boolean {
+            return size > MAX_CACHED_PATH_INFO
+        }
+    }
 
     init {
         channel.setMethodCallHandler(this)
     }
 
+    fun onActivityDetached() {
+        cancelPendingRequests()
+    }
+
     fun dispose() {
+        disposed = true
+        cancelPendingRequests()
+        ioExecutor.shutdownNow()
         channel.setMethodCallHandler(null)
+    }
+
+    private fun cancelPendingRequests() {
+        pendingPortalResult?.let { res ->
+            pendingPortalResult = null
+            pendingPortalRequestCode = 0
+            res.success(mapOf("status" to "cancelled"))
+        }
+        pendingNotificationPermissionResult?.let { res ->
+            pendingNotificationPermissionResult = null
+            res.success(mapOf("status" to "cancelled", "value" to false))
+        }
+        pendingLegacyStorageResult?.let { res ->
+            pendingLegacyStorageResult = null
+            res.success(false)
+        }
     }
 
     override fun onMethodCall(call: MethodCall, result: Result) {
@@ -56,6 +98,7 @@ internal class PortalChannel(
             "requestNotificationPermission" -> requestNotificationPermission(result)
             "sendNotification" -> sendNotification(call, result)
             "withdrawNotification" -> withdrawNotification(call, result)
+            "flushNotificationEvents" -> flushNotificationEvents(result)
             "openFiles" -> openFiles(call, result)
             "saveFile" -> saveFile(call, result)
             "writeUriBytes" -> writeUriBytes(call, result)
@@ -66,17 +109,69 @@ internal class PortalChannel(
         }
     }
 
+    private fun flushNotificationEvents(result: Result) {
+        dartReady = true
+        val events = ArrayList(pendingNotificationEvents)
+        pendingNotificationEvents.clear()
+        result.success(events)
+    }
+
     private fun hasAllFilesAccess(result: MethodChannel.Result) {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             result.success(android.os.Environment.isExternalStorageManager())
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            val ctx = activityProvider() ?: contextProvider()
+            if (ctx == null) {
+                result.success(false)
+                return
+            }
+            val readOk = ctx.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) ==
+                PackageManager.PERMISSION_GRANTED
+            val writeOk = ctx.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+                PackageManager.PERMISSION_GRANTED
+            result.success(readOk && writeOk)
         } else {
             result.success(true)
         }
     }
 
     private fun requestAllFilesAccess(result: MethodChannel.Result) {
-        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.M) {
             result.success(true)
+            return
+        }
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            val act = activityProvider()
+            val ctx = act ?: contextProvider()
+            if (ctx == null) {
+                result.success(false)
+                return
+            }
+            val readOk = ctx.checkSelfPermission(Manifest.permission.READ_EXTERNAL_STORAGE) ==
+                PackageManager.PERMISSION_GRANTED
+            val writeOk = ctx.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+                PackageManager.PERMISSION_GRANTED
+            if (readOk && writeOk) {
+                result.success(true)
+                return
+            }
+            if (act == null || pendingLegacyStorageResult != null) {
+                result.success(false)
+                return
+            }
+            try {
+                pendingLegacyStorageResult = result
+                act.requestPermissions(
+                    arrayOf(
+                        Manifest.permission.READ_EXTERNAL_STORAGE,
+                        Manifest.permission.WRITE_EXTERNAL_STORAGE,
+                    ),
+                    REQ_LEGACY_STORAGE,
+                )
+            } catch (_: Exception) {
+                pendingLegacyStorageResult = null
+                result.success(false)
+            }
             return
         }
         val ctx = activityProvider() ?: contextProvider()
@@ -107,6 +202,20 @@ internal class PortalChannel(
         }
     }
 
+    private fun takePersistablePermissionBestEffort(ctx: Context, uri: Uri, dataFlags: Int) {
+        val flags = dataFlags and (
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+            )
+        if (flags == 0) return
+        try {
+            ctx.contentResolver.takePersistableUriPermission(uri, flags)
+        } catch (_: SecurityException) {
+            // Provider does not support persistable permissions; continue with temporary grant.
+        } catch (_: Exception) {
+        }
+    }
+
     fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
         if (requestCode != pendingPortalRequestCode || pendingPortalResult == null) {
             return false
@@ -115,48 +224,104 @@ internal class PortalChannel(
         pendingPortalResult = null
         pendingPortalRequestCode = 0
 
-        if (requestCode == REQ_OPEN_FILES) {
-            if (resultCode != Activity.RESULT_OK || data == null) {
-                result.success(emptyList<String>())
+        if (requestCode == REQ_OPEN_DIRECTORY) {
+            val treeUri = if (resultCode == Activity.RESULT_OK) data?.data else null
+            if (treeUri == null) {
+                result.success(mapOf("status" to "cancelled"))
                 return true
             }
             val ctx = activityProvider() ?: contextProvider()
-            val paths = mutableListOf<String>()
-            val clipData = data.clipData
             if (ctx != null) {
-                val cachePrefix = ctx.cacheDir.absolutePath
-                fun recordUri(uri: Uri) {
-                    val localPath = UriCacheHelper.copyUriToCache(ctx, uri) ?: return
-                    paths.add(localPath)
-                    if (localPath.startsWith(cachePrefix)) {
-                        val displayName = UriCacheHelper.resolveDisplayName(ctx, uri)
-                        val displayPath = UriCacheHelper.resolveDisplayPath(ctx, uri, displayName)
-                            ?: displayName
-                        cachedPathInfo[localPath] = mapOf(
-                            "uri" to uri.toString(),
-                            "displayName" to displayName,
-                            "displayPath" to displayPath,
-                        )
-                    }
+                takePersistablePermissionBestEffort(ctx, treeUri, data?.flags ?: 0)
+            }
+            val resolvedPath = UriCacheHelper.resolveTreeDisplayPath(treeUri)
+                ?: treeUri.toString()
+            synchronized(cacheLock) {
+                cachedPathInfo[resolvedPath] = mapOf(
+                    "uri" to treeUri.toString(),
+                    "displayName" to File(resolvedPath).name.ifEmpty { resolvedPath },
+                    "displayPath" to resolvedPath,
+                )
+            }
+            result.success(mapOf("status" to "granted", "value" to listOf(resolvedPath)))
+            return true
+        }
+
+        if (requestCode == REQ_OPEN_FILES) {
+            if (resultCode != Activity.RESULT_OK || data == null) {
+                result.success(mapOf("status" to "cancelled"))
+                return true
+            }
+            val ctx = (activityProvider() ?: contextProvider())?.applicationContext
+            if (ctx == null) {
+                result.success(
+                    mapOf("status" to "error", "errorMessage" to "No active Android context."),
+                )
+                return true
+            }
+            val uris = mutableListOf<Uri>()
+            val clipData = data.clipData
+            if (clipData != null) {
+                for (i in 0 until clipData.itemCount) {
+                    clipData.getItemAt(i).uri?.let { uris.add(it) }
                 }
-                if (clipData != null) {
-                    for (i in 0 until clipData.itemCount) {
-                        clipData.getItemAt(i).uri?.let { recordUri(it) }
+            } else {
+                data.data?.let { uris.add(it) }
+            }
+            if (uris.isEmpty()) {
+                result.success(mapOf("status" to "cancelled"))
+                return true
+            }
+            val dataFlags = data.flags
+            for (uri in uris) {
+                takePersistablePermissionBestEffort(ctx, uri, dataFlags)
+            }
+            ioExecutor.execute {
+                val paths = mutableListOf<String>()
+                val infoUpdates = mutableMapOf<String, Map<String, String>>()
+                for (uri in uris) {
+                    val localPath = UriCacheHelper.copyUriToCache(ctx, uri) ?: continue
+                    paths.add(localPath)
+                    val displayName = UriCacheHelper.resolveDisplayName(ctx, uri)
+                    val displayPath = UriCacheHelper.resolveDisplayPath(ctx, uri, displayName)
+                        ?: displayName
+                    infoUpdates[localPath] = mapOf(
+                        "uri" to uri.toString(),
+                        "displayName" to displayName,
+                        "displayPath" to displayPath,
+                    )
+                }
+                synchronized(cacheLock) {
+                    cachedPathInfo.putAll(infoUpdates)
+                }
+                mainHandler.post {
+                    if (disposed) return@post
+                    if (paths.isEmpty()) {
+                        result.success(
+                            mapOf(
+                                "status" to "error",
+                                "errorMessage" to "Failed to read selected file(s).",
+                            ),
+                        )
+                    } else {
+                        result.success(mapOf("status" to "granted", "value" to paths))
                     }
-                } else {
-                    data.data?.let { recordUri(it) }
                 }
             }
-            result.success(paths)
             return true
         }
 
         if (requestCode == REQ_SAVE_FILE) {
-            if (resultCode != Activity.RESULT_OK || data?.data == null) {
-                result.success(null)
+            val saveUri = if (resultCode == Activity.RESULT_OK) data?.data else null
+            if (saveUri == null) {
+                result.success(mapOf("status" to "cancelled"))
                 return true
             }
-            result.success(data.data.toString())
+            val ctx = activityProvider() ?: contextProvider()
+            if (ctx != null) {
+                takePersistablePermissionBestEffort(ctx, saveUri, data?.flags ?: 0)
+            }
+            result.success(mapOf("status" to "granted", "value" to saveUri.toString()))
             return true
         }
 
@@ -167,6 +332,14 @@ internal class PortalChannel(
         requestCode: Int,
         grantResults: IntArray,
     ): Boolean {
+        if (requestCode == REQ_LEGACY_STORAGE && pendingLegacyStorageResult != null) {
+            val res = pendingLegacyStorageResult!!
+            pendingLegacyStorageResult = null
+            val granted = grantResults.isNotEmpty() &&
+                grantResults.all { it == PackageManager.PERMISSION_GRANTED }
+            res.success(granted)
+            return true
+        }
         if (requestCode != REQ_POST_NOTIFICATIONS || pendingNotificationPermissionResult == null) {
             return false
         }
@@ -203,14 +376,19 @@ internal class PortalChannel(
         val nm = ctx?.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
         nm?.cancel(id.hashCode())
 
-        channel.invokeMethod(
-            "onNotificationAction",
-            mapOf(
-                "id" to id,
-                "actionId" to actionId,
-                "payload" to payload,
-            ),
+        val event = mapOf(
+            "id" to id,
+            "actionId" to actionId,
+            "payload" to payload,
         )
+        if (dartReady && !disposed) {
+            channel.invokeMethod("onNotificationAction", event)
+        } else {
+            if (pendingNotificationEvents.size >= MAX_PENDING_NOTIFICATIONS) {
+                pendingNotificationEvents.removeAt(0)
+            }
+            pendingNotificationEvents.add(event)
+        }
         return true
     }
 
@@ -332,17 +510,33 @@ internal class PortalChannel(
             return
         }
         pendingNotificationPermissionResult = result
-        act.requestPermissions(
-            arrayOf(Manifest.permission.POST_NOTIFICATIONS),
-            REQ_POST_NOTIFICATIONS,
-        )
+        try {
+            act.requestPermissions(
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                REQ_POST_NOTIFICATIONS,
+            )
+        } catch (e: Exception) {
+            pendingNotificationPermissionResult = null
+            result.success(
+                mapOf(
+                    "status" to "error",
+                    "value" to false,
+                    "errorMessage" to (e.message ?: "Failed to request notification permission."),
+                ),
+            )
+        }
     }
 
     private fun withdrawNotification(call: MethodCall, result: Result) {
         val id = call.argument<String>("id") ?: "default"
         val ctx = activityProvider() ?: contextProvider()
-            ?: return result.success(false)
-        val nm = ctx?.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        if (ctx == null) {
+            result.success(
+                mapOf("status" to "error", "errorMessage" to "No active Android context."),
+            )
+            return
+        }
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
         if (nm == null) {
             result.success(
                 mapOf("status" to "error", "errorMessage" to "NotificationManager unavailable."),
@@ -356,38 +550,73 @@ internal class PortalChannel(
     private fun openFiles(call: MethodCall, result: Result) {
         val act = activityProvider()
         if (act == null) {
-            result.error("NO_ACTIVITY", "No active Android activity.", null)
+            result.success(
+                mapOf("status" to "error", "errorMessage" to "No active Android activity."),
+            )
             return
         }
         if (pendingPortalResult != null) {
-            result.error("BUSY", "Another file dialog is already open.", null)
+            result.success(
+                mapOf("status" to "error", "errorMessage" to "Another file dialog is already open."),
+            )
             return
         }
         val multiple = call.argument<Boolean>("multiple") ?: false
-        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
-            addCategory(Intent.CATEGORY_OPENABLE)
-            addFlags(
-                Intent.FLAG_GRANT_READ_URI_PERMISSION or
-                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
-            )
-            type = "*/*"
-            if (multiple) {
-                putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+        val directory = call.argument<Boolean>("directory") ?: false
+        val reqCode: Int
+        val intent: Intent
+        if (directory) {
+            reqCode = REQ_OPEN_DIRECTORY
+            intent = Intent(Intent.ACTION_OPEN_DOCUMENT_TREE).apply {
+                addFlags(
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                        Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION,
+                )
+            }
+        } else {
+            reqCode = REQ_OPEN_FILES
+            intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                addCategory(Intent.CATEGORY_OPENABLE)
+                addFlags(
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                        Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION,
+                )
+                type = "*/*"
+                if (multiple) {
+                    putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                }
             }
         }
         pendingPortalResult = result
-        pendingPortalRequestCode = REQ_OPEN_FILES
-        act.startActivityForResult(intent, REQ_OPEN_FILES)
+        pendingPortalRequestCode = reqCode
+        try {
+            act.startActivityForResult(intent, reqCode)
+        } catch (e: Exception) {
+            pendingPortalResult = null
+            pendingPortalRequestCode = 0
+            result.success(
+                mapOf(
+                    "status" to "error",
+                    "errorMessage" to (e.message ?: "Failed to open file chooser."),
+                ),
+            )
+        }
     }
 
     private fun saveFile(call: MethodCall, result: Result) {
         val act = activityProvider()
         if (act == null) {
-            result.error("NO_ACTIVITY", "No active Android activity.", null)
+            result.success(
+                mapOf("status" to "error", "errorMessage" to "No active Android activity."),
+            )
             return
         }
         if (pendingPortalResult != null) {
-            result.error("BUSY", "Another file dialog is already open.", null)
+            result.success(
+                mapOf("status" to "error", "errorMessage" to "Another file dialog is already open."),
+            )
             return
         }
         val currentName = call.argument<String>("currentName") ?: "file"
@@ -407,38 +636,95 @@ internal class PortalChannel(
         }
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
+            addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION,
+            )
             type = mime
             putExtra(Intent.EXTRA_TITLE, currentName)
         }
         pendingPortalResult = result
         pendingPortalRequestCode = REQ_SAVE_FILE
-        act.startActivityForResult(intent, REQ_SAVE_FILE)
+        try {
+            act.startActivityForResult(intent, REQ_SAVE_FILE)
+        } catch (e: Exception) {
+            pendingPortalResult = null
+            pendingPortalRequestCode = 0
+            result.success(
+                mapOf(
+                    "status" to "error",
+                    "errorMessage" to (e.message ?: "Failed to open save dialog."),
+                ),
+            )
+        }
     }
 
     private fun getFileInfo(call: MethodCall, result: Result) {
         val path = call.argument<String>("path")
-        val info = if (path != null) cachedPathInfo[path] else null
+        val info = if (path != null) synchronized(cacheLock) { cachedPathInfo[path] } else null
         result.success(mapOf("status" to "granted", "value" to info))
     }
 
     private fun writeUriBytes(call: MethodCall, result: Result) {
-        val ctx = activityProvider() ?: contextProvider()
-            ?: return result.success(false)
-        val uriStr = call.argument<String>("uri")
-        val bytes = call.argument<ByteArray>("bytes")
-        if (ctx == null || uriStr == null || bytes == null) {
-            result.success(false)
+        val ctx = (activityProvider() ?: contextProvider())?.applicationContext
+        if (ctx == null) {
+            result.success(
+                mapOf("status" to "error", "errorMessage" to "No active Android context."),
+            )
             return
         }
-        try {
-            val uri = Uri.parse(uriStr)
-            ctx.contentResolver.openOutputStream(uri)?.use { out ->
-                out.write(bytes)
-                out.flush()
+        val uriStr = call.argument<String>("uri")
+        val bytes = call.argument<ByteArray>("bytes")
+        if (uriStr == null || bytes == null) {
+            result.success(
+                mapOf("status" to "error", "errorMessage" to "Missing URI or bytes payload."),
+            )
+            return
+        }
+        val payload = bytes.copyOf()
+        ioExecutor.execute {
+            try {
+                val uri = Uri.parse(uriStr)
+                val stream = try {
+                    ctx.contentResolver.openOutputStream(uri, "wt")
+                } catch (_: Exception) {
+                    ctx.contentResolver.openOutputStream(uri, "rwt")
+                }
+                if (stream == null) {
+                    mainHandler.post {
+                        if (!disposed) {
+                            result.success(
+                                mapOf(
+                                    "status" to "error",
+                                    "errorMessage" to "Unable to open output stream for URI.",
+                                ),
+                            )
+                        }
+                    }
+                    return@execute
+                }
+                stream.use { out ->
+                    out.write(payload)
+                    out.flush()
+                }
+                mainHandler.post {
+                    if (!disposed) {
+                        result.success(mapOf("status" to "granted", "value" to true))
+                    }
+                }
+            } catch (e: Exception) {
+                mainHandler.post {
+                    if (!disposed) {
+                        result.success(
+                            mapOf(
+                                "status" to "error",
+                                "errorMessage" to (e.message ?: "Failed to write URI bytes."),
+                            ),
+                        )
+                    }
+                }
             }
-            result.success(true)
-        } catch (e: Exception) {
-            result.error("WRITE_ERROR", e.message, null)
         }
     }
 
@@ -506,7 +792,6 @@ internal class PortalChannel(
 
     private fun sendNotification(call: MethodCall, result: Result) {
         val ctx = activityProvider() ?: contextProvider()
-            ?: return result.success(false)
         if (ctx == null) {
             result.success(mapOf("status" to "error", "errorMessage" to "No active Android context."))
             return

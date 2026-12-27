@@ -9,12 +9,12 @@ import '../../l10n/generated/app_localizations.dart';
 AdwSubWindowHandle openFilesDemoWindow(BuildContext context) {
   final l10n = AppLocalizations.of(context)!;
   return AdwSubWindowManager.instance.openWindow(
+    context: context,
     size: const Size(960, 640),
     title: l10n.pageFiles,
     delegateSafeAreaToChild: true,
     builder: (context, handle) => _FilesWindowContent(
       windowHandle: handle,
-      l10n: l10n,
     ),
   );
 }
@@ -47,15 +47,14 @@ class FileExplorerPage extends StatelessWidget {
 
 class _FilesWindowContent extends StatelessWidget {
   final AdwSubWindowHandle windowHandle;
-  final AppLocalizations l10n;
 
   const _FilesWindowContent({
     required this.windowHandle,
-    required this.l10n,
   });
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return AdwFileView(
       windowHandle: windowHandle,
       config: AdwFileViewConfig(

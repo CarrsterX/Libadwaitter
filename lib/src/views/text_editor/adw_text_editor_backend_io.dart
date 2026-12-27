@@ -20,18 +20,23 @@ class AdwLocalTextEditorBackend implements AdwTextEditorBackend {
     return readPath(paths.first);
   }
 
+  static int _lastSeparatorIndex(String path) {
+    final slash = path.lastIndexOf('/');
+    final backslash = path.lastIndexOf('\\');
+    return slash > backslash ? slash : backslash;
+  }
+
   @override
   Future<AdwTextDocumentData> readPath(String path) async {
     final file = File(path);
     final content = await file.readAsString();
-    final sep = Platform.pathSeparator;
 
     if (Platform.isAndroid) {
       final infoRes = await AdwPortal.getFileInfo(path);
       final info = infoRes.isGranted ? infoRes.value : null;
       if (info != null) {
         final displayPath = info['displayPath'] ?? path;
-        final idx = displayPath.lastIndexOf(sep);
+        final idx = _lastSeparatorIndex(displayPath);
         final title = idx >= 0
             ? displayPath.substring(idx + 1)
             : (info['displayName'] ?? displayPath);
@@ -46,7 +51,7 @@ class AdwLocalTextEditorBackend implements AdwTextEditorBackend {
       }
     }
 
-    final idx = path.lastIndexOf(sep);
+    final idx = _lastSeparatorIndex(path);
     final title = idx >= 0 ? path.substring(idx + 1) : path;
     final subtitle = idx > 0 ? path.substring(0, idx) : null;
     return AdwTextDocumentData(

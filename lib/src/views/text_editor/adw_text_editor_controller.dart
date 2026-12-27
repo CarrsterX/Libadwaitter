@@ -145,16 +145,14 @@ class AdwTextDocumentTab extends ChangeNotifier {
     }
 
     final text = textController.text;
-    final haystack = caseSensitive ? text : text.toLowerCase();
-    final needle = caseSensitive ? searchQuery : searchQuery.toLowerCase();
-    final matches = <AdwTextMatch>[];
-    int index = 0;
-    while (true) {
-      final found = haystack.indexOf(needle, index);
-      if (found == -1) break;
-      matches.add(AdwTextMatch(start: found, end: found + needle.length));
-      index = found + needle.length;
-    }
+    final pattern = RegExp(
+      RegExp.escape(searchQuery),
+      caseSensitive: caseSensitive,
+    );
+    final matches = <AdwTextMatch>[
+      for (final m in pattern.allMatches(text))
+        AdwTextMatch(start: m.start, end: m.end),
+    ];
 
     searchMatches = List<AdwTextMatch>.unmodifiable(matches);
     if (matches.isEmpty) {
@@ -222,10 +220,16 @@ class AdwTextDocumentTab extends ChangeNotifier {
     final text = textController.text;
     final nextText = text.replaceRange(match.start, match.end, replaceQuery);
     final caret = match.start + replaceQuery.length;
-    textController.value = TextEditingValue(
-      text: nextText,
-      selection: TextSelection.collapsed(offset: caret),
-    );
+    _recomputingMatches = true;
+    try {
+      textController.value = TextEditingValue(
+        text: nextText,
+        selection: TextSelection.collapsed(offset: caret),
+      );
+      _lastObservedText = nextText;
+    } finally {
+      _recomputingMatches = false;
+    }
     _recomputeMatches(keepActiveIndex: true);
     notifyListeners();
   }
@@ -243,12 +247,18 @@ class AdwTextDocumentTab extends ChangeNotifier {
     }
     buffer.write(text.substring(cursor));
     final nextText = buffer.toString();
-    textController.value = TextEditingValue(
-      text: nextText,
-      selection: TextSelection.collapsed(
-        offset: nextText.length,
-      ),
-    );
+    _recomputingMatches = true;
+    try {
+      textController.value = TextEditingValue(
+        text: nextText,
+        selection: TextSelection.collapsed(
+          offset: nextText.length,
+        ),
+      );
+      _lastObservedText = nextText;
+    } finally {
+      _recomputingMatches = false;
+    }
     _recomputeMatches(keepActiveIndex: false);
     notifyListeners();
   }
@@ -271,6 +281,8 @@ class AdwTextEditorController extends ChangeNotifier {
   final AdwTextEditorConfig config;
   final AdwTabViewController tabController = AdwTabViewController();
   final List<AdwTextDocumentTab> _tabs = <AdwTextDocumentTab>[];
+  final Map<AdwTextDocumentTab, VoidCallback> _tabListeners =
+      <AdwTextDocumentTab, VoidCallback>{};
   final ValueNotifier<int> zoomPercent;
   final ValueNotifier<bool> overviewOpen = ValueNotifier<bool>(false);
 
@@ -278,6 +290,7 @@ class AdwTextEditorController extends ChangeNotifier {
   bool highlightCurrentLine;
   bool wordWrap;
   bool showRightMargin;
+  bool _disposed = false;
 
   void Function(String message)? onToast;
   Widget Function(BuildContext context, AdwTextDocumentTab tab)? tabBodyBuilder;
@@ -289,7 +302,9 @@ class AdwTextEditorController extends ChangeNotifier {
     AdwTextEditorBackend? backend,
     this.config = const AdwTextEditorConfig(),
   })  : backend = backend ?? createDefaultTextEditorBackend(),
-        zoomPercent = ValueNotifier<int>(100),
+        zoomPercent = ValueNotifier<int>(
+          100.clamp(config.minZoomPercent, config.maxZoomPercent),
+        ),
         showLineNumbers = config.showLineNumbers,
         highlightCurrentLine = config.highlightCurrentLine,
         wordWrap = config.wordWrap,
@@ -312,10 +327,11 @@ class AdwTextEditorController extends ChangeNotifier {
   }
 
   void _onTabSelectionChanged() {
-    notifyListeners();
+    if (!_disposed) notifyListeners();
   }
 
   void _onTabModified(AdwTextDocumentTab tab) {
+    if (_disposed || tab._disposed) return;
     final page =
         tabController.pages.where((p) => p.userData == tab.id).firstOrNull;
     if (page != null) {
@@ -352,7 +368,9 @@ class AdwTextEditorController extends ChangeNotifier {
       initialContent: initialContent,
       syntaxHighlighter: config.syntaxHighlighter,
     );
-    tab.addListener(() => _onTabModified(tab));
+    void listener() => _onTabModified(tab);
+    _tabListeners[tab] = listener;
+    tab.addListener(listener);
     _tabs.add(tab);
 
     final page = AdwTabPage(
@@ -370,14 +388,31 @@ class AdwTextEditorController extends ChangeNotifier {
   }
 
   Future<AdwTextDocumentTab?> openWithPortal() async {
-    final data = await backend.openDocument(title: 'Open File');
-    if (data == null) return null;
-    return _openDocumentData(data);
+    if (_disposed) return null;
+    try {
+      final data = await backend.openDocument(title: 'Open File');
+      if (_disposed || data == null) return null;
+      return _openDocumentData(data);
+    } catch (e) {
+      if (!_disposed) {
+        onToast?.call('Failed to open file: $e');
+      }
+      return null;
+    }
   }
 
   Future<AdwTextDocumentTab?> openFileFromPath(String path) async {
-    final data = await backend.readPath(path);
-    return _openDocumentData(data);
+    if (_disposed) return null;
+    try {
+      final data = await backend.readPath(path);
+      if (_disposed) return null;
+      return _openDocumentData(data);
+    } catch (e) {
+      if (!_disposed) {
+        onToast?.call('Failed to read file: $e');
+      }
+      return null;
+    }
   }
 
   AdwTextDocumentTab _openDocumentData(AdwTextDocumentData data) {
@@ -404,15 +439,30 @@ class AdwTextEditorController extends ChangeNotifier {
   }
 
   Future<bool> saveTab(AdwTextDocumentTab tab) async {
-    final savedPath = await backend.saveDocument(
-      content: tab.textController.text,
-      existingPath: tab.filePath,
-      suggestedName: _suggestedFileName(tab.title),
-    );
-    if (savedPath == null) return false;
-    _applySavedPath(tab, savedPath);
-    onToast?.call('Saved ${tab.title}');
-    return true;
+    if (_disposed || tab._disposed) return false;
+    final contentSnapshot = tab.textController.text;
+    final suggestedName = _suggestedFileName(tab.title);
+    try {
+      final savedPath = await backend.saveDocument(
+        content: contentSnapshot,
+        existingPath: tab.filePath,
+        suggestedName: suggestedName,
+      );
+      if (_disposed || tab._disposed || savedPath == null) return false;
+      _applySavedPath(
+        tab,
+        savedPath,
+        savedContent: contentSnapshot,
+        fallbackTitle: suggestedName,
+      );
+      onToast?.call('Saved ${tab.title}');
+      return true;
+    } catch (e) {
+      if (!_disposed) {
+        onToast?.call('Failed to save file: $e');
+      }
+      return false;
+    }
   }
 
   Future<bool> saveActiveDocument() async {
@@ -422,26 +472,56 @@ class AdwTextEditorController extends ChangeNotifier {
   }
 
   Future<bool> saveActiveDocumentAs() async {
+    if (_disposed) return false;
     final tab = activeTab;
-    if (tab == null) return false;
-    final savedPath = await backend.saveDocumentAs(
-      content: tab.textController.text,
-      suggestedName: _suggestedFileName(tab.title),
-    );
-    if (savedPath == null) return false;
-    _applySavedPath(tab, savedPath);
-    onToast?.call('Saved ${tab.title}');
-    return true;
+    if (tab == null || tab._disposed) return false;
+    final contentSnapshot = tab.textController.text;
+    final suggestedName = _suggestedFileName(tab.title);
+    try {
+      final savedPath = await backend.saveDocumentAs(
+        content: contentSnapshot,
+        suggestedName: suggestedName,
+      );
+      if (_disposed || tab._disposed || savedPath == null) return false;
+      _applySavedPath(
+        tab,
+        savedPath,
+        savedContent: contentSnapshot,
+        fallbackTitle: suggestedName,
+      );
+      onToast?.call('Saved ${tab.title}');
+      return true;
+    } catch (e) {
+      if (!_disposed) {
+        onToast?.call('Failed to save file: $e');
+      }
+      return false;
+    }
   }
 
-  void _applySavedPath(AdwTextDocumentTab tab, String savedPath) {
+  void _applySavedPath(
+    AdwTextDocumentTab tab,
+    String savedPath, {
+    required String savedContent,
+    String? fallbackTitle,
+  }) {
+    final previousPath = tab.filePath;
     tab.filePath = savedPath;
-    final sepIndex = savedPath.lastIndexOf('/');
-    final winIndex = savedPath.lastIndexOf('\\');
-    final idx = sepIndex > winIndex ? sepIndex : winIndex;
-    tab.title = idx >= 0 ? savedPath.substring(idx + 1) : savedPath;
-    tab.subtitle = idx > 0 ? savedPath.substring(0, idx) : tab.subtitle;
-    tab.savedContent = tab.textController.text;
+    if (savedPath.startsWith('content://')) {
+      if (previousPath != savedPath) {
+        if (fallbackTitle != null && fallbackTitle.isNotEmpty) {
+          tab.title = fallbackTitle;
+        }
+        tab.subtitle = 'Device Storage';
+      }
+    } else {
+      final sepIndex = savedPath.lastIndexOf('/');
+      final winIndex = savedPath.lastIndexOf('\\');
+      final idx = sepIndex > winIndex ? sepIndex : winIndex;
+      tab.title = idx >= 0 ? savedPath.substring(idx + 1) : savedPath;
+      tab.subtitle = idx > 0 ? savedPath.substring(0, idx) : tab.subtitle;
+    }
+    tab.savedContent = savedContent;
     _onTabModified(tab);
   }
 
@@ -451,9 +531,14 @@ class AdwTextEditorController extends ChangeNotifier {
   }
 
   void closeTabImmediate(AdwTextDocumentTab tab) {
+    if (_disposed) return;
     final idx = _tabs.indexOf(tab);
     if (idx == -1) return;
     _tabs.removeAt(idx);
+    final listener = _tabListeners.remove(tab);
+    if (listener != null) {
+      tab.removeListener(listener);
+    }
     final page =
         tabController.pages.where((p) => p.userData == tab.id).firstOrNull;
     if (page != null) {
@@ -463,6 +548,7 @@ class AdwTextEditorController extends ChangeNotifier {
       tab.dispose();
     });
 
+    if (_disposed) return;
     if (_tabs.isEmpty && tabController.onEmpty == null) {
       newDocument();
     } else {
@@ -489,8 +575,9 @@ class AdwTextEditorController extends ChangeNotifier {
   }
 
   void resetZoom() {
-    if (zoomPercent.value != 100) {
-      zoomPercent.value = 100;
+    final target = 100.clamp(config.minZoomPercent, config.maxZoomPercent);
+    if (zoomPercent.value != target) {
+      zoomPercent.value = target;
       notifyListeners();
     }
   }
@@ -521,7 +608,13 @@ class AdwTextEditorController extends ChangeNotifier {
 
   @override
   void dispose() {
+    if (_disposed) return;
+    _disposed = true;
     tabController.removeListener(_onTabSelectionChanged);
+    for (final entry in _tabListeners.entries) {
+      entry.key.removeListener(entry.value);
+    }
+    _tabListeners.clear();
     for (final tab in _tabs) {
       tab.dispose();
     }

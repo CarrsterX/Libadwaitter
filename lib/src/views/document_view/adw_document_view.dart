@@ -1,4 +1,7 @@
 import 'package:adwaitter/adwaitter.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -128,11 +131,13 @@ class _AdwDocumentViewState extends State<AdwDocumentView> {
   BuildContext? _toastContext;
   int _programmaticScrollEpoch = 0;
   bool _isProgrammaticScroll = false;
+  bool _scrollSyncScheduled = false;
 
   AdwDocumentViewController get _effectiveController =>
       widget.controller ?? _ownedController!;
 
   void _showToast(String message) {
+    if (!mounted) return;
     final ctx = _toastContext ?? context;
     AdwToastOverlay.maybeOf(ctx)?.addToast(AdwToast(title: Text(message)));
   }
@@ -147,8 +152,6 @@ class _AdwDocumentViewState extends State<AdwDocumentView> {
         initialDocuments: widget.initialDocuments,
         initialIndex: widget.initialIndex,
       );
-    } else {
-      widget.controller!.updateConfig(widget.config);
     }
     _effectiveController.onToast = _showToast;
     _scrollController.addListener(_onDocumentScroll);
@@ -161,7 +164,10 @@ class _AdwDocumentViewState extends State<AdwDocumentView> {
       if (oldWidget.controller?.onToast == _showToast) {
         oldWidget.controller!.onToast = null;
       }
-      if (widget.controller == null && _ownedController == null) {
+      if (widget.controller != null && _ownedController != null) {
+        _ownedController!.dispose();
+        _ownedController = null;
+      } else if (widget.controller == null && _ownedController == null) {
         _ownedController = AdwDocumentViewController(
           backend: widget.backend,
           config: widget.config,
@@ -169,10 +175,9 @@ class _AdwDocumentViewState extends State<AdwDocumentView> {
           initialIndex: widget.initialIndex,
         );
       }
-      _effectiveController.updateConfig(widget.config);
       _effectiveController.onToast = _showToast;
-    } else if (oldWidget.config != widget.config) {
-      _effectiveController.updateConfig(widget.config);
+    } else if (oldWidget.config != widget.config && _ownedController != null) {
+      _ownedController!.updateConfig(widget.config, notify: false);
     }
   }
 
@@ -192,9 +197,11 @@ class _AdwDocumentViewState extends State<AdwDocumentView> {
     if (docId != _lastDocId) {
       _lastDocId = docId;
       _headingKeys.clear();
-      if (_scrollController.hasClients) {
-        _scrollController.jumpTo(0);
-      }
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _scrollController.hasClients && _lastDocId == docId) {
+          _scrollController.jumpTo(0);
+        }
+      });
     }
     for (final h in controller.headings) {
       _headingKeys.putIfAbsent(h.id, GlobalKey.new);
@@ -203,6 +210,18 @@ class _AdwDocumentViewState extends State<AdwDocumentView> {
 
   void _onDocumentScroll() {
     if (_isProgrammaticScroll || !_scrollController.hasClients || !mounted) {
+      return;
+    }
+    final phase = SchedulerBinding.instance.schedulerPhase;
+    if (phase != SchedulerPhase.idle &&
+        phase != SchedulerPhase.postFrameCallbacks) {
+      if (!_scrollSyncScheduled) {
+        _scrollSyncScheduled = true;
+        SchedulerBinding.instance.addPostFrameCallback((_) {
+          _scrollSyncScheduled = false;
+          _onDocumentScroll();
+        });
+      }
       return;
     }
     final headings = _effectiveController.headings;
@@ -269,6 +288,18 @@ class _AdwDocumentViewState extends State<AdwDocumentView> {
     widget.onTapLink?.call(href, title);
   }
 
+  void _scrollMarkdownByPage(int direction) {
+    if (!_scrollController.hasClients) return;
+    final pos = _scrollController.position;
+    final delta = pos.viewportDimension * 0.85 * direction;
+    final target = (pos.pixels + delta).clamp(0.0, pos.maxScrollExtent);
+    _scrollController.animateTo(
+      target,
+      duration: AdwCurves.resolve(context, AdwCurves.shortDuration),
+      curve: AdwCurves.standard,
+    );
+  }
+
   Map<ShortcutActivator, VoidCallback> _buildShortcuts(
     AdwDocumentViewController controller,
   ) {
@@ -308,13 +339,29 @@ class _AdwDocumentViewState extends State<AdwDocumentView> {
       bindings,
       shortcuts.previousPage,
       const SingleActivator(LogicalKeyboardKey.pageUp),
-      controller.previousPage,
+      () {
+        final isPaginated = widget.pageBuilder != null ||
+            (controller.currentDocument?.hasVisualPages ?? false);
+        if (isPaginated) {
+          controller.previousPage();
+        } else {
+          _scrollMarkdownByPage(-1);
+        }
+      },
     );
     addAdwShortcut(
       bindings,
       shortcuts.nextPage,
       const SingleActivator(LogicalKeyboardKey.pageDown),
-      controller.nextPage,
+      () {
+        final isPaginated = widget.pageBuilder != null ||
+            (controller.currentDocument?.hasVisualPages ?? false);
+        if (isPaginated) {
+          controller.nextPage();
+        } else {
+          _scrollMarkdownByPage(1);
+        }
+      },
     );
     addAdwZoomShortcuts(
       bindings,
@@ -402,7 +449,12 @@ class _AdwDocumentViewState extends State<AdwDocumentView> {
                             onPressed: () {
                               final target = doc.path!.contains('://')
                                   ? doc.path!
-                                  : Uri.file(doc.path!).toString();
+                                  : Uri.file(
+                                      doc.path!,
+                                      windows: !kIsWeb &&
+                                          defaultTargetPlatform ==
+                                              TargetPlatform.windows,
+                                    ).toString();
                               AdwPortal.openUri(target);
                             },
                             child: Text(config.labels.openExternalAction),
@@ -451,19 +503,25 @@ class _AdwDocumentViewState extends State<AdwDocumentView> {
               );
             }
 
+            final bool hasSubWindow =
+                widget.windowHandle != null || widget.onClose != null;
             final bool isNativeWindow =
                 widget.windowHandle?.isNativeWindow ?? false;
             final VoidCallback? effectiveClose = widget.onClose ??
                 (!isNativeWindow ? widget.windowHandle?.close : null);
+            final bool showHeaderWindowControls = hasSubWindow
+                ? (isNativeWindow && config.showWindowControls)
+                : config.showWindowControls;
 
             final topBar = config.showHeaderBar
                 ? (widget.headerBar ??
                     AdwHeaderBar(
-                      showWindowControls: config.showWindowControls,
+                      showWindowControls: showHeaderWindowControls,
                       start: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          if (effectiveClose != null)
+                          if (effectiveClose != null &&
+                              !showHeaderWindowControls)
                             AdwButton.flat(
                               onPressed: effectiveClose,
                               child: config.icons.resolveBack(context),
@@ -538,14 +596,23 @@ class _AdwDocumentViewState extends State<AdwDocumentView> {
                   },
                 );
 
+            final Widget stagedBody = widget.searchBar != null
+                ? Column(
+                    children: [
+                      widget.searchBar!,
+                      Expanded(child: documentStage),
+                    ],
+                  )
+                : documentStage;
+
             final mainContent =
                 (config.showZoomControls && controller.currentDocument != null)
                     ? Stack(
                         children: [
-                          Positioned.fill(child: documentStage),
-                          Positioned(
-                            right: 16,
-                            bottom: 16,
+                          Positioned.fill(child: stagedBody),
+                          PositionedDirectional(
+                            end: 16,
+                            bottom: 16 + adwBottomSystemInset(context),
                             child: Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
@@ -577,10 +644,12 @@ class _AdwDocumentViewState extends State<AdwDocumentView> {
                           ),
                         ],
                       )
-                    : documentStage;
+                    : stagedBody;
 
             final contentPane = AdwToolbarView(
-              topBarStyle: AdwToolbarStyle.flat,
+              topBarStyle: config.elevatedHeaderBar
+                  ? AdwToolbarStyle.raised
+                  : AdwToolbarStyle.flat,
               bottomSafeArea: false,
               topBar: topBar,
               content: mainContent,

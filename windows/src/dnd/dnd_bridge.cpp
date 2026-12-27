@@ -1,5 +1,6 @@
 #include "dnd/dnd_bridge.h"
 
+#include <commctrl.h>
 #include <flutter/standard_method_codec.h>
 #include <shellapi.h>
 #include <shlobj.h>
@@ -22,6 +23,7 @@ namespace libadwaitter {
 namespace {
 
 constexpr char kDndChannelName[] = "libadwaitter/dnd";
+constexpr UINT_PTR kDropTargetSubclassId = 0x4C41444Eu;
 
 std::string WideBufferToUtf8(const wchar_t* wide, size_t max_chars) {
   if (wide == nullptr || max_chars == 0) {
@@ -53,20 +55,59 @@ std::string AnsiBufferToUtf8(const char* ansi, size_t max_chars) {
   return WideToUtf8(wide);
 }
 
+std::string PercentDecodeDragUriUtf8(const std::string& input) {
+  std::string out;
+  out.reserve(input.size());
+  auto hex_val = [](char c) -> int {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+  };
+  for (size_t i = 0; i < input.size(); ++i) {
+    if (input[i] == '%' && i + 2 < input.size()) {
+      const int hi = hex_val(input[i + 1]);
+      const int lo = hex_val(input[i + 2]);
+      if (hi >= 0 && lo >= 0) {
+        const unsigned char byte = static_cast<unsigned char>((hi << 4) | lo);
+        if (byte == 0) {
+          return std::string();
+        }
+        out.push_back(static_cast<char>(byte));
+        i += 2;
+        continue;
+      }
+    }
+    out.push_back(input[i]);
+  }
+  return out;
+}
+
 std::wstring NormalizeDragFilePath(const std::string& raw_utf8) {
   if (raw_utf8.empty()) {
     return std::wstring();
   }
-  std::wstring wide = Utf8ToWide(raw_utf8);
-  if (wide.empty()) {
+
+  std::string normalized_utf8 = raw_utf8;
+  bool is_unc_uri = false;
+  if (normalized_utf8.size() >= 8 &&
+      _strnicmp(normalized_utf8.c_str(), "file:///", 8) == 0) {
+    normalized_utf8 = PercentDecodeDragUriUtf8(normalized_utf8.substr(8));
+  } else if (normalized_utf8.size() >= 7 &&
+             _strnicmp(normalized_utf8.c_str(), "file://", 7) == 0) {
+    normalized_utf8 = PercentDecodeDragUriUtf8(normalized_utf8.substr(7));
+    is_unc_uri = true;
+  }
+  if (normalized_utf8.empty()) {
     return std::wstring();
   }
 
-  // Convert file:// URIs to local or UNC Win32 paths when supplied.
-  if (wide.size() >= 8 && _wcsnicmp(wide.c_str(), L"file:///", 8) == 0) {
-    wide = wide.substr(8);
-  } else if (wide.size() >= 7 && _wcsnicmp(wide.c_str(), L"file://", 7) == 0) {
-    wide = L"\\\\" + wide.substr(7);
+  std::wstring wide = Utf8ToWide(normalized_utf8);
+  if (wide.empty()) {
+    return std::wstring();
+  }
+  if (is_unc_uri) {
+    wide = L"\\\\" + wide;
   }
 
   std::replace(wide.begin(), wide.end(), L'/', L'\\');
@@ -116,24 +157,23 @@ void ExtractDropPayload(IDataObject* data_object,
   STGMEDIUM hdrop_med{};
   if (SUCCEEDED(data_object->GetData(&hdrop_fe, &hdrop_med))) {
     if (hdrop_med.tymed == TYMED_HGLOBAL && hdrop_med.hGlobal != nullptr) {
-      auto hdrop = static_cast<HDROP>(::GlobalLock(hdrop_med.hGlobal));
-      if (hdrop != nullptr) {
-        const UINT count = ::DragQueryFileW(hdrop, 0xFFFFFFFFu, nullptr, 0);
-        out_files->reserve(count);
-        for (UINT i = 0; i < count; ++i) {
-          const UINT chars = ::DragQueryFileW(hdrop, i, nullptr, 0);
-          if (chars > 0) {
-            std::wstring path(static_cast<size_t>(chars) + 1, L'\0');
-            if (::DragQueryFileW(hdrop, i, &path[0], chars + 1) > 0) {
-              path.resize(chars);
-              std::string utf8 = WideToUtf8(path);
-              if (!utf8.empty()) {
-                out_files->push_back(std::move(utf8));
-              }
+      // DragQueryFileW expects the HGLOBAL handle directly cast to HDROP,
+      // NOT the pointer returned by GlobalLock().
+      auto hdrop = reinterpret_cast<HDROP>(hdrop_med.hGlobal);
+      const UINT count = ::DragQueryFileW(hdrop, 0xFFFFFFFFu, nullptr, 0);
+      out_files->reserve(count);
+      for (UINT i = 0; i < count; ++i) {
+        const UINT chars = ::DragQueryFileW(hdrop, i, nullptr, 0);
+        if (chars > 0) {
+          std::wstring path(static_cast<size_t>(chars) + 1, L'\0');
+          if (::DragQueryFileW(hdrop, i, &path[0], chars + 1) > 0) {
+            path.resize(chars);
+            std::string utf8 = WideToUtf8(path);
+            if (!utf8.empty()) {
+              out_files->push_back(std::move(utf8));
             }
           }
         }
-        ::GlobalUnlock(hdrop_med.hGlobal);
       }
     }
     ::ReleaseStgMedium(&hdrop_med);
@@ -149,8 +189,10 @@ void ExtractDropPayload(IDataObject* data_object,
     if (uni_med.tymed == TYMED_HGLOBAL && uni_med.hGlobal != nullptr) {
       const size_t bytes = ::GlobalSize(uni_med.hGlobal);
       const auto* ptr = static_cast<const wchar_t*>(::GlobalLock(uni_med.hGlobal));
-      if (ptr != nullptr && bytes >= sizeof(wchar_t)) {
-        *out_text = WideBufferToUtf8(ptr, bytes / sizeof(wchar_t));
+      if (ptr != nullptr) {
+        if (bytes >= sizeof(wchar_t)) {
+          *out_text = WideBufferToUtf8(ptr, bytes / sizeof(wchar_t));
+        }
         ::GlobalUnlock(uni_med.hGlobal);
       }
     }
@@ -167,8 +209,10 @@ void ExtractDropPayload(IDataObject* data_object,
     if (ansi_med.tymed == TYMED_HGLOBAL && ansi_med.hGlobal != nullptr) {
       const size_t bytes = ::GlobalSize(ansi_med.hGlobal);
       const auto* ptr = static_cast<const char*>(::GlobalLock(ansi_med.hGlobal));
-      if (ptr != nullptr && bytes > 0) {
-        *out_text = AnsiBufferToUtf8(ptr, bytes);
+      if (ptr != nullptr) {
+        if (bytes > 0) {
+          *out_text = AnsiBufferToUtf8(ptr, bytes);
+        }
         ::GlobalUnlock(ansi_med.hGlobal);
       }
     }
@@ -184,10 +228,8 @@ bool DuplicateStgMedium(const FORMATETC& fmt,
   }
   ZeroMemory(dst, sizeof(*dst));
   dst->tymed = src.tymed;
-  dst->pUnkForRelease = src.pUnkForRelease;
-  if (dst->pUnkForRelease != nullptr) {
-    dst->pUnkForRelease->AddRef();
-  }
+  // Leave pUnkForRelease null for newly duplicated HGLOBAL/GDI handles so
+  // ReleaseStgMedium frees the duplicate instead of leaking it.
 
   switch (src.tymed) {
     case TYMED_HGLOBAL: {
@@ -840,6 +882,9 @@ DndBridge::DndBridge(flutter::PluginRegistrarWindows* registrar)
 }
 
 DndBridge::~DndBridge() {
+  if (alive_) {
+    alive_->store(false);
+  }
   RevokeDropTarget();
 
   if (registrar_ != nullptr && window_proc_id_ != -1) {
@@ -874,6 +919,23 @@ void DndBridge::InitializeOleAndDropTarget() {
   EnsureDropTargetRegistered();
 }
 
+// static
+LRESULT CALLBACK DndBridge::DropTargetSubclassProc(HWND hwnd,
+                                                   UINT message,
+                                                   WPARAM wparam,
+                                                   LPARAM lparam,
+                                                   UINT_PTR uIdSubclass,
+                                                   DWORD_PTR dwRefData) {
+  auto* self = reinterpret_cast<DndBridge*>(dwRefData);
+  if (message == WM_DESTROY || message == WM_NCDESTROY) {
+    ::RemoveWindowSubclass(hwnd, DropTargetSubclassProc, uIdSubclass);
+    if (self != nullptr) {
+      self->RevokeDropTargetForWindow(hwnd);
+    }
+  }
+  return ::DefSubclassProc(hwnd, message, wparam, lparam);
+}
+
 bool DndBridge::RegisterDropTargetForWindow(HWND target) {
   if (target == nullptr || !::IsWindow(target)) {
     return false;
@@ -894,11 +956,38 @@ bool DndBridge::RegisterDropTargetForWindow(HWND target) {
     entry.hwnd = target;
     entry.state = std::move(state);
     entry.target = std::move(drop_target);
+    entry.subclass_attached =
+        ::SetWindowSubclass(target, DropTargetSubclassProc,
+                            kDropTargetSubclassId,
+                            reinterpret_cast<DWORD_PTR>(this)) != FALSE;
     drop_targets_.push_back(std::move(entry));
     return true;
   }
   state->owner = nullptr;
   return false;
+}
+
+void DndBridge::RevokeDropTargetForWindow(HWND target) {
+  if (target == nullptr) {
+    return;
+  }
+  for (auto it = drop_targets_.begin(); it != drop_targets_.end(); ++it) {
+    if (it->hwnd == target) {
+      if (it->state) {
+        it->state->owner = nullptr;
+      }
+      if (it->subclass_attached && ::IsWindow(target)) {
+        ::RemoveWindowSubclass(target, DropTargetSubclassProc,
+                               kDropTargetSubclassId);
+      }
+      if (::IsWindow(target)) {
+        ::RevokeDragDrop(target);
+      }
+      it->target.Reset();
+      drop_targets_.erase(it);
+      return;
+    }
+  }
 }
 
 void DndBridge::EnsureDropTargetRegistered() {
@@ -992,6 +1081,10 @@ void DndBridge::RevokeDropTarget() {
       entry.state->owner = nullptr;
     }
     if (entry.hwnd != nullptr && ::IsWindow(entry.hwnd)) {
+      if (entry.subclass_attached) {
+        ::RemoveWindowSubclass(entry.hwnd, DropTargetSubclassProc,
+                               kDropTargetSubclassId);
+      }
       ::RevokeDragDrop(entry.hwnd);
     }
     entry.target.Reset();
@@ -1074,6 +1167,7 @@ void DndBridge::ExecutePendingDrag() {
   Microsoft::WRL::ComPtr<IDropSource> drop_source;
   drop_source.Attach(new DragDropSource());
 
+  auto alive = alive_;
   DWORD effect = DROPEFFECT_NONE;
   ::DoDragDrop(data_object.Get(), drop_source.Get(), DROPEFFECT_COPY, &effect);
 
@@ -1087,7 +1181,9 @@ void DndBridge::ExecutePendingDrag() {
                                 static_cast<int16_t>(cursor_pt.y)));
     }
   }
-  drag_in_progress_ = false;
+  if (alive && alive->load()) {
+    drag_in_progress_ = false;
+  }
 }
 
 std::optional<LRESULT> DndBridge::HandleWindowProc(HWND hwnd,
@@ -1224,7 +1320,7 @@ void DndBridge::HandleMethodCall(
         }
         const UINT fmt = ::RegisterClipboardFormatW(CFSTR_PREFERREDDROPEFFECT);
         HANDLE heffect = ::GetClipboardData(fmt);
-        if (heffect != nullptr) {
+        if (heffect != nullptr && ::GlobalSize(heffect) >= sizeof(DWORD)) {
           auto* eff = static_cast<const DWORD*>(::GlobalLock(heffect));
           if (eff != nullptr) {
             is_cut = ((*eff) & DROPEFFECT_MOVE) != 0;

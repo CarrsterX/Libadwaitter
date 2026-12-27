@@ -37,11 +37,15 @@ class AdwMemoryTextEditorBackend implements AdwTextEditorBackend {
       final paths = result.value;
       if (paths == null || paths.isEmpty) return null;
       final path = paths.first;
+      final fileName = AdwPortal.webFileNameFor(path) ?? 'Opened Document';
+      final content =
+          await AdwPortal.readWebTextFile(path) ?? files[path] ?? '';
+      files[path] = content;
       return AdwTextDocumentData(
         path: path,
-        title: AdwPortal.webFileNameFor(path) ?? 'Opened Document',
+        title: fileName,
         subtitle: 'Web File',
-        content: files[path] ?? '',
+        content: content,
       );
     }
     return null;
@@ -67,6 +71,12 @@ class AdwMemoryTextEditorBackend implements AdwTextEditorBackend {
     String? existingPath,
     required String suggestedName,
   }) async {
+    if (kIsWeb) {
+      return saveDocumentAs(
+        content: content,
+        suggestedName: suggestedName,
+      );
+    }
     if (existingPath != null && existingPath.isNotEmpty) {
       files[existingPath] = content;
       return existingPath;
@@ -83,11 +93,12 @@ class AdwMemoryTextEditorBackend implements AdwTextEditorBackend {
     required String suggestedName,
   }) async {
     if (kIsWeb) {
-      await AdwPortal.saveFileBytes(
+      final result = await AdwPortal.saveFileBytes(
         fileName: suggestedName,
         bytes: utf8.encode(content),
         mimeType: 'text/plain',
       );
+      if (!result.isGranted) return null;
       files[suggestedName] = content;
       return suggestedName;
     }

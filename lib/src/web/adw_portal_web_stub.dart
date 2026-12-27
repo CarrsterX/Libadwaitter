@@ -43,3 +43,9 @@ Future<Map<String, dynamic>> webSaveFileBytes({
   String mimeType = 'application/octet-stream',
 }) async =>
     const {'status': 'unsupported'};
+
+Future<String?> webReadBlobAsText(
+  String blobUrl, {
+  bool revokeAfterRead = true,
+}) async =>
+    null;

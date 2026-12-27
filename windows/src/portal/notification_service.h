@@ -10,6 +10,7 @@
 #pragma warning(pop)
 
 #include <atomic>
+#include <deque>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -71,6 +72,7 @@ class NotificationService {
     std::atomic<HWND> notify_hwnd{nullptr};
     std::mutex mutex;
     std::vector<NotificationActionEvent> events;
+    std::vector<std::wstring> dismissed_tags;
   };
 
   void EnsureRoInitialized();
@@ -78,6 +80,7 @@ class NotificationService {
   void RefreshAppIconRegistration();
   std::wstring ResolveToastLogoPath(const std::string& icon_name);
   bool EnsureNotifier(std::string* error_out);
+  void PruneDismissedToasts();
 
   bool ro_attempt_done_ = false;
   bool ro_initialized_ = false;
@@ -96,6 +99,7 @@ class NotificationService {
       Microsoft::WRL::ComPtr<
           ABI::Windows::UI::Notifications::IToastNotification>>
       active_toasts_;
+  std::deque<std::wstring> toast_order_;
 };
 
 }  // namespace libadwaitter

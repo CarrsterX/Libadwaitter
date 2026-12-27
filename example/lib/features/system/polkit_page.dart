@@ -17,6 +17,11 @@ class _PolkitPageState extends State<PolkitPage> {
   static bool get _isWindows =>
       !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
 
+  static bool get _isSupportedPlatform =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.linux ||
+          defaultTargetPlatform == TargetPlatform.windows);
+
   late final TextEditingController _executableController =
       TextEditingController(text: _isWindows ? 'whoami' : 'id');
   late final TextEditingController _argumentsController =
@@ -24,12 +29,62 @@ class _PolkitPageState extends State<PolkitPage> {
 
   bool _isAuthorizing = false;
   bool _isRunning = false;
-  String _authStatus = 'Not checked yet';
-  String _commandStatus = 'No command executed yet';
+  String? _authStatus;
+  String? _commandStatus;
   int? _lastExitCode;
   String _lastStdout = '';
   String _lastStderr = '';
   String? _lastCommand;
+
+  static List<String> _parseArguments(String raw) {
+    final args = <String>[];
+    final current = StringBuffer();
+    String? quote;
+    var escaped = false;
+    var hasToken = false;
+
+    for (var i = 0; i < raw.length; i++) {
+      final ch = raw[i];
+      if (escaped) {
+        current.write(ch);
+        escaped = false;
+        hasToken = true;
+        continue;
+      }
+      if (ch == r'\' && quote != "'") {
+        escaped = true;
+        hasToken = true;
+        continue;
+      }
+      if (quote != null) {
+        if (ch == quote) {
+          quote = null;
+        } else {
+          current.write(ch);
+        }
+        continue;
+      }
+      if (ch == '"' || ch == "'") {
+        quote = ch;
+        hasToken = true;
+        continue;
+      }
+      if (ch.trim().isEmpty) {
+        if (hasToken) {
+          args.add(current.toString());
+          current.clear();
+          hasToken = false;
+        }
+        continue;
+      }
+      current.write(ch);
+      hasToken = true;
+    }
+    if (hasToken) {
+      args.add(current.toString());
+    }
+    return args;
+  }
 
   @override
   void dispose() {
@@ -43,24 +98,26 @@ class _PolkitPageState extends State<PolkitPage> {
     required bool allowUserInteraction,
   }) async {
     if (_isAuthorizing) return;
+    final initialL10n = AppLocalizations.of(context)!;
     setState(() {
       _isAuthorizing = true;
       _authStatus = allowUserInteraction
           ? (_isWindows
-              ? 'Waiting for Windows UAC confirmation...'
-              : 'Waiting for Polkit authentication...')
-          : 'Checking authorization silently...';
+              ? initialL10n.polkitWaitingUac
+              : initialL10n.polkitWaitingPolkit)
+          : initialL10n.polkitCheckingSilently;
     });
 
     final res = await AdwPortal.requestAdminAuthorization(
       allowUserInteraction: allowUserInteraction,
     );
     if (!mounted) return;
+    final l10n = AppLocalizations.of(context)!;
 
     final statusText = res.isGranted
         ? (_isWindows
-            ? 'Authorized (UAC granted)'
-            : 'Authorized (Polkit granted)')
+            ? l10n.polkitAuthGrantedUac
+            : l10n.polkitAuthGrantedPolkit)
         : '${res.status.name}${res.errorMessage != null ? ' — ${res.errorMessage}' : ''}';
 
     setState(() {
@@ -84,6 +141,7 @@ class _PolkitPageState extends State<PolkitPage> {
   }) async {
     final trimmedExecutable = executable.trim();
     if (trimmedExecutable.isEmpty || _isRunning) return;
+    final initialL10n = AppLocalizations.of(context)!;
 
     final fullCmd = [
       if (elevated) (_isWindows ? 'runas' : 'pkexec'),
@@ -93,8 +151,9 @@ class _PolkitPageState extends State<PolkitPage> {
 
     setState(() {
       _isRunning = true;
-      _lastCommand = detached ? '$fullCmd (detached)' : fullCmd;
-      _commandStatus = 'Running $fullCmd...';
+      _lastCommand =
+          detached ? '$fullCmd (${initialL10n.polkitDetached})' : fullCmd;
+      _commandStatus = initialL10n.polkitRunningCmd(fullCmd);
       _lastExitCode = null;
       _lastStdout = '';
       _lastStderr = '';
@@ -111,6 +170,7 @@ class _PolkitPageState extends State<PolkitPage> {
             detached: detached,
           );
     if (!mounted) return;
+    final l10n = AppLocalizations.of(context)!;
 
     String statusText;
     int? exitCode;
@@ -118,9 +178,6 @@ class _PolkitPageState extends State<PolkitPage> {
     String stderrText = '';
 
     if (res.isGranted && res.value != null) {
-      final l10n = toastContext.mounted
-          ? AppLocalizations.of(toastContext)!
-          : AppLocalizations.of(context)!;
       exitCode = res.value!.exitCode;
       stdoutText = res.value!.stdout.trimRight();
       stderrText = res.value!.stderr.trimRight();
@@ -155,10 +212,7 @@ class _PolkitPageState extends State<PolkitPage> {
     required bool elevated,
     bool detached = false,
   }) {
-    final rawArgs = _argumentsController.text.trim();
-    final args = rawArgs.isEmpty
-        ? const <String>[]
-        : rawArgs.split(RegExp(r'\s+')).where((s) => s.isNotEmpty).toList();
+    final args = _parseArguments(_argumentsController.text.trim());
     return _runCommand(
       toastContext,
       executable: _executableController.text,
@@ -173,19 +227,23 @@ class _PolkitPageState extends State<PolkitPage> {
     final l10n = AppLocalizations.of(context)!;
     final theme = AdwTheme.of(context);
 
+    if (!_isSupportedPlatform) {
+      return AdwStatusPage(
+        icon: const AdwIcon(AdwIcons.security_high_symbolic, size: 128),
+        title: Text(l10n.pagePolkit),
+        description: Text(l10n.polkitUnsupportedPlatform),
+      );
+    }
+
+    final effectiveAuthStatus = _authStatus ?? l10n.polkitNotChecked;
+    final effectiveCommandStatus = _commandStatus ?? l10n.polkitNoCommandYet;
+
     return Builder(
       builder: (toastContext) => AdwPreferencesPage(
+        icon: const AdwIcon(AdwIcons.security_high_symbolic, size: 128),
+        title: Text(_isWindows ? l10n.pageAdminUac : l10n.pagePolkit),
+        description: Text(l10n.polkitDesc),
         children: [
-          AdwStatusPage(
-            icon: const AdwIcon(AdwIcons.security_high_symbolic, size: 128),
-            title: Text(
-              _isWindows
-                  ? AppLocalizations.of(context)!.pageAdminUac
-                  : AppLocalizations.of(context)!.pagePolkit,
-            ),
-            description: Text(AppLocalizations.of(context)!.polkitDesc),
-          ),
-          const SizedBox(height: 16),
           AdwPreferencesGroup(
             title: Text(
               _isWindows ? l10n.polkitAuthUac : l10n.polkitAuthPolkit,
@@ -198,7 +256,7 @@ class _PolkitPageState extends State<PolkitPage> {
                 prefix:
                     const AdwIcon(AdwIcons.dialog_password_symbolic, size: 18),
                 title: Text(l10n.polkitAdminAuth),
-                subtitle: Text(_authStatus),
+                subtitle: Text(effectiveAuthStatus),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -228,7 +286,6 @@ class _PolkitPageState extends State<PolkitPage> {
               ),
             ],
           ),
-          const SizedBox(height: 24),
           AdwPreferencesGroup(
             title: Text(l10n.polkitQuickTests),
             description: Text(
@@ -244,7 +301,7 @@ class _PolkitPageState extends State<PolkitPage> {
                         size: 18,
                       ),
                       title: Text(l10n.polkitCurrentUser),
-                      subtitle: const Text('whoami (no elevation prompt)'),
+                      subtitle: Text(l10n.polkitSubtitleNoPrompt('whoami')),
                       trailing: AdwButton(
                         onPressed: _isRunning
                             ? null
@@ -261,7 +318,7 @@ class _PolkitPageState extends State<PolkitPage> {
                         size: 18,
                       ),
                       title: Text(l10n.polkitWinVersion),
-                      subtitle: const Text('cmd /c ver (no elevation prompt)'),
+                      subtitle: Text(l10n.polkitSubtitleNoPrompt('cmd /c ver')),
                       trailing: AdwButton(
                         onPressed: _isRunning
                             ? null
@@ -279,9 +336,7 @@ class _PolkitPageState extends State<PolkitPage> {
                         size: 18,
                       ),
                       title: Text(l10n.polkitElevatedUac),
-                      subtitle: const Text(
-                        'whoami /priv (elevated administrator token)',
-                      ),
+                      subtitle: Text(l10n.polkitSubtitleElevatedUac),
                       trailing: AdwButton.suggested(
                         onPressed: _isRunning
                             ? null
@@ -302,7 +357,7 @@ class _PolkitPageState extends State<PolkitPage> {
                         size: 18,
                       ),
                       title: Text(l10n.polkitCurrentUser),
-                      subtitle: const Text('id -un (no sudo / no prompt)'),
+                      subtitle: Text(l10n.polkitSubtitleNoPrompt('id -un')),
                       trailing: AdwButton(
                         onPressed: _isRunning
                             ? null
@@ -320,7 +375,7 @@ class _PolkitPageState extends State<PolkitPage> {
                         size: 18,
                       ),
                       title: Text(l10n.polkitKernelInfo),
-                      subtitle: const Text('uname -a (no sudo / no prompt)'),
+                      subtitle: Text(l10n.polkitSubtitleNoPrompt('uname -a')),
                       trailing: AdwButton(
                         onPressed: _isRunning
                             ? null
@@ -338,8 +393,7 @@ class _PolkitPageState extends State<PolkitPage> {
                         size: 18,
                       ),
                       title: Text(l10n.polkitEffectiveUser),
-                      subtitle:
-                          const Text('pkexec id -un (should output "root")'),
+                      subtitle: Text(l10n.polkitSubtitlePkexec),
                       trailing: AdwButton.suggested(
                         onPressed: _isRunning
                             ? null
@@ -354,7 +408,6 @@ class _PolkitPageState extends State<PolkitPage> {
                     ),
                   ],
           ),
-          const SizedBox(height: 24),
           AdwPreferencesGroup(
             title: Text(l10n.polkitCustomCommand),
             children: [
@@ -362,19 +415,21 @@ class _PolkitPageState extends State<PolkitPage> {
                 title: Text(l10n.polkitExecutable),
                 controller: _executableController,
                 placeholder: _isWindows
-                    ? 'e.g. whoami, cmd, notepad'
-                    : 'e.g. id, whoami, gnome-calculator',
+                    ? l10n.polkitExampleExecWin
+                    : l10n.polkitExampleExecLinux,
               ),
               AdwEntryRow(
                 title: Text(l10n.polkitArguments),
                 controller: _argumentsController,
-                placeholder: _isWindows ? 'e.g. /priv' : 'e.g. -un',
+                placeholder: _isWindows
+                    ? l10n.polkitExampleArgsWin
+                    : l10n.polkitExampleArgsLinux,
                 onSubmitted: (_) =>
                     _runCustomCommand(toastContext, elevated: false),
               ),
               AdwActionRow(
                 title: Text(l10n.polkitExecute),
-                subtitle: Text(_commandStatus),
+                subtitle: Text(effectiveCommandStatus),
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -415,8 +470,7 @@ class _PolkitPageState extends State<PolkitPage> {
               ),
             ],
           ),
-          if (_lastCommand != null) ...[
-            const SizedBox(height: 24),
+          if (_lastCommand != null)
             AdwPreferencesGroup(
               title: Text(l10n.polkitLastOutput),
               children: [
@@ -424,8 +478,8 @@ class _PolkitPageState extends State<PolkitPage> {
                   title: Text(_lastCommand!),
                   subtitle: Text(
                     _lastExitCode != null
-                        ? 'Exit code: $_lastExitCode'
-                        : _commandStatus,
+                        ? l10n.polkitExitCodeLabel(_lastExitCode!)
+                        : effectiveCommandStatus,
                   ),
                 ),
                 if (_lastStdout.isNotEmpty)
@@ -454,10 +508,7 @@ class _PolkitPageState extends State<PolkitPage> {
                           ),
                           child: Text(
                             _lastStdout,
-                            style: theme.typography.body.copyWith(
-                              fontFamily: 'monospace',
-                              fontSize: 13,
-                            ),
+                            style: theme.typography.code,
                           ),
                         ),
                       ],
@@ -490,9 +541,7 @@ class _PolkitPageState extends State<PolkitPage> {
                           ),
                           child: Text(
                             _lastStderr,
-                            style: theme.typography.body.copyWith(
-                              fontFamily: 'monospace',
-                              fontSize: 13,
+                            style: theme.typography.code.copyWith(
                               color: theme.colors.destructiveColor,
                             ),
                           ),
@@ -502,7 +551,6 @@ class _PolkitPageState extends State<PolkitPage> {
                   ),
               ],
             ),
-          ],
         ],
       ),
     );

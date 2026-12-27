@@ -237,8 +237,12 @@ void StyleBridge::UpdateDwmDarkMode(HWND hwnd, bool is_dark) const {
     return;
   }
   BOOL dark_mode = is_dark ? TRUE : FALSE;
-  ::DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE, &dark_mode,
-                          sizeof(dark_mode));
+  if (FAILED(::DwmSetWindowAttribute(hwnd, DWMWA_USE_IMMERSIVE_DARK_MODE,
+                                     &dark_mode, sizeof(dark_mode)))) {
+    constexpr DWORD kDwmwaUseImmersiveDarkModeBefore20H1 = 19;
+    ::DwmSetWindowAttribute(hwnd, kDwmwaUseImmersiveDarkModeBefore20H1,
+                            &dark_mode, sizeof(dark_mode));
+  }
 }
 
 void StyleBridge::EmitAppearanceIfChanged(HWND hwnd) {
@@ -269,12 +273,13 @@ std::optional<LRESULT> StyleBridge::HandleWindowProc(HWND hwnd,
       break;
 
     case WM_SETTINGCHANGE: {
+      const bool is_generic_broadcast = (wparam == 0 && lparam == 0);
       const bool is_high_contrast = (wparam == SPI_SETHIGHCONTRAST);
       const bool is_immersive_color_set =
           lparam != 0 &&
           ::lstrcmpiW(reinterpret_cast<LPCWSTR>(lparam),
                       L"ImmersiveColorSet") == 0;
-      if (is_high_contrast || is_immersive_color_set) {
+      if (is_generic_broadcast || is_high_contrast || is_immersive_color_set) {
         EmitAppearanceIfChanged(hwnd);
       }
       break;

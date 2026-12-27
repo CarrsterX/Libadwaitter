@@ -134,11 +134,12 @@ class _AnimationsPageState extends State<AnimationsPage>
 
   double _calculateSpringDurationMs() {
     final m = _mass <= 0.0 ? 0.001 : _mass;
-    final dampingRatio = _damping / (2.0 * math.sqrt(m * _stiffness));
+    final s = _stiffness <= 0.0 ? 0.001 : _stiffness;
+    final dampingRatio = _damping / (2.0 * math.sqrt(m * s));
     return AdwSpringParams(
       dampingRatio: dampingRatio,
       mass: m,
-      stiffness: _stiffness,
+      stiffness: s,
     ).estimateDurationMs(
       initialVelocity: _initialVelocity,
       epsilon: _epsilon,
@@ -148,11 +149,12 @@ class _AnimationsPageState extends State<AnimationsPage>
 
   double _calculateSpringValue(double tMs) {
     final m = _mass <= 0.0 ? 0.001 : _mass;
-    final dampingRatio = _damping / (2.0 * math.sqrt(m * _stiffness));
+    final s = _stiffness <= 0.0 ? 0.001 : _stiffness;
+    final dampingRatio = _damping / (2.0 * math.sqrt(m * s));
     return AdwSpringParams(
       dampingRatio: dampingRatio,
       mass: m,
-      stiffness: _stiffness,
+      stiffness: s,
     ).evaluate(
       tMs,
       initialVelocity: _initialVelocity,
@@ -206,14 +208,20 @@ class _AnimationsPageState extends State<AnimationsPage>
   @override
   Widget build(BuildContext context) {
     final theme = AdwTheme.of(context);
+    final l10n = AppLocalizations.of(context)!;
     final progress = _currentProgress();
     final isPlaying = _state == _AnimState.playing;
     final canReset = _state != _AnimState.idle;
     final canSkip = _state != _AnimState.finished;
+    final bottomInset = adwBottomSystemInset(context);
+    final transitionDuration = AdwCurves.resolve(
+      context,
+      AdwCurves.normalDuration,
+    );
 
     return Center(
       child: SingleChildScrollView(
-        padding: const EdgeInsets.symmetric(vertical: 36.0, horizontal: 12.0),
+        padding: EdgeInsets.fromLTRB(12.0, 36.0, 12.0, 36.0 + bottomInset),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           mainAxisAlignment: MainAxisAlignment.center,
@@ -262,13 +270,13 @@ class _AnimationsPageState extends State<AnimationsPage>
 
             // Title & Description (`.timed-animation-page > box > label.title`)
             Text(
-              AppLocalizations.of(context)!.pageAnimations,
+              l10n.pageAnimations,
               style: theme.typography.title1,
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 12.0),
             Text(
-              AppLocalizations.of(context)!.animationsSubtitle,
+              l10n.animationsSubtitle,
               style: theme.typography.body,
               textAlign: TextAlign.center,
             ),
@@ -339,13 +347,11 @@ class _AnimationsPageState extends State<AnimationsPage>
                   items: [
                     AdwToggleItem.withLabel(
                       value: _AnimMode.timed,
-                      label:
-                          Text(AppLocalizations.of(context)!.animationsTimed),
+                      label: Text(l10n.animationsTimed),
                     ),
                     AdwToggleItem.withLabel(
                       value: _AnimMode.spring,
-                      label:
-                          Text(AppLocalizations.of(context)!.animationsSpring),
+                      label: Text(l10n.animationsSpring),
                     ),
                   ],
                 ),
@@ -358,12 +364,12 @@ class _AnimationsPageState extends State<AnimationsPage>
               tighteningThreshold: 300.0,
               minimumMargin: 0.0,
               child: AnimatedSize(
-                duration: AdwCurves.normalDuration,
+                duration: transitionDuration,
                 curve: AdwCurves.standard,
                 alignment: Alignment.topCenter,
                 clipBehavior: Clip.none,
                 child: AnimatedSwitcher(
-                  duration: AdwCurves.normalDuration,
+                  duration: transitionDuration,
                   switchInCurve: AdwCurves.standard,
                   switchOutCurve: AdwCurves.standard,
                   layoutBuilder: (currentChild, previousChildren) {
@@ -459,15 +465,16 @@ class _AnimationsPageState extends State<AnimationsPage>
         AdwSpinRow(
           title: Text(l10n.animationsMass),
           value: _mass,
-          min: 0.0,
+          min: 0.01,
           max: 100.0,
           step: 1.0,
+          decimalDigits: 2,
           onChanged: (v) => setState(() => _mass = v),
         ),
         AdwSpinRow(
           title: Text(l10n.animationsStiffness),
           value: _stiffness,
-          min: 0.0,
+          min: 1.0,
           max: 1000.0,
           step: 1.0,
           onChanged: (v) => setState(() => _stiffness = v),

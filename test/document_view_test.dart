@@ -437,12 +437,12 @@ void main() {
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
       final controller = AdwDocumentViewController(
-        initialDocuments: [
+        initialDocuments: const [
           AdwDocumentItem(
             id: 'mobile-doc',
             title: 'Mobile Doc',
             content: '# Section A\n\nHello\n\n## Section B\n\nWorld',
-            pages: const [
+            pages: [
               AdwDocumentPage(pageNumber: 1, label: 'Page 1'),
               AdwDocumentPage(pageNumber: 2, label: 'Page 2'),
             ],

@@ -89,7 +89,10 @@ class _AdwConsoleViewState extends State<AdwConsoleView> {
   final ValueNotifier<bool> _overviewOpen = ValueNotifier<bool>(false);
   final Map<AdwTabPage, AdwConsoleController> _tabSessions =
       <AdwTabPage, AdwConsoleController>{};
+  final Map<AdwTabPage, VoidCallback> _tabListenerDisposers =
+      <AdwTabPage, VoidCallback>{};
   final Set<AdwConsoleController> _ownedControllers = <AdwConsoleController>{};
+  AdwConsoleController? _closingFallbackController;
 
   AdwConsoleController get _effectiveController {
     final selected = _tabController.selectedPage;
@@ -97,7 +100,12 @@ class _AdwConsoleViewState extends State<AdwConsoleView> {
       return _tabSessions[selected]!;
     }
     if (_tabSessions.isNotEmpty) return _tabSessions.values.first;
-    return widget.controller!;
+    if (widget.controller != null) return widget.controller!;
+    if (_closingFallbackController != null) return _closingFallbackController!;
+    final created = AdwConsoleController(config: widget.config);
+    _ownedControllers.add(created);
+    _closingFallbackController = created;
+    return created;
   }
 
   @override
@@ -108,20 +116,51 @@ class _AdwConsoleViewState extends State<AdwConsoleView> {
     _openTab(existingController: widget.controller);
   }
 
+  void _attachPageListeners(AdwTabPage page, AdwConsoleController ctrl) {
+    _tabListenerDisposers.remove(page)?.call();
+    void syncTitle() {
+      if (page.title != ctrl.title) {
+        page.title = ctrl.title;
+      }
+    }
+
+    ctrl.addListener(syncTitle);
+    ctrl.terminalController.addListener(syncTitle);
+    _tabListenerDisposers[page] = () {
+      ctrl.removeListener(syncTitle);
+      ctrl.terminalController.removeListener(syncTitle);
+    };
+    syncTitle();
+  }
+
   @override
   void didUpdateWidget(covariant AdwConsoleView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller &&
-        widget.controller != null &&
         _tabController.pages.isNotEmpty) {
       final firstPage = _tabController.pages.first;
       final oldCtrl = _tabSessions[firstPage];
-      if (oldCtrl != null && _ownedControllers.remove(oldCtrl)) {
-        oldCtrl.dispose();
+      _tabListenerDisposers.remove(firstPage)?.call();
+
+      final AdwConsoleController nextCtrl;
+      if (widget.controller != null) {
+        nextCtrl = widget.controller!;
+      } else {
+        nextCtrl = AdwConsoleController(config: widget.config);
+        _ownedControllers.add(nextCtrl);
       }
-      _tabSessions[firstPage] = widget.controller!;
-      if (widget.config.autoStart && !widget.controller!.hasStarted) {
-        widget.controller!.startSession();
+
+      _tabSessions[firstPage] = nextCtrl;
+      _attachPageListeners(firstPage, nextCtrl);
+      if (widget.config.autoStart && !nextCtrl.hasStarted) {
+        nextCtrl.startSession();
+      }
+      if (oldCtrl != null &&
+          !identical(oldCtrl, nextCtrl) &&
+          _ownedControllers.remove(oldCtrl)) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          oldCtrl.dispose();
+        });
       }
     }
   }
@@ -129,6 +168,10 @@ class _AdwConsoleViewState extends State<AdwConsoleView> {
   @override
   void dispose() {
     _tabController.removeListener(_onTabSelectionChanged);
+    for (final detach in _tabListenerDisposers.values) {
+      detach();
+    }
+    _tabListenerDisposers.clear();
     _tabController.dispose();
     _overviewOpen.dispose();
     for (final ctrl in _ownedControllers) {
@@ -136,6 +179,7 @@ class _AdwConsoleViewState extends State<AdwConsoleView> {
     }
     _ownedControllers.clear();
     _tabSessions.clear();
+    _closingFallbackController = null;
     super.dispose();
   }
 
@@ -156,27 +200,33 @@ class _AdwConsoleViewState extends State<AdwConsoleView> {
     page = AdwTabPage(
       title: ctrl.title,
       child: Builder(
-        builder: (ctx) => _buildTerminalFor(ctx, ctrl),
+        builder: (ctx) => _buildTerminalFor(ctx, _tabSessions[page] ?? ctrl),
       ),
     );
-    void syncTitle() {
-      if (page.title != ctrl.title) {
-        page.title = ctrl.title;
-      }
-    }
-
-    ctrl.addListener(syncTitle);
-    ctrl.terminalController.addListener(syncTitle);
-
     _tabSessions[page] = ctrl;
+    _attachPageListeners(page, ctrl);
+    if (identical(_closingFallbackController, ctrl)) {
+      _closingFallbackController = null;
+    }
     _tabController.addPage(page);
     _tabController.selectPage(page);
   }
 
   bool _handleCloseTab(AdwTabPage page) {
+    _tabListenerDisposers.remove(page)?.call();
     final ctrl = _tabSessions.remove(page);
-    if (ctrl != null && _ownedControllers.remove(ctrl)) {
-      ctrl.dispose();
+    final bool shouldDisposeCtrl =
+        ctrl != null && _ownedControllers.remove(ctrl);
+    if (_tabSessions.isEmpty && ctrl != null) {
+      _closingFallbackController = ctrl;
+    }
+    if (shouldDisposeCtrl) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (identical(_closingFallbackController, ctrl)) {
+          _closingFallbackController = null;
+        }
+        ctrl.dispose();
+      });
     }
     if (_tabController.pages.length <= 1) {
       final closeAction = widget.onClose ?? widget.windowHandle?.close;
@@ -215,6 +265,7 @@ class _AdwConsoleViewState extends State<AdwConsoleView> {
         readOnly: config.readOnly,
         autofocus: config.autofocus,
         padding: config.terminalPadding,
+        enableFontZoomShortcuts: false,
         onInput: controller.sendInput,
         onResize: controller.resize,
         onOpenInFileManager: config.enableOpenInFileManager
@@ -304,7 +355,10 @@ class _AdwConsoleViewState extends State<AdwConsoleView> {
             topBar: topBar,
             bottomBar: effectiveBottomBar,
             content: tabsEnabled
-                ? AdwTabView(controller: _tabController)
+                ? AdwTabView(
+                    controller: _tabController,
+                    enableCloseShortcut: false,
+                  )
                 : _buildTerminalFor(context, controller),
           );
 
@@ -353,6 +407,16 @@ class _AdwConsoleViewState extends State<AdwConsoleView> {
             },
           );
 
+          final isCollapsed =
+              AdwNavigationSplitViewScope.maybeOf(context)?.isCollapsed ??
+                  false;
+          final bool hasSubWindow =
+              widget.windowHandle != null || widget.onClose != null;
+          final bool isNativeSubWindow =
+              widget.windowHandle?.isNativeWindow ?? false;
+          final bool showOverviewWindowControls = config.showWindowControls ??
+              (hasSubWindow ? isNativeSubWindow : true);
+
           return AdwShortcutScope(
             debugLabel: 'AdwConsoleView',
             bindings: bindings,
@@ -368,6 +432,9 @@ class _AdwConsoleViewState extends State<AdwConsoleView> {
                 tabCountLabelBuilder: config.labels.tabCountLabelBuilder,
                 onCreateTab: _openTab,
                 showThumbnailIcons: false,
+                showStartWindowControls:
+                    hasSubWindow ? showOverviewWindowControls : isCollapsed,
+                showEndWindowControls: showOverviewWindowControls,
                 child: mainContent,
               ),
             ),
