@@ -1,4 +1,5 @@
 #include "window/window_bridge.h"
+#include "tray/tray_bridge.h"
 #include "window/wayland_icon.h"
 
 #include <cstring>
@@ -642,7 +643,9 @@ static void window_method_call_handler(FlMethodChannel *channel,
     }
     fl_method_call_respond_success(method_call, nullptr, nullptr);
   } else if (strcmp(method, "close") == 0) {
-    gtk_window_close(window);
+    if (!libadwaitter::HandleTrayCloseIfEnabled(window)) {
+      gtk_window_close(window);
+    }
     fl_method_call_respond_success(method_call, nullptr, nullptr);
   } else if (strcmp(method, "minimize") == 0) {
     gtk_window_iconify(window);

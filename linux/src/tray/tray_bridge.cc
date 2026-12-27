@@ -122,6 +122,7 @@ struct TrayState {
   GWeakRef window_ref;
   gboolean window_ref_inited;
   gulong delete_event_handler_id;
+  gboolean event_handler_installed;
   guint restore_size_timer_id;
   gchar *title;
   gchar *tooltip;
@@ -145,6 +146,16 @@ static void tray_cancel_restore_timer() {
   }
 }
 
+static GApplication *tray_get_app(GtkWindow *win) {
+  if (win != nullptr) {
+    GtkApplication *gtk_app = gtk_window_get_application(win);
+    if (gtk_app != nullptr) {
+      return G_APPLICATION(gtk_app);
+    }
+  }
+  return g_application_get_default();
+}
+
 static void tray_hide_main_window() {
   g_autoptr(GtkWindow) win = tray_ref_window();
   if (win == nullptr)
@@ -152,7 +163,7 @@ static void tray_hide_main_window() {
   tray_cancel_restore_timer();
   if (!g_tray.window_hidden) {
     g_tray.window_hidden = TRUE;
-    GApplication *app = g_application_get_default();
+    GApplication *app = tray_get_app(win);
     if (app != nullptr)
       g_application_hold(app);
   }
@@ -213,7 +224,7 @@ static void tray_show_main_window() {
   gtk_widget_queue_draw(GTK_WIDGET(win));
   if (g_tray.window_hidden) {
     g_tray.window_hidden = FALSE;
-    GApplication *app = g_application_get_default();
+    GApplication *app = tray_get_app(win);
     if (app != nullptr)
       g_application_release(app);
   }
@@ -687,7 +698,8 @@ static void tray_unregister(bool is_shutdown) {
       tray_show_main_window();
     } else {
       g_tray.window_hidden = FALSE;
-      GApplication *app = g_application_get_default();
+      g_autoptr(GtkWindow) win = tray_ref_window();
+      GApplication *app = tray_get_app(win);
       if (app != nullptr) {
         g_application_release(app);
       }
@@ -715,12 +727,33 @@ static void tray_unregister(bool is_shutdown) {
 
 static gboolean on_main_window_delete_event(GtkWidget *widget, GdkEvent *event,
                                             gpointer user_data) {
-  if (g_tray.hide_on_close) {
-    tray_hide_main_window();
-    tray_dispatch_event("windowHiddenToTray", nullptr);
+  if (GTK_IS_WINDOW(widget) &&
+      libadwaitter::HandleTrayCloseIfEnabled(GTK_WINDOW(widget))) {
     return TRUE;
   }
   return FALSE;
+}
+
+static void tray_default_gdk_event_handler(GdkEvent *event, gpointer data) {
+  (void)data;
+  gtk_main_do_event(event);
+}
+
+// Intercepts GDK_DELETE before gtk_main_do_event dispatches delete-event so
+// hide-on-close runs ahead of any delete-event handler connected by the
+// Flutter GTK engine during fl_view realize (prior to fl_register_plugins).
+static void tray_gdk_event_handler(GdkEvent *event, gpointer data) {
+  if (event != nullptr && event->type == GDK_DELETE && g_tray.hide_on_close &&
+      event->any.window != nullptr) {
+    GtkWidget *widget = nullptr;
+    gdk_window_get_user_data(event->any.window,
+                             reinterpret_cast<gpointer *>(&widget));
+    if (widget != nullptr && GTK_IS_WINDOW(widget) &&
+        libadwaitter::HandleTrayCloseIfEnabled(GTK_WINDOW(widget))) {
+      return;
+    }
+  }
+  gtk_main_do_event(event);
 }
 
 static void tray_method_call_handler(FlMethodChannel *channel,
@@ -798,6 +831,19 @@ static void tray_method_call_handler(FlMethodChannel *channel,
 
 namespace libadwaitter {
 
+bool HandleTrayCloseIfEnabled(GtkWindow* window) {
+  if (!g_tray.hide_on_close || window == nullptr) {
+    return false;
+  }
+  g_autoptr(GtkWindow) main_win = tray_ref_window();
+  if (main_win == nullptr || main_win != window) {
+    return false;
+  }
+  tray_hide_main_window();
+  tray_dispatch_event("windowHiddenToTray", nullptr);
+  return true;
+}
+
 void RegisterTrayBridge(FlPluginRegistrar* registrar, GtkWindow* window) {
   if (g_tray.window_ref_inited && g_tray.delete_event_handler_id != 0) {
     g_autoptr(GtkWindow) prev_win = tray_ref_window();
@@ -826,9 +872,17 @@ void RegisterTrayBridge(FlPluginRegistrar* registrar, GtkWindow* window) {
       tray_channel, tray_method_call_handler, nullptr, nullptr);
   g_tray.delete_event_handler_id = g_signal_connect(
       window, "delete-event", G_CALLBACK(on_main_window_delete_event), nullptr);
+  if (!g_tray.event_handler_installed) {
+    gdk_event_handler_set(tray_gdk_event_handler, nullptr, nullptr);
+    g_tray.event_handler_installed = TRUE;
+  }
 }
 
 void UnregisterTrayBridge() {
+  if (g_tray.event_handler_installed) {
+    gdk_event_handler_set(tray_default_gdk_event_handler, nullptr, nullptr);
+    g_tray.event_handler_installed = FALSE;
+  }
   tray_unregister(true);
   if (g_tray.window_ref_inited) {
     g_autoptr(GtkWindow) win = tray_ref_window();

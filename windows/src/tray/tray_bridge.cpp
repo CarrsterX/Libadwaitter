@@ -376,7 +376,8 @@ std::optional<LRESULT> TrayBridge::HandleWindowProc(HWND hwnd,
     return std::nullopt;
   }
 
-  if (message == WM_CLOSE && hide_on_close_ && tray_active_) {
+  if (message == WM_CLOSE && hide_on_close_ && tray_active_ &&
+      hwnd == main_window_) {
     HideMainWindow();
     return 0;
   }

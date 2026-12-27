@@ -8,6 +8,9 @@ namespace libadwaitter {
 
 void RegisterTrayBridge(FlPluginRegistrar* registrar, GtkWindow* window);
 void UnregisterTrayBridge();
+/// If hide-on-close is enabled for [window], hides it to the system tray and
+/// returns true so callers skip closing/destroying the window.
+bool HandleTrayCloseIfEnabled(GtkWindow* window);
 
 }  // namespace libadwaitter
 
