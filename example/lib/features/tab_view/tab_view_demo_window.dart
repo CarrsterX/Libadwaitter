@@ -453,6 +453,39 @@ class _TabViewDemoWindowContentState extends State<_TabViewDemoWindowContent> {
           tabCountLabelBuilder: (count) => l10n.tabViewCount(count),
           onCreateTab: _addNewTab,
           onContextMenu: (_, page, pos) => _showContextMenu(context, page, pos),
+          thumbnailBuilder: (thumbContext, page) {
+            final meta = page.userData as _TabPageMeta?;
+            final bgColor = meta != null
+                ? _resolveTabPageColor(
+                    meta.colorIndex, AdwTheme.of(thumbContext))
+                : (page.thumbnailColor ??
+                    AdwTheme.of(thumbContext).colors.windowBackground);
+            return ColoredBox(
+              color: bgColor,
+              child: Center(
+                child: Container(
+                  width: 192,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 10,
+                  ),
+                  decoration: BoxDecoration(
+                    color: AdwTheme.of(thumbContext)
+                        .colors
+                        .windowForeground
+                        .withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    page.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AdwTheme.of(thumbContext).typography.body,
+                  ),
+                ),
+              ),
+            );
+          },
           child: AdwToolbarView(
             topBarStyle: AdwToolbarStyle.raised,
             bottomBarStyle: AdwToolbarStyle.raised,

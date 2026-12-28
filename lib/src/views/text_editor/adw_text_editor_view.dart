@@ -552,10 +552,73 @@ class _AdwTextEditorViewState extends State<AdwTextEditorView> {
                           ? showOverviewWindowControls
                           : isCollapsed,
                       showEndWindowControls: showOverviewWindowControls,
+                      thumbnailBuilder: (thumbContext, page) =>
+                          _AdwTextEditorTabThumbnail(
+                        controller: controller,
+                        config: config,
+                        page: page,
+                      ),
                       child: toolbarView,
                     ),
                   );
                 },
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _AdwTextEditorTabThumbnail extends StatelessWidget {
+  final AdwTextEditorController controller;
+  final AdwTextEditorConfig config;
+  final AdwTabPage page;
+
+  const _AdwTextEditorTabThumbnail({
+    required this.controller,
+    required this.config,
+    required this.page,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = AdwTheme.of(context);
+    final tabId = page.userData as String?;
+    AdwTextDocumentTab? tab;
+    if (tabId != null) {
+      for (final candidate in controller.tabs) {
+        if (candidate.id == tabId) {
+          tab = candidate;
+          break;
+        }
+      }
+    }
+    if (tab == null) {
+      return ColoredBox(color: theme.colors.viewBackground);
+    }
+
+    return ListenableBuilder(
+      listenable:
+          Listenable.merge([tab.textController, controller.zoomPercent]),
+      builder: (context, _) {
+        final content = tab!.textController.text;
+        final fontSize =
+            config.baseFontSize * controller.zoomPercent.value / 100.0;
+        return ColoredBox(
+          color: theme.colors.viewBackground,
+          child: Padding(
+            padding: const EdgeInsets.all(20.0),
+            child: Text(
+              content,
+              softWrap: controller.wordWrap,
+              overflow: TextOverflow.clip,
+              style: theme.typography.body.copyWith(
+                fontFamily: config.useMonospaceFont ? 'monospace' : null,
+                fontSize: fontSize,
+                height: 1.45,
+                color: theme.colors.windowForeground,
               ),
             ),
           ),

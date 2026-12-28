@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:adwaitter/adwaitter.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -605,6 +607,12 @@ class _AdwFileViewState extends State<AdwFileView> {
                             ? showOverviewWindowControls
                             : isCollapsed,
                         showEndWindowControls: showOverviewWindowControls,
+                        thumbnailBuilder: (thumbContext, page) =>
+                            _AdwFileTabThumbnail(
+                          controller: controller,
+                          config: config,
+                          page: page,
+                        ),
                         child: mainContent,
                       ),
                     );
@@ -623,6 +631,280 @@ class _AdwFileViewState extends State<AdwFileView> {
           builder: buildPopScoped,
         );
       },
+    );
+  }
+}
+
+/// Live, read-only vector preview of an [AdwFileTabState] rendered directly
+/// inside [AdwTabOverview] so thumbnails stay razor-sharp and re-layout
+/// immediately across portrait/landscape rotations without raster snapshots.
+class _AdwFileTabThumbnail extends StatelessWidget {
+  final AdwFileViewController controller;
+  final AdwFileViewConfig config;
+  final AdwTabPage page;
+
+  const _AdwFileTabThumbnail({
+    required this.controller,
+    required this.config,
+    required this.page,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final tab = page.userData as AdwFileTabState?;
+    final theme = AdwTheme.of(context);
+    if (tab == null) {
+      return ColoredBox(color: theme.colors.windowBackground);
+    }
+
+    return ListenableBuilder(
+      listenable: Listenable.merge([tab, controller.viewPrefsRevision]),
+      builder: (context, _) {
+        final entries = controller.sortedEntries(tab);
+        if (tab.errorMessage != null) {
+          return ColoredBox(
+            color: theme.colors.windowBackground,
+            child: Center(
+              child: AdwStatusPage(
+                icon: config.icons.resolveWarning(context, size: 72),
+                title: Text(config.labels.unableToOpenFolderTitle),
+                description: Text(tab.errorMessage!),
+              ),
+            ),
+          );
+        }
+        if (tab.loading && !tab.hasLoadedOnce) {
+          return ColoredBox(
+            color: theme.colors.windowBackground,
+            child: const Center(child: AdwSpinner(size: 32)),
+          );
+        }
+        if (entries.isEmpty) {
+          return ColoredBox(
+            color: theme.colors.windowBackground,
+            child: Center(
+              child: AdwStatusPage(
+                icon: config.icons.resolveFolder(context, size: 72),
+                title: Text(
+                  tab.filterQuery.isNotEmpty
+                      ? config.labels.searchEmptyTitle
+                      : config.labels.emptyFolderTitle,
+                ),
+                description: Text(
+                  tab.filterQuery.isNotEmpty
+                      ? config.labels.searchEmptyDescription
+                      : config.labels.emptyFolderDescription,
+                ),
+              ),
+            ),
+          );
+        }
+
+        return ColoredBox(
+          color: theme.colors.windowBackground,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              const EdgeInsets padding =
+                  EdgeInsets.symmetric(horizontal: 18.0, vertical: 14.0);
+              final double viewportW =
+                  constraints.maxWidth.isFinite ? constraints.maxWidth : 400.0;
+              final double viewportH = constraints.maxHeight.isFinite
+                  ? constraints.maxHeight
+                  : 600.0;
+              final double usableW =
+                  math.max(0.0, viewportW - padding.horizontal);
+              final double textScale = math.max(
+                1.0,
+                MediaQuery.textScalerOf(context).scale(1.0),
+              );
+              final double extraTextH =
+                  (textScale - 1.0).clamp(0.0, 2.0) * 32.0;
+              final bool isGrid = controller.viewMode == AdwItemViewMode.grid;
+              final zoom = controller.zoomLevel;
+
+              final int columnCount;
+              final double trackWidth;
+              final double cellWidth;
+              final double cellHeight;
+              final double rowSpacing;
+              if (isGrid) {
+                const double minGap = 16.0;
+                rowSpacing = 12.0;
+                final double baseTileW = zoom.gridTileWidth;
+                columnCount = math.max(
+                  1,
+                  ((usableW + minGap) / (baseTileW + minGap)).floor(),
+                );
+                trackWidth = usableW / columnCount;
+                cellWidth = columnCount == 1
+                    ? math.min(baseTileW, usableW)
+                    : math.min(baseTileW, math.max(0.0, trackWidth - 8.0));
+                cellHeight = zoom.gridTileHeight + extraTextH;
+              } else {
+                rowSpacing = 2.0;
+                columnCount = 1;
+                trackWidth = usableW;
+                cellWidth = usableW;
+                cellHeight = zoom.listRowHeight + (extraTextH * 0.5);
+              }
+
+              final double bottomInset = adwBottomSystemInset(context);
+              final int rowCount = (entries.length / columnCount).ceil();
+              final double totalH = padding.vertical +
+                  rowCount * cellHeight +
+                  math.max(0, rowCount - 1) * rowSpacing +
+                  bottomInset;
+              final double maxScroll = math.max(0.0, totalH - viewportH);
+              final double scrollOffset =
+                  tab.itemViewController.scrollOffset.clamp(0.0, maxScroll);
+              final double rowStride = cellHeight + rowSpacing;
+              final int firstRow = rowStride > 0
+                  ? math.max(
+                      0,
+                      ((scrollOffset - padding.top) / rowStride).floor(),
+                    )
+                  : 0;
+              final int lastRow = rowStride > 0
+                  ? math.max(
+                      firstRow,
+                      ((scrollOffset + viewportH - padding.top) / rowStride)
+                          .ceil(),
+                    )
+                  : 0;
+              final int firstIndex =
+                  math.min(entries.length, firstRow * columnCount);
+              final int lastIndex =
+                  math.min(entries.length, (lastRow + 1) * columnCount);
+              final bool isRtl =
+                  Directionality.maybeOf(context) == TextDirection.rtl;
+              final double horizontalInset =
+                  math.max(0.0, (trackWidth - cellWidth) / 2.0);
+              final double iconSize =
+                  isGrid ? zoom.gridIconSize : zoom.listIconSize;
+              final Color selectedBg = AdwColors.colorMixTransparent(
+                theme.colors.windowForeground,
+                theme.colors.isDark ? 0.14 : 0.10,
+              );
+
+              return ClipRect(
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    for (int i = firstIndex; i < lastIndex; i++)
+                      Positioned(
+                        left: padding.left +
+                            ((isGrid && isRtl)
+                                    ? (columnCount - 1 - (i % columnCount))
+                                    : (i % columnCount)) *
+                                trackWidth +
+                            horizontalInset,
+                        top: padding.top +
+                            (i ~/ columnCount) * rowStride -
+                            scrollOffset,
+                        width: cellWidth,
+                        height: cellHeight,
+                        child: _buildTile(
+                          context: context,
+                          theme: theme,
+                          entry: entries[i],
+                          isGrid: isGrid,
+                          iconSize: iconSize,
+                          selected: tab.selectedKeys.contains(entries[i].path),
+                          selectedBg: selectedBg,
+                        ),
+                      ),
+                  ],
+                ),
+              );
+            },
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _buildTile({
+    required BuildContext context,
+    required AdwThemeData theme,
+    required AdwFileEntry entry,
+    required bool isGrid,
+    required double iconSize,
+    required bool selected,
+    required Color selectedBg,
+  }) {
+    final icon = config.icons.resolveEntryIcon(context, entry, iconSize);
+    if (isGrid) {
+      return Align(
+        alignment: Alignment.topCenter,
+        child: Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(6.0, 8.0, 6.0, 8.0),
+          decoration: selected
+              ? BoxDecoration(
+                  color: selectedBg,
+                  borderRadius: BorderRadius.circular(12.0),
+                )
+              : null,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              SizedBox(
+                width: iconSize,
+                height: iconSize,
+                child: Center(child: icon),
+              ),
+              const SizedBox(height: 6.0),
+              Text(
+                entry.name,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: theme.typography.body.copyWith(
+                  fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8.0, vertical: 4.0),
+      decoration: selected
+          ? BoxDecoration(
+              color: selectedBg,
+              borderRadius: BorderRadius.circular(8.0),
+            )
+          : null,
+      child: Row(
+        children: [
+          SizedBox(
+            width: iconSize,
+            height: iconSize,
+            child: Center(child: icon),
+          ),
+          const SizedBox(width: 10.0),
+          Expanded(
+            child: Text(
+              entry.name,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.typography.body.copyWith(
+                fontWeight: selected ? FontWeight.w500 : FontWeight.w400,
+              ),
+            ),
+          ),
+          if (!entry.isDirectory)
+            Text(
+              formatAdwFileSize(entry.sizeBytes),
+              style: theme.typography.caption.copyWith(
+                color: theme.colors.secondaryForeground,
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

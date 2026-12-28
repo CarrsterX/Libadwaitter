@@ -435,12 +435,71 @@ class _AdwConsoleViewState extends State<AdwConsoleView> {
                 showStartWindowControls:
                     hasSubWindow ? showOverviewWindowControls : isCollapsed,
                 showEndWindowControls: showOverviewWindowControls,
+                thumbnailBuilder: (thumbContext, page) =>
+                    _AdwConsoleTabThumbnail(
+                  session: _tabSessions[page],
+                ),
                 child: mainContent,
               ),
             ),
           );
         },
       ),
+    );
+  }
+}
+
+class _AdwConsoleTabThumbnail extends StatelessWidget {
+  final AdwConsoleController? session;
+
+  const _AdwConsoleTabThumbnail({required this.session});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = AdwTheme.of(context);
+    final ctrl = session;
+    if (ctrl == null) {
+      return ColoredBox(color: theme.colors.viewBackground);
+    }
+
+    return ListenableBuilder(
+      listenable: ctrl.terminalController,
+      builder: (context, _) {
+        final term = ctrl.terminalController;
+        final total = term.totalLines;
+        final visibleRows = term.rows.clamp(1, 40);
+        final startRow = total > visibleRows ? total - visibleRows : 0;
+        final buf = StringBuffer();
+        for (int r = startRow; r < total; r++) {
+          final cells = term.lineAt(r);
+          int end = cells.length;
+          while (end > 0 && cells[end - 1].charCode <= 32) {
+            end--;
+          }
+          for (int c = 0; c < end; c++) {
+            final code = cells[c].charCode;
+            buf.writeCharCode(code > 0 ? code : 32);
+          }
+          if (r < total - 1) buf.writeln();
+        }
+        return ColoredBox(
+          color: theme.colors.viewBackground,
+          child: Padding(
+            padding: const EdgeInsets.all(14.0),
+            child: Text(
+              buf.toString(),
+              softWrap: false,
+              overflow: TextOverflow.clip,
+              style: theme.typography.body.copyWith(
+                fontFamily: 'monospace',
+                fontSize: ctrl.effectiveFontSize,
+                height: 1.25,
+                color: theme.colors.windowForeground,
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
