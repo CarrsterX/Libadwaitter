@@ -97,6 +97,8 @@ class AdwFileViewController extends ChangeNotifier {
   List<AdwStorageVolume> _volumes = const <AdwStorageVolume>[];
   bool _loadingVolumes = false;
   bool _trashHasItems = false;
+  final Map<String, String> _placeLabelOverrides = <String, String>{};
+  final Set<String> _removedPlacePaths = <String>{};
   StreamSubscription<List<AdwStorageVolume>>? _volumesSub;
 
   Set<String> activeDraggedPaths = const <String>{};
@@ -153,6 +155,30 @@ class AdwFileViewController extends ChangeNotifier {
   List<AdwStorageVolume> get volumes => _volumes;
   bool get loadingVolumes => _loadingVolumes;
   bool get trashHasItems => _trashHasItems;
+
+  /// Returns the effective sidebar label for [place], honoring any user rename.
+  String resolvePlaceLabel(AdwFilePlace place, String defaultLabel) =>
+      _placeLabelOverrides[place.path] ?? defaultLabel;
+
+  /// Whether a removable sidebar bookmark at [path] has been removed.
+  bool isPlaceRemoved(String path) => _removedPlacePaths.contains(path);
+
+  /// Updates the display label shown for a sidebar place without altering the
+  /// underlying folder on disk.
+  void renamePlaceLabel(String path, String newLabel) {
+    final trimmed = newLabel.trim();
+    if (_disposed || trimmed.isEmpty) return;
+    if (_placeLabelOverrides[path] == trimmed) return;
+    _placeLabelOverrides[path] = trimmed;
+    notifyListeners();
+  }
+
+  /// Removes a bookmark place from the sidebar.
+  void removePlace(String path) {
+    if (_disposed || !_removedPlacePaths.add(path)) return;
+    _placeLabelOverrides.remove(path);
+    notifyListeners();
+  }
 
   AdwFileTabState? get activeTab =>
       tabController.selectedPage?.userData as AdwFileTabState?;

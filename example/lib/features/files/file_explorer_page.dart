@@ -86,6 +86,11 @@ class _FilesWindowContent extends StatelessWidget {
           modifiedLabel: l10n.filesModified,
           newFolderTitle: l10n.filesNewFolderTitle,
           renameTitle: l10n.filesRenameTitle,
+          nameLabel: l10n.filesNameLabel,
+          removeLabel: l10n.filesRemove,
+          mountLabel: l10n.filesMount,
+          unmountLabel: l10n.filesUnmount,
+          ejectLabel: l10n.filesEject,
           unableToOpenFolderTitle: l10n.filesUnableToOpenFolder,
           retryLabel: l10n.filesRetry,
           browseVirtualFolderLabel: l10n.filesBrowseVirtualFolder,
@@ -238,6 +243,15 @@ class _FilesWindowContent extends StatelessWidget {
           viewListIcon: const AdwIcon(AdwIcons.view_list_symbolic, size: 16),
           folderIcon: const AdwIcon(AdwIcons.folder_symbolic, size: 72),
           homeIcon: const AdwIcon(AdwIcons.user_home_symbolic, size: 15),
+          desktopIcon: const AdwIcon(AdwIcons.user_desktop_symbolic, size: 15),
+          documentsIcon:
+              const AdwIcon(AdwIcons.folder_documents_symbolic, size: 15),
+          downloadsIcon:
+              const AdwIcon(AdwIcons.folder_download_symbolic, size: 15),
+          musicIcon: const AdwIcon(AdwIcons.folder_music_symbolic, size: 15),
+          picturesIcon:
+              const AdwIcon(AdwIcons.folder_pictures_symbolic, size: 15),
+          videosIcon: const AdwIcon(AdwIcons.folder_videos_symbolic, size: 15),
           phoneIcon: const AdwIcon(AdwIcons.phone_symbolic, size: 15),
           driveIcon: const AdwIcon(AdwIcons.drive_harddisk_symbolic, size: 15),
           checkIcon: const AdwIcon(AdwIcons.object_select_symbolic, size: 15),

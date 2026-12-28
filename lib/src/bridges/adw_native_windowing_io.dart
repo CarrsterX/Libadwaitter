@@ -14,6 +14,85 @@ import 'package:flutter/widgets.dart';
 
 import 'adw_native_window_controller.dart';
 
+typedef _BeginSubWindowCreateNative = ffi.Void Function(
+  ffi.Int64 parentViewId,
+  ffi.Int32 initialPosition,
+  ffi.Bool hasCustomPos,
+  ffi.Double customX,
+  ffi.Double customY,
+  ffi.Double requestedWidth,
+  ffi.Double requestedHeight,
+);
+typedef _BeginSubWindowCreateDart = void Function(
+  int parentViewId,
+  int initialPosition,
+  bool hasCustomPos,
+  double customX,
+  double customY,
+  double requestedWidth,
+  double requestedHeight,
+);
+typedef _EndSubWindowCreateNative = ffi.Void Function();
+typedef _EndSubWindowCreateDart = void Function();
+
+class _Win32SubWindowPlacementHook {
+  _Win32SubWindowPlacementHook._();
+
+  static bool _attemptedLoad = false;
+  static _BeginSubWindowCreateDart? _begin;
+  static _EndSubWindowCreateDart? _end;
+
+  static void _ensureLoaded() {
+    if (_attemptedLoad) return;
+    _attemptedLoad = true;
+    try {
+      final lib = ffi.DynamicLibrary.open('libadwaitter_plugin.dll');
+      _begin = lib.lookupFunction<_BeginSubWindowCreateNative,
+          _BeginSubWindowCreateDart>('LibadwaitterBeginSubWindowCreate');
+      _end = lib.lookupFunction<_EndSubWindowCreateNative,
+          _EndSubWindowCreateDart>('LibadwaitterEndSubWindowCreate');
+    } catch (_) {
+      _begin = null;
+      _end = null;
+    }
+  }
+
+  static int _positionCode(AdwWindowPosition position) {
+    return switch (position) {
+      AdwWindowPosition.centerOnParent => 0,
+      AdwWindowPosition.centerOnScreen => 1,
+      AdwWindowPosition.systemDefault => 2,
+      AdwWindowPosition.custom => 3,
+    };
+  }
+
+  static void begin({
+    required int? parentViewId,
+    required AdwWindowPosition initialPosition,
+    required Offset? position,
+    required Size size,
+  }) {
+    _ensureLoaded();
+    final beginFn = _begin;
+    if (beginFn == null) return;
+    beginFn(
+      parentViewId ?? 0,
+      _positionCode(initialPosition),
+      position != null,
+      position?.dx ?? 0.0,
+      position?.dy ?? 0.0,
+      size.width,
+      size.height,
+    );
+  }
+
+  static void end() {
+    final endFn = _end;
+    if (endFn == null) return;
+    endFn();
+  }
+}
+
 AdwNativeWindowingDelegate? createAdwNativeWindowingDelegate() =>
     AdwNativeDesktopWindowingDelegate();
 
@@ -317,14 +396,25 @@ class AdwNativeDesktopWindowingDelegate implements AdwNativeWindowingDelegate {
       } else if (isNativeWindowsSupported) {
         final owner = binding.windowingOwner;
         if (owner is! WindowingOwnerWin32) return null;
-        final winController = WindowControllerWin32(
-          owner: owner,
-          delegate: delegate,
+        _Win32SubWindowPlacementHook.begin(
+          parentViewId: parentViewId,
+          initialPosition: initialPosition,
+          position: position,
           size: size,
-          constraints: constraints,
-          title: title,
-          resizable: true,
         );
+        final WindowControllerWin32 winController;
+        try {
+          winController = WindowControllerWin32(
+            owner: owner,
+            delegate: delegate,
+            size: size,
+            constraints: constraints,
+            title: title,
+            resizable: true,
+          );
+        } finally {
+          _Win32SubWindowPlacementHook.end();
+        }
         subController = winController;
         AdwNativeWindowController.attachSubWindow(
           windowHandle: winController.windowHandle.address,

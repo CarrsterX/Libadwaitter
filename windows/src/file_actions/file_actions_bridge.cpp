@@ -599,7 +599,8 @@ void AppendRegistryVerbs(HKEY root,
          verb_lower == L"openas" || verb_lower == L"opennewwindow" ||
          verb_lower == L"edit" || verb_lower == L"print" ||
          verb_lower == L"printto" || verb_lower == L"explore" ||
-         verb_lower == L"find" || verb_lower == L"properties")) {
+         verb_lower == L"find" || verb_lower == L"properties" ||
+         verb_lower == L"runas" || verb_lower == L"runasuser")) {
       continue;
     }
 

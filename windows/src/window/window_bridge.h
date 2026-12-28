@@ -29,6 +29,21 @@ class WindowBridge {
   WindowBridge(const WindowBridge&) = delete;
   WindowBridge& operator=(const WindowBridge&) = delete;
 
+  /// Installs a scoped thread-local `WH_CBT` hook so a newly created Win32
+  /// secondary window receives its target coordinates inside `CreateWindowEx`
+  /// before it is ever shown.
+  ///
+  /// `initial_position`: 0 = centerOnParent, 1 = centerOnScreen,
+  /// 2 = systemDefault, 3 = custom.
+  static void BeginSubWindowCreate(int64_t parent_view_id,
+                                   int32_t initial_position,
+                                   bool has_custom_pos,
+                                   double custom_x,
+                                   double custom_y,
+                                   double requested_width,
+                                   double requested_height);
+  static void EndSubWindowCreate();
+
  private:
   struct WindowEntry {
     WindowBridge* bridge = nullptr;
@@ -86,18 +101,45 @@ class WindowBridge {
                                                WPARAM wparam,
                                                LPARAM lparam);
 
+  static LRESULT CALLBACK SubWindowCreateCbtProc(int code,
+                                                 WPARAM wparam,
+                                                 LPARAM lparam);
   WindowEntry* ResolveWindowEntry(int64_t view_id);
   void DetachSubWindow(int64_t view_id);
-  void EnsureFramelessStyle(WindowEntry& entry);
-  void RestoreOrCenterPrimaryWindow(WindowEntry& entry);
+  void EnsureFramelessStyle(WindowEntry& entry,
+                            bool apply_frame_pos = true);
+  bool ComputePrimaryWindowRect(HWND hwnd,
+                                LONG* out_x,
+                                LONG* out_y,
+                                LONG* out_w,
+                                LONG* out_h,
+                                bool* out_maximized) const;
+  void RestoreOrCenterPrimaryWindow(WindowEntry& entry,
+                                    bool defer_set_window_pos = false,
+                                    LONG* out_x = nullptr,
+                                    LONG* out_y = nullptr,
+                                    LONG* out_w = nullptr,
+                                    LONG* out_h = nullptr,
+                                    bool* out_has_rect = nullptr);
   void UpdateNormalRect(WindowEntry& entry);
   void SavePrimaryWindowPlacement(const WindowEntry& entry) const;
+  bool ComputeSubWindowPosition(HWND sub_hwnd,
+                                HWND parent_hwnd,
+                                const std::string& initial_position,
+                                bool has_custom_pos,
+                                double custom_x,
+                                double custom_y,
+                                LONG sub_w,
+                                LONG sub_h,
+                                LONG* out_x,
+                                LONG* out_y) const;
   void PositionSubWindow(HWND sub_hwnd,
                          int64_t parent_view_id,
                          const std::string& initial_position,
                          bool has_custom_pos,
                          double custom_x,
-                         double custom_y);
+                         double custom_y,
+                         bool include_frame_changed = false);
   void ApplyDwmAttributes(HWND hwnd) const;
   void SetFullscreen(WindowEntry& entry, bool fullscreen);
   void ReleasePointerForNativeDrag(const WindowEntry& entry) const;

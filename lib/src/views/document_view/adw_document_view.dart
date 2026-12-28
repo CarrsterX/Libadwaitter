@@ -669,6 +669,24 @@ class _AdwDocumentViewState extends State<AdwDocumentView> {
       },
     );
 
+    body = Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (event) {
+        final isPaginated = widget.pageBuilder != null ||
+            (controller.currentDocument?.hasVisualPages ?? false);
+        if (!isPaginated) return;
+        adwHandleMouseNavigationEvent(
+          event,
+          onBack:
+              controller.currentPageIndex > 0 ? controller.previousPage : null,
+          onForward: controller.currentPageIndex < controller.pages.length - 1
+              ? controller.nextPage
+              : null,
+        );
+      },
+      child: body,
+    );
+
     if (config.enableKeyboardShortcuts) {
       body = AdwShortcutScope(
         debugLabel: 'AdwDocumentView',

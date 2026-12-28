@@ -2108,6 +2108,21 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get filesNameLabel => 'Nombre';
+
+  @override
+  String get filesRemove => 'Quitar';
+
+  @override
+  String get filesMount => 'Montar';
+
+  @override
+  String get filesUnmount => 'Desmontar';
+
+  @override
+  String get filesEject => 'Expulsar';
+
+  @override
   String get boxedExpanderRows => 'Filas desplegables';
 
   @override

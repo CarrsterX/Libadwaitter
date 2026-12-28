@@ -110,9 +110,7 @@ class _SystemTrayPageState extends State<SystemTrayPage> {
         final ok = await AdwSystemTray.show(
           title: l10n.appTitle,
           tooltip: l10n.trayTooltip,
-          iconName: _isWindows
-              ? 'libadwaitter-symbolic'
-              : 'applications-system-symbolic',
+          iconName: 'libadwaitter-symbolic',
           menuItems: _buildMenuItems(l10n),
         );
         if (!mounted) {

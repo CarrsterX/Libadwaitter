@@ -446,6 +446,21 @@ class _AdwFileViewState extends State<AdwFileView> {
                 debugLabel: 'AdwFileView',
                 bindings: _buildShortcuts(controller, config),
                 extraShortcuts: widget.extraShortcuts,
+                onMouseBack: controller.overviewOpen.value
+                    ? () => controller.setOverviewOpen(false)
+                    : (controller.overlaySidebarOpen
+                        ? () => controller.setSidebarVisible(
+                              false,
+                              collapsed: true,
+                            )
+                        : ((activeTab?.canGoBack ?? false)
+                            ? controller.goBack
+                            : null)),
+                onMouseForward: (!controller.overviewOpen.value &&
+                        !controller.overlaySidebarOpen &&
+                        (activeTab?.canGoForward ?? false))
+                    ? controller.goForward
+                    : null,
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     final bool sidebarCollapsed =

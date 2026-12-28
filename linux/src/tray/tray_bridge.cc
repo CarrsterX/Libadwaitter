@@ -127,6 +127,8 @@ struct TrayState {
   gchar *title;
   gchar *tooltip;
   gchar *icon_name;
+  gchar *resolved_icon_name;
+  gchar *resolved_icon_theme_path;
   gboolean hide_on_close;
   gboolean window_hidden;
   GPtrArray *menu_items;
@@ -326,6 +328,60 @@ static void sni_method_call(GDBusConnection *connection, const gchar *sender,
   g_dbus_method_invocation_return_value(invocation, nullptr);
 }
 
+static void tray_resolve_icon_asset() {
+  g_clear_pointer(&g_tray.resolved_icon_name, g_free);
+  g_clear_pointer(&g_tray.resolved_icon_theme_path, g_free);
+
+  const gchar *raw = (g_tray.icon_name != nullptr && g_tray.icon_name[0] != '\0')
+                         ? g_tray.icon_name
+                         : "applications-system-symbolic";
+
+  g_autofree gchar *found = nullptr;
+  if (g_file_test(raw, G_FILE_TEST_IS_REGULAR)) {
+    found = g_strdup(raw);
+  } else {
+    g_autofree gchar *exe_path = g_file_read_link("/proc/self/exe", nullptr);
+    if (exe_path != nullptr) {
+      g_autofree gchar *exe_dir = g_path_get_dirname(exe_path);
+      g_autofree gchar *assets_root =
+          g_build_filename(exe_dir, "data", "flutter_assets", nullptr);
+      const gchar *prefixes[] = {"", "assets/icons"};
+      const gchar *exts[] = {"", ".svg", ".png"};
+      for (size_t p = 0; p < G_N_ELEMENTS(prefixes) && found == nullptr; ++p) {
+        for (size_t e = 0; e < G_N_ELEMENTS(exts) && found == nullptr; ++e) {
+          gboolean has_ext = g_str_has_suffix(raw, ".svg") ||
+                             g_str_has_suffix(raw, ".png");
+          if (exts[e][0] != '\0' && has_ext) {
+            continue;
+          }
+          g_autofree gchar *file_name =
+              g_strconcat(raw, exts[e], nullptr);
+          g_autofree gchar *candidate =
+              prefixes[p][0] == '\0'
+                  ? g_build_filename(assets_root, file_name, nullptr)
+                  : g_build_filename(assets_root, prefixes[p], file_name,
+                                     nullptr);
+          if (g_file_test(candidate, G_FILE_TEST_IS_REGULAR)) {
+            found = g_steal_pointer(&candidate);
+          }
+        }
+      }
+    }
+  }
+
+  if (found != nullptr) {
+    g_tray.resolved_icon_theme_path = g_path_get_dirname(found);
+    g_autofree gchar *base = g_path_get_basename(found);
+    if (g_str_has_suffix(base, ".svg") || g_str_has_suffix(base, ".png")) {
+      base[strlen(base) - 4] = '\0';
+    }
+    g_tray.resolved_icon_name = g_steal_pointer(&base);
+  } else {
+    g_tray.resolved_icon_name = g_strdup(raw);
+    g_tray.resolved_icon_theme_path = g_strdup("");
+  }
+}
+
 static GVariant *sni_get_property(GDBusConnection *connection,
                                   const gchar *sender, const gchar *object_path,
                                   const gchar *interface_name,
@@ -333,9 +389,14 @@ static GVariant *sni_get_property(GDBusConnection *connection,
                                   gpointer user_data) {
   const gchar *title = g_tray.title != nullptr ? g_tray.title : libadwaitter::GetApplicationId();
   const gchar *tooltip = g_tray.tooltip != nullptr ? g_tray.tooltip : title;
-  const gchar *icon = g_tray.icon_name != nullptr
-                          ? g_tray.icon_name
-                          : "applications-system-symbolic";
+  const gchar *icon = g_tray.resolved_icon_name != nullptr
+                          ? g_tray.resolved_icon_name
+                          : (g_tray.icon_name != nullptr
+                                 ? g_tray.icon_name
+                                 : "applications-system-symbolic");
+  const gchar *theme_path = g_tray.resolved_icon_theme_path != nullptr
+                                ? g_tray.resolved_icon_theme_path
+                                : "";
 
   if (strcmp(property_name, "Category") == 0)
     return g_variant_new_string("ApplicationStatus");
@@ -350,7 +411,7 @@ static GVariant *sni_get_property(GDBusConnection *connection,
   if (strcmp(property_name, "IconName") == 0)
     return g_variant_new_string(icon);
   if (strcmp(property_name, "IconThemePath") == 0)
-    return g_variant_new_string("");
+    return g_variant_new_string(theme_path);
   if (strcmp(property_name, "AttentionIconName") == 0)
     return g_variant_new_string("");
   if (strcmp(property_name, "OverlayIconName") == 0)
@@ -534,8 +595,14 @@ static GVariant *dbusmenu_get_property(GDBusConnection *connection,
     return g_variant_new_string("ltr");
   if (strcmp(property_name, "Status") == 0)
     return g_variant_new_string("normal");
-  if (strcmp(property_name, "IconThemePath") == 0)
+  if (strcmp(property_name, "IconThemePath") == 0) {
+    if (g_tray.resolved_icon_theme_path != nullptr &&
+        g_tray.resolved_icon_theme_path[0] != '\0') {
+      const gchar *paths[] = {g_tray.resolved_icon_theme_path, nullptr};
+      return g_variant_new_strv(paths, 1);
+    }
     return g_variant_new_strv(nullptr, 0);
+  }
   g_set_error(error, G_DBUS_ERROR, G_DBUS_ERROR_UNKNOWN_PROPERTY,
               "Unknown dbusmenu property: %s", property_name);
   return nullptr;
@@ -782,6 +849,7 @@ static void tray_method_call_handler(FlMethodChannel *channel,
         g_clear_pointer(&g_tray.icon_name, g_free);
         g_tray.icon_name = g_strdup(fl_value_get_string(v));
       }
+      tray_resolve_icon_asset();
       tray_replace_menu_items(fl_value_lookup_string(args, "menuItems"));
     }
     gboolean ok = tray_ensure_registered();
@@ -904,6 +972,8 @@ void UnregisterTrayBridge() {
   g_clear_pointer(&g_tray.title, g_free);
   g_clear_pointer(&g_tray.tooltip, g_free);
   g_clear_pointer(&g_tray.icon_name, g_free);
+  g_clear_pointer(&g_tray.resolved_icon_name, g_free);
+  g_clear_pointer(&g_tray.resolved_icon_theme_path, g_free);
   g_clear_pointer(&g_tray.menu_items, g_ptr_array_unref);
 }
 

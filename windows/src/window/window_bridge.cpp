@@ -41,6 +41,141 @@ constexpr UINT kEnsureVisibleDelayMs = 1500;
 constexpr LONG kMinSavedWidth = 360;
 constexpr LONG kMinSavedHeight = 294;
 
+WindowBridge* g_active_bridge = nullptr;
+
+struct PendingSubWindowCreate {
+  HHOOK hook = nullptr;
+  DWORD thread_id = 0;
+  HWND parent_hwnd = nullptr;
+  int32_t initial_position = 0;
+  bool has_custom_pos = false;
+  double custom_x = 0.0;
+  double custom_y = 0.0;
+  double requested_width = 0.0;
+  double requested_height = 0.0;
+  bool applied = false;
+};
+
+PendingSubWindowCreate g_pending_sub_window;
+
+UINT GetShowMaximizedMessage() {
+  static const UINT msg =
+      ::RegisterWindowMessageW(L"Libadwaitter.ShowMaximized");
+  return msg;
+}
+
+std::string InitialPositionNameFromCode(int32_t code) {
+  switch (code) {
+    case 1:
+      return "centerOnScreen";
+    case 2:
+      return "systemDefault";
+    case 3:
+      return "custom";
+    default:
+      return "centerOnParent";
+  }
+}
+
+bool ComputeSubWindowTargetCoords(HWND sub_hwnd,
+                                  HWND parent_hwnd,
+                                  const std::string& initial_position,
+                                  bool has_custom_pos,
+                                  double custom_x,
+                                  double custom_y,
+                                  LONG sub_w,
+                                  LONG sub_h,
+                                  LONG* out_x,
+                                  LONG* out_y) {
+  if (out_x == nullptr || out_y == nullptr ||
+      initial_position == "systemDefault" || sub_w <= 0 || sub_h <= 0) {
+    return false;
+  }
+
+  const bool has_valid_parent = parent_hwnd != nullptr &&
+                                parent_hwnd != sub_hwnd &&
+                                ::IsWindow(parent_hwnd) &&
+                                !::IsIconic(parent_hwnd);
+
+  HMONITOR monitor = nullptr;
+  if (initial_position == "custom" && has_custom_pos) {
+    const double scale =
+        static_cast<double>(
+            GetDpiForWindowSafe(has_valid_parent ? parent_hwnd : sub_hwnd)) /
+        96.0;
+    const LONG raw_x = static_cast<LONG>(std::lround(custom_x * scale));
+    const LONG raw_y = static_cast<LONG>(std::lround(custom_y * scale));
+    POINT pt{raw_x, raw_y};
+    monitor = ::MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
+  } else if (has_valid_parent) {
+    monitor = ::MonitorFromWindow(parent_hwnd, MONITOR_DEFAULTTONEAREST);
+  } else {
+    monitor = ::MonitorFromWindow(sub_hwnd, MONITOR_DEFAULTTOPRIMARY);
+  }
+
+  MONITORINFO mi{};
+  mi.cbSize = sizeof(mi);
+  const bool has_monitor =
+      monitor != nullptr && ::GetMonitorInfoW(monitor, &mi) != FALSE;
+
+  LONG target_x = 0;
+  LONG target_y = 0;
+  bool computed = false;
+
+  if (initial_position == "custom" && has_custom_pos) {
+    const double scale =
+        static_cast<double>(
+            GetDpiForWindowSafe(has_valid_parent ? parent_hwnd : sub_hwnd)) /
+        96.0;
+    target_x = static_cast<LONG>(std::lround(custom_x * scale));
+    target_y = static_cast<LONG>(std::lround(custom_y * scale));
+    computed = true;
+  } else if (initial_position == "centerOnScreen") {
+    if (has_monitor) {
+      const LONG work_w = mi.rcWork.right - mi.rcWork.left;
+      const LONG work_h = mi.rcWork.bottom - mi.rcWork.top;
+      target_x = mi.rcWork.left + (work_w - sub_w) / 2;
+      target_y = mi.rcWork.top + (work_h - sub_h) / 2;
+      computed = true;
+    }
+  } else {
+    // Default (`centerOnParent`): center over the parent window, falling back
+    // to the active monitor work area when the parent is unavailable.
+    RECT parent_rect{};
+    if (has_valid_parent &&
+        ::GetWindowRect(parent_hwnd, &parent_rect) != FALSE) {
+      const LONG parent_w = parent_rect.right - parent_rect.left;
+      const LONG parent_h = parent_rect.bottom - parent_rect.top;
+      target_x = parent_rect.left + (parent_w - sub_w) / 2;
+      target_y = parent_rect.top + (parent_h - sub_h) / 2;
+      computed = true;
+    } else if (has_monitor) {
+      const LONG work_w = mi.rcWork.right - mi.rcWork.left;
+      const LONG work_h = mi.rcWork.bottom - mi.rcWork.top;
+      target_x = mi.rcWork.left + (work_w - sub_w) / 2;
+      target_y = mi.rcWork.top + (work_h - sub_h) / 2;
+      computed = true;
+    }
+  }
+
+  if (!computed) {
+    return false;
+  }
+
+  if (has_monitor) {
+    const LONG max_x = mi.rcWork.right - sub_w;
+    const LONG max_y = mi.rcWork.bottom - sub_h;
+    if (target_x > max_x) target_x = max_x;
+    if (target_y > max_y) target_y = max_y;
+    if (target_x < mi.rcWork.left) target_x = mi.rcWork.left;
+    if (target_y < mi.rcWork.top) target_y = mi.rcWork.top;
+  }
+
+  *out_x = target_x;
+  *out_y = target_y;
+  return true;
+}
+
 std::wstring BuildWindowStateRegistryPath() {
   wchar_t exe_path[MAX_PATH]{};
   const DWORD len = ::GetModuleFileNameW(nullptr, exe_path, MAX_PATH);
@@ -186,9 +321,14 @@ WindowBridge::WindowBridge(flutter::PluginRegistrarWindows* registrar)
       });
 
   ResolveWindowEntry(0);
+  g_active_bridge = this;
 }
 
 WindowBridge::~WindowBridge() {
+  if (g_active_bridge == this) {
+    EndSubWindowCreate();
+    g_active_bridge = nullptr;
+  }
   if (registrar_ != nullptr && window_proc_id_ != -1) {
     registrar_->UnregisterTopLevelWindowProcDelegate(window_proc_id_);
     window_proc_id_ = -1;
@@ -490,20 +630,129 @@ void WindowBridge::ApplyDwmAttributes(HWND hwnd) const {
   ::DwmExtendFrameIntoClientArea(hwnd, &margins);
 }
 
-void WindowBridge::EnsureFramelessStyle(WindowEntry& entry) {
+// static
+LRESULT CALLBACK WindowBridge::SubWindowCreateCbtProc(int code,
+                                                      WPARAM wparam,
+                                                      LPARAM lparam) {
+  if (code == HCBT_CREATEWND && !g_pending_sub_window.applied &&
+      lparam != 0 && ::GetCurrentThreadId() == g_pending_sub_window.thread_id) {
+    auto* cbt = reinterpret_cast<CBT_CREATEWNDW*>(lparam);
+    CREATESTRUCTW* lpcs = cbt != nullptr ? cbt->lpcs : nullptr;
+    if (lpcs != nullptr && (lpcs->style & WS_CHILD) == 0 &&
+        (lpcs->style & WS_POPUP) == 0 &&
+        (lpcs->dwExStyle & WS_EX_TOOLWINDOW) == 0 &&
+        lpcs->hwndParent == nullptr) {
+      HWND candidate = reinterpret_cast<HWND>(wparam);
+      const std::string initial_pos =
+          InitialPositionNameFromCode(g_pending_sub_window.initial_position);
+      if (initial_pos != "systemDefault") {
+        LONG sub_w = lpcs->cx;
+        LONG sub_h = lpcs->cy;
+        const double scale =
+            static_cast<double>(
+                GetDpiForWindowSafe(g_pending_sub_window.parent_hwnd)) /
+            96.0;
+        if ((sub_w <= 0 || sub_w == CW_USEDEFAULT) &&
+            g_pending_sub_window.requested_width > 0.0) {
+          sub_w = static_cast<LONG>(
+              std::lround(g_pending_sub_window.requested_width * scale));
+        }
+        if ((sub_h <= 0 || sub_h == CW_USEDEFAULT) &&
+            g_pending_sub_window.requested_height > 0.0) {
+          sub_h = static_cast<LONG>(
+              std::lround(g_pending_sub_window.requested_height * scale));
+        }
+        LONG target_x = 0;
+        LONG target_y = 0;
+        if (ComputeSubWindowTargetCoords(
+                candidate, g_pending_sub_window.parent_hwnd, initial_pos,
+                g_pending_sub_window.has_custom_pos,
+                g_pending_sub_window.custom_x, g_pending_sub_window.custom_y,
+                sub_w, sub_h, &target_x, &target_y)) {
+          lpcs->x = target_x;
+          lpcs->y = target_y;
+        }
+      }
+      g_pending_sub_window.applied = true;
+    }
+  }
+  return ::CallNextHookEx(g_pending_sub_window.hook, code, wparam, lparam);
+}
+
+// static
+void WindowBridge::BeginSubWindowCreate(int64_t parent_view_id,
+                                        int32_t initial_position,
+                                        bool has_custom_pos,
+                                        double custom_x,
+                                        double custom_y,
+                                        double requested_width,
+                                        double requested_height) {
+  EndSubWindowCreate();
+  if (initial_position == 2 /* systemDefault */) {
+    return;
+  }
+
+  HWND parent_hwnd = nullptr;
+  if (g_active_bridge != nullptr) {
+    WindowEntry* parent_entry =
+        g_active_bridge->ResolveWindowEntry(parent_view_id);
+    if (parent_entry != nullptr && parent_entry->hwnd != nullptr &&
+        ::IsWindow(parent_entry->hwnd)) {
+      parent_hwnd = parent_entry->hwnd;
+    }
+  }
+
+  g_pending_sub_window = PendingSubWindowCreate{};
+  g_pending_sub_window.thread_id = ::GetCurrentThreadId();
+  g_pending_sub_window.parent_hwnd = parent_hwnd;
+  g_pending_sub_window.initial_position = initial_position;
+  g_pending_sub_window.has_custom_pos = has_custom_pos;
+  g_pending_sub_window.custom_x = custom_x;
+  g_pending_sub_window.custom_y = custom_y;
+  g_pending_sub_window.requested_width = requested_width;
+  g_pending_sub_window.requested_height = requested_height;
+  g_pending_sub_window.hook = ::SetWindowsHookExW(
+      WH_CBT, SubWindowCreateCbtProc, nullptr, g_pending_sub_window.thread_id);
+}
+
+// static
+void WindowBridge::EndSubWindowCreate() {
+  if (g_pending_sub_window.hook != nullptr) {
+    ::UnhookWindowsHookEx(g_pending_sub_window.hook);
+  }
+  g_pending_sub_window = PendingSubWindowCreate{};
+}
+
+void WindowBridge::EnsureFramelessStyle(WindowEntry& entry,
+                                        bool apply_frame_pos) {
   if (entry.hwnd == nullptr || entry.frameless_applied ||
       !::IsWindow(entry.hwnd)) {
     return;
   }
   entry.frameless_applied = true;
   EnsureViewSubclass(entry);
+
+  LONG target_x = 0;
+  LONG target_y = 0;
+  LONG target_w = 0;
+  LONG target_h = 0;
+  bool has_primary_rect = false;
   if (!entry.is_sub_window) {
-    RestoreOrCenterPrimaryWindow(entry);
+    RestoreOrCenterPrimaryWindow(entry, /*defer_set_window_pos=*/true,
+                                 &target_x, &target_y, &target_w, &target_h,
+                                 &has_primary_rect);
   }
   ApplyDwmAttributes(entry.hwnd);
-  ::SetWindowPos(entry.hwnd, nullptr, 0, 0, 0, 0,
-                 SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
-                     SWP_NOACTIVATE);
+  if (apply_frame_pos) {
+    if (has_primary_rect) {
+      ::SetWindowPos(entry.hwnd, nullptr, target_x, target_y, target_w,
+                     target_h, SWP_FRAMECHANGED | SWP_NOZORDER | SWP_NOACTIVATE);
+    } else {
+      ::SetWindowPos(entry.hwnd, nullptr, 0, 0, 0, 0,
+                     SWP_FRAMECHANGED | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
+                         SWP_NOACTIVATE);
+    }
+  }
   if (!entry.is_sub_window && !::IsWindowVisible(entry.hwnd)) {
     if (!entry.wake_frame_timer_active) {
       ::SetTimer(entry.hwnd, kWakeFrameTimerId, kWakeFrameDelayMs, nullptr);
@@ -517,12 +766,18 @@ void WindowBridge::EnsureFramelessStyle(WindowEntry& entry) {
   }
 }
 
-void WindowBridge::RestoreOrCenterPrimaryWindow(WindowEntry& entry) {
-  if (entry.is_sub_window || entry.initial_placement_applied ||
-      entry.hwnd == nullptr || !::IsWindow(entry.hwnd)) {
-    return;
+bool WindowBridge::ComputePrimaryWindowRect(HWND hwnd,
+                                            LONG* out_x,
+                                            LONG* out_y,
+                                            LONG* out_w,
+                                            LONG* out_h,
+                                            bool* out_maximized) const {
+  if (hwnd == nullptr || !::IsWindow(hwnd) || out_x == nullptr ||
+      out_y == nullptr || out_w == nullptr || out_h == nullptr ||
+      out_maximized == nullptr) {
+    return false;
   }
-  entry.initial_placement_applied = true;
+  *out_maximized = false;
 
   const std::wstring reg_path = BuildWindowStateRegistryPath();
   HKEY key = nullptr;
@@ -569,8 +824,7 @@ void WindowBridge::RestoreOrCenterPrimaryWindow(WindowEntry& entry) {
       if (target_x < mi.rcWork.left) target_x = mi.rcWork.left;
       if (target_y < mi.rcWork.top) target_y = mi.rcWork.top;
     } else {
-      HMONITOR primary =
-          ::MonitorFromWindow(entry.hwnd, MONITOR_DEFAULTTOPRIMARY);
+      HMONITOR primary = ::MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY);
       if (::GetMonitorInfoW(primary, &mi) != FALSE) {
         const LONG work_w = mi.rcWork.right - mi.rcWork.left;
         const LONG work_h = mi.rcWork.bottom - mi.rcWork.top;
@@ -581,45 +835,86 @@ void WindowBridge::RestoreOrCenterPrimaryWindow(WindowEntry& entry) {
       }
     }
 
-    ::SetWindowPos(entry.hwnd, nullptr, target_x, target_y, target_w, target_h,
-                   SWP_NOZORDER | SWP_NOACTIVATE);
-    entry.last_normal_rect =
-        RECT{target_x, target_y, target_x + target_w, target_y + target_h};
-    entry.has_normal_rect = true;
-    if (saved_max != 0) {
-      entry.restore_maximized_on_show = true;
-    }
-    return;
+    *out_x = target_x;
+    *out_y = target_y;
+    *out_w = target_w;
+    *out_h = target_h;
+    *out_maximized = (saved_max != 0);
+    return true;
   }
 
   // First launch: center the initial window within the primary monitor work area.
   RECT cur_rc{};
-  if (::GetWindowRect(entry.hwnd, &cur_rc) == FALSE) {
-    return;
+  if (::GetWindowRect(hwnd, &cur_rc) == FALSE) {
+    return false;
   }
   LONG w = cur_rc.right - cur_rc.left;
   LONG h = cur_rc.bottom - cur_rc.top;
   if (w < kMinSavedWidth) w = kMinSavedWidth;
   if (h < kMinSavedHeight) h = kMinSavedHeight;
 
-  HMONITOR monitor = ::MonitorFromWindow(entry.hwnd, MONITOR_DEFAULTTOPRIMARY);
+  HMONITOR monitor = ::MonitorFromWindow(hwnd, MONITOR_DEFAULTTOPRIMARY);
   MONITORINFO mi{};
   mi.cbSize = sizeof(mi);
   if (::GetMonitorInfoW(monitor, &mi) == FALSE) {
-    return;
+    return false;
   }
 
   const LONG work_w = mi.rcWork.right - mi.rcWork.left;
   const LONG work_h = mi.rcWork.bottom - mi.rcWork.top;
   if (w > work_w) w = work_w;
   if (h > work_h) h = work_h;
-  const LONG target_x = mi.rcWork.left + (work_w - w) / 2;
-  const LONG target_y = mi.rcWork.top + (work_h - h) / 2;
+  *out_x = mi.rcWork.left + (work_w - w) / 2;
+  *out_y = mi.rcWork.top + (work_h - h) / 2;
+  *out_w = w;
+  *out_h = h;
+  return true;
+}
 
-  ::SetWindowPos(entry.hwnd, nullptr, target_x, target_y, w, h,
-                 SWP_NOZORDER | SWP_NOACTIVATE);
-  entry.last_normal_rect = RECT{target_x, target_y, target_x + w, target_y + h};
+void WindowBridge::RestoreOrCenterPrimaryWindow(WindowEntry& entry,
+                                                bool defer_set_window_pos,
+                                                LONG* out_x,
+                                                LONG* out_y,
+                                                LONG* out_w,
+                                                LONG* out_h,
+                                                bool* out_has_rect) {
+  if (out_has_rect != nullptr) {
+    *out_has_rect = false;
+  }
+  if (entry.is_sub_window || entry.initial_placement_applied ||
+      entry.hwnd == nullptr || !::IsWindow(entry.hwnd)) {
+    return;
+  }
+  entry.initial_placement_applied = true;
+
+  LONG target_x = 0;
+  LONG target_y = 0;
+  LONG target_w = 0;
+  LONG target_h = 0;
+  bool saved_max = false;
+  if (!ComputePrimaryWindowRect(entry.hwnd, &target_x, &target_y, &target_w,
+                                &target_h, &saved_max)) {
+    return;
+  }
+
+  entry.last_normal_rect =
+      RECT{target_x, target_y, target_x + target_w, target_y + target_h};
   entry.has_normal_rect = true;
+  if (saved_max) {
+    entry.restore_maximized_on_show = true;
+  }
+
+  if (defer_set_window_pos) {
+    if (out_x != nullptr) *out_x = target_x;
+    if (out_y != nullptr) *out_y = target_y;
+    if (out_w != nullptr) *out_w = target_w;
+    if (out_h != nullptr) *out_h = target_h;
+    if (out_has_rect != nullptr) *out_has_rect = true;
+    return;
+  }
+
+  ::SetWindowPos(entry.hwnd, nullptr, target_x, target_y, target_w, target_h,
+                 SWP_NOZORDER | SWP_NOACTIVATE);
 }
 
 void WindowBridge::UpdateNormalRect(WindowEntry& entry) {
@@ -688,84 +983,78 @@ void WindowBridge::SavePrimaryWindowPlacement(const WindowEntry& entry) const {
   }
 }
 
+bool WindowBridge::ComputeSubWindowPosition(HWND sub_hwnd,
+                                            HWND parent_hwnd,
+                                            const std::string& initial_position,
+                                            bool has_custom_pos,
+                                            double custom_x,
+                                            double custom_y,
+                                            LONG sub_w,
+                                            LONG sub_h,
+                                            LONG* out_x,
+                                            LONG* out_y) const {
+  return ComputeSubWindowTargetCoords(sub_hwnd, parent_hwnd, initial_position,
+                                      has_custom_pos, custom_x, custom_y, sub_w,
+                                      sub_h, out_x, out_y);
+}
+
 void WindowBridge::PositionSubWindow(HWND sub_hwnd,
                                      int64_t parent_view_id,
                                      const std::string& initial_position,
                                      bool has_custom_pos,
                                      double custom_x,
-                                     double custom_y) {
-  if (sub_hwnd == nullptr || !::IsWindow(sub_hwnd) ||
-      initial_position == "systemDefault") {
+                                     double custom_y,
+                                     bool include_frame_changed) {
+  if (sub_hwnd == nullptr || !::IsWindow(sub_hwnd)) {
+    return;
+  }
+
+  const UINT frame_flag = include_frame_changed ? SWP_FRAMECHANGED : 0u;
+  if (initial_position == "systemDefault") {
+    if (include_frame_changed) {
+      ::SetWindowPos(sub_hwnd, nullptr, 0, 0, 0, 0,
+                     frame_flag | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
+                         SWP_NOACTIVATE);
+    }
     return;
   }
 
   RECT sub_rect{};
   if (::GetWindowRect(sub_hwnd, &sub_rect) == FALSE) {
+    if (include_frame_changed) {
+      ::SetWindowPos(sub_hwnd, nullptr, 0, 0, 0, 0,
+                     frame_flag | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
+                         SWP_NOACTIVATE);
+    }
     return;
   }
   const LONG sub_w = sub_rect.right - sub_rect.left;
   const LONG sub_h = sub_rect.bottom - sub_rect.top;
-  if (sub_w <= 0 || sub_h <= 0) {
-    return;
-  }
-
   WindowEntry* parent_entry = ResolveWindowEntry(parent_view_id);
   HWND parent_hwnd = parent_entry != nullptr ? parent_entry->hwnd : nullptr;
-  const bool has_valid_parent = parent_hwnd != nullptr &&
-                                parent_hwnd != sub_hwnd &&
-                                ::IsWindow(parent_hwnd) &&
-                                !::IsIconic(parent_hwnd);
-
-  HWND ref_hwnd = has_valid_parent ? parent_hwnd : sub_hwnd;
-  HMONITOR monitor = ::MonitorFromWindow(ref_hwnd, MONITOR_DEFAULTTONEAREST);
-  MONITORINFO mi{};
-  mi.cbSize = sizeof(mi);
-  const bool has_monitor = ::GetMonitorInfo(monitor, &mi) != FALSE;
 
   LONG target_x = sub_rect.left;
   LONG target_y = sub_rect.top;
-
-  if (initial_position == "custom" && has_custom_pos) {
-    const double scale =
-        static_cast<double>(GetDpiForWindowSafe(sub_hwnd)) / 96.0;
-    target_x = static_cast<LONG>(std::lround(custom_x * scale));
-    target_y = static_cast<LONG>(std::lround(custom_y * scale));
-  } else if (initial_position == "centerOnScreen") {
-    if (has_monitor) {
-      const LONG work_w = mi.rcWork.right - mi.rcWork.left;
-      const LONG work_h = mi.rcWork.bottom - mi.rcWork.top;
-      target_x = mi.rcWork.left + (work_w - sub_w) / 2;
-      target_y = mi.rcWork.top + (work_h - sub_h) / 2;
+  if (!ComputeSubWindowPosition(sub_hwnd, parent_hwnd, initial_position,
+                                has_custom_pos, custom_x, custom_y, sub_w,
+                                sub_h, &target_x, &target_y)) {
+    if (include_frame_changed) {
+      ::SetWindowPos(sub_hwnd, nullptr, 0, 0, 0, 0,
+                     frame_flag | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
+                         SWP_NOACTIVATE);
     }
-  } else {
-    // Default (`centerOnParent`): center over the parent window, falling back
-    // to the active monitor work area when the parent is unavailable.
-    RECT parent_rect{};
-    if (has_valid_parent &&
-        ::GetWindowRect(parent_hwnd, &parent_rect) != FALSE) {
-      const LONG parent_w = parent_rect.right - parent_rect.left;
-      const LONG parent_h = parent_rect.bottom - parent_rect.top;
-      target_x = parent_rect.left + (parent_w - sub_w) / 2;
-      target_y = parent_rect.top + (parent_h - sub_h) / 2;
-    } else if (has_monitor) {
-      const LONG work_w = mi.rcWork.right - mi.rcWork.left;
-      const LONG work_h = mi.rcWork.bottom - mi.rcWork.top;
-      target_x = mi.rcWork.left + (work_w - sub_w) / 2;
-      target_y = mi.rcWork.top + (work_h - sub_h) / 2;
-    }
+    return;
   }
 
-  if (has_monitor) {
-    const LONG max_x = mi.rcWork.right - sub_w;
-    const LONG max_y = mi.rcWork.bottom - sub_h;
-    if (target_x > max_x) target_x = max_x;
-    if (target_y > max_y) target_y = max_y;
-    if (target_x < mi.rcWork.left) target_x = mi.rcWork.left;
-    if (target_y < mi.rcWork.top) target_y = mi.rcWork.top;
+  const bool already_at_target =
+      sub_rect.left == target_x && sub_rect.top == target_y;
+  if (already_at_target && !include_frame_changed) {
+    return;
   }
-
+  const UINT move_flag = already_at_target ? SWP_NOMOVE : 0u;
   ::SetWindowPos(sub_hwnd, nullptr, target_x, target_y, 0, 0,
-                 SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+                 frame_flag | move_flag | SWP_NOSIZE | SWP_NOZORDER |
+                     SWP_NOACTIVATE);
 }
 
 void WindowBridge::SetFullscreen(WindowEntry& entry, bool fullscreen) {
@@ -897,7 +1186,73 @@ std::optional<LRESULT> WindowBridge::HandleEntryWindowProc(WindowEntry& entry,
     EnsureFramelessStyle(entry);
   }
 
+  if (message == GetShowMaximizedMessage() && !entry.is_sub_window) {
+    if (entry.wake_frame_timer_active) {
+      ::KillTimer(hwnd, kWakeFrameTimerId);
+      entry.wake_frame_timer_active = false;
+    }
+    if (entry.ensure_visible_timer_active) {
+      ::KillTimer(hwnd, kEnsureVisibleTimerId);
+      entry.ensure_visible_timer_active = false;
+    }
+    ::ShowWindow(hwnd, SW_SHOWMAXIMIZED);
+    if (!entry.initial_show_focus_applied) {
+      entry.initial_show_focus_applied = true;
+      if (::GetForegroundWindow() != hwnd) {
+        ::SetForegroundWindow(hwnd);
+      }
+      if (entry.view_hwnd != nullptr && ::IsWindow(entry.view_hwnd) &&
+          ::GetForegroundWindow() == hwnd) {
+        ::SetFocus(entry.view_hwnd);
+      }
+      const bool is_active =
+          ::GetForegroundWindow() == hwnd || ::GetActiveWindow() == hwnd;
+      NotifyWindowActiveChanged(entry, is_active);
+    }
+    return 0;
+  }
+
   switch (message) {
+    case WM_WINDOWPOSCHANGING: {
+      if (!entry.is_sub_window) {
+        auto* wp = reinterpret_cast<WINDOWPOS*>(lparam);
+        if (wp != nullptr && (wp->flags & SWP_SHOWWINDOW) != 0 &&
+            !::IsWindowVisible(hwnd)) {
+          if (!entry.initial_placement_applied) {
+            LONG target_x = 0;
+            LONG target_y = 0;
+            LONG target_w = 0;
+            LONG target_h = 0;
+            bool saved_max = false;
+            if (ComputePrimaryWindowRect(hwnd, &target_x, &target_y, &target_w,
+                                         &target_h, &saved_max)) {
+              entry.initial_placement_applied = true;
+              entry.last_normal_rect = RECT{target_x, target_y,
+                                            target_x + target_w,
+                                            target_y + target_h};
+              entry.has_normal_rect = true;
+              wp->x = target_x;
+              wp->y = target_y;
+              wp->cx = target_w;
+              wp->cy = target_h;
+              wp->flags &= ~(SWP_NOMOVE | SWP_NOSIZE);
+              if (saved_max) {
+                entry.restore_maximized_on_show = true;
+              }
+            }
+          }
+          if (entry.restore_maximized_on_show && !::IsZoomed(hwnd)) {
+            // Suppress the initial unmaximized show so the window opens
+            // directly maximized without a normal-rect flicker.
+            entry.restore_maximized_on_show = false;
+            wp->flags &= ~SWP_SHOWWINDOW;
+            ::PostMessageW(hwnd, GetShowMaximizedMessage(), 0, 0);
+          }
+        }
+      }
+      break;
+    }
+
     case WM_NCCALCSIZE: {
       if (wparam == TRUE) {
         auto* params = reinterpret_cast<NCCALCSIZE_PARAMS*>(lparam);
@@ -1041,31 +1396,29 @@ std::optional<LRESULT> WindowBridge::HandleEntryWindowProc(WindowEntry& entry,
 
     case WM_SHOWWINDOW:
       if (wparam == TRUE && !entry.is_sub_window) {
-        if (entry.wake_frame_timer_active) {
-          ::KillTimer(hwnd, kWakeFrameTimerId);
-          entry.wake_frame_timer_active = false;
-        }
-        if (entry.ensure_visible_timer_active) {
-          ::KillTimer(hwnd, kEnsureVisibleTimerId);
-          entry.ensure_visible_timer_active = false;
-        }
         RestoreOrCenterPrimaryWindow(entry);
-        if (entry.restore_maximized_on_show) {
-          entry.restore_maximized_on_show = false;
-          ::PostMessageW(hwnd, WM_SYSCOMMAND, SC_MAXIMIZE, 0);
-        }
-        if (!entry.initial_show_focus_applied) {
-          entry.initial_show_focus_applied = true;
-          if (::GetForegroundWindow() != hwnd) {
-            ::SetForegroundWindow(hwnd);
+        if (!entry.restore_maximized_on_show) {
+          if (entry.wake_frame_timer_active) {
+            ::KillTimer(hwnd, kWakeFrameTimerId);
+            entry.wake_frame_timer_active = false;
           }
-          if (entry.view_hwnd != nullptr && ::IsWindow(entry.view_hwnd) &&
-              ::GetForegroundWindow() == hwnd) {
-            ::SetFocus(entry.view_hwnd);
+          if (entry.ensure_visible_timer_active) {
+            ::KillTimer(hwnd, kEnsureVisibleTimerId);
+            entry.ensure_visible_timer_active = false;
           }
-          const bool is_active =
-              ::GetForegroundWindow() == hwnd || ::GetActiveWindow() == hwnd;
-          NotifyWindowActiveChanged(entry, is_active);
+          if (!entry.initial_show_focus_applied) {
+            entry.initial_show_focus_applied = true;
+            if (::GetForegroundWindow() != hwnd) {
+              ::SetForegroundWindow(hwnd);
+            }
+            if (entry.view_hwnd != nullptr && ::IsWindow(entry.view_hwnd) &&
+                ::GetForegroundWindow() == hwnd) {
+              ::SetFocus(entry.view_hwnd);
+            }
+            const bool is_active =
+                ::GetForegroundWindow() == hwnd || ::GetActiveWindow() == hwnd;
+            NotifyWindowActiveChanged(entry, is_active);
+          }
         }
       }
       break;
@@ -1231,10 +1584,11 @@ void WindowBridge::HandleMethodCall(
         WindowEntry* entry_ptr = entry.get();
         windows_[view_id] = std::move(entry);
 
-        if (::SetWindowSubclass(sub_hwnd, SubWindowSubclassProc,
-                                kSubWindowSubclassId,
-                                reinterpret_cast<DWORD_PTR>(entry_ptr))) {
-          EnsureFramelessStyle(*entry_ptr);
+        const bool subclassed = ::SetWindowSubclass(
+            sub_hwnd, SubWindowSubclassProc, kSubWindowSubclassId,
+            reinterpret_cast<DWORD_PTR>(entry_ptr));
+        if (subclassed) {
+          EnsureFramelessStyle(*entry_ptr, /*apply_frame_pos=*/false);
         }
 
         int64_t parent_view_id = 0;
@@ -1247,7 +1601,8 @@ void WindowBridge::HandleMethodCall(
             TryGetDoubleArg(call.arguments(), "positionX", &pos_x) &&
             TryGetDoubleArg(call.arguments(), "positionY", &pos_y);
         PositionSubWindow(sub_hwnd, parent_view_id, initial_position,
-                          has_custom_pos, pos_x, pos_y);
+                          has_custom_pos, pos_x, pos_y,
+                          /*include_frame_changed=*/subclassed);
 
         WindowEntry* parent_entry = ResolveWindowEntry(parent_view_id);
         if (parent_entry != nullptr && parent_entry->hwnd != sub_hwnd) {

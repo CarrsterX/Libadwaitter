@@ -42,6 +42,12 @@ class AdwFileViewIcons {
   final Widget? folderIcon;
   final Widget? documentIcon;
   final Widget? homeIcon;
+  final Widget? desktopIcon;
+  final Widget? documentsIcon;
+  final Widget? downloadsIcon;
+  final Widget? musicIcon;
+  final Widget? picturesIcon;
+  final Widget? videosIcon;
   final Widget? phoneIcon;
   final Widget? driveIcon;
   final Widget? checkIcon;
@@ -76,6 +82,12 @@ class AdwFileViewIcons {
     this.folderIcon,
     this.documentIcon,
     this.homeIcon,
+    this.desktopIcon,
+    this.documentsIcon,
+    this.downloadsIcon,
+    this.musicIcon,
+    this.picturesIcon,
+    this.videosIcon,
     this.phoneIcon,
     this.driveIcon,
     this.checkIcon,
@@ -108,6 +120,12 @@ class AdwFileViewIcons {
     Widget? folderIcon,
     Widget? documentIcon,
     Widget? homeIcon,
+    Widget? desktopIcon,
+    Widget? documentsIcon,
+    Widget? downloadsIcon,
+    Widget? musicIcon,
+    Widget? picturesIcon,
+    Widget? videosIcon,
     Widget? phoneIcon,
     Widget? driveIcon,
     Widget? checkIcon,
@@ -140,6 +158,12 @@ class AdwFileViewIcons {
       folderIcon: folderIcon ?? this.folderIcon,
       documentIcon: documentIcon ?? this.documentIcon,
       homeIcon: homeIcon ?? this.homeIcon,
+      desktopIcon: desktopIcon ?? this.desktopIcon,
+      documentsIcon: documentsIcon ?? this.documentsIcon,
+      downloadsIcon: downloadsIcon ?? this.downloadsIcon,
+      musicIcon: musicIcon ?? this.musicIcon,
+      picturesIcon: picturesIcon ?? this.picturesIcon,
+      videosIcon: videosIcon ?? this.videosIcon,
       phoneIcon: phoneIcon ?? this.phoneIcon,
       driveIcon: driveIcon ?? this.driveIcon,
       checkIcon: checkIcon ?? this.checkIcon,
@@ -210,6 +234,24 @@ class AdwFileViewIcons {
 
   Widget resolveHome(BuildContext context, {double size = 15}) =>
       homeIcon ?? _fallback(context, _FileIconKind.home, size);
+
+  Widget resolveDesktop(BuildContext context, {double size = 15}) =>
+      desktopIcon ?? _fallback(context, _FileIconKind.desktop, size);
+
+  Widget resolveDocuments(BuildContext context, {double size = 15}) =>
+      documentsIcon ?? _fallback(context, _FileIconKind.document, size);
+
+  Widget resolveDownloads(BuildContext context, {double size = 15}) =>
+      downloadsIcon ?? _fallback(context, _FileIconKind.download, size);
+
+  Widget resolveMusic(BuildContext context, {double size = 15}) =>
+      musicIcon ?? _fallback(context, _FileIconKind.music, size);
+
+  Widget resolvePictures(BuildContext context, {double size = 15}) =>
+      picturesIcon ?? _fallback(context, _FileIconKind.pictures, size);
+
+  Widget resolveVideos(BuildContext context, {double size = 15}) =>
+      videosIcon ?? _fallback(context, _FileIconKind.videos, size);
 
   Widget resolvePhone(BuildContext context, {double size = 15}) =>
       phoneIcon ?? _fallback(context, _FileIconKind.home, size);
@@ -297,6 +339,11 @@ enum _FileIconKind {
   folder,
   document,
   home,
+  desktop,
+  download,
+  music,
+  pictures,
+  videos,
   drive,
   check,
   warning,
@@ -423,6 +470,86 @@ class _FileFallbackIconPainter extends CustomPainter {
             ..lineTo(w * 0.26, h * 0.82)
             ..lineTo(w * 0.74, h * 0.82)
             ..lineTo(w * 0.74, h * 0.44),
+          paint,
+        );
+      case _FileIconKind.desktop:
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(w * 0.14, h * 0.2, w * 0.72, h * 0.5),
+            Radius.circular(w * 0.06),
+          ),
+          paint,
+        );
+        canvas.drawLine(
+          Offset(w * 0.34, h * 0.82),
+          Offset(w * 0.66, h * 0.82),
+          paint,
+        );
+        canvas.drawLine(
+          Offset(w * 0.5, h * 0.7),
+          Offset(w * 0.5, h * 0.82),
+          paint,
+        );
+      case _FileIconKind.download:
+        canvas.drawLine(
+          Offset(w * 0.5, h * 0.16),
+          Offset(w * 0.5, h * 0.64),
+          paint,
+        );
+        canvas.drawPath(
+          Path()
+            ..moveTo(w * 0.28, h * 0.44)
+            ..lineTo(w * 0.5, h * 0.66)
+            ..lineTo(w * 0.72, h * 0.44),
+          paint,
+        );
+        canvas.drawLine(
+          Offset(w * 0.2, h * 0.82),
+          Offset(w * 0.8, h * 0.82),
+          paint,
+        );
+      case _FileIconKind.music:
+        canvas.drawCircle(Offset(w * 0.32, h * 0.72), w * 0.12, paint);
+        canvas.drawCircle(Offset(w * 0.7, h * 0.66), w * 0.12, paint);
+        canvas.drawPath(
+          Path()
+            ..moveTo(w * 0.44, h * 0.72)
+            ..lineTo(w * 0.44, h * 0.24)
+            ..lineTo(w * 0.82, h * 0.18)
+            ..lineTo(w * 0.82, h * 0.66),
+          paint,
+        );
+      case _FileIconKind.pictures:
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(w * 0.14, h * 0.2, w * 0.72, h * 0.6),
+            Radius.circular(w * 0.06),
+          ),
+          paint,
+        );
+        canvas.drawPath(
+          Path()
+            ..moveTo(w * 0.22, h * 0.68)
+            ..lineTo(w * 0.4, h * 0.46)
+            ..lineTo(w * 0.54, h * 0.6)
+            ..lineTo(w * 0.68, h * 0.42)
+            ..lineTo(w * 0.78, h * 0.68),
+          paint,
+        );
+      case _FileIconKind.videos:
+        canvas.drawRRect(
+          RRect.fromRectAndRadius(
+            Rect.fromLTWH(w * 0.12, h * 0.26, w * 0.54, h * 0.48),
+            Radius.circular(w * 0.06),
+          ),
+          paint,
+        );
+        canvas.drawPath(
+          Path()
+            ..moveTo(w * 0.66, h * 0.42)
+            ..lineTo(w * 0.88, h * 0.3)
+            ..lineTo(w * 0.88, h * 0.7)
+            ..lineTo(w * 0.66, h * 0.58),
           paint,
         );
       case _FileIconKind.drive:
@@ -696,6 +823,11 @@ class AdwFileViewLabels {
   final String modifiedLabel;
   final String newFolderTitle;
   final String renameTitle;
+  final String nameLabel;
+  final String removeLabel;
+  final String mountLabel;
+  final String unmountLabel;
+  final String ejectLabel;
   final String unableToOpenFolderTitle;
   final String retryLabel;
   final String browseVirtualFolderLabel;
@@ -837,6 +969,11 @@ class AdwFileViewLabels {
     this.modifiedLabel = 'Modified',
     this.newFolderTitle = 'New Folder',
     this.renameTitle = 'Rename',
+    this.nameLabel = 'Name',
+    this.removeLabel = 'Remove',
+    this.mountLabel = 'Mount',
+    this.unmountLabel = 'Unmount',
+    this.ejectLabel = 'Eject',
     this.unableToOpenFolderTitle = 'Unable to Open Folder',
     this.retryLabel = 'Retry',
     this.browseVirtualFolderLabel = 'Browse Virtual Folder',

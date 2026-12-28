@@ -426,6 +426,16 @@ class _AdwImageViewerState extends State<AdwImageViewer> {
       );
     }
 
+    viewer = Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (event) => adwHandleMouseNavigationEvent(
+        event,
+        onBack: controller.hasPrevious ? controller.previousImage : null,
+        onForward: controller.hasNext ? controller.nextImage : null,
+      ),
+      child: viewer,
+    );
+
     if (config.enableKeyboardShortcuts) {
       viewer = AdwShortcutScope(
         debugLabel: 'AdwImageViewer',

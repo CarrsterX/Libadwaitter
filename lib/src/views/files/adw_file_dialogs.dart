@@ -327,6 +327,130 @@ class _AdwRenamePopoverContentState extends State<_AdwRenamePopoverContent> {
   }
 }
 
+/// Opens a GNOME Files-style inline rename popover for a sidebar place,
+/// anchored to the right edge of the row with a left-pointing arrow.
+void showAdwSidebarRenamePopover(
+  BuildContext context, {
+  required String currentLabel,
+  required Rect anchorRect,
+  required ValueChanged<String> onRename,
+}) {
+  final labels =
+      (AdwFileViewScope.maybeOf(context)?.config ?? const AdwFileViewConfig())
+          .labels;
+  showAdwPopover(
+    context: context,
+    anchorRect: anchorRect,
+    parentAnchor: AdwPopoverAnchor.right,
+    childAnchor: AdwPopoverAnchor.left,
+    offset: const Offset(4, 0),
+    constraints: const BoxConstraints(minWidth: 260, maxWidth: 320),
+    builder: (popoverContext, handle) => AdwPopoverSurface(
+      arrowSide: AdwPopoverArrowSide.left,
+      child: _AdwSidebarRenamePopoverContent(
+        currentLabel: currentLabel,
+        labels: labels,
+        onRename: (newLabel) {
+          handle.dismiss();
+          onRename(newLabel);
+        },
+      ),
+    ),
+  );
+}
+
+class _AdwSidebarRenamePopoverContent extends StatefulWidget {
+  final String currentLabel;
+  final AdwFileViewLabels labels;
+  final ValueChanged<String> onRename;
+
+  const _AdwSidebarRenamePopoverContent({
+    required this.currentLabel,
+    required this.labels,
+    required this.onRename,
+  });
+
+  @override
+  State<_AdwSidebarRenamePopoverContent> createState() =>
+      _AdwSidebarRenamePopoverContentState();
+}
+
+class _AdwSidebarRenamePopoverContentState
+    extends State<_AdwSidebarRenamePopoverContent> {
+  late final TextEditingController _controller;
+  final FocusNode _focusNode = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.currentLabel);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _focusNode.requestFocus();
+      _controller.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _controller.text.length,
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  bool _canSubmit() {
+    final trimmed = _controller.text.trim();
+    return trimmed.isNotEmpty && trimmed != widget.currentLabel;
+  }
+
+  void _submit() {
+    if (!_canSubmit()) return;
+    widget.onRename(_controller.text.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = AdwTheme.of(context);
+    final labels = widget.labels;
+
+    return Padding(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            labels.nameLabel,
+            style: theme.typography.heading,
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: AdwEntry(
+                  controller: _controller,
+                  focusNode: _focusNode,
+                  onChanged: (_) => setState(() {}),
+                  onSubmitted: (_) => _submit(),
+                ),
+              ),
+              const SizedBox(width: 8),
+              AdwButton(
+                style: AdwButtonStyle.suggested,
+                onPressed: _canSubmit() ? _submit : null,
+                child: Text(labels.renameTitle),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// Opens a destructive confirmation dialog for deleting [entry] or [entries].
 Future<bool?> showAdwDeleteConfirmationDialog(
   BuildContext context, {

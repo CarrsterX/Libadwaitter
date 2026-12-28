@@ -3902,6 +3902,36 @@ abstract class AppLocalizations {
   /// **'{count} items selected ({size})'**
   String filesStatusSelectedMixed(int count, String size);
 
+  /// No description provided for @filesNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get filesNameLabel;
+
+  /// No description provided for @filesRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get filesRemove;
+
+  /// No description provided for @filesMount.
+  ///
+  /// In en, this message translates to:
+  /// **'Mount'**
+  String get filesMount;
+
+  /// No description provided for @filesUnmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmount'**
+  String get filesUnmount;
+
+  /// No description provided for @filesEject.
+  ///
+  /// In en, this message translates to:
+  /// **'Eject'**
+  String get filesEject;
+
   /// No description provided for @boxedExpanderRows.
   ///
   /// In en, this message translates to:
