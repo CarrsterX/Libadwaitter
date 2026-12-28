@@ -263,8 +263,8 @@ class _AdwFileSidebarState extends State<AdwFileSidebar> {
                             onRename: () {
                               WidgetsBinding.instance.addPostFrameCallback((_) {
                                 if (!rowContext.mounted) return;
-                                final box = rowContext.findRenderObject()
-                                    as RenderBox?;
+                                final box =
+                                    rowContext.findRenderObject() as RenderBox?;
                                 if (box == null || !box.hasSize) return;
                                 final anchorRect =
                                     box.localToGlobal(Offset.zero) & box.size;
