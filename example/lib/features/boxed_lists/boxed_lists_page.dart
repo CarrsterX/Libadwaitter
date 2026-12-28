@@ -44,8 +44,7 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
             AdwActionRow(
               title: Text(l10n.boxedRowSuffixTitle),
               suffix: AdwButton(
-                onPressed: () =>
-                    _showToast(context, l10n.boxedRowActionClicked),
+                onPressed: () {},
                 child: Text(l10n.boxedRowAction),
               ),
             ),
@@ -106,8 +105,7 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
                   const AdwIcon(AdwIcons.document_edit_symbolic, size: 16),
               suffix: AdwButton.flat(
                 padding: const EdgeInsets.all(6),
-                onPressed: () =>
-                    _showToast(context, l10n.boxedEntrySuffixTriggered),
+                onPressed: () {},
                 child: const AdwIcon(
                   AdwIcons.edit_copy_symbolic,
                   size: 16,
@@ -201,8 +199,7 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
               title: Text(l10n.boxedExpanderRowAction),
               suffix: AdwButton.flat(
                 padding: const EdgeInsets.all(6),
-                onPressed: () =>
-                    _showToast(context, l10n.boxedExpanderActionTriggered),
+                onPressed: () {},
                 child: const AdwIcon(
                   AdwIcons.edit_copy_symbolic,
                   size: 16,
@@ -236,7 +233,7 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
         AdwPreferencesGroup(
           title: Text(l10n.boxedGroupsWithSuffix),
           headerSuffix: AdwButton.flat(
-            onPressed: () => _showToast(context, l10n.boxedGroupSuffixClicked),
+            onPressed: () {},
             child: AdwButtonContent(
               icon: const AdwIcon(AdwIcons.list_add_symbolic, size: 16),
               label: l10n.boxedSuffixLabel,
