@@ -64,7 +64,7 @@ int DecodeWaitStatus(int status) {
 
 unsigned short ClampPtyDimension(int value, unsigned short fallback) {
   if (value <= 0) return fallback;
-  return static_cast<unsigned short>(std::clamp(value, 1, 32767));
+  return static_cast<unsigned short>(std::max(1, std::min(value, 32767)));
 }
 
 size_t IncompleteUtf8TailBytes(const std::string& buf) {
