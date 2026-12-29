@@ -62,7 +62,9 @@ class SplitViewsPage extends StatelessWidget {
                 return AdwHeaderBar(
                   isFlat: true,
                   showTitle: false,
-                  showWindowControls: isCollapsed,
+                  showWindowControls: true,
+                  showStartWindowControls: true,
+                  showEndWindowControls: isCollapsed,
                 );
               },
             ),
@@ -83,7 +85,20 @@ class SplitViewsPage extends StatelessWidget {
             ),
           ),
           content: AdwToolbarView(
-            topBar: const AdwHeaderBar(isFlat: true, showTitle: false),
+            topBar: Builder(
+              builder: (ctx) {
+                final isCollapsed =
+                    AdwNavigationSplitViewScope.maybeOf(ctx)?.isCollapsed ??
+                        false;
+                return AdwHeaderBar(
+                  isFlat: true,
+                  showTitle: false,
+                  showWindowControls: true,
+                  showStartWindowControls: isCollapsed,
+                  showEndWindowControls: true,
+                );
+              },
+            ),
             content: AdwStatusPage(title: Text(l10n.splitViewContent)),
           ),
         ),

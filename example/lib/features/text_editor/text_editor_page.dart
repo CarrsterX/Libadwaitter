@@ -9,12 +9,12 @@ import '../../l10n/generated/app_localizations.dart';
 AdwSubWindowHandle openTextEditorDemoWindow(BuildContext context) {
   final l10n = AppLocalizations.of(context)!;
   return AdwSubWindowManager.instance.openWindow(
+    context: context,
     size: const Size(860, 620),
     title: l10n.pageTextEditor,
     delegateSafeAreaToChild: true,
     builder: (context, handle) => _TextEditorWindowContent(
       windowHandle: handle,
-      l10n: l10n,
     ),
   );
 }
@@ -47,15 +47,14 @@ class TextEditorPage extends StatelessWidget {
 
 class _TextEditorWindowContent extends StatelessWidget {
   final AdwSubWindowHandle windowHandle;
-  final AppLocalizations l10n;
 
   const _TextEditorWindowContent({
     required this.windowHandle,
-    required this.l10n,
   });
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return AdwTextEditorView(
       windowHandle: windowHandle,
       initialTitle: 'Welcome.txt',
@@ -70,6 +69,7 @@ This universal view is built from atomic widgets in libadwaitter:
 Try editing this text, pressing Ctrl+F to search, or Ctrl+N for a new tab.
 ''',
       config: AdwTextEditorConfig(
+        untitledDocumentPrefix: l10n.filesUntitledDoc,
         labels: AdwTextEditorLabels(
           tabCountLabelBuilder: (count) => l10n.tabViewCount(count),
           defaultTitle: l10n.pageTextEditor,
@@ -91,6 +91,11 @@ Try editing this text, pressing Ctrl+F to search, or Ctrl+N for a new tab.
           cancelLabel: l10n.textEditorCancel,
           discardLabel: l10n.textEditorDiscard,
           modifiedLabel: l10n.editorModified,
+          cursorPositionLabelBuilder: (line, column) =>
+              l10n.textEditorCursorPos(line, column),
+          indentationLabelBuilder: (useSpaces, tabWidth) => useSpaces
+              ? l10n.textEditorSpaces(tabWidth)
+              : l10n.textEditorTabs(tabWidth),
         ),
         icons: const AdwTextEditorIcons(
           backIcon: AdwIcon(AdwIcons.go_previous_symbolic, size: 16),

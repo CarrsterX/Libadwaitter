@@ -9,6 +9,7 @@
 #pragma warning(push)
 #pragma warning(disable : 4265 4458)
 #include <windows.media.h>
+#include <windows.storage.streams.h>
 #include <wrl.h>
 #pragma warning(pop)
 
@@ -32,6 +33,7 @@ namespace libadwaitter {
 class SmtcBridge {
  public:
   static constexpr UINT kMediaCommandMessage = WM_APP + 0x414D;
+  static constexpr UINT kThumbnailReadyMessage = WM_APP + 0x414F;
 
   struct MediaCommandEvent {
     std::string command;
@@ -48,6 +50,10 @@ class SmtcBridge {
     std::atomic<HWND> notify_hwnd{nullptr};
     std::mutex mutex;
     std::vector<MediaCommandEvent> events;
+    uint64_t pending_thumb_generation = 0;
+    Microsoft::WRL::ComPtr<
+        ABI::Windows::Storage::Streams::IRandomAccessStreamReference>
+        pending_thumb;
   };
 
   explicit SmtcBridge(flutter::PluginRegistrarWindows* registrar);
@@ -73,6 +79,7 @@ class SmtcBridge {
   void ReleaseSmtc();
   void UpdateTimeline();
   void DispatchPendingCommands();
+  void ApplyPendingThumbnail();
 
   flutter::PluginRegistrarWindows* registrar_ = nullptr;
   HWND view_hwnd_ = nullptr;
@@ -105,6 +112,7 @@ class SmtcBridge {
   int64_t duration_us_ = 0;
   int64_t position_us_ = 0;
   bool can_seek_ = true;
+  uint64_t thumbnail_generation_ = 0;
 };
 
 }  // namespace libadwaitter

@@ -17,6 +17,7 @@ class _ProgressBarPageState extends State<ProgressBarPage> {
   double _progress = 0.6;
   bool _indeterminate = true;
   bool _osdLoading = true;
+  bool _osdDeterminate = false;
 
   @override
   Widget build(BuildContext context) {
@@ -95,16 +96,22 @@ class _ProgressBarPageState extends State<ProgressBarPage> {
               value: _osdLoading,
               onChanged: (v) => setState(() => _osdLoading = v),
             ),
+            AdwSwitchRow(
+              title: Text(l10n.progressBarOsdDeterminate),
+              value: _osdDeterminate,
+              onChanged: (v) => setState(() => _osdDeterminate = v),
+            ),
             SizedBox(
               height: 110,
-              child: ClipRRect(
-                borderRadius: const BorderRadius.vertical(
-                  bottom: Radius.circular(AdwMetrics.cardRadius),
-                ),
+              child: AdwWindowScope(
+                controller: null,
+                isMaximized: true,
+                isActive: AdwWindowScope.maybeOf(context)?.isActive ?? true,
                 child: AdwToolbarView(
                   topSafeArea: false,
                   bottomSafeArea: false,
                   loading: _osdLoading,
+                  progress: _osdLoading && _osdDeterminate ? _progress : null,
                   topBar: AdwHeaderBar(
                     isFlat: false,
                     showWindowControls: false,

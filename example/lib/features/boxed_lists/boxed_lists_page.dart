@@ -44,11 +44,7 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
             AdwActionRow(
               title: Text(l10n.boxedRowSuffixTitle),
               suffix: AdwButton(
-                onPressed: () {
-                  AdwToastOverlay.of(context).addToast(
-                    AdwToast(title: Text(l10n.boxedRowActionClicked)),
-                  );
-                },
+                onPressed: () {},
                 child: Text(l10n.boxedRowAction),
               ),
             ),
@@ -57,21 +53,29 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
         AdwPreferencesGroup(
           children: [
             AdwActionRow(
-              prefix: AdwRadio<int>(
-                value: 0,
-                groupValue: _selectedPrefixOption,
-                onChanged: (val) =>
-                    setState(() => _selectedPrefixOption = val ?? 0),
+              prefix: ExcludeFocus(
+                child: ExcludeSemantics(
+                  child: AdwRadio<int>(
+                    value: 0,
+                    groupValue: _selectedPrefixOption,
+                    onChanged: (val) =>
+                        setState(() => _selectedPrefixOption = val ?? 0),
+                  ),
+                ),
               ),
               title: Text(l10n.boxedRowPrefixTitle),
               onPressed: () => setState(() => _selectedPrefixOption = 0),
             ),
             AdwActionRow(
-              prefix: AdwRadio<int>(
-                value: 1,
-                groupValue: _selectedPrefixOption,
-                onChanged: (val) =>
-                    setState(() => _selectedPrefixOption = val ?? 1),
+              prefix: ExcludeFocus(
+                child: ExcludeSemantics(
+                  child: AdwRadio<int>(
+                    value: 1,
+                    groupValue: _selectedPrefixOption,
+                    onChanged: (val) =>
+                        setState(() => _selectedPrefixOption = val ?? 1),
+                  ),
+                ),
               ),
               title: Text(l10n.boxedRowPrefixTitle),
               onPressed: () => setState(() => _selectedPrefixOption = 1),
@@ -92,11 +96,8 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
               showApplyButton: true,
               editIcon:
                   const AdwIcon(AdwIcons.document_edit_symbolic, size: 16),
-              onApply: (val) {
-                AdwToastOverlay.of(context).addToast(
-                  AdwToast(title: Text(l10n.boxedEntryApplied(val))),
-                );
-              },
+              onApply: (val) =>
+                  _showToast(context, l10n.boxedEntryApplied(val)),
             ),
             AdwEntryRow(
               title: Text(l10n.boxedEntrySuffix),
@@ -104,11 +105,7 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
                   const AdwIcon(AdwIcons.document_edit_symbolic, size: 16),
               suffix: AdwButton.flat(
                 padding: const EdgeInsets.all(6),
-                onPressed: () {
-                  AdwToastOverlay.of(context).addToast(
-                    AdwToast(title: Text(l10n.boxedEntrySuffixTriggered)),
-                  );
-                },
+                onPressed: () {},
                 child: const AdwIcon(
                   AdwIcons.edit_copy_symbolic,
                   size: 16,
@@ -189,7 +186,7 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
           ],
         ),
         AdwPreferencesGroup(
-          title: const Text('Expander Rows'),
+          title: Text(l10n.boxedExpanderRows),
           children: [
             AdwExpanderRow(
               title: Text(l10n.boxedExpanderRow),
@@ -202,11 +199,7 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
               title: Text(l10n.boxedExpanderRowAction),
               suffix: AdwButton.flat(
                 padding: const EdgeInsets.all(6),
-                onPressed: () {
-                  AdwToastOverlay.of(context).addToast(
-                    AdwToast(title: Text(l10n.boxedExpanderActionTriggered)),
-                  );
-                },
+                onPressed: () {},
                 child: const AdwIcon(
                   AdwIcons.edit_copy_symbolic,
                   size: 16,
@@ -229,7 +222,7 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
           ],
         ),
         AdwPreferencesGroup(
-          title: const Text('Property Rows'),
+          title: Text(l10n.boxedPropertyRows),
           children: [
             AdwActionRow.property(
               title: Text(l10n.boxedPropertyRow),
@@ -238,9 +231,9 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
           ],
         ),
         AdwPreferencesGroup(
-          title: const Text('Groups With Suffix'),
+          title: Text(l10n.boxedGroupsWithSuffix),
           headerSuffix: AdwButton.flat(
-            onPressed: () => _showToast(context, l10n.boxedGroupSuffixClicked),
+            onPressed: () {},
             child: AdwButtonContent(
               icon: const AdwIcon(AdwIcons.list_add_symbolic, size: 16),
               label: l10n.boxedSuffixLabel,
@@ -253,43 +246,27 @@ class _BoxedListsPageState extends State<BoxedListsPage> {
           ],
         ),
         AdwPreferencesGroup(
-          title: const Text('Button Rows'),
+          title: Text(l10n.boxedButtonRows),
           separated: true,
           separatedSpacing: 14.0,
           children: [
             AdwButtonRow(
               startIcon: const AdwIcon(AdwIcons.list_add_symbolic, size: 16),
               title: Text(l10n.boxedAddInputSource),
-              onPressed: () {
-                AdwToastOverlay.of(context).addToast(
-                  AdwToast(title: Text(l10n.boxedAddInputSource)),
-                );
-              },
+              onPressed: () {},
             ),
             AdwButtonRow(
               title: Text(l10n.boxedAddCalendar),
               endIcon: const AdwIcon(AdwIcons.go_next_symbolic, size: 16),
-              onPressed: () {
-                AdwToastOverlay.of(context).addToast(
-                  AdwToast(title: Text(l10n.boxedAddCalendar)),
-                );
-              },
+              onPressed: () {},
             ),
             AdwButtonRow.destructive(
               title: Text(l10n.boxedDeleteEvent),
-              onPressed: () {
-                AdwToastOverlay.of(context).addToast(
-                  AdwToast(title: Text(l10n.boxedDeleteEvent)),
-                );
-              },
+              onPressed: () {},
             ),
             AdwButtonRow.suggested(
               title: Text(l10n.boxedSearch),
-              onPressed: () {
-                AdwToastOverlay.of(context).addToast(
-                  AdwToast(title: Text(l10n.boxedSearch)),
-                );
-              },
+              onPressed: () {},
             ),
           ],
         ),

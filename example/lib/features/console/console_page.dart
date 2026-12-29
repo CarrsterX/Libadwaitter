@@ -6,22 +6,22 @@ import 'package:libadwaitter/libadwaitter.dart';
 
 import '../../l10n/generated/app_localizations.dart';
 
-/// Opens a single-terminal GNOME Console window on desktop OSes (Linux/Windows/macOS)
+/// Opens a multi-tab GNOME Console window on desktop OSes (Linux/Windows/macOS)
 /// or pushes a full-screen console route on mobile/Web.
 AdwSubWindowHandle openConsoleDemoWindow(BuildContext context) {
   final l10n = AppLocalizations.of(context)!;
   return AdwSubWindowManager.instance.openWindow(
+    context: context,
     size: const Size(760, 500),
     title: l10n.pageConsole,
     delegateSafeAreaToChild: true,
     builder: (context, handle) => _ConsoleWindowContent(
       windowHandle: handle,
-      l10n: l10n,
     ),
   );
 }
 
-/// Launcher page for the single-terminal GNOME Console (`kgx`) demo.
+/// Launcher page for the multi-tab GNOME Console (`kgx`) demo.
 class ConsolePage extends StatelessWidget {
   const ConsolePage({super.key});
 
@@ -47,15 +47,11 @@ class ConsolePage extends StatelessWidget {
   }
 }
 
-final ValueNotifier<int> _savedConsoleZoomPercent = ValueNotifier<int>(100);
-
 class _ConsoleWindowContent extends StatefulWidget {
   final AdwSubWindowHandle windowHandle;
-  final AppLocalizations l10n;
 
   const _ConsoleWindowContent({
     required this.windowHandle,
-    required this.l10n,
   });
 
   @override
@@ -63,94 +59,41 @@ class _ConsoleWindowContent extends StatefulWidget {
 }
 
 class _ConsoleWindowContentState extends State<_ConsoleWindowContent> {
-  late final AdwConsoleController _controller;
-  bool _runningLiveDemo = false;
+  final Set<AdwConsoleController> _runningDemos = <AdwConsoleController>{};
 
-  @override
-  void initState() {
-    super.initState();
-    _controller = AdwConsoleController(
-      zoomNotifier: _savedConsoleZoomPercent,
-      config: AdwConsoleConfig(
-        labels: AdwConsoleLabels(
-          tabCountLabelBuilder: (count) => widget.l10n.tabViewCount(count),
-          defaultTitle: widget.l10n.pageConsole,
-          newTabLabel: widget.l10n.shortcutsNewTab,
-          copyLabel: widget.l10n.consoleCopy,
-          pasteLabel: widget.l10n.consolePaste,
-          clearLabel: widget.l10n.consoleClear,
-          terminalOptionsMenuLabel: widget.l10n.consoleTerminalOptionsMenu,
-          terminalOptionsTitle: widget.l10n.consoleTerminalOptionsTitle,
-          appearanceGroupLabel: widget.l10n.consoleAppearanceGroup,
-          textSizeLabel: widget.l10n.consoleTextSize,
-          shellEnvironmentGroupLabel: widget.l10n.consoleShellEnvironmentGroup,
-          emulatedShellLabel: widget.l10n.consoleEmulatedShell,
-          openInFileManagerLabel: widget.l10n.consoleOpenInFiles,
-        ),
-        icons: const AdwConsoleIcons(
-          newTabIcon: AdwIcon(AdwIcons.tab_new_symbolic, size: 16),
-          backIcon: AdwIcon(AdwIcons.go_previous_symbolic, size: 16),
-          restartIcon: AdwIcon(AdwIcons.view_refresh_symbolic, size: 16),
-          menuIcon: AdwIcon(AdwIcons.open_menu_symbolic, size: 16),
-          zoomInIcon: AdwIcon(AdwIcons.zoom_in_symbolic, size: 16),
-          zoomOutIcon: AdwIcon(AdwIcons.zoom_out_symbolic, size: 16),
-          selectedCheckIcon: AdwIcon(AdwIcons.object_select_symbolic, size: 16),
-        ),
-        extraMenuItems: (context, controller, popover) => [
-          AdwPopoverMenuItem(
-            label: 'Run Live Demo',
-            onTap: () {
-              popover.dismiss();
-              unawaited(_runLiveDemo());
-            },
-          ),
-        ],
-        emulatedCommandHandler: (cmd, controller) {
-          if (cmd == 'chart') {
-            controller.terminalController.writeWidget(
-              _buildInlineMetricsCard(),
-              rowSpan: 6,
-            );
-            return true;
-          }
-          return false;
-        },
-      ),
-    );
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  Future<void> _runLiveDemo() async {
-    if (_runningLiveDemo) return;
-    _runningLiveDemo = true;
-    final terminal = _controller.terminalController;
-    terminal.writeln('\r\n\x1b[1;36m==> Streaming live ANSI output...\x1b[0m');
-    for (int pct = 0; pct <= 100; pct += 10) {
-      if (!mounted) return;
-      final filled = pct ~/ 5;
-      final bar = '${'=' * filled}${' ' * (20 - filled)}';
-      terminal.write('\r\x1b[32m[$bar]\x1b[0m $pct%');
-      await Future<void>.delayed(const Duration(milliseconds: 80));
+  Future<void> _runLiveDemo(AdwConsoleController controller) async {
+    if (_runningDemos.contains(controller) || controller.isExited) return;
+    _runningDemos.add(controller);
+    final terminal = controller.terminalController;
+    try {
+      terminal
+          .writeln('\r\n\x1b[1;36m==> Streaming live ANSI output...\x1b[0m');
+      for (int pct = 0; pct <= 100; pct += 10) {
+        if (!mounted || controller.isExited) return;
+        final filled = pct ~/ 5;
+        final bar = '${'=' * filled}${' ' * (20 - filled)}';
+        terminal.write('\r\x1b[32m[$bar]\x1b[0m $pct%');
+        await Future<void>.delayed(const Duration(milliseconds: 80));
+      }
+      if (!mounted || controller.isExited) return;
+      terminal.writeln('\r\n\x1b[1;32m✓ Done.\x1b[0m');
+      terminal.writeWidget(
+        _buildInlineMetricsCard(),
+        rowSpan: 6,
+        triggerPrompt: true,
+      );
+    } on FlutterError {
+      // Tab controller was disposed while streaming live demo output.
+    } finally {
+      _runningDemos.remove(controller);
     }
-    if (!mounted) return;
-    terminal.writeln('\r\n\x1b[1;32m✓ Done.\x1b[0m');
-    terminal.writeWidget(
-      _buildInlineMetricsCard(),
-      rowSpan: 6,
-      triggerPrompt: true,
-    );
-    _runningLiveDemo = false;
   }
 
   Widget _buildInlineMetricsCard() {
     return Builder(
       builder: (context) {
         final theme = AdwTheme.of(context);
+        final l10n = AppLocalizations.of(context)!;
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
@@ -171,14 +114,14 @@ class _ConsoleWindowContentState extends State<_ConsoleWindowContent> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Inline Flutter Graphic Block',
+                      l10n.consoleInlineBlockTitle,
                       style: theme.typography.heading,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Images, charts & interactive widgets inside terminal scrollback',
+                      l10n.consoleInlineBlockSubtitle,
                       style: theme.typography.caption.copyWith(
                         color: theme.colors.secondaryForeground,
                       ),
@@ -209,10 +152,56 @@ class _ConsoleWindowContentState extends State<_ConsoleWindowContent> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return AdwConsoleView(
-      controller: _controller,
-      config: _controller.config,
       windowHandle: widget.windowHandle,
+      config: AdwConsoleConfig(
+        copiedToastMessage: l10n.aboutCopiedToClipboard,
+        webFileManagerUnsupportedMessage: l10n.consoleWebFileManagerUnsupported,
+        labels: AdwConsoleLabels(
+          tabCountLabelBuilder: (count) => l10n.tabViewCount(count),
+          defaultTitle: l10n.pageConsole,
+          newTabLabel: l10n.shortcutsNewTab,
+          copyLabel: l10n.consoleCopy,
+          pasteLabel: l10n.consolePaste,
+          clearLabel: l10n.consoleClear,
+          terminalOptionsMenuLabel: l10n.consoleTerminalOptionsMenu,
+          terminalOptionsTitle: l10n.consoleTerminalOptionsTitle,
+          appearanceGroupLabel: l10n.consoleAppearanceGroup,
+          textSizeLabel: l10n.consoleTextSize,
+          shellEnvironmentGroupLabel: l10n.consoleShellEnvironmentGroup,
+          emulatedShellLabel: l10n.consoleEmulatedShell,
+          openInFileManagerLabel: l10n.consoleOpenInFiles,
+        ),
+        icons: const AdwConsoleIcons(
+          newTabIcon: AdwIcon(AdwIcons.tab_new_symbolic, size: 16),
+          backIcon: AdwIcon(AdwIcons.go_previous_symbolic, size: 16),
+          restartIcon: AdwIcon(AdwIcons.view_refresh_symbolic, size: 16),
+          menuIcon: AdwIcon(AdwIcons.open_menu_symbolic, size: 16),
+          zoomInIcon: AdwIcon(AdwIcons.zoom_in_symbolic, size: 16),
+          zoomOutIcon: AdwIcon(AdwIcons.zoom_out_symbolic, size: 16),
+          selectedCheckIcon: AdwIcon(AdwIcons.object_select_symbolic, size: 16),
+        ),
+        extraMenuItems: (menuContext, controller, popover) => [
+          AdwPopoverMenuItem(
+            label: AppLocalizations.of(menuContext)!.consoleRunLiveDemo,
+            onTap: () {
+              popover.dismiss();
+              unawaited(_runLiveDemo(controller));
+            },
+          ),
+        ],
+        emulatedCommandHandler: (cmd, controller) {
+          if (cmd == 'chart') {
+            controller.terminalController.writeWidget(
+              _buildInlineMetricsCard(),
+              rowSpan: 6,
+            );
+            return true;
+          }
+          return false;
+        },
+      ),
     );
   }
 }

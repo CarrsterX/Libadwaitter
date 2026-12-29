@@ -52,8 +52,42 @@ class AdwLocalDocumentBackend implements AdwDocumentBackend {
       throw AdwUnsupportedDocumentFormatException(path);
     }
 
-    final sep = Platform.pathSeparator;
-    final idx = path.lastIndexOf(sep);
+    int lastSep(String p) {
+      final slash = p.lastIndexOf('/');
+      final backslash = p.lastIndexOf('\\');
+      return slash > backslash ? slash : backslash;
+    }
+
+    if (Platform.isAndroid) {
+      final infoRes = await AdwPortal.getFileInfo(path);
+      final info = infoRes.isGranted ? infoRes.value : null;
+      if (info != null) {
+        final displayPath = info['displayPath'] ?? path;
+        final idx = lastSep(displayPath);
+        final title = idx >= 0
+            ? displayPath.substring(idx + 1)
+            : (info['displayName'] ?? AdwPortal.displayFileName(displayPath));
+        final subtitle =
+            idx > 0 ? displayPath.substring(0, idx) : 'Device Storage';
+        return AdwDocumentItem(
+          id: info['uri'] ?? path,
+          title: title.isEmpty ? 'Untitled Document' : title,
+          subtitle: subtitle,
+          path: path,
+          content: decoded,
+        );
+      }
+      final fallbackName = AdwPortal.displayFileName(path);
+      return AdwDocumentItem(
+        id: path,
+        title: fallbackName.isEmpty ? 'Untitled Document' : fallbackName,
+        subtitle: 'Device Storage',
+        path: path,
+        content: decoded,
+      );
+    }
+
+    final idx = lastSep(path);
     final title = idx >= 0 ? path.substring(idx + 1) : path;
     final subtitle = idx > 0 ? path.substring(0, idx) : null;
 

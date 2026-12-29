@@ -156,7 +156,7 @@ class AdwMediaCommand {
 /// await AdwMediaSession.setMetadata(
 ///   const AdwMediaMetadata(title: 'Track 1', artist: 'Artist'),
 /// );
-/// await AdwMediaSession.setPlaybackStatus(AdwPlaybackStatus.playing);
+/// await AdwMediaSession.setPlaybackState(status: AdwPlaybackStatus.playing);
 /// ```
 ///
 /// {@category Media & System Tray}
@@ -179,7 +179,9 @@ class AdwMediaSession {
   static final StreamController<AdwMediaCommand> _commandController =
       StreamController<AdwMediaCommand>.broadcast();
 
-  static bool get _isSupported =>
+  /// Whether system media session integration is supported on the current
+  /// platform (Linux, Windows, Android, or Web).
+  static bool get isSupported =>
       kIsWeb ||
       defaultTargetPlatform == TargetPlatform.linux ||
       defaultTargetPlatform == TargetPlatform.windows ||
@@ -263,7 +265,7 @@ class AdwMediaSession {
 
   /// Publishes current track metadata to the system media controller.
   static Future<void> setMetadata(AdwMediaMetadata metadata) async {
-    if (!_isSupported) return;
+    if (!isSupported) return;
     _ensureHandlerRegistered();
     if (kIsWeb) {
       web_media.webMediaSetMetadata(
@@ -279,6 +281,8 @@ class AdwMediaSession {
       await _channel.invokeMethod<void>('setMetadata', metadata.toMap());
     } on MissingPluginException {
       // Runner does not register libadwaitter/media.
+    } on PlatformException {
+      // Native media controller rejected or could not apply metadata.
     }
   }
 
@@ -295,7 +299,7 @@ class AdwMediaSession {
     bool canPause = true,
     bool canSeek = true,
   }) async {
-    if (!_isSupported) return;
+    if (!isSupported) return;
     _ensureHandlerRegistered();
     if (kIsWeb) {
       web_media.webMediaSetPlaybackState(
@@ -320,12 +324,14 @@ class AdwMediaSession {
       });
     } on MissingPluginException {
       // Runner does not register libadwaitter/media.
+    } on PlatformException {
+      // Native media controller rejected or could not apply playback state.
     }
   }
 
   /// Notifies the system controller that playback jumped to [position].
   static Future<void> setPosition(Duration position) async {
-    if (!_isSupported) return;
+    if (!isSupported) return;
     _ensureHandlerRegistered();
     if (kIsWeb) {
       web_media.webMediaSetPosition(position);
@@ -337,6 +343,8 @@ class AdwMediaSession {
       });
     } on MissingPluginException {
       // Runner does not register libadwaitter/media.
+    } on PlatformException {
+      // Native media controller rejected or could not update position.
     }
   }
 
@@ -344,7 +352,7 @@ class AdwMediaSession {
   /// Linux, disables SMTC on Windows, and removes the media
   /// notification/session on Android).
   static Future<void> dispose() async {
-    if (!_isSupported) return;
+    if (!isSupported) return;
     if (kIsWeb) {
       web_media.webMediaDispose();
       return;
@@ -353,17 +361,25 @@ class AdwMediaSession {
       await _channel.invokeMethod<void>('dispose');
     } on MissingPluginException {
       // Runner does not register libadwaitter/media.
+    } on PlatformException {
+      // Native media controller already torn down.
     }
   }
 
   @visibleForTesting
   static void setChannelForTesting(MethodChannel channel) {
+    if (_handlerRegistered && !kIsWeb) {
+      _channel.setMethodCallHandler(null);
+    }
     _channel = channel;
     _handlerRegistered = false;
   }
 
   @visibleForTesting
   static void resetChannelForTesting() {
+    if (_handlerRegistered && !kIsWeb) {
+      _channel.setMethodCallHandler(null);
+    }
     _channel = _defaultChannel;
     _handlerRegistered = false;
   }

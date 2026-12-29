@@ -26,7 +26,10 @@ class AdwImageOsdControls extends StatefulWidget {
 class _AdwImageOsdControlsState extends State<AdwImageOsdControls> {
   final GlobalKey _zoomMenuKey = GlobalKey();
 
-  void _showZoomMenu(AdwImageViewerController controller) {
+  void _showZoomMenu(
+    AdwImageViewerController controller,
+    AdwImageViewerConfig config,
+  ) {
     final anchorContext = _zoomMenuKey.currentContext;
     if (anchorContext == null) return;
     final box = anchorContext.findRenderObject() as RenderBox?;
@@ -56,11 +59,7 @@ class _AdwImageOsdControlsState extends State<AdwImageOsdControls> {
                     vertical: 6.0,
                   ),
                   child: Text(
-                    ((widget.config ??
-                                AdwImageViewerScope.maybeOf(context)?.config ??
-                                const AdwImageViewerConfig())
-                            .labels
-                            .zoomPercentLabelBuilder ??
+                    (config.labels.zoomPercentLabelBuilder ??
                         (percent) => 'Zoom: $percent%')(
                       controller.zoomPercent,
                     ),
@@ -71,11 +70,7 @@ class _AdwImageOsdControlsState extends State<AdwImageOsdControls> {
                 ),
                 const AdwPopoverDivider(),
                 AdwPopoverMenuItem(
-                  label: (widget.config ??
-                          AdwImageViewerScope.maybeOf(context)?.config ??
-                          const AdwImageViewerConfig())
-                      .labels
-                      .bestFitLabel,
+                  label: config.labels.bestFitLabel,
                   trailing: Text('0', style: shortcutStyle),
                   onTap: () {
                     handle.dismiss();
@@ -98,11 +93,7 @@ class _AdwImageOsdControlsState extends State<AdwImageOsdControls> {
                 ),
                 const AdwPopoverDivider(),
                 AdwPopoverMenuItem(
-                  label: (widget.config ??
-                          AdwImageViewerScope.maybeOf(context)?.config ??
-                          const AdwImageViewerConfig())
-                      .labels
-                      .rotateLeftLabel,
+                  label: config.labels.rotateLeftLabel,
                   trailing: Text('Shift+R', style: shortcutStyle),
                   onTap: () {
                     handle.dismiss();
@@ -110,11 +101,7 @@ class _AdwImageOsdControlsState extends State<AdwImageOsdControls> {
                   },
                 ),
                 AdwPopoverMenuItem(
-                  label: (widget.config ??
-                          AdwImageViewerScope.maybeOf(context)?.config ??
-                          const AdwImageViewerConfig())
-                      .labels
-                      .rotateRightLabel,
+                  label: config.labels.rotateRightLabel,
                   trailing: Text('R', style: shortcutStyle),
                   onTap: () {
                     handle.dismiss();
@@ -136,113 +123,119 @@ class _AdwImageOsdControlsState extends State<AdwImageOsdControls> {
     final config =
         widget.config ?? scope?.config ?? const AdwImageViewerConfig();
     final icons = config.icons;
-    final isVisible = controller.showControls && !controller.isEmpty;
     final bottomInset = adwBottomSystemInset(context);
 
-    return IgnorePointer(
-      ignoring: !isVisible,
-      child: AnimatedOpacity(
-        opacity: isVisible ? 1.0 : 0.0,
-        duration: AdwCurves.resolve(
-          context,
-          const Duration(milliseconds: 180),
-        ),
-        curve: Curves.easeOutCubic,
-        child: Stack(
-          children: [
-            if (controller.images.length > 1)
-              Align(
-                alignment: Alignment.bottomLeft,
-                child: Padding(
-                  padding: EdgeInsets.only(
-                    left: 16.0,
-                    bottom: 16.0 + bottomInset,
-                  ),
-                  child: AdwOsdSurface(
-                    blurSigma: 12.0,
-                    borderRadius: BorderRadius.circular(14.0),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4.0,
-                      vertical: 4.0,
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        AdwButton.osd(
-                          isFlat: true,
-                          onPressed: controller.hasPrevious
-                              ? controller.previousImage
-                              : null,
-                          child: icons.resolvePrevious(context),
-                        ),
-                        AdwButton.osd(
-                          isFlat: true,
-                          onPressed:
-                              controller.hasNext ? controller.nextImage : null,
-                          child: icons.resolveNext(context),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            Align(
-              alignment: Alignment.bottomRight,
-              child: Padding(
-                padding: EdgeInsets.only(
-                  right: 16.0,
-                  bottom: 16.0 + bottomInset,
-                ),
-                child: AdwOsdSurface(
-                  blurSigma: 12.0,
-                  borderRadius: BorderRadius.circular(14.0),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 4.0,
-                    vertical: 4.0,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      AdwButton.osd(
-                        isFlat: true,
-                        onPressed: controller.zoom <= config.minZoom
-                            ? null
-                            : controller.zoomOut,
-                        child: icons.resolveZoomOut(context),
-                      ),
-                      AdwButton.osd(
-                        isFlat: true,
-                        onPressed: controller.zoom >= config.maxZoom
-                            ? null
-                            : controller.zoomIn,
-                        child: icons.resolveZoomIn(context),
-                      ),
-                      AdwButton.osd(
-                        isFlat: true,
-                        isChecked: !controller.isFitToWindow,
-                        onPressed: () {
-                          if (controller.isFitToWindow) {
-                            controller.setZoom(2.0);
-                          } else {
-                            controller.resetZoom();
-                          }
-                        },
-                        child: icons.resolveZoomFit(context),
-                      ),
-                      AdwButton.osd(
-                        key: _zoomMenuKey,
-                        isFlat: true,
-                        onPressed: () => _showZoomMenu(controller),
-                        child: icons.resolveDropdown(context),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
+    return ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) {
+        final isVisible = controller.showControls && !controller.isEmpty;
+        return IgnorePointer(
+          ignoring: !isVisible,
+          child: AnimatedOpacity(
+            opacity: isVisible ? 1.0 : 0.0,
+            duration: AdwCurves.resolve(
+              context,
+              const Duration(milliseconds: 180),
             ),
-          ],
-        ),
-      ),
+            curve: Curves.easeOutCubic,
+            child: Stack(
+              children: [
+                if (controller.images.length > 1)
+                  Align(
+                    alignment: AlignmentDirectional.bottomStart,
+                    child: Padding(
+                      padding: EdgeInsetsDirectional.only(
+                        start: 16.0,
+                        bottom: 16.0 + bottomInset,
+                      ),
+                      child: AdwOsdSurface(
+                        blurSigma: 12.0,
+                        borderRadius: BorderRadius.circular(14.0),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4.0,
+                          vertical: 4.0,
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AdwButton.osd(
+                              isFlat: true,
+                              onPressed: controller.hasPrevious
+                                  ? controller.previousImage
+                                  : null,
+                              child: icons.resolvePrevious(context),
+                            ),
+                            AdwButton.osd(
+                              isFlat: true,
+                              onPressed: controller.hasNext
+                                  ? controller.nextImage
+                                  : null,
+                              child: icons.resolveNext(context),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                Align(
+                  alignment: AlignmentDirectional.bottomEnd,
+                  child: Padding(
+                    padding: EdgeInsetsDirectional.only(
+                      end: 16.0,
+                      bottom: 16.0 + bottomInset,
+                    ),
+                    child: AdwOsdSurface(
+                      blurSigma: 12.0,
+                      borderRadius: BorderRadius.circular(14.0),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4.0,
+                        vertical: 4.0,
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          AdwButton.osd(
+                            isFlat: true,
+                            onPressed: controller.zoom <= config.minZoom
+                                ? null
+                                : controller.zoomOut,
+                            child: icons.resolveZoomOut(context),
+                          ),
+                          AdwButton.osd(
+                            isFlat: true,
+                            onPressed: controller.zoom >= config.maxZoom
+                                ? null
+                                : controller.zoomIn,
+                            child: icons.resolveZoomIn(context),
+                          ),
+                          AdwButton.osd(
+                            isFlat: true,
+                            isChecked: !controller.isFitToWindow,
+                            onPressed: () {
+                              if (controller.isFitToWindow) {
+                                controller.setZoom(2.0);
+                              } else {
+                                controller.resetZoom();
+                              }
+                            },
+                            child: icons.resolveZoomFit(context),
+                          ),
+                          AdwButton.osd(
+                            key: _zoomMenuKey,
+                            isFlat: true,
+                            onPressed: () => _showZoomMenu(controller, config),
+                            child: icons.resolveDropdown(context),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 }

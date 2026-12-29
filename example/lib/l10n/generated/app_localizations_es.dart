@@ -332,23 +332,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get prefsThisIsAnotherSubpage => 'Esta es otra subpágina';
 
   @override
-  String get appearanceTitle => 'Apariencia y acento';
-
-  @override
-  String get appearanceDesc =>
-      'Configura esquemas de color y el color de acento del sistema.';
-
-  @override
   String get colorSchemeTitle => 'Esquema de color';
-
-  @override
-  String get colorSchemeDesc => 'Elige claro, oscuro o seguir al sistema';
-
-  @override
-  String get themeModeTitle => 'Modo de tema';
-
-  @override
-  String get themeModeSystemDefault => 'Predeterminado del sistema';
 
   @override
   String get themeModeSystem => 'Sistema';
@@ -619,10 +603,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Un widget para cambiar entre diferentes diseños';
 
   @override
-  String get buttonsDesc => 'Widgets auxiliares para botones';
+  String get buttonsOpenClicked => 'Se presionó Abrir';
 
   @override
-  String get buttonsOpenClicked => 'Se presionó Abrir';
+  String get buttonsDesc => 'Widgets auxiliares para botones';
 
   @override
   String get buttonsOpenLabel => 'Abrir';
@@ -639,7 +623,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get consoleDesc =>
-      'Vista de terminal única con PTY nativo, WSL y gráficos Flutter en línea';
+      'Vista de terminal multipestaña con PTY nativo, WSL y gráficos Flutter en línea';
 
   @override
   String get consoleOpen => 'Abrir Consola';
@@ -664,10 +648,6 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get documentViewerOpen => 'Abrir Visor de documentos';
-
-  @override
-  String get avatarDesc =>
-      'Un Avatar de usuario o entidad con iniciales o imagen propia';
 
   @override
   String get notificationsDesc => 'Notificaciones nativas mediante AdwPortal';
@@ -1628,6 +1608,19 @@ class AppLocalizationsEs extends AppLocalizations {
   String get filesSystemActions => 'Acciones del sistema';
 
   @override
+  String get filesRun => 'Ejecutar';
+
+  @override
+  String get filesRunAsAdmin => 'Ejecutar como administrador';
+
+  @override
+  String get filesRunInTerminal => 'Ejecutar en la terminal';
+
+  @override
+  String get filesRunInTerminalAsAdmin =>
+      'Ejecutar en la terminal como administrador';
+
+  @override
   String get filesOpenInTerminal => 'Abrir en la terminal';
 
   @override
@@ -1781,7 +1774,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String filesBatchRenameErrorDuplicate(Object name) {
-    return '«$name» no debe ser un nombre nuevo único.';
+    return '«$name» no sería un nombre nuevo único.';
   }
 
   @override
@@ -2113,4 +2106,530 @@ class AppLocalizationsEs extends AppLocalizations {
   String filesStatusSelectedMixed(int count, String size) {
     return '$count elementos seleccionados ($size)';
   }
+
+  @override
+  String get filesNameLabel => 'Nombre';
+
+  @override
+  String get filesRemove => 'Quitar';
+
+  @override
+  String get filesMount => 'Montar';
+
+  @override
+  String get filesUnmount => 'Desmontar';
+
+  @override
+  String get filesEject => 'Expulsar';
+
+  @override
+  String get boxedExpanderRows => 'Filas desplegables';
+
+  @override
+  String get boxedPropertyRows => 'Filas de propiedades';
+
+  @override
+  String get boxedButtonRows => 'Filas de botón';
+
+  @override
+  String get toastsDismissAll => 'Descartar todos los avisos';
+
+  @override
+  String get toastsDismiss => 'Descartar';
+
+  @override
+  String get avatarSelectTitle => 'Seleccionar un avatar';
+
+  @override
+  String get avatarSaveTitle => 'Guardar avatar';
+
+  @override
+  String get avatarExportError => 'No se pudo exportar el avatar';
+
+  @override
+  String get progressBarOsdDeterminate => 'Usar progreso determinado';
+
+  @override
+  String get styleClassesHint =>
+      'Pasa el cursor sobre los widgets para ver el nombre exacto de su clase de estilo';
+
+  @override
+  String get styleClassesButtonsDesc =>
+      'Las clases de estilo \"flat\", \"suggested-action\" y \"destructive-action\" pueden usarse junto con \"pill\" o \"circular\".\n\nLa clase de estilo \"opaque\" permite crear botones con colores personalizados similares a \"suggested-action\".';
+
+  @override
+  String get styleClassesRegular => 'Normal';
+
+  @override
+  String get styleClassesFlat => 'Plano';
+
+  @override
+  String get styleClassesSuggested => 'Sugerido';
+
+  @override
+  String get styleClassesDestructive => 'Destructivo';
+
+  @override
+  String get styleClassesPillButton => 'Botón píldora';
+
+  @override
+  String get styleClassesEntries => 'Campos de texto';
+
+  @override
+  String get styleClassesSuccess => 'Éxito';
+
+  @override
+  String get styleClassesWarning => 'Advertencia';
+
+  @override
+  String get styleClassesError => 'Error';
+
+  @override
+  String get styleClassesRound => 'Redondeado';
+
+  @override
+  String get styleClassesOsd => 'OSD';
+
+  @override
+  String get styleClassesToggleGroupsDesc =>
+      'Las clases de estilo \"flat\", \"round\" y \"osd\" pueden usarse todas juntas';
+
+  @override
+  String get styleClassesLinkedControls => 'Controles enlazados';
+
+  @override
+  String get styleClassesLinkedControlsDesc =>
+      'El estilo \"linked\" en GtkBox y contenedores similares permite unir visualmente botones y campos de texto relacionados';
+
+  @override
+  String get styleClassesEntry => 'Campo';
+
+  @override
+  String get styleClassesButton => 'Botón';
+
+  @override
+  String get styleClassesStreet => 'Calle';
+
+  @override
+  String get styleClassesCity => 'Ciudad';
+
+  @override
+  String get styleClassesProvince => 'Provincia';
+
+  @override
+  String get styleClassesLabels => 'Etiquetas';
+
+  @override
+  String get styleClassesTitle1 => 'Título 1';
+
+  @override
+  String get styleClassesTitle2 => 'Título 2';
+
+  @override
+  String get styleClassesTitle3 => 'Título 3';
+
+  @override
+  String get styleClassesTitle4 => 'Título 4';
+
+  @override
+  String get styleClassesMonospace => 'Monoespaciado';
+
+  @override
+  String get styleClassesNumeric => 'Numérico (1234567890)';
+
+  @override
+  String get styleClassesAccent => 'Acento';
+
+  @override
+  String get styleClassesDocumentText =>
+      'Este es un párrafo de documento. Debe usarse para el contenido principal de la aplicación.';
+
+  @override
+  String get styleClassesHeading => 'Encabezado';
+
+  @override
+  String get styleClassesBodyText =>
+      'Este es un párrafo de texto normal, usado para textos de longitud media como descripciones en la interfaz.';
+
+  @override
+  String get styleClassesCaptionHeading => 'Encabezado de leyenda';
+
+  @override
+  String get styleClassesCaptionText =>
+      'Texto de leyenda, usado para pies de imagen y textos similares';
+
+  @override
+  String get styleClassesDimmedText =>
+      'Este es un párrafo atenuado, usado principalmente para etiquetas secundarias o descripciones.';
+
+  @override
+  String get styleClassesCardsAndLists => 'Tarjetas y listas en recuadro';
+
+  @override
+  String get styleClassesCardsAndListsDesc =>
+      'La clase de estilo \"boxed-list\" puede usarse con GtkListBox para crear listas en recuadro.\n\nLa clase de estilo \"card\" logra el mismo estilo con GtkBox o contenedores similares y con GtkButton. Si se usa junto con \"activatable\" o en un GtkButton, la tarjeta también tendrá estilos al pasar el cursor y pulsar.';
+
+  @override
+  String get styleClassesCard => 'Tarjeta';
+
+  @override
+  String get styleClassesCardActivatable => 'Tarjeta (Activable)';
+
+  @override
+  String get styleClassesCardButton => 'Tarjeta (Botón)';
+
+  @override
+  String get styleClassesRow => 'Fila';
+
+  @override
+  String get styleClassesRowActivatable => 'Fila (Activable)';
+
+  @override
+  String get styleClassesAppIcons => 'Iconos de aplicación';
+
+  @override
+  String get styleClassesAppIconsDesc =>
+      'La clase de estilo \"icon-dropshadow\" asegura la legibilidad al mostrar iconos de aplicación. Para iconos de 32×32 o menores, debe usarse \"lowres-icon\".';
+
+  @override
+  String get styleClassesCheckButtons => 'Casillas de verificación';
+
+  @override
+  String get styleClassesCheckButtonsDesc =>
+      'La clase de estilo \"selection-mode\" puede usarse con GtkCheckButton para hacerlas grandes y redondas';
+
+  @override
+  String get styleClassesSelectionMode => 'Modo de selección';
+
+  @override
+  String get styleClassesToolbars => 'Barras de herramientas';
+
+  @override
+  String get styleClassesToolbarsDesc =>
+      'La clase de estilo \"toolbar\" en GtkBox y contenedores similares aplica el mismo relleno, espaciado y apariencia de botones que GtkHeaderBar y GtkActionBar. Una barra también puede usar \"osd\", útil para controles multimedia flotantes.\n\nLa clase \"raised\" hace que un botón dentro de una barra use la apariencia estándar.';
+
+  @override
+  String get styleClassesBackgrounds => 'Fondos';
+
+  @override
+  String get styleClassesBackgroundsDesc =>
+      'Estas clases de estilo pueden aplicarse a cualquier widget que necesite un color específico de fondo y texto';
+
+  @override
+  String get styleClassesBackground => 'Fondo';
+
+  @override
+  String get styleClassesView => 'Vista';
+
+  @override
+  String get styleClassesMisc => 'Varios';
+
+  @override
+  String get styleClassesStatusPages => 'Páginas de estado';
+
+  @override
+  String get styleClassesCompact => 'Compacto';
+
+  @override
+  String get styleClassesCompactDesc =>
+      'Esta página de estado tiene la clase de estilo \"compact\"';
+
+  @override
+  String get styleClassesRegularStatusDesc =>
+      'Esta es una página de estado normal para comparar';
+
+  @override
+  String get styleClassesSidebarDesc =>
+      'Selecciona un elemento de la barra lateral';
+
+  @override
+  String get styleClassesDevWindow => 'Ventana de desarrollo';
+
+  @override
+  String get styleClassesDevWindowDesc =>
+      'Clase de estilo \"devel\" en GtkWindow';
+
+  @override
+  String get styleClassesOsdProgress => 'Barra de progreso OSD';
+
+  @override
+  String get styleClassesOsdProgressDesc =>
+      'Clase de estilo \"osd\" en GtkProgressBar';
+
+  @override
+  String get consoleRunLiveDemo => 'Ejecutar demo en vivo';
+
+  @override
+  String get consoleInlineBlockTitle => 'Bloque gráfico Flutter en línea';
+
+  @override
+  String get consoleInlineBlockSubtitle =>
+      'Imágenes, gráficos y widgets interactivos en el historial del terminal';
+
+  @override
+  String get consoleWebFileManagerUnsupported =>
+      'Abrir carpetas en el gestor de archivos no es compatible con Web.';
+
+  @override
+  String textEditorCursorPos(int line, int column) {
+    return 'Lín $line, Col $column';
+  }
+
+  @override
+  String textEditorSpaces(int width) {
+    return 'Espacios: $width';
+  }
+
+  @override
+  String textEditorTabs(int width) {
+    return 'Tabulaciones: $width';
+  }
+
+  @override
+  String get dndShareTitle => 'Compartir desde Adwaitter Demo';
+
+  @override
+  String dndDroppedFileSubtitle(String time, String path) {
+    return '[$time] Archivo: $path';
+  }
+
+  @override
+  String dndDroppedTextSubtitle(String time) {
+    return '[$time] Texto soltado';
+  }
+
+  @override
+  String dndFilesReadyToShare(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count archivos listos para compartir',
+      one: '1 archivo listo para compartir',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String dndEmojiSelected(String emoji) {
+    return 'Seleccionado: $emoji';
+  }
+
+  @override
+  String dndEmojiPick(String emoji) {
+    return 'Elegir $emoji';
+  }
+
+  @override
+  String dndFileSizeBytes(int bytes) {
+    return '$bytes bytes';
+  }
+
+  @override
+  String get dndDropHereTitle => 'Suelta archivos o texto aquí';
+
+  @override
+  String get dndDropHereSubtitle =>
+      'Admite múltiples archivos y texto plano / URLs';
+
+  @override
+  String get dndDroppedItemsTitle => 'Elementos soltados';
+
+  @override
+  String get dndNothingDropped => 'Aún no se ha soltado nada';
+
+  @override
+  String mediaLoopShuffleValue(String loop, String shuffle) {
+    return 'Repetición: $loop  •  Aleatorio: $shuffle';
+  }
+
+  @override
+  String get mediaLoopNone => 'Ninguna';
+
+  @override
+  String get mediaLoopPlaylist => 'Lista';
+
+  @override
+  String get mediaLoopTrack => 'Pista';
+
+  @override
+  String get mediaOn => 'Activado';
+
+  @override
+  String get mediaOff => 'Desactivado';
+
+  @override
+  String get notifDefaultBody =>
+      'Notificación interactiva del sistema desde Libadwaitter.';
+
+  @override
+  String get notifPriorityLow => 'Baja';
+
+  @override
+  String get notifPriorityNormal => 'Normal';
+
+  @override
+  String get notifPriorityHigh => 'Alta';
+
+  @override
+  String get notifPriorityUrgent => 'Urgente';
+
+  @override
+  String get notifActionOpen => 'Abrir';
+
+  @override
+  String get notifActionAck => 'Confirmar';
+
+  @override
+  String get notifStatusUnsupported => 'No soportado';
+
+  @override
+  String get notifStatusCancelled => 'Cancelado';
+
+  @override
+  String get notifStatusError => 'Error';
+
+  @override
+  String get notifEventTappedBody => 'Se tocó el cuerpo de la notificación';
+
+  @override
+  String notifEventClickedAction(String action) {
+    return 'Se pulsó la acción «$action»';
+  }
+
+  @override
+  String notifWithdrawErrorToast(String status) {
+    return 'No se pudo retirar la notificación ($status)';
+  }
+
+  @override
+  String get trayCheckingWin =>
+      'Comprobando puente del área de notificación de Windows...';
+
+  @override
+  String get trayCheckingLinux => 'Comprobando D-Bus StatusNotifierWatcher...';
+
+  @override
+  String get trayAvailableWin =>
+      'Disponible (Windows Shell_NotifyIconW activo)';
+
+  @override
+  String get trayAvailableLinux =>
+      'Disponible (StatusNotifierHost / AppIndicator detectado)';
+
+  @override
+  String get trayUnavailableWin =>
+      'No disponible (requiere runner de escritorio de Windows)';
+
+  @override
+  String get trayUnavailableLinux =>
+      'No disponible (requiere escritorio Linux con AppIndicator / SNI)';
+
+  @override
+  String get trayShowIconDescWin =>
+      'Registra un icono de bandeja Shell_NotifyIconW y menú Win32';
+
+  @override
+  String get trayShowIconDescLinux =>
+      'Publica org.kde.StatusNotifierItem + com.canonical.dbusmenu';
+
+  @override
+  String get trayTooltip => 'Adwaitter Demo — Ejecutándose en segundo plano';
+
+  @override
+  String get trayMenuShow => 'Mostrar Adwaitter Demo';
+
+  @override
+  String get trayMenuPing => 'Enviar ping';
+
+  @override
+  String trayMenuPingCount(int count) {
+    return 'Enviar ping ($count)';
+  }
+
+  @override
+  String get trayMenuRemove => 'Quitar icono de bandeja';
+
+  @override
+  String get trayShowFailed =>
+      'No se pudo registrar el icono en la bandeja del sistema';
+
+  @override
+  String get trayEventRegistered => 'Icono de bandeja registrado';
+
+  @override
+  String get trayEventRemoved => 'Icono de bandeja quitado';
+
+  @override
+  String get trayEventActivated => 'Icono de bandeja activado (clic principal)';
+
+  @override
+  String trayEventMenuClicked(String id) {
+    return 'Elemento de menú pulsado: «$id»';
+  }
+
+  @override
+  String get trayEventHidden => 'Ventana ocultada en segundo plano';
+
+  @override
+  String get trayEventRestored => 'Ventana restaurada desde segundo plano';
+
+  @override
+  String get polkitNotChecked => 'Sin comprobar aún';
+
+  @override
+  String get polkitNoCommandYet => 'Ningún comando ejecutado aún';
+
+  @override
+  String get polkitWaitingUac => 'Esperando confirmación de UAC de Windows...';
+
+  @override
+  String get polkitWaitingPolkit => 'Esperando autenticación de Polkit...';
+
+  @override
+  String get polkitCheckingSilently =>
+      'Comprobando autorización en silencio...';
+
+  @override
+  String get polkitAuthGrantedUac => 'Autorizado (UAC concedido)';
+
+  @override
+  String get polkitAuthGrantedPolkit => 'Autorizado (Polkit concedido)';
+
+  @override
+  String polkitRunningCmd(String command) {
+    return 'Ejecutando $command...';
+  }
+
+  @override
+  String polkitExitCodeLabel(int code) {
+    return 'Código de salida: $code';
+  }
+
+  @override
+  String polkitSubtitleNoPrompt(String command) {
+    return '$command (sin solicitud de elevación)';
+  }
+
+  @override
+  String get polkitSubtitleElevatedUac =>
+      'whoami /priv (token elevado de administrador)';
+
+  @override
+  String get polkitSubtitlePkexec => 'pkexec id -un (debería imprimir «root»)';
+
+  @override
+  String get polkitExampleExecWin => 'ej. whoami, cmd, notepad';
+
+  @override
+  String get polkitExampleExecLinux => 'ej. id, whoami, gnome-calculator';
+
+  @override
+  String get polkitExampleArgsWin => 'ej. /priv';
+
+  @override
+  String get polkitExampleArgsLinux => 'ej. -un';
+
+  @override
+  String get polkitUnsupportedPlatform =>
+      'La elevación de privilegios solo está disponible en Linux (Polkit) y Windows (UAC).';
 }

@@ -215,7 +215,9 @@ class AdwPortal {
   static MethodChannel _channel = _defaultChannel;
   static bool _handlerRegistered = false;
   static final StreamController<AdwNotificationEvent> _notificationController =
-      StreamController<AdwNotificationEvent>.broadcast();
+      StreamController<AdwNotificationEvent>.broadcast(
+    onListen: _flushPendingNotificationEvents,
+  );
 
   /// Stream of system notification clicks and action button activations.
   ///
@@ -232,24 +234,45 @@ class AdwPortal {
     _channel.setMethodCallHandler(_handleNativeCall);
   }
 
+  static void _emitNotificationEventFromMap(Map<dynamic, dynamic> args) {
+    final notifId = args['id'] as String? ?? 'default';
+    final rawAction = args['actionId'] as String?;
+    final actionId =
+        (rawAction == null || rawAction.isEmpty) ? null : rawAction;
+    final rawPayload = args['payload'] as String?;
+    final payload =
+        (rawPayload == null || rawPayload.isEmpty) ? null : rawPayload;
+    _notificationController.add(
+      AdwNotificationEvent(
+        notificationId: notifId,
+        actionId: actionId,
+        payload: payload,
+      ),
+    );
+  }
+
+  static Future<void> _flushPendingNotificationEvents() async {
+    if (!_isAndroid) return;
+    _ensureHandlerRegistered();
+    try {
+      final pending =
+          await _channel.invokeListMethod<dynamic>('flushNotificationEvents');
+      if (pending == null) return;
+      for (final item in pending) {
+        if (item is Map) {
+          _emitNotificationEventFromMap(item);
+        }
+      }
+    } catch (_) {
+      // Ignore on platforms/mocks that do not implement cold-start buffering.
+    }
+  }
+
   static Future<void> _handleNativeCall(MethodCall call) async {
     if (call.method == 'onNotificationAction') {
       final args = call.arguments;
       if (args is Map) {
-        final notifId = args['id'] as String? ?? 'default';
-        final rawAction = args['actionId'] as String?;
-        final actionId =
-            (rawAction == null || rawAction.isEmpty) ? null : rawAction;
-        final rawPayload = args['payload'] as String?;
-        final payload =
-            (rawPayload == null || rawPayload.isEmpty) ? null : rawPayload;
-        _notificationController.add(
-          AdwNotificationEvent(
-            notificationId: notifId,
-            actionId: actionId,
-            payload: payload,
-          ),
-        );
+        _emitNotificationEventFromMap(args);
       }
     }
   }
@@ -257,6 +280,9 @@ class AdwPortal {
   /// Allows overriding the underlying [MethodChannel] in tests.
   @visibleForTesting
   static void setChannelForTesting(MethodChannel channel) {
+    if (_handlerRegistered) {
+      _channel.setMethodCallHandler(null);
+    }
     _channel = channel;
     _handlerRegistered = false;
   }
@@ -264,6 +290,9 @@ class AdwPortal {
   /// Restores the default [MethodChannel] after tests.
   @visibleForTesting
   static void resetChannelForTesting() {
+    if (_handlerRegistered) {
+      _channel.setMethodCallHandler(null);
+    }
     _channel = _defaultChannel;
     _handlerRegistered = false;
   }
@@ -323,7 +352,19 @@ class AdwPortal {
   static AdwPortalResult<T> _parseWebResult<T>(Map<String, dynamic> raw) {
     final statusName = raw['status'] as String?;
     final message = raw['errorMessage'] as String?;
-    final value = raw['value'] as T?;
+    final Object? rawValue = raw['value'];
+    final T? value;
+    if (rawValue == null) {
+      value = null;
+    } else if (rawValue is T) {
+      value = rawValue as T;
+    } else if (statusName == 'granted') {
+      return AdwPortalResult<T>.error(
+        'Unexpected web portal response value type: ${rawValue.runtimeType}',
+      );
+    } else {
+      value = null;
+    }
     switch (statusName) {
       case 'granted':
         return AdwPortalResult<T>.granted(value);
@@ -430,9 +471,9 @@ class AdwPortal {
     if (kIsWeb || !_isAndroid) return true;
     try {
       final granted = await _channel.invokeMethod<bool>('hasAllFilesAccess');
-      return granted ?? true;
+      return granted ?? false;
     } catch (_) {
-      return true;
+      return false;
     }
   }
 
@@ -586,13 +627,31 @@ class AdwPortal {
     return web_portal.webFileNameForUrl(url);
   }
 
+  /// Reads UTF-8 text contents from a Web `blob:` URL returned by [openFiles]
+  /// (and revokes the object URL afterwards by default), or returns `null` on
+  /// non-web platforms.
+  static Future<String?> readWebTextFile(
+    String blobUrl, {
+    bool revokeAfterRead = true,
+  }) async {
+    if (!kIsWeb) return null;
+    return web_portal.webReadBlobAsText(
+      blobUrl,
+      revokeAfterRead: revokeAfterRead,
+    );
+  }
+
   /// Extracts a user-facing file name from [path], resolving Web `blob:` URLs
   /// and stripping internal Android portal cache prefixes (`adw_portal_<n>_`).
   static String displayFileName(String path) {
     if (kIsWeb) {
       return webFileNameFor(path) ?? path;
     }
-    final normalized = path.replaceAll('\\', '/');
+    var normalized = path.replaceAll('\\', '/');
+    while (normalized.length > 1 && normalized.endsWith('/')) {
+      normalized = normalized.substring(0, normalized.length - 1);
+    }
+    if (normalized == '/') return '/';
     final base = normalized.split('/').last;
     return base.replaceFirst(RegExp(r'^adw_portal_\d+_'), '');
   }
@@ -874,11 +933,27 @@ class AdwPortal {
       );
     }
     try {
-      final raw = await _channel.invokeMethod<dynamic>(method, arguments);
+      final Object? raw = await _channel.invokeMethod<dynamic>(
+        method,
+        arguments,
+      );
       if (raw is Map) {
         final statusName = raw['status'] as String?;
         final message = raw['errorMessage'] as String?;
-        final value = raw['value'] as T?;
+        final Object? rawValue = raw['value'];
+        final T? value;
+        if (rawValue == null) {
+          value = null;
+        } else if (rawValue is T) {
+          value = rawValue as T;
+        } else if (statusName == 'granted') {
+          return AdwPortalResult<T>.error(
+            'Unexpected portal response value type for $method: '
+            '${rawValue.runtimeType}',
+          );
+        } else {
+          value = null;
+        }
         switch (statusName) {
           case 'granted':
             return AdwPortalResult<T>.granted(value);
@@ -894,7 +969,15 @@ class AdwPortal {
             );
         }
       }
-      return AdwPortalResult<T>.granted(raw as T?);
+      if (raw == null) {
+        return AdwPortalResult<T>.granted(null);
+      }
+      if (raw is T) {
+        return AdwPortalResult<T>.granted(raw as T);
+      }
+      return AdwPortalResult<T>.error(
+        'Unexpected portal response type for $method: ${raw.runtimeType}',
+      );
     } on MissingPluginException {
       return const AdwPortalResult.unsupported(
         'libadwaitter/portal channel is not registered on this platform.',

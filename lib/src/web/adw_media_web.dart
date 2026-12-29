@@ -140,6 +140,14 @@ void webMediaSetMetadata({
 }) {
   if (duration != null && duration.inMicroseconds > 0) {
     _lastDurationSec = duration.inMicroseconds / 1000000.0;
+  } else {
+    _lastDurationSec = 0.0;
+    final ms = _mediaSession;
+    if (ms != null && ms.has('setPositionState')) {
+      try {
+        ms.callMethod<JSAny?>('setPositionState'.toJS, null);
+      } catch (_) {}
+    }
   }
   final ms = _mediaSession;
   final ctor = _mediaMetadataCtor;
@@ -169,7 +177,13 @@ void webMediaSetPlaybackState({
   try {
     final audio = _ensureSilentAudio();
     if (status == 'playing') {
-      audio?.callMethod<JSAny?>('play'.toJS);
+      final playResult = audio?.callMethod<JSAny?>('play'.toJS);
+      if (playResult != null && !playResult.isUndefinedOrNull) {
+        final promiseObj = playResult as JSObject;
+        if (promiseObj.has('catch')) {
+          promiseObj.callMethod<JSAny?>('catch'.toJS, ((JSAny? _) {}).toJS);
+        }
+      }
     } else {
       audio?.callMethod<JSAny?>('pause'.toJS);
     }
@@ -188,11 +202,33 @@ void webMediaSetPosition(Duration position) {
 }
 
 void webMediaDispose() {
+  _lastDurationSec = 0.0;
+  _lastRate = 1.0;
   try {
     _silentAudio?.callMethod<JSAny?>('pause'.toJS);
   } catch (_) {}
   final ms = _mediaSession;
   if (ms == null) return;
+  const actions = <String>[
+    'play',
+    'pause',
+    'stop',
+    'nexttrack',
+    'previoustrack',
+    'seekbackward',
+    'seekforward',
+    'seekto',
+  ];
+  for (final action in actions) {
+    try {
+      ms.callMethod<JSAny?>('setActionHandler'.toJS, action.toJS, null);
+    } catch (_) {}
+  }
+  if (ms.has('setPositionState')) {
+    try {
+      ms.callMethod<JSAny?>('setPositionState'.toJS, null);
+    } catch (_) {}
+  }
   try {
     ms['metadata'] = null;
     ms['playbackState'] = 'none'.toJS;

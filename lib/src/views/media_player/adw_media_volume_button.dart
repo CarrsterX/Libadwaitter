@@ -72,7 +72,8 @@ class AdwMediaVolumeButton extends StatelessWidget {
                             onPressed: effectiveController.toggleMute,
                             child: effectiveConfig.icons.resolveVolume(
                               context,
-                              effectiveController.isMuted,
+                              effectiveController.isMuted ||
+                                  effectiveController.effectiveVolume <= 0.0,
                               size: 16,
                             ),
                           ),
@@ -93,7 +94,8 @@ class AdwMediaVolumeButton extends StatelessWidget {
             },
             child: effectiveConfig.icons.resolveVolume(
               context,
-              effectiveController.isMuted,
+              effectiveController.isMuted ||
+                  effectiveController.effectiveVolume <= 0.0,
               size: 16,
             ),
           ),

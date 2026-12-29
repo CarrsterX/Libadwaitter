@@ -43,6 +43,9 @@ class AdwFileContentArea extends StatelessWidget {
     AdwFileViewConfig config,
     AdwFileEntry entry,
   ) {
+    if (AdwFileViewController.isTrashPath(tab.currentPath)) {
+      return;
+    }
     if (entry.isDirectory) {
       final page =
           controller.tabController.pages.cast<AdwTabPage?>().firstWhere(
@@ -59,7 +62,12 @@ class AdwFileContentArea extends StatelessWidget {
       return;
     }
     if (!controller.backend.isVirtual && !kIsWeb) {
-      AdwPortal.openUri(Uri.file(entry.path).toString());
+      AdwPortal.openUri(
+        Uri.file(
+          entry.path,
+          windows: defaultTargetPlatform == TargetPlatform.windows,
+        ).toString(),
+      );
     } else {
       controller.showToast(
         config.labels.toastOpenedBuilder?.call(entry.name) ??
@@ -148,6 +156,7 @@ class AdwFileContentArea extends StatelessWidget {
     final controller = this.controller ?? scope!.controller;
     final config = this.config ?? scope?.config ?? const AdwFileViewConfig();
     final entries = controller.sortedEntries(tab);
+    final isInTrash = AdwFileViewController.isTrashPath(tab.currentPath);
     final isMobilePlatform = !kIsWeb &&
         (defaultTargetPlatform == TargetPlatform.android ||
             defaultTargetPlatform == TargetPlatform.iOS);
@@ -176,26 +185,20 @@ class AdwFileContentArea extends StatelessWidget {
       },
       onItemActivated: (entry) =>
           _openEntry(context, controller, config, entry),
-      onItemDragStart: config.enableDragAndDrop
+      onItemDragStart: (config.enableDragAndDrop && !isInTrash)
           ? (entry, globalPos) =>
               controller.startItemDrag(tab, entry, globalPos)
           : null,
       columns: [
         AdwItemViewColumn<AdwFileEntry>(
-          label: (AdwFileViewScope.maybeOf(context)?.config ??
-                  const AdwFileViewConfig())
-              .labels
-              .sizeLabel,
+          label: config.labels.sizeLabel,
           width: 96,
           cellBuilder: (context, entry) => Text(
             entry.isDirectory ? '—' : formatAdwFileSize(entry.sizeBytes),
           ),
         ),
         AdwItemViewColumn<AdwFileEntry>(
-          label: (AdwFileViewScope.maybeOf(context)?.config ??
-                  const AdwFileViewConfig())
-              .labels
-              .modifiedLabel,
+          label: config.labels.modifiedLabel,
           width: 140,
           minViewportWidth: 460,
           cellBuilder: (context, entry) => Text(
@@ -244,6 +247,7 @@ class AdwFileContentArea extends StatelessWidget {
         entries: entries,
         handle: handle,
         onNewFolder: () async {
+          if (isInTrash || !context.mounted) return;
           final existing = {for (final e in tab.rawEntries) e.name};
           final name = await showAdwNewFolderDialog(
             context,
@@ -306,8 +310,8 @@ class AdwFileContentArea extends StatelessWidget {
         else
           itemView,
         if (config.showStatusBar && tab.selectedKeys.isNotEmpty)
-          Positioned(
-            right: 0,
+          PositionedDirectional(
+            end: 0,
             bottom: 0,
             child: IgnorePointer(
               child: statusBarBuilder != null
@@ -325,6 +329,7 @@ class AdwFileContentArea extends StatelessWidget {
 
     return AdwDropTarget(
       onDragMove: (globalPos) {
+        if (isInTrash) return;
         tab.itemViewController.updateDragAutoScroll(globalPos);
         final hitKey =
             tab.itemViewController.itemKeyAtGlobalPosition(globalPos);
@@ -352,6 +357,16 @@ class AdwFileContentArea extends StatelessWidget {
       },
       onDropAt: (files, text, globalPos) {
         tab.itemViewController.stopDragAutoScroll();
+        if (isInTrash) {
+          controller.handleDrop(
+            tab,
+            files,
+            text,
+            targetDir: tab.currentPath,
+            targetLabel: config.labels.trashLabel,
+          );
+          return;
+        }
         final hitKey = tab.itemViewController.dropTargetKey ??
             tab.itemViewController.itemKeyAtGlobalPosition(globalPos);
         AdwFileEntry? hitFolder;

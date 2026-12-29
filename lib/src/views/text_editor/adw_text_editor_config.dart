@@ -454,6 +454,7 @@ class AdwTextEditorConfig {
     bool? enableFindReplace,
     bool? enableMultipleTabs,
     String? untitledDocumentPrefix,
+    AdwTextEditorLabels? labels,
     TextSpan Function(BuildContext context, String text, TextStyle baseStyle)?
         syntaxHighlighter,
     AdwTextEditorIcons? icons,
@@ -488,6 +489,7 @@ class AdwTextEditorConfig {
       enableMultipleTabs: enableMultipleTabs ?? this.enableMultipleTabs,
       untitledDocumentPrefix:
           untitledDocumentPrefix ?? this.untitledDocumentPrefix,
+      labels: labels ?? this.labels,
       syntaxHighlighter: syntaxHighlighter ?? this.syntaxHighlighter,
       icons: icons ?? this.icons,
       extraMenuItems: extraMenuItems ?? this.extraMenuItems,

@@ -43,8 +43,11 @@ class AdwConsoleController extends ChangeNotifier {
   bool _exited = false;
   bool _isEmulated = false;
   bool _hasStarted = false;
+  int _sessionGeneration = 0;
   AdwShellProfile? _selectedProfile;
   List<AdwShellProfile> _availableProfiles = const <AdwShellProfile>[];
+  final void Function(int?)? _previousOnCommandFinished;
+  late final void Function(int?) _installedOnCommandFinished;
 
   AdwConsoleController({
     AdwTerminalController? terminalController,
@@ -65,8 +68,10 @@ class AdwConsoleController extends ChangeNotifier {
             ),
         _selectedProfile = initialProfile,
         _profileLoader = profileLoader,
-        _ptyStarter = ptyStarter {
-    this.terminalController.onCommandFinished = (_) {
+        _ptyStarter = ptyStarter,
+        _previousOnCommandFinished = terminalController?.onCommandFinished {
+    _installedOnCommandFinished = (int? exitCode) {
+      _previousOnCommandFinished?.call(exitCode);
       if (_disposed) return;
       final pty = _pty;
       if (pty != null && !pty.isNativePty) {
@@ -76,6 +81,7 @@ class AdwConsoleController extends ChangeNotifier {
         writePrompt('sh');
       }
     };
+    this.terminalController.onCommandFinished = _installedOnCommandFinished;
   }
 
   /// Current zoom percentage.
@@ -127,6 +133,7 @@ class AdwConsoleController extends ChangeNotifier {
     bool? emulated,
   }) async {
     if (_disposed) return;
+    final gen = ++_sessionGeneration;
     _hasStarted = true;
     final oldSub = _outputSub;
     _outputSub = null;
@@ -139,7 +146,7 @@ class AdwConsoleController extends ChangeNotifier {
       await oldPty.kill();
     }
     _lineBuffer.clear();
-    if (_disposed) return;
+    if (_disposed || gen != _sessionGeneration) return;
 
     if (profile != null) {
       _selectedProfile = profile;
@@ -170,7 +177,7 @@ class AdwConsoleController extends ChangeNotifier {
       AdwShellProfile? activeProfile = _selectedProfile;
       if (activeProfile == null) {
         final profiles = await refreshProfiles();
-        if (_disposed) return;
+        if (_disposed || gen != _sessionGeneration) return;
         if (profiles.isNotEmpty) {
           activeProfile = profiles.firstWhere(
             (p) => p.executable == AdwPty.defaultShell,
@@ -183,7 +190,7 @@ class AdwConsoleController extends ChangeNotifier {
 
       final shellLabel = activeProfile?.label ?? AdwPty.defaultShell;
       final pty = await _startPty(activeProfile);
-      if (_disposed) {
+      if (_disposed || gen != _sessionGeneration) {
         await pty?.kill();
         return;
       }
@@ -204,14 +211,14 @@ class AdwConsoleController extends ChangeNotifier {
       }
 
       _outputSub = pty.output.listen((chunk) {
-        if (!_disposed) {
+        if (!_disposed && gen == _sessionGeneration) {
           terminalController.write(chunk);
         }
       });
 
       unawaited(pty.resize(terminalController.cols, terminalController.rows));
       unawaited(pty.exitCode.then((code) {
-        if (_disposed || _pty != pty) return;
+        if (_disposed || _pty != pty || gen != _sessionGeneration) return;
         terminalController.writeln(
           '\r\n\x1b[2m[Process exited with code $code]\x1b[0m',
         );
@@ -220,7 +227,7 @@ class AdwConsoleController extends ChangeNotifier {
       }));
       notifyListeners();
     } catch (e) {
-      if (_disposed) return;
+      if (_disposed || gen != _sessionGeneration) return;
       terminalController.writeln('\x1b[31mShell error: $e\x1b[0m');
       _exited = true;
       notifyListeners();
@@ -295,6 +302,7 @@ class AdwConsoleController extends ChangeNotifier {
 
   /// Sends user keyboard/paste input to the active PTY or emulated shell.
   void sendInput(String data) {
+    if (_disposed || _exited) return;
     final pty = _pty;
     if (pty != null && pty.isNativePty) {
       pty.write(data);
@@ -305,6 +313,9 @@ class AdwConsoleController extends ChangeNotifier {
     for (int i = 0; i < data.length; i++) {
       final ch = data[i];
       if (ch == '\r' || ch == '\n') {
+        if (ch == '\r' && i + 1 < data.length && data[i + 1] == '\n') {
+          i++;
+        }
         terminalController.write('\r\n');
         final cmd = _lineBuffer.toString().trim();
         _lineBuffer.clear();
@@ -398,7 +409,9 @@ class AdwConsoleController extends ChangeNotifier {
 
   /// Pastes plain text from the system clipboard into the console.
   Future<void> pasteClipboard() async {
+    if (_disposed) return;
     final data = await Clipboard.getData(Clipboard.kTextPlain);
+    if (_disposed) return;
     final text = data?.text;
     if (text != null && text.isNotEmpty) {
       sendInput(text);
@@ -408,23 +421,33 @@ class AdwConsoleController extends ChangeNotifier {
   /// Opens the current working directory in the OS file manager via [AdwPortal].
   /// Returns `false` on Web or when no directory is available.
   Future<bool> openCurrentDirectoryInFileManager() async {
-    if (kIsWeb) return false;
+    if (_disposed || kIsWeb) return false;
     final dir =
         terminalController.currentDirectory ?? AdwPty.defaultWorkingDirectory;
     if (dir.isEmpty) return false;
-    await AdwPortal.openUri(Uri.directory(dir).toString());
-    return true;
+    final uri = Uri.directory(
+      dir,
+      windows: defaultTargetPlatform == TargetPlatform.windows,
+    );
+    final res = await AdwPortal.openUri(uri.toString());
+    return res.isGranted;
   }
 
   @override
   void dispose() {
     _disposed = true;
+    _sessionGeneration++;
     _outputSub?.cancel();
     _outputSub = null;
     _pty?.kill();
     _pty = null;
     if (_ownsTerminalController) {
       terminalController.dispose();
+    } else if (identical(
+      terminalController.onCommandFinished,
+      _installedOnCommandFinished,
+    )) {
+      terminalController.onCommandFinished = _previousOnCommandFinished;
     }
     if (_ownsZoomNotifier) {
       zoomNotifier.dispose();

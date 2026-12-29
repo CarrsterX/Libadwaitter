@@ -328,23 +328,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get prefsThisIsAnotherSubpage => 'This Is Another Subpage';
 
   @override
-  String get appearanceTitle => 'Appearance & Accent';
-
-  @override
-  String get appearanceDesc =>
-      'Configure color schemes and system accent color.';
-
-  @override
   String get colorSchemeTitle => 'Color Scheme';
-
-  @override
-  String get colorSchemeDesc => 'Choose light, dark, or follow system';
-
-  @override
-  String get themeModeTitle => 'Theme Mode';
-
-  @override
-  String get themeModeSystemDefault => 'System Default';
 
   @override
   String get themeModeSystem => 'System';
@@ -615,10 +599,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'A widget for switching between different layouts';
 
   @override
-  String get buttonsDesc => 'Button helper widgets';
+  String get buttonsOpenClicked => 'Open clicked';
 
   @override
-  String get buttonsOpenClicked => 'Open clicked';
+  String get buttonsDesc => 'Button helper widgets';
 
   @override
   String get buttonsOpenLabel => 'Open';
@@ -634,7 +618,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get consoleDesc =>
-      'Single-terminal view with native PTY, WSL, and inline Flutter graphics';
+      'Multi-tab terminal view with native PTY, WSL, and inline Flutter graphics';
 
   @override
   String get consoleOpen => 'Open Console';
@@ -659,10 +643,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get documentViewerOpen => 'Open Document Viewer';
-
-  @override
-  String get avatarDesc =>
-      'A user or entity avatar with initials or custom image';
 
   @override
   String get notificationsDesc =>
@@ -1621,6 +1601,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get filesSystemActions => 'System Actions';
 
   @override
+  String get filesRun => 'Run';
+
+  @override
+  String get filesRunAsAdmin => 'Run as Administrator';
+
+  @override
+  String get filesRunInTerminal => 'Run in Terminal';
+
+  @override
+  String get filesRunInTerminalAsAdmin => 'Run in Terminal as Administrator';
+
+  @override
   String get filesOpenInTerminal => 'Open in Terminal';
 
   @override
@@ -2103,4 +2095,524 @@ class AppLocalizationsEn extends AppLocalizations {
   String filesStatusSelectedMixed(int count, String size) {
     return '$count items selected ($size)';
   }
+
+  @override
+  String get filesNameLabel => 'Name';
+
+  @override
+  String get filesRemove => 'Remove';
+
+  @override
+  String get filesMount => 'Mount';
+
+  @override
+  String get filesUnmount => 'Unmount';
+
+  @override
+  String get filesEject => 'Eject';
+
+  @override
+  String get boxedExpanderRows => 'Expander Rows';
+
+  @override
+  String get boxedPropertyRows => 'Property Rows';
+
+  @override
+  String get boxedButtonRows => 'Button Rows';
+
+  @override
+  String get toastsDismissAll => 'Dismiss all Toasts';
+
+  @override
+  String get toastsDismiss => 'Dismiss';
+
+  @override
+  String get avatarSelectTitle => 'Select an Avatar';
+
+  @override
+  String get avatarSaveTitle => 'Save Avatar';
+
+  @override
+  String get avatarExportError => 'Could not export avatar';
+
+  @override
+  String get progressBarOsdDeterminate => 'Use Determinate Progress';
+
+  @override
+  String get styleClassesHint =>
+      'Hover over widgets to see their exact style class names';
+
+  @override
+  String get styleClassesButtonsDesc =>
+      'The \"flat\", \"suggested-action\" and \"destructive-action\" style classes can be used together with \"pill\" or \"circular\".\n\nThe \"opaque\" style class allows creating buttons with custom colors that look similar to \"suggested-action\".';
+
+  @override
+  String get styleClassesRegular => 'Regular';
+
+  @override
+  String get styleClassesFlat => 'Flat';
+
+  @override
+  String get styleClassesSuggested => 'Suggested';
+
+  @override
+  String get styleClassesDestructive => 'Destructive';
+
+  @override
+  String get styleClassesPillButton => 'Pill Button';
+
+  @override
+  String get styleClassesEntries => 'Entries';
+
+  @override
+  String get styleClassesSuccess => 'Success';
+
+  @override
+  String get styleClassesWarning => 'Warning';
+
+  @override
+  String get styleClassesError => 'Error';
+
+  @override
+  String get styleClassesRound => 'Round';
+
+  @override
+  String get styleClassesOsd => 'OSD';
+
+  @override
+  String get styleClassesToggleGroupsDesc =>
+      'The \"flat\", \"round\" and \"osd\" style classes can all be used together';
+
+  @override
+  String get styleClassesLinkedControls => 'Linked Controls';
+
+  @override
+  String get styleClassesLinkedControlsDesc =>
+      'The \"linked\" style on GtkBox and similar containers allows visually joining related button-like and entry-like widgets';
+
+  @override
+  String get styleClassesEntry => 'Entry';
+
+  @override
+  String get styleClassesButton => 'Button';
+
+  @override
+  String get styleClassesStreet => 'Street';
+
+  @override
+  String get styleClassesCity => 'City';
+
+  @override
+  String get styleClassesProvince => 'Province';
+
+  @override
+  String get styleClassesLabels => 'Labels';
+
+  @override
+  String get styleClassesTitle1 => 'Title 1';
+
+  @override
+  String get styleClassesTitle2 => 'Title 2';
+
+  @override
+  String get styleClassesTitle3 => 'Title 3';
+
+  @override
+  String get styleClassesTitle4 => 'Title 4';
+
+  @override
+  String get styleClassesMonospace => 'Monospace';
+
+  @override
+  String get styleClassesNumeric => 'Numeric (1234567890)';
+
+  @override
+  String get styleClassesAccent => 'Accent';
+
+  @override
+  String get styleClassesDocumentText =>
+      'This is a document paragraph. It should be used for the app\'s main content.';
+
+  @override
+  String get styleClassesHeading => 'Heading';
+
+  @override
+  String get styleClassesBodyText =>
+      'This is a paragraph of body copy, to be used for medium-long text such as descriptions in the UI.';
+
+  @override
+  String get styleClassesCaptionHeading => 'Caption Heading';
+
+  @override
+  String get styleClassesCaptionText =>
+      'Caption body text, to be used for body copy on image captions and the like';
+
+  @override
+  String get styleClassesDimmedText =>
+      'This is a dimmed paragraph, mostly used for secondary labels or descriptions.';
+
+  @override
+  String get styleClassesCardsAndLists => 'Cards and Boxed Lists';
+
+  @override
+  String get styleClassesCardsAndListsDesc =>
+      'The \"boxed-list\" style class can be used with GtkListBox to create boxed lists.\n\nThe \"card\" style class can be used to achieve the same style with GtkBox or similar containers, and with GtkButton. If used together with \"activatable\" style class, or on a GtkButton, the card will also have hover and press styles.';
+
+  @override
+  String get styleClassesCard => 'Card';
+
+  @override
+  String get styleClassesCardActivatable => 'Card (Activatable)';
+
+  @override
+  String get styleClassesCardButton => 'Card (Button)';
+
+  @override
+  String get styleClassesRow => 'Row';
+
+  @override
+  String get styleClassesRowActivatable => 'Row (Activatable)';
+
+  @override
+  String get styleClassesAppIcons => 'App Icons';
+
+  @override
+  String get styleClassesAppIconsDesc =>
+      'The \"icon-dropshadow\" style class ensures legibility when displaying app icons. For 32x32 and smaller app icons, \"lowres-icon\" should be used instead.';
+
+  @override
+  String get styleClassesCheckButtons => 'Check Buttons';
+
+  @override
+  String get styleClassesCheckButtonsDesc =>
+      'The \"selection-mode\" style class can be used with GtkCheckButton to make them large and round';
+
+  @override
+  String get styleClassesSelectionMode => 'Selection Mode';
+
+  @override
+  String get styleClassesToolbars => 'Toolbars';
+
+  @override
+  String get styleClassesToolbarsDesc =>
+      'The \"toolbar\" style class on GtkBox and similar containers gives the same padding, spacing and button appearance as GtkHeaderBar and GtkActionBar have. A toolbar can additionally have the \"osd\" style class, useful for floating media controls.\n\nThe \"raised\" style class can be used to make a button inside a toolbar use default appearance instead.';
+
+  @override
+  String get styleClassesBackgrounds => 'Backgrounds';
+
+  @override
+  String get styleClassesBackgroundsDesc =>
+      'These style classes can be applied to any widgets that need the specific background and text color';
+
+  @override
+  String get styleClassesBackground => 'Background';
+
+  @override
+  String get styleClassesView => 'View';
+
+  @override
+  String get styleClassesMisc => 'Misc';
+
+  @override
+  String get styleClassesStatusPages => 'Status Pages';
+
+  @override
+  String get styleClassesCompact => 'Compact';
+
+  @override
+  String get styleClassesCompactDesc =>
+      'This status page has the \"compact\" style class';
+
+  @override
+  String get styleClassesRegularStatusDesc =>
+      'This is a regular status page for comparison';
+
+  @override
+  String get styleClassesSidebarDesc => 'Select an item from the sidebar';
+
+  @override
+  String get styleClassesDevWindow => 'Development Window';
+
+  @override
+  String get styleClassesDevWindowDesc => '\"devel\" style class on GtkWindow';
+
+  @override
+  String get styleClassesOsdProgress => 'OSD Progress Bar';
+
+  @override
+  String get styleClassesOsdProgressDesc =>
+      '\"osd\" style class on GtkProgressBar';
+
+  @override
+  String get consoleRunLiveDemo => 'Run Live Demo';
+
+  @override
+  String get consoleInlineBlockTitle => 'Inline Flutter Graphic Block';
+
+  @override
+  String get consoleInlineBlockSubtitle =>
+      'Images, charts & interactive widgets inside terminal scrollback';
+
+  @override
+  String get consoleWebFileManagerUnsupported =>
+      'Opening folders in the file manager is not supported on Web.';
+
+  @override
+  String textEditorCursorPos(int line, int column) {
+    return 'Ln $line, Col $column';
+  }
+
+  @override
+  String textEditorSpaces(int width) {
+    return 'Spaces: $width';
+  }
+
+  @override
+  String textEditorTabs(int width) {
+    return 'Tabs: $width';
+  }
+
+  @override
+  String get dndShareTitle => 'Share from Adwaitter Demo';
+
+  @override
+  String dndDroppedFileSubtitle(String time, String path) {
+    return '[$time] File: $path';
+  }
+
+  @override
+  String dndDroppedTextSubtitle(String time) {
+    return '[$time] Dropped text';
+  }
+
+  @override
+  String dndFilesReadyToShare(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files ready to share',
+      one: '1 file ready to share',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String dndEmojiSelected(String emoji) {
+    return 'Selected: $emoji';
+  }
+
+  @override
+  String dndEmojiPick(String emoji) {
+    return 'Pick $emoji';
+  }
+
+  @override
+  String dndFileSizeBytes(int bytes) {
+    return '$bytes bytes';
+  }
+
+  @override
+  String get dndDropHereTitle => 'Drop files or text here';
+
+  @override
+  String get dndDropHereSubtitle =>
+      'Supports multi-file drops and plain text / URLs';
+
+  @override
+  String get dndDroppedItemsTitle => 'Dropped Items';
+
+  @override
+  String get dndNothingDropped => 'Nothing dropped yet';
+
+  @override
+  String mediaLoopShuffleValue(String loop, String shuffle) {
+    return 'Loop: $loop  •  Shuffle: $shuffle';
+  }
+
+  @override
+  String get mediaLoopNone => 'None';
+
+  @override
+  String get mediaLoopPlaylist => 'Playlist';
+
+  @override
+  String get mediaLoopTrack => 'Track';
+
+  @override
+  String get mediaOn => 'On';
+
+  @override
+  String get mediaOff => 'Off';
+
+  @override
+  String get notifDefaultBody =>
+      'Interactive system notification from Libadwaitter.';
+
+  @override
+  String get notifPriorityLow => 'Low';
+
+  @override
+  String get notifPriorityNormal => 'Normal';
+
+  @override
+  String get notifPriorityHigh => 'High';
+
+  @override
+  String get notifPriorityUrgent => 'Urgent';
+
+  @override
+  String get notifActionOpen => 'Open';
+
+  @override
+  String get notifActionAck => 'Acknowledge';
+
+  @override
+  String get notifStatusUnsupported => 'Unsupported';
+
+  @override
+  String get notifStatusCancelled => 'Cancelled';
+
+  @override
+  String get notifStatusError => 'Error';
+
+  @override
+  String get notifEventTappedBody => 'Tapped notification body';
+
+  @override
+  String notifEventClickedAction(String action) {
+    return 'Clicked action \"$action\"';
+  }
+
+  @override
+  String notifWithdrawErrorToast(String status) {
+    return 'Could not withdraw notification ($status)';
+  }
+
+  @override
+  String get trayCheckingWin => 'Checking Windows notification area bridge...';
+
+  @override
+  String get trayCheckingLinux => 'Checking D-Bus StatusNotifierWatcher...';
+
+  @override
+  String get trayAvailableWin => 'Available (Windows Shell_NotifyIconW active)';
+
+  @override
+  String get trayAvailableLinux =>
+      'Available (StatusNotifierHost / AppIndicator detected)';
+
+  @override
+  String get trayUnavailableWin =>
+      'Unavailable (Windows desktop runner required)';
+
+  @override
+  String get trayUnavailableLinux =>
+      'Unavailable (Linux desktop with AppIndicator / SNI host required)';
+
+  @override
+  String get trayShowIconDescWin =>
+      'Registers a Shell_NotifyIconW tray icon and Win32 popup menu';
+
+  @override
+  String get trayShowIconDescLinux =>
+      'Publishes org.kde.StatusNotifierItem + com.canonical.dbusmenu';
+
+  @override
+  String get trayTooltip => 'Adwaitter Demo — Running in background';
+
+  @override
+  String get trayMenuShow => 'Show Adwaitter Demo';
+
+  @override
+  String get trayMenuPing => 'Send Ping';
+
+  @override
+  String trayMenuPingCount(int count) {
+    return 'Send Ping ($count)';
+  }
+
+  @override
+  String get trayMenuRemove => 'Remove Tray Icon';
+
+  @override
+  String get trayShowFailed => 'Could not register system tray icon';
+
+  @override
+  String get trayEventRegistered => 'Tray icon registered';
+
+  @override
+  String get trayEventRemoved => 'Tray icon removed';
+
+  @override
+  String get trayEventActivated => 'Tray icon activated (primary click)';
+
+  @override
+  String trayEventMenuClicked(String id) {
+    return 'Menu item clicked: \"$id\"';
+  }
+
+  @override
+  String get trayEventHidden => 'Window hidden to background';
+
+  @override
+  String get trayEventRestored => 'Window restored from background';
+
+  @override
+  String get polkitNotChecked => 'Not checked yet';
+
+  @override
+  String get polkitNoCommandYet => 'No command executed yet';
+
+  @override
+  String get polkitWaitingUac => 'Waiting for Windows UAC confirmation...';
+
+  @override
+  String get polkitWaitingPolkit => 'Waiting for Polkit authentication...';
+
+  @override
+  String get polkitCheckingSilently => 'Checking authorization silently...';
+
+  @override
+  String get polkitAuthGrantedUac => 'Authorized (UAC granted)';
+
+  @override
+  String get polkitAuthGrantedPolkit => 'Authorized (Polkit granted)';
+
+  @override
+  String polkitRunningCmd(String command) {
+    return 'Running $command...';
+  }
+
+  @override
+  String polkitExitCodeLabel(int code) {
+    return 'Exit code: $code';
+  }
+
+  @override
+  String polkitSubtitleNoPrompt(String command) {
+    return '$command (no elevation prompt)';
+  }
+
+  @override
+  String get polkitSubtitleElevatedUac =>
+      'whoami /priv (elevated administrator token)';
+
+  @override
+  String get polkitSubtitlePkexec => 'pkexec id -un (should output \"root\")';
+
+  @override
+  String get polkitExampleExecWin => 'e.g. whoami, cmd, notepad';
+
+  @override
+  String get polkitExampleExecLinux => 'e.g. id, whoami, gnome-calculator';
+
+  @override
+  String get polkitExampleArgsWin => 'e.g. /priv';
+
+  @override
+  String get polkitExampleArgsLinux => 'e.g. -un';
+
+  @override
+  String get polkitUnsupportedPlatform =>
+      'Privilege elevation is only available on Linux (Polkit) and Windows (UAC).';
 }

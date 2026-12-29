@@ -10,7 +10,11 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Point
 import android.graphics.RectF
+import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.PersistableBundle
 import android.view.DragEvent
 import android.view.View
 import com.carrster.libadwaitter.LibadwaitterFileProvider
@@ -21,20 +25,34 @@ import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.MethodChannel.MethodCallHandler
 import io.flutter.plugin.common.MethodChannel.Result
 import java.io.File
+import java.util.concurrent.Executors
 
 internal class DndChannel(
     messenger: BinaryMessenger,
 ) : MethodCallHandler {
+    private companion object {
+        const val PREFS_NAME = "libadwaitter_dnd_clipboard"
+        const val KEY_PATHS = "clipboard_paths"
+        const val EXTRA_PATHS = "libadwaitter_paths"
+    }
+
     private val channel = MethodChannel(messenger, "libadwaitter/dnd")
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val ioExecutor = Executors.newSingleThreadExecutor()
+    @Volatile
+    private var disposed: Boolean = false
     private var attachedActivity: Activity? = null
+    private var hasSentEnter: Boolean = false
 
     init {
         channel.setMethodCallHandler(this)
     }
 
     fun dispose() {
+        disposed = true
+        detach(attachedActivity)
+        ioExecutor.shutdownNow()
         channel.setMethodCallHandler(null)
-        attachedActivity = null
     }
 
     private var clipboardPaths: List<String> = emptyList()
@@ -44,7 +62,7 @@ internal class DndChannel(
         when (call.method) {
             "startDrag" -> result.success(startOutgoingDrag(call))
             "setClipboardFiles" -> result.success(setClipboardFiles(call))
-            "getClipboardFiles" -> result.success(getClipboardFiles())
+            "getClipboardFiles" -> getClipboardFiles(result)
             else -> result.notImplemented()
         }
     }
@@ -71,17 +89,25 @@ internal class DndChannel(
                 }
             }
             if (items.isNotEmpty()) {
-                val clip = ClipData(
-                    ClipDescription(
-                        if (isCut) "libadwaitter:cut" else "libadwaitter:copy",
-                        mimeTypes.toTypedArray(),
-                    ),
-                    items.first(),
+                val description = ClipDescription(
+                    if (isCut) "libadwaitter:cut" else "libadwaitter:copy",
+                    mimeTypes.toTypedArray(),
                 )
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    val extras = PersistableBundle()
+                    extras.putStringArray(EXTRA_PATHS, filePaths.toTypedArray())
+                    description.extras = extras
+                }
+                val clip = ClipData(description, items.first())
                 for (i in 1 until items.size) {
                     clip.addItem(items[i])
                 }
                 cm.setPrimaryClip(clip)
+                act.applicationContext
+                    .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                    .edit()
+                    .putString(KEY_PATHS, filePaths.joinToString("\u0000"))
+                    .apply()
             }
             true
         } catch (_: Throwable) {
@@ -89,31 +115,61 @@ internal class DndChannel(
         }
     }
 
-    private fun getClipboardFiles(): Map<String, Any> {
+    private fun getClipboardFiles(result: Result) {
         val act = attachedActivity
-        val resolved = mutableListOf<String>()
-        var isCut = false
-        if (act != null) {
-            try {
-                val cm = act.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
-                val clip = cm?.primaryClip
-                if (clip != null && clip.itemCount > 0) {
-                    val label = clip.description?.label?.toString() ?: ""
-                    if (label == "libadwaitter:cut" || label == "libadwaitter:copy") {
-                        isCut = label == "libadwaitter:cut"
-                        resolved.addAll(clipboardPaths)
-                    } else {
-                        for (i in 0 until clip.itemCount) {
-                            val uri = clip.getItemAt(i)?.uri ?: continue
-                            val cached = UriCacheHelper.copyUriToCache(act, uri)
-                            if (cached != null) resolved.add(cached)
-                        }
+        if (act == null) {
+            result.success(mapOf("files" to emptyList<String>(), "isCut" to false))
+            return
+        }
+        try {
+            val cm = act.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+            val clip = cm?.primaryClip
+            if (clip == null || clip.itemCount == 0) {
+                result.success(mapOf("files" to emptyList<String>(), "isCut" to false))
+                return
+            }
+            val label = clip.description?.label?.toString() ?: ""
+            if (label == "libadwaitter:cut" || label == "libadwaitter:copy") {
+                val isCut = label == "libadwaitter:cut"
+                var paths = clipboardPaths
+                if (paths.isEmpty() && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                    paths = clip.description?.extras?.getStringArray(EXTRA_PATHS)?.toList()
+                        ?: emptyList()
+                }
+                if (paths.isEmpty()) {
+                    val saved = act.applicationContext
+                        .getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+                        .getString(KEY_PATHS, null)
+                    if (!saved.isNullOrEmpty()) {
+                        paths = saved.split("\u0000").filter { it.isNotEmpty() }
                     }
                 }
-            } catch (_: Throwable) {
+                result.success(mapOf("files" to paths, "isCut" to isCut))
+                return
             }
+            val uris = mutableListOf<Uri>()
+            for (i in 0 until clip.itemCount) {
+                clip.getItemAt(i)?.uri?.let { uris.add(it) }
+            }
+            if (uris.isEmpty()) {
+                result.success(mapOf("files" to emptyList<String>(), "isCut" to false))
+                return
+            }
+            val appCtx = act.applicationContext
+            ioExecutor.execute {
+                val resolved = mutableListOf<String>()
+                for (uri in uris) {
+                    UriCacheHelper.copyUriToCache(appCtx, uri)?.let { resolved.add(it) }
+                }
+                mainHandler.post {
+                    if (!disposed) {
+                        result.success(mapOf("files" to resolved, "isCut" to false))
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+            result.success(mapOf("files" to emptyList<String>(), "isCut" to false))
         }
-        return mapOf("files" to resolved, "isCut" to isCut)
     }
 
     private fun startOutgoingDrag(call: MethodCall): Boolean {
@@ -173,48 +229,89 @@ internal class DndChannel(
 
     fun attach(act: Activity) {
         attachedActivity = act
-        val density = act.resources.displayMetrics.density.coerceAtLeast(1f)
+        hasSentEnter = false
         act.window.decorView.setOnDragListener { _, event ->
+            val density = act.resources.displayMetrics.density.coerceAtLeast(1f)
             when (event.action) {
-                DragEvent.ACTION_DRAG_STARTED -> true
-                DragEvent.ACTION_DRAG_ENTERED -> {
-                    channel.invokeMethod(
-                        "onDropEvent",
-                        mapOf(
-                            "type" to "enter",
-                            "x" to (event.x / density).toDouble(),
-                            "y" to (event.y / density).toDouble(),
-                        ),
-                    )
+                DragEvent.ACTION_DRAG_STARTED, DragEvent.ACTION_DRAG_ENTERED -> {
+                    // Android reports (0, 0) for ACTION_DRAG_ENTERED; defer
+                    // emitting "enter" until the first ACTION_DRAG_LOCATION
+                    // provides valid pointer coordinates.
+                    hasSentEnter = false
                     true
                 }
                 DragEvent.ACTION_DRAG_LOCATION -> {
-                    channel.invokeMethod(
-                        "onDropEvent",
-                        mapOf(
-                            "type" to "update",
-                            "x" to (event.x / density).toDouble(),
-                            "y" to (event.y / density).toDouble(),
-                        ),
-                    )
+                    val eventType = if (!hasSentEnter) {
+                        hasSentEnter = true
+                        "enter"
+                    } else {
+                        "update"
+                    }
+                    if (!disposed) {
+                        channel.invokeMethod(
+                            "onDropEvent",
+                            mapOf(
+                                "type" to eventType,
+                                "x" to (event.x / density).toDouble(),
+                                "y" to (event.y / density).toDouble(),
+                            ),
+                        )
+                    }
                     true
                 }
                 DragEvent.ACTION_DRAG_EXITED, DragEvent.ACTION_DRAG_ENDED -> {
-                    channel.invokeMethod("onDropEvent", mapOf("type" to "leave"))
+                    hasSentEnter = false
+                    if (!disposed) {
+                        channel.invokeMethod("onDropEvent", mapOf("type" to "leave"))
+                    }
                     true
                 }
                 DragEvent.ACTION_DROP -> {
+                    hasSentEnter = false
+                    val dropX = (event.x / density).toDouble()
+                    val dropY = (event.y / density).toDouble()
+                    val clip = event.clipData
+                    val texts = mutableListOf<String>()
+                    val uris = mutableListOf<Uri>()
+                    if (clip != null) {
+                        for (i in 0 until clip.itemCount) {
+                            val item = clip.getItemAt(i)
+                            item.uri?.let { uris.add(it) }
+                            item.text?.toString()?.takeIf { it.isNotBlank() }?.let {
+                                texts.add(it)
+                            }
+                        }
+                    }
                     val localPaths = (event.localState as? List<*>)
                         ?.filterIsInstance<String>()
                         ?.filter { it.isNotEmpty() }
                     if (!localPaths.isNullOrEmpty()) {
                         val payload = mutableMapOf<String, Any>(
                             "type" to "drop",
-                            "x" to (event.x / density).toDouble(),
-                            "y" to (event.y / density).toDouble(),
+                            "x" to dropX,
+                            "y" to dropY,
                             "files" to localPaths,
                         )
-                        channel.invokeMethod("onDropEvent", payload)
+                        if (texts.isNotEmpty()) {
+                            payload["text"] = texts.joinToString("\n")
+                        }
+                        if (!disposed) {
+                            channel.invokeMethod("onDropEvent", payload)
+                        }
+                        return@setOnDragListener true
+                    }
+                    if (uris.isEmpty()) {
+                        val payload = mutableMapOf<String, Any>(
+                            "type" to "drop",
+                            "x" to dropX,
+                            "y" to dropY,
+                        )
+                        if (texts.isNotEmpty()) {
+                            payload["text"] = texts.joinToString("\n")
+                        }
+                        if (!disposed) {
+                            channel.invokeMethod("onDropEvent", payload)
+                        }
                         return@setOnDragListener true
                     }
                     val perms = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
@@ -222,25 +319,22 @@ internal class DndChannel(
                     } else {
                         null
                     }
-                    try {
+                    val appCtx = act.applicationContext
+                    ioExecutor.execute {
                         val files = mutableListOf<String>()
-                        val texts = mutableListOf<String>()
-                        val clip = event.clipData
-                        if (clip != null) {
-                            for (i in 0 until clip.itemCount) {
-                                val item = clip.getItemAt(i)
-                                item.uri?.let { uri ->
-                                    UriCacheHelper.copyUriToCache(act, uri)?.let { files.add(it) }
-                                }
-                                item.text?.toString()?.takeIf { it.isNotBlank() }?.let {
-                                    texts.add(it)
-                                }
+                        try {
+                            for (uri in uris) {
+                                UriCacheHelper.copyUriToCache(appCtx, uri)?.let { files.add(it) }
+                            }
+                        } finally {
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                                perms?.release()
                             }
                         }
                         val payload = mutableMapOf<String, Any>(
                             "type" to "drop",
-                            "x" to (event.x / density).toDouble(),
-                            "y" to (event.y / density).toDouble(),
+                            "x" to dropX,
+                            "y" to dropY,
                         )
                         if (files.isNotEmpty()) {
                             payload["files"] = files
@@ -248,10 +342,10 @@ internal class DndChannel(
                         if (texts.isNotEmpty()) {
                             payload["text"] = texts.joinToString("\n")
                         }
-                        channel.invokeMethod("onDropEvent", payload)
-                    } finally {
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                            perms?.release()
+                        mainHandler.post {
+                            if (!disposed) {
+                                channel.invokeMethod("onDropEvent", payload)
+                            }
                         }
                     }
                     true

@@ -11,12 +11,12 @@ import '../../l10n/generated/app_localizations.dart';
 AdwSubWindowHandle openImageViewerDemoWindow(BuildContext context) {
   final l10n = AppLocalizations.of(context)!;
   return AdwSubWindowManager.instance.openWindow(
+    context: context,
     size: const Size(920, 640),
     title: l10n.pageImageViewer,
     delegateSafeAreaToChild: true,
     builder: (context, handle) => _ImageViewerWindowContent(
       windowHandle: handle,
-      l10n: l10n,
     ),
   );
 }
@@ -47,20 +47,33 @@ class ImageViewerPage extends StatelessWidget {
   }
 }
 
-class _ImageViewerWindowContent extends StatelessWidget {
+class _ImageViewerWindowContent extends StatefulWidget {
   final AdwSubWindowHandle windowHandle;
-  final AppLocalizations l10n;
 
   const _ImageViewerWindowContent({
     required this.windowHandle,
-    required this.l10n,
   });
 
   @override
+  State<_ImageViewerWindowContent> createState() =>
+      _ImageViewerWindowContentState();
+}
+
+class _ImageViewerWindowContentState extends State<_ImageViewerWindowContent> {
+  List<AdwImageItem>? _initialImages;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _initialImages ??= _buildSampleImages(AppLocalizations.of(context)!);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return AdwImageViewer(
-      windowHandle: windowHandle,
-      initialImages: _buildSampleImages(l10n),
+      windowHandle: widget.windowHandle,
+      initialImages: _initialImages ?? const <AdwImageItem>[],
       config: AdwImageViewerConfig(
         labels: AdwImageViewerLabels(
           defaultTitle: l10n.pageImageViewer,
@@ -118,56 +131,56 @@ class _ImageViewerWindowContent extends StatelessWidget {
   }
 }
 
+final Uint8List _sampleGradientBytes = _generateBmp(
+  width: 320,
+  height: 200,
+  pixelAt: (x, y, w, h) {
+    final tx = x / w;
+    final ty = y / h;
+    final r = (53 + tx * 165).round().clamp(0, 255);
+    final g = (132 + (1.0 - ty) * 80).round().clamp(0, 255);
+    final b = (228 - tx * 60 + ty * 20).round().clamp(0, 255);
+    return (r, g, b);
+  },
+);
+
+final Uint8List _sampleGeometricBytes = _generateBmp(
+  width: 280,
+  height: 280,
+  pixelAt: (x, y, w, h) {
+    final dx = (x - w / 2) / (w / 2);
+    final dy = (y - h / 2) / (h / 2);
+    final dist = dx * dx + dy * dy;
+    if (dist < 0.25) {
+      return (246, 211, 45); // GNOME Yellow
+    } else if (dist < 0.55) {
+      return (224, 27, 36); // GNOME Red
+    } else if (dist < 0.85) {
+      return (53, 132, 228); // GNOME Blue
+    }
+    return (36, 31, 49); // Dark background
+  },
+);
+
+final Uint8List _sampleNightBytes = _generateBmp(
+  width: 320,
+  height: 200,
+  pixelAt: (x, y, w, h) {
+    final ty = y / h;
+    final r = (24 + ty * 32).round().clamp(0, 255);
+    final g = (24 + ty * 48).round().clamp(0, 255);
+    final b = (42 + (1.0 - ty) * 90).round().clamp(0, 255);
+    return (r, g, b);
+  },
+);
+
 List<AdwImageItem> _buildSampleImages(AppLocalizations l10n) {
-  final gradientBytes = _generateBmp(
-    width: 320,
-    height: 200,
-    pixelAt: (x, y, w, h) {
-      final tx = x / w;
-      final ty = y / h;
-      final r = (53 + tx * 165).round().clamp(0, 255);
-      final g = (132 + (1.0 - ty) * 80).round().clamp(0, 255);
-      final b = (228 - tx * 60 + ty * 20).round().clamp(0, 255);
-      return (r, g, b);
-    },
-  );
-
-  final geometricBytes = _generateBmp(
-    width: 280,
-    height: 280,
-    pixelAt: (x, y, w, h) {
-      final dx = (x - w / 2) / (w / 2);
-      final dy = (y - h / 2) / (h / 2);
-      final dist = dx * dx + dy * dy;
-      if (dist < 0.25) {
-        return (246, 211, 45); // GNOME Yellow
-      } else if (dist < 0.55) {
-        return (224, 27, 36); // GNOME Red
-      } else if (dist < 0.85) {
-        return (53, 132, 228); // GNOME Blue
-      }
-      return (36, 31, 49); // Dark background
-    },
-  );
-
-  final nightBytes = _generateBmp(
-    width: 320,
-    height: 200,
-    pixelAt: (x, y, w, h) {
-      final ty = y / h;
-      final r = (24 + ty * 32).round().clamp(0, 255);
-      final g = (24 + ty * 48).round().clamp(0, 255);
-      final b = (42 + (1.0 - ty) * 90).round().clamp(0, 255);
-      return (r, g, b);
-    },
-  );
-
   return [
     AdwImageItem(
       id: 'sample-adwaita-day',
       title: 'Adwaita-Day.bmp',
-      imageProvider: MemoryImage(gradientBytes),
-      fileSizeBytes: gradientBytes.length,
+      imageProvider: MemoryImage(_sampleGradientBytes),
+      fileSizeBytes: _sampleGradientBytes.length,
       mimeType: 'image/bmp',
       width: 320,
       height: 200,
@@ -179,8 +192,8 @@ List<AdwImageItem> _buildSampleImages(AppLocalizations l10n) {
     AdwImageItem(
       id: 'sample-gnome-rings',
       title: 'GNOME-Rings.bmp',
-      imageProvider: MemoryImage(geometricBytes),
-      fileSizeBytes: geometricBytes.length,
+      imageProvider: MemoryImage(_sampleGeometricBytes),
+      fileSizeBytes: _sampleGeometricBytes.length,
       mimeType: 'image/bmp',
       width: 280,
       height: 280,
@@ -192,8 +205,8 @@ List<AdwImageItem> _buildSampleImages(AppLocalizations l10n) {
     AdwImageItem(
       id: 'sample-adwaita-night',
       title: 'Adwaita-Night.bmp',
-      imageProvider: MemoryImage(nightBytes),
-      fileSizeBytes: nightBytes.length,
+      imageProvider: MemoryImage(_sampleNightBytes),
+      fileSizeBytes: _sampleNightBytes.length,
       mimeType: 'image/bmp',
       width: 320,
       height: 200,

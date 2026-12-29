@@ -2,7 +2,10 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <cstdio>
+#include <cwctype>
+#include <mutex>
 #include <thread>
 #include <utility>
 
@@ -11,6 +14,79 @@
 namespace libadwaitter {
 
 namespace {
+
+std::mutex g_process_spawn_mutex;
+
+bool IsBatchExecutable(const std::wstring& exe) {
+  std::wstring lower = exe;
+  while (!lower.empty() && (lower.back() == L' ' || lower.back() == L'.')) {
+    lower.pop_back();
+  }
+  std::transform(lower.begin(), lower.end(), lower.begin(),
+                 [](wchar_t c) { return static_cast<wchar_t>(::towlower(c)); });
+  auto ends_with = [&](const wchar_t* suffix) {
+    const size_t slen = std::wcslen(suffix);
+    return lower.size() >= slen &&
+           lower.compare(lower.size() - slen, slen, suffix) == 0;
+  };
+  return ends_with(L".bat") || ends_with(L".cmd");
+}
+
+bool HasBatchShellMetachar(const std::wstring& arg) {
+  return arg.find_first_of(L"&|<>^%!\r\n") != std::wstring::npos;
+}
+
+std::string SanitizeToValidUtf8(const char* data, size_t len) {
+  std::string out;
+  out.reserve(len);
+  size_t i = 0;
+  while (i < len) {
+    const uint8_t b0 = static_cast<uint8_t>(data[i]);
+    if (b0 < 0x80) {
+      out.push_back(static_cast<char>(b0));
+      ++i;
+      continue;
+    }
+    size_t seq_len = 0;
+    uint32_t cp = 0;
+    uint32_t min_cp = 0;
+    if ((b0 & 0xE0) == 0xC0) {
+      seq_len = 2;
+      cp = b0 & 0x1F;
+      min_cp = 0x80;
+    } else if ((b0 & 0xF0) == 0xE0) {
+      seq_len = 3;
+      cp = b0 & 0x0F;
+      min_cp = 0x800;
+    } else if ((b0 & 0xF8) == 0xF0) {
+      seq_len = 4;
+      cp = b0 & 0x07;
+      min_cp = 0x10000;
+    } else {
+      out.append("\xEF\xBF\xBD");
+      ++i;
+      continue;
+    }
+    bool valid = (i + seq_len <= len);
+    for (size_t j = 1; valid && j < seq_len; ++j) {
+      const uint8_t bj = static_cast<uint8_t>(data[i + j]);
+      if ((bj & 0xC0) != 0x80) {
+        valid = false;
+      } else {
+        cp = (cp << 6) | (bj & 0x3F);
+      }
+    }
+    if (!valid || cp < min_cp || cp > 0x10FFFF ||
+        (cp >= 0xD800 && cp <= 0xDFFF)) {
+      out.append("\xEF\xBF\xBD");
+      ++i;
+      continue;
+    }
+    out.append(data + i, seq_len);
+    i += seq_len;
+  }
+  return out;
+}
 
 std::string ReadPipeToString(HANDLE pipe) {
   std::string out;
@@ -147,7 +223,7 @@ std::string DecodeConsoleOutputToUtf8(const std::string& raw) {
   if (!converted.empty()) {
     return converted;
   }
-  return std::string(ptr, len);
+  return SanitizeToValidUtf8(ptr, len);
 }
 
 ProcessRunResult RunProcessSync(const std::string& executable,
@@ -155,16 +231,32 @@ ProcessRunResult RunProcessSync(const std::string& executable,
                                 const std::string& working_directory,
                                 bool detached) {
   ProcessRunResult result;
+  if (executable.find('\0') != std::string::npos ||
+      working_directory.find('\0') != std::string::npos) {
+    result.error_message = "Arguments contain invalid NUL byte.";
+    return result;
+  }
   const std::wstring wide_exe = Utf8ToWide(executable);
   if (wide_exe.empty()) {
     result.error_message = "Missing executable argument.";
     return result;
   }
 
+  const bool is_batch = IsBatchExecutable(wide_exe);
   std::vector<std::wstring> wide_args;
   wide_args.reserve(arguments.size());
   for (const auto& arg : arguments) {
-    wide_args.push_back(Utf8ToWide(arg));
+    if (arg.find('\0') != std::string::npos) {
+      result.error_message = "Command argument contains invalid NUL byte.";
+      return result;
+    }
+    std::wstring warg = Utf8ToWide(arg);
+    if (is_batch && HasBatchShellMetachar(warg)) {
+      result.error_message =
+          "Refusing shell metacharacters in batch script argument.";
+      return result;
+    }
+    wide_args.push_back(std::move(warg));
   }
   std::wstring cmd_line = BuildWindowsCommandLine(wide_exe, wide_args);
   std::vector<wchar_t> cmd_buf(cmd_line.begin(), cmd_line.end());
@@ -179,11 +271,11 @@ ProcessRunResult RunProcessSync(const std::string& executable,
     }
   }
 
-  STARTUPINFOW si{};
-  si.cb = sizeof(si);
   PROCESS_INFORMATION pi{};
 
   if (detached) {
+    STARTUPINFOW si{};
+    si.cb = sizeof(si);
     if (::CreateProcessW(nullptr, cmd_buf.data(), nullptr, nullptr, FALSE, 0,
                          nullptr, cwd_ptr, &si, &pi) == FALSE) {
       result.error_message = FormatWin32ProcessError(
@@ -197,42 +289,79 @@ ProcessRunResult RunProcessSync(const std::string& executable,
     return result;
   }
 
-  SECURITY_ATTRIBUTES sa{};
-  sa.nLength = sizeof(sa);
-  sa.bInheritHandle = TRUE;
-
   HANDLE stdout_read = nullptr;
   HANDLE stdout_write = nullptr;
   HANDLE stderr_read = nullptr;
   HANDLE stderr_write = nullptr;
+  BOOL created = FALSE;
+  DWORD create_err = ERROR_SUCCESS;
 
-  if (::CreatePipe(&stdout_read, &stdout_write, &sa, 0) == FALSE ||
-      ::CreatePipe(&stderr_read, &stderr_write, &sa, 0) == FALSE) {
-    const DWORD err = ::GetLastError();
-    if (stdout_read != nullptr) ::CloseHandle(stdout_read);
-    if (stdout_write != nullptr) ::CloseHandle(stdout_write);
-    if (stderr_read != nullptr) ::CloseHandle(stderr_read);
-    if (stderr_write != nullptr) ::CloseHandle(stderr_write);
-    result.error_message =
-        FormatWin32ProcessError("Failed to create process pipes.", err);
-    return result;
+  {
+    // Serialize pipe creation + inheritable handle-list spawn so concurrent
+    // RunProcessSync calls never cross-inherit each other's pipe write ends.
+    std::lock_guard<std::mutex> spawn_lock(g_process_spawn_mutex);
+
+    SECURITY_ATTRIBUTES sa{};
+    sa.nLength = sizeof(sa);
+    sa.bInheritHandle = TRUE;
+
+    if (::CreatePipe(&stdout_read, &stdout_write, &sa, 0) == FALSE ||
+        ::CreatePipe(&stderr_read, &stderr_write, &sa, 0) == FALSE) {
+      const DWORD err = ::GetLastError();
+      if (stdout_read != nullptr) ::CloseHandle(stdout_read);
+      if (stdout_write != nullptr) ::CloseHandle(stdout_write);
+      if (stderr_read != nullptr) ::CloseHandle(stderr_read);
+      if (stderr_write != nullptr) ::CloseHandle(stderr_write);
+      result.error_message =
+          FormatWin32ProcessError("Failed to create process pipes.", err);
+      return result;
+    }
+
+    ::SetHandleInformation(stdout_read, HANDLE_FLAG_INHERIT, 0);
+    ::SetHandleInformation(stderr_read, HANDLE_FLAG_INHERIT, 0);
+
+    STARTUPINFOEXW siex{};
+    siex.StartupInfo.cb = sizeof(STARTUPINFOEXW);
+    siex.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+    siex.StartupInfo.hStdOutput = stdout_write;
+    siex.StartupInfo.hStdError = stderr_write;
+    siex.StartupInfo.hStdInput = nullptr;
+
+    HANDLE inherit_handles[2] = {stdout_write, stderr_write};
+    SIZE_T attr_size = 0;
+    ::InitializeProcThreadAttributeList(nullptr, 1, 0, &attr_size);
+    std::vector<BYTE> attr_buf(attr_size);
+    LPPROC_THREAD_ATTRIBUTE_LIST attr_list = nullptr;
+    DWORD creation_flags = CREATE_NO_WINDOW;
+    if (attr_size > 0) {
+      auto* candidate =
+          reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(attr_buf.data());
+      if (::InitializeProcThreadAttributeList(candidate, 1, 0, &attr_size) !=
+          FALSE) {
+        if (::UpdateProcThreadAttribute(
+                candidate, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST,
+                inherit_handles, sizeof(inherit_handles), nullptr,
+                nullptr) != FALSE) {
+          attr_list = candidate;
+          siex.lpAttributeList = attr_list;
+          creation_flags |= EXTENDED_STARTUPINFO_PRESENT;
+        } else {
+          ::DeleteProcThreadAttributeList(candidate);
+        }
+      }
+    }
+
+    created = ::CreateProcessW(
+        nullptr, cmd_buf.data(), nullptr, nullptr, TRUE, creation_flags,
+        nullptr, cwd_ptr, &siex.StartupInfo, &pi);
+    create_err = created == FALSE ? ::GetLastError() : ERROR_SUCCESS;
+
+    if (attr_list != nullptr) {
+      ::DeleteProcThreadAttributeList(attr_list);
+    }
+    ::CloseHandle(stdout_write);
+    ::CloseHandle(stderr_write);
   }
-
-  ::SetHandleInformation(stdout_read, HANDLE_FLAG_INHERIT, 0);
-  ::SetHandleInformation(stderr_read, HANDLE_FLAG_INHERIT, 0);
-
-  si.dwFlags = STARTF_USESTDHANDLES;
-  si.hStdOutput = stdout_write;
-  si.hStdError = stderr_write;
-  si.hStdInput = nullptr;
-
-  const BOOL created = ::CreateProcessW(
-      nullptr, cmd_buf.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW,
-      nullptr, cwd_ptr, &si, &pi);
-  const DWORD create_err = created == FALSE ? ::GetLastError() : ERROR_SUCCESS;
-
-  ::CloseHandle(stdout_write);
-  ::CloseHandle(stderr_write);
 
   if (created == FALSE) {
     ::CloseHandle(stdout_read);

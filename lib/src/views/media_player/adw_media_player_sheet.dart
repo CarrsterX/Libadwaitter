@@ -94,13 +94,41 @@ class AdwMediaPlayerSheet extends StatefulWidget {
 
 class _AdwMediaPlayerSheetState extends State<AdwMediaPlayerSheet> {
   AdwMediaPlayerController? _ownedController;
+  AdwMediaPlayerController? _listenedController;
+  late AdwMediaPlayerConfig _sheetConfig;
+  bool _showQueue = false;
 
   AdwMediaPlayerController get _effectiveController =>
       widget.controller ?? _ownedController!;
 
+  AdwMediaPlayerConfig _computeSheetConfig() {
+    final wantControls =
+        widget.showCloseButton && widget.config.showWindowControls;
+    if (wantControls == widget.config.showWindowControls) {
+      return widget.config;
+    }
+    return widget.config.copyWith(showWindowControls: wantControls);
+  }
+
+  void _attachQueueListener(AdwMediaPlayerController controller) {
+    if (identical(_listenedController, controller)) return;
+    _listenedController?.removeListener(_onControllerChanged);
+    _listenedController = controller;
+    _showQueue = controller.showQueue;
+    controller.addListener(_onControllerChanged);
+  }
+
+  void _onControllerChanged() {
+    final nextShowQueue = _listenedController?.showQueue ?? false;
+    if (nextShowQueue != _showQueue && mounted) {
+      setState(() => _showQueue = nextShowQueue);
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    _sheetConfig = _computeSheetConfig();
     if (widget.controller == null) {
       _ownedController = AdwMediaPlayerController(
         backend: widget.backend,
@@ -111,13 +139,21 @@ class _AdwMediaPlayerSheetState extends State<AdwMediaPlayerSheet> {
     } else {
       widget.controller!.updateConfig(widget.config);
     }
+    _attachQueueListener(_effectiveController);
   }
 
   @override
   void didUpdateWidget(covariant AdwMediaPlayerSheet oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.config != widget.config ||
+        oldWidget.showCloseButton != widget.showCloseButton) {
+      _sheetConfig = _computeSheetConfig();
+    }
     if (oldWidget.controller != widget.controller) {
-      if (widget.controller == null && _ownedController == null) {
+      if (widget.controller != null && _ownedController != null) {
+        _ownedController!.dispose();
+        _ownedController = null;
+      } else if (widget.controller == null && _ownedController == null) {
         _ownedController = AdwMediaPlayerController(
           backend: widget.backend,
           config: widget.config,
@@ -126,6 +162,7 @@ class _AdwMediaPlayerSheetState extends State<AdwMediaPlayerSheet> {
         );
       }
       _effectiveController.updateConfig(widget.config);
+      _attachQueueListener(_effectiveController);
     } else if (oldWidget.config != widget.config) {
       _effectiveController.updateConfig(widget.config);
     }
@@ -133,6 +170,8 @@ class _AdwMediaPlayerSheetState extends State<AdwMediaPlayerSheet> {
 
   @override
   void dispose() {
+    _listenedController?.removeListener(_onControllerChanged);
+    _listenedController = null;
     _ownedController?.dispose();
     super.dispose();
   }
@@ -153,52 +192,43 @@ class _AdwMediaPlayerSheetState extends State<AdwMediaPlayerSheet> {
                   : constraints.maxWidth;
           final sidebarCoversHeader =
               !config.elevatedHeaderBar && config.elevatedQueuePanel;
+          final insetEnd = (sidebarCoversHeader &&
+                  _showQueue &&
+                  effectiveSheetWidth >= config.queueCollapseBreakpoint)
+              ? config.queuePanelWidth
+              : 0.0;
 
-          return ListenableBuilder(
-            listenable: controller,
-            builder: (context, _) {
-              final insetEnd = (sidebarCoversHeader &&
-                      controller.showQueue &&
-                      effectiveSheetWidth >= config.queueCollapseBreakpoint)
-                  ? config.queuePanelWidth
-                  : 0.0;
-
-              return AdwBottomSheet(
-                open: widget.open,
-                initialOpen: widget.initialOpen,
-                onOpenChanged: widget.onOpenChanged,
-                bottomBarHeight: widget.bottomBarHeight,
-                showDragHandle: widget.showDragHandle,
-                dragHandleInsets: EdgeInsetsDirectional.only(end: insetEnd),
-                fullWidth: widget.fullWidth,
-                maxWidth: widget.maxWidth,
-                revealBottomBar: widget.revealBottomBar,
-                content: widget.content,
-                bottomBar: widget.bottomBar ??
-                    AdwMediaPlayerBar(
-                      controller: controller,
-                      config: config,
-                      embeddedInBottomSheet: true,
-                    ),
-                sheet: widget.sheet ??
-                    AdwNowPlayingView(
-                      controller: controller,
-                      config: config.copyWith(
-                        showWindowControls:
-                            widget.showCloseButton && config.showWindowControls,
-                      ),
-                      headerBar: widget.headerBar,
-                      queuePanel: widget.queuePanel,
-                      seekBar: widget.seekBar,
-                      transportControls: widget.transportControls,
-                      volumeButton: widget.volumeButton,
-                      artworkBuilder: widget.artworkBuilder,
-                      emptyStateBuilder: widget.emptyStateBuilder,
-                      extraHeaderStartActions: widget.extraHeaderStartActions,
-                      extraHeaderEndActions: widget.extraHeaderEndActions,
-                    ),
-              );
-            },
+          return AdwBottomSheet(
+            open: widget.open,
+            initialOpen: widget.initialOpen,
+            onOpenChanged: widget.onOpenChanged,
+            bottomBarHeight: widget.bottomBarHeight,
+            showDragHandle: widget.showDragHandle,
+            dragHandleInsets: EdgeInsetsDirectional.only(end: insetEnd),
+            fullWidth: widget.fullWidth,
+            maxWidth: widget.maxWidth,
+            revealBottomBar: widget.revealBottomBar,
+            content: widget.content,
+            bottomBar: widget.bottomBar ??
+                AdwMediaPlayerBar(
+                  controller: controller,
+                  config: config,
+                  embeddedInBottomSheet: true,
+                ),
+            sheet: widget.sheet ??
+                AdwNowPlayingView(
+                  controller: controller,
+                  config: _sheetConfig,
+                  headerBar: widget.headerBar,
+                  queuePanel: widget.queuePanel,
+                  seekBar: widget.seekBar,
+                  transportControls: widget.transportControls,
+                  volumeButton: widget.volumeButton,
+                  artworkBuilder: widget.artworkBuilder,
+                  emptyStateBuilder: widget.emptyStateBuilder,
+                  extraHeaderStartActions: widget.extraHeaderStartActions,
+                  extraHeaderEndActions: widget.extraHeaderEndActions,
+                ),
           );
         },
       ),

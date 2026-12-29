@@ -110,113 +110,108 @@ class _MediaPlayerPageState extends State<MediaPlayerPage> {
     });
   }
 
+  String _localizedLoopMode(AdwLoopMode mode, AppLocalizations l10n) {
+    return switch (mode) {
+      AdwLoopMode.none => l10n.mediaLoopNone,
+      AdwLoopMode.playlist => l10n.mediaLoopPlaylist,
+      AdwLoopMode.track => l10n.mediaLoopTrack,
+    };
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = AdwTheme.of(context);
+    final l10n = AppLocalizations.of(context)!;
 
-    return ListenableBuilder(
-      listenable: _controller,
-      builder: (context, _) {
-        final track = _controller.currentTrack;
-
-        return AdwMediaPlayerSheet(
-          controller: _controller,
-          config: _demoMediaConfig.copyWith(
-            labels: AdwMediaPlayerLabels(
-              defaultTitle: AppLocalizations.of(context)!.pageMediaPlayer,
-              noTrackPlaying: AppLocalizations.of(context)!.mpNoTrackPlaying,
-              emptyTitle: AppLocalizations.of(context)!.mpEmptyTitle,
-              emptyDescription:
-                  AppLocalizations.of(context)!.mpEmptyDescription,
-              queueTitle: AppLocalizations.of(context)!.mpQueueTitle,
-              queueEmpty: AppLocalizations.of(context)!.mpQueueEmpty,
+    return AdwMediaPlayerSheet(
+      controller: _controller,
+      config: _demoMediaConfig.copyWith(
+        labels: AdwMediaPlayerLabels(
+          defaultTitle: l10n.pageMediaPlayer,
+          noTrackPlaying: l10n.mpNoTrackPlaying,
+          emptyTitle: l10n.mpEmptyTitle,
+          emptyDescription: l10n.mpEmptyDescription,
+          queueTitle: l10n.mpQueueTitle,
+          queueEmpty: l10n.mpQueueEmpty,
+        ),
+      ),
+      open: _sheetOpen,
+      onOpenChanged: (open) => setState(() => _sheetOpen = open),
+      content: AdwPreferencesPage(
+        icon: const AdwIcon(AdwIcons.audio_x_generic_symbolic, size: 128),
+        title: Text(l10n.pageMediaPlayer),
+        description: Text(l10n.mediaPlayerDesc),
+        children: [
+          Center(
+            child: AdwButton.pill(
+              onPressed: () => setState(() => _sheetOpen = true),
+              child: Text(l10n.mediaExpandNowPlaying),
             ),
           ),
-          open: _sheetOpen,
-          onOpenChanged: (open) => setState(() => _sheetOpen = open),
-          content: AdwPreferencesPage(
-            children: [
-              AdwStatusPage(
-                icon:
-                    const AdwIcon(AdwIcons.audio_x_generic_symbolic, size: 128),
-                title: Text(AppLocalizations.of(context)!.pageMediaPlayer),
-                description:
-                    Text(AppLocalizations.of(context)!.mediaPlayerDesc),
-                child: Center(
-                  child: AdwButton.pill(
-                    onPressed: () => setState(() => _sheetOpen = true),
-                    child: Text(
-                        AppLocalizations.of(context)!.mediaExpandNowPlaying),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 16),
-              AdwPreferencesGroup(
-                title: Text(AppLocalizations.of(context)!.mediaSystemBridge),
+          ListenableBuilder(
+            listenable: _controller,
+            builder: (context, _) {
+              final track = _controller.currentTrack;
+              return AdwPreferencesGroup(
+                title: Text(l10n.mediaSystemBridge),
                 children: [
                   AdwActionRow(
-                    title:
-                        Text(AppLocalizations.of(context)!.mediaPlaybackStatus),
+                    title: Text(l10n.mediaPlaybackStatus),
                     subtitle: Text(
                       switch (_controller.status) {
-                        AdwPlaybackStatus.playing =>
-                          AppLocalizations.of(context)!.mediaPlaying,
-                        AdwPlaybackStatus.paused =>
-                          AppLocalizations.of(context)!.mediaPaused,
-                        AdwPlaybackStatus.stopped =>
-                          AppLocalizations.of(context)!.mediaStopped,
+                        AdwPlaybackStatus.playing => l10n.mediaPlaying,
+                        AdwPlaybackStatus.paused => l10n.mediaPaused,
+                        AdwPlaybackStatus.stopped => l10n.mediaStopped,
                       },
                     ),
                   ),
                   AdwActionRow(
-                    title: Text(AppLocalizations.of(context)!.mediaActiveTrack),
+                    title: Text(l10n.mediaActiveTrack),
                     subtitle: Text(
                       track != null
                           ? '${track.title} — ${track.artist ?? ''}'
-                          : AppLocalizations.of(context)!.mediaNone,
+                          : l10n.mediaNone,
                     ),
                   ),
                   AdwActionRow(
-                    title: Text(AppLocalizations.of(context)!.mediaLoopShuffle),
+                    title: Text(l10n.mediaLoopShuffle),
                     subtitle: Text(
-                      'Loop: ${_controller.loopMode.name}  •  Shuffle: ${_controller.shuffle ? 'On' : 'Off'}',
+                      l10n.mediaLoopShuffleValue(
+                        _localizedLoopMode(_controller.loopMode, l10n),
+                        _controller.shuffle ? l10n.mediaOn : l10n.mediaOff,
+                      ),
                     ),
                   ),
                 ],
-              ),
-              const SizedBox(height: 16),
-              AdwPreferencesGroup(
-                title:
-                    Text(AppLocalizations.of(context)!.mediaReceivedCommands),
-                description: Text(
-                  AppLocalizations.of(context)!.mediaReceivedCommandsDesc,
-                ),
-                headerSuffix: _commandLog.isNotEmpty
-                    ? AdwButton.flat(
-                        onPressed: () => setState(_commandLog.clear),
-                        child: Text(AppLocalizations.of(context)!.commonClear),
-                      )
-                    : null,
-                children: _commandLog.isEmpty
-                    ? [
-                        AdwActionRow(
-                          title: Text(
-                            AppLocalizations.of(context)!.mediaNoCommands,
-                            style: theme.typography.body.copyWith(
-                              color: theme.colors.windowForeground
-                                  .withValues(alpha: 0.6),
-                            ),
-                          ),
-                        ),
-                      ]
-                    : _commandLog
-                        .map((entry) => AdwActionRow(title: Text(entry)))
-                        .toList(growable: false),
-              ),
-            ],
+              );
+            },
           ),
-        );
-      },
+          AdwPreferencesGroup(
+            title: Text(l10n.mediaReceivedCommands),
+            description: Text(l10n.mediaReceivedCommandsDesc),
+            headerSuffix: _commandLog.isNotEmpty
+                ? AdwButton.flat(
+                    onPressed: () => setState(_commandLog.clear),
+                    child: Text(l10n.commonClear),
+                  )
+                : null,
+            children: _commandLog.isEmpty
+                ? [
+                    AdwActionRow(
+                      title: Text(
+                        l10n.mediaNoCommands,
+                        style: theme.typography.body.copyWith(
+                          color: theme.colors.secondaryForeground,
+                        ),
+                      ),
+                    ),
+                  ]
+                : _commandLog
+                    .map((entry) => AdwActionRow(title: Text(entry)))
+                    .toList(growable: false),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -62,15 +62,13 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
   double _mediaProgress = 0.5;
   final ValueNotifier<double> _volumeNotifier = ValueNotifier<double>(0.0);
   bool _isPlaying = false;
+  AdwPopoverHandle? _activePopoverHandle;
+  bool _entriesInitialized = false;
 
-  late final TextEditingController _entryRegular =
-      TextEditingController(text: 'Regular');
-  late final TextEditingController _entrySuccess =
-      TextEditingController(text: 'Success');
-  late final TextEditingController _entryWarning =
-      TextEditingController(text: 'Warning');
-  late final TextEditingController _entryError =
-      TextEditingController(text: 'Error');
+  late final TextEditingController _entryRegular = TextEditingController();
+  late final TextEditingController _entrySuccess = TextEditingController();
+  late final TextEditingController _entryWarning = TextEditingController();
+  late final TextEditingController _entryError = TextEditingController();
   late final TextEditingController _linkedEntry1 = TextEditingController();
   late final TextEditingController _linkedEntry2 = TextEditingController();
   late final TextEditingController _streetEntry = TextEditingController();
@@ -78,7 +76,22 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
   late final TextEditingController _provinceEntry = TextEditingController();
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_entriesInitialized) {
+      _entriesInitialized = true;
+      final l10n = AppLocalizations.of(context)!;
+      _entryRegular.text = l10n.styleClassesRegular;
+      _entrySuccess.text = l10n.styleClassesSuccess;
+      _entryWarning.text = l10n.styleClassesWarning;
+      _entryError.text = l10n.styleClassesError;
+    }
+  }
+
+  @override
   void dispose() {
+    _activePopoverHandle?.dismiss();
+    _activePopoverHandle = null;
     _volumeNotifier.dispose();
     _entryRegular.dispose();
     _entrySuccess.dispose();
@@ -91,15 +104,6 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
     _provinceEntry.dispose();
     super.dispose();
   }
-
-  Color _standaloneSuccessColor(AdwThemeData theme) =>
-      theme.colors.standaloneSuccessColor;
-
-  Color _standaloneWarningColor(AdwThemeData theme) =>
-      theme.colors.standaloneWarningColor;
-
-  Color _standaloneErrorColor(AdwThemeData theme) =>
-      theme.colors.standaloneErrorColor;
 
   void _openStatusPagesDialog(BuildContext context) {
     showAdwDialog<void>(
@@ -127,10 +131,14 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
         _volumeBtnKey.currentContext?.findRenderObject() as RenderBox?;
     if (buttonBox == null || !buttonBox.hasSize) return;
 
+    _activePopoverHandle?.dismiss();
+    _activePopoverHandle = null;
+
     final Rect anchorRect =
         buttonBox.localToGlobal(Offset.zero) & buttonBox.size;
 
-    showAdwPopover(
+    late final AdwPopoverHandle handle;
+    handle = showAdwPopover(
       context: context,
       anchorRect: anchorRect,
       owner: _volumeBtnKey,
@@ -142,6 +150,11 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
         maxWidth: 64,
         maxHeight: 220,
       ),
+      onDismiss: () {
+        if (mounted && identical(_activePopoverHandle, handle)) {
+          _activePopoverHandle = null;
+        }
+      },
       builder: (popoverContext, handle) {
         return AdwPopoverSurface(
           isOsd: true,
@@ -190,6 +203,11 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
         );
       },
     );
+    if (mounted && handle.isOpen) {
+      _activePopoverHandle = handle;
+    } else {
+      handle.dismiss();
+    }
   }
 
   void _showDemoPopoverMenu(GlobalKey buttonKey) {
@@ -197,10 +215,15 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
         buttonKey.currentContext?.findRenderObject() as RenderBox?;
     if (buttonBox == null || !buttonBox.hasSize) return;
 
+    _activePopoverHandle?.dismiss();
+    _activePopoverHandle = null;
+
+    final l10n = AppLocalizations.of(context)!;
     final Rect anchorRect =
         buttonBox.localToGlobal(Offset.zero) & buttonBox.size;
 
-    showAdwPopover(
+    late final AdwPopoverHandle handle;
+    handle = showAdwPopover(
       context: context,
       anchorRect: anchorRect,
       owner: buttonKey,
@@ -212,6 +235,11 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
         maxWidth: 220,
         maxHeight: 240,
       ),
+      onDismiss: () {
+        if (mounted && identical(_activePopoverHandle, handle)) {
+          _activePopoverHandle = null;
+        }
+      },
       builder: (popoverContext, handle) {
         return AdwPopoverSurface(
           arrowSide: AdwPopoverArrowSide.top,
@@ -221,67 +249,62 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                AdwPopoverMenuItem(
-                  label: 'Item 1',
-                  onTap: handle.dismiss,
-                ),
-                AdwPopoverMenuItem(
-                  label: 'Item 2',
-                  onTap: handle.dismiss,
-                ),
-                AdwPopoverMenuItem(
-                  label: 'Item 3',
-                  onTap: handle.dismiss,
-                ),
+                for (var i = 1; i <= 3; i++)
+                  AdwPopoverMenuItem(
+                    label: l10n.buttonsItemLabel(i),
+                    onTap: handle.dismiss,
+                  ),
               ],
             ),
           ),
         );
       },
     );
+    if (mounted && handle.isOpen) {
+      _activePopoverHandle = handle;
+    } else {
+      handle.dismiss();
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = AdwTheme.of(context);
-    final textScale = MediaQuery.maybeTextScalerOf(context)?.scale(1.0) ?? 1.0;
-    final narrowBreakpoint = adwLengthUnitToPx(
-      AdwLengthUnit.sp,
-      550.0,
-      textScale: textScale,
-    );
+    final l10n = AppLocalizations.of(context)!;
 
     return AdwDialog(
-      title: 'Style Classes',
+      title: l10n.pageStyleClasses,
       contentWidth: 800.0,
       contentHeight: 920.0,
       child: AdwToolbarView(
-        topBar: const AdwHeaderBar(
-          title: Text('Style Classes'),
+        bottomSafeArea: false,
+        topBar: AdwHeaderBar(
+          title: Text(l10n.pageStyleClasses),
           isFlat: true,
         ),
         content: Stack(
           children: [
-            LayoutBuilder(
-              builder: (context, constraints) {
-                final isNarrow = constraints.maxWidth <= narrowBreakpoint;
+            AdwBreakpointBin(
+              breakpoints: const [
+                AdwBreakpoint(name: 'narrow', maxWidth: 550.0),
+              ],
+              builder: (context, breakpoint, _) {
+                final isNarrow = breakpoint?.name == 'narrow';
 
                 return AdwPreferencesPage(
-                  description: const Text(
-                    'Hover over widgets to see their exact style class names',
-                  ),
+                  description: Text(l10n.styleClassesHint),
                   children: [
-                    _buildButtonsGroup(theme, isNarrow),
-                    _buildEntriesGroup(theme, isNarrow),
-                    _buildToggleGroupsGroup(theme, isNarrow),
-                    _buildLinkedControlsGroup(theme),
-                    _buildLabelsGroup(theme, isNarrow),
-                    _buildCardsAndListsGroup(theme),
-                    _buildAppIconsGroup(theme),
-                    _buildCheckButtonsGroup(theme),
-                    _buildToolbarsGroup(theme),
-                    _buildBackgroundsGroup(theme),
-                    _buildMiscGroup(context, theme),
+                    _buildButtonsGroup(theme, l10n, isNarrow),
+                    _buildEntriesGroup(l10n, isNarrow),
+                    _buildToggleGroupsGroup(l10n, isNarrow),
+                    _buildLinkedControlsGroup(l10n),
+                    _buildLabelsGroup(theme, l10n, isNarrow),
+                    _buildCardsAndListsGroup(theme, l10n),
+                    _buildAppIconsGroup(theme, l10n),
+                    _buildCheckButtonsGroup(theme, l10n),
+                    _buildToolbarsGroup(theme, l10n),
+                    _buildBackgroundsGroup(theme, l10n),
+                    _buildMiscGroup(context, theme, l10n),
                   ],
                 );
               },
@@ -305,13 +328,20 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
     );
   }
 
-  Widget _buildButtonsGroup(AdwThemeData theme, bool isNarrow) {
+  Widget _buildButtonsGroup(
+    AdwThemeData theme,
+    AppLocalizations l10n,
+    bool isNarrow,
+  ) {
     final row1Left = Row(
       children: [
         Expanded(
           child: AdwButton(
             onPressed: () {},
-            child: const Text('Regular', overflow: TextOverflow.ellipsis),
+            child: Text(
+              l10n.styleClassesRegular,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ),
         const SizedBox(width: 6.0),
@@ -320,7 +350,10 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
             message: 'flat',
             child: AdwButton.flat(
               onPressed: () {},
-              child: const Text('Flat', overflow: TextOverflow.ellipsis),
+              child: Text(
+                l10n.styleClassesFlat,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ),
         ),
@@ -334,7 +367,10 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
             message: 'suggested-action',
             child: AdwButton.suggested(
               onPressed: () {},
-              child: const Text('Suggested', overflow: TextOverflow.ellipsis),
+              child: Text(
+                l10n.styleClassesSuggested,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ),
         ),
@@ -344,7 +380,10 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
             message: 'destructive-action',
             child: AdwButton.destructive(
               onPressed: () {},
-              child: const Text('Destructive', overflow: TextOverflow.ellipsis),
+              child: Text(
+                l10n.styleClassesDestructive,
+                overflow: TextOverflow.ellipsis,
+              ),
             ),
           ),
         ),
@@ -353,11 +392,8 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
 
     return AdwPreferencesGroup(
       boxed: false,
-      title: const Text('Buttons'),
-      description: const Text(
-        'The "flat", "suggested-action" and "destructive" style classes action can be used together with "pill" or "circular".\n\n'
-        'The "opaque" style class allows to create buttons with custom colors that look similar to "suggested-action".',
-      ),
+      title: Text(l10n.pageButtons),
+      description: Text(l10n.styleClassesButtonsDesc),
       children: [
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -414,8 +450,8 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                       message: 'pill',
                       child: AdwButton.pill(
                         onPressed: () {},
-                        child: const Text(
-                          'Pill Button',
+                        child: Text(
+                          l10n.styleClassesPillButton,
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -458,17 +494,17 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
     );
   }
 
-  Widget _buildEntriesGroup(AdwThemeData theme, bool isNarrow) {
+  Widget _buildEntriesGroup(AppLocalizations l10n, bool isNarrow) {
     final regularEntry = AdwEntry(
       controller: _entryRegular,
-      placeholder: 'Regular',
+      placeholder: l10n.styleClassesRegular,
       suffix: const AdwIcon(AdwIcons.edit_copy_symbolic),
     );
     final successEntry = AdwTooltip(
       message: 'success',
       child: AdwEntry(
         controller: _entrySuccess,
-        placeholder: 'Success',
+        placeholder: l10n.styleClassesSuccess,
         style: AdwEntryStyle.success,
         suffix: const AdwIcon(AdwIcons.edit_copy_symbolic),
       ),
@@ -477,7 +513,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
       message: 'warning',
       child: AdwEntry(
         controller: _entryWarning,
-        placeholder: 'Warning',
+        placeholder: l10n.styleClassesWarning,
         style: AdwEntryStyle.warning,
         suffix: const AdwIcon(AdwIcons.edit_copy_symbolic),
       ),
@@ -486,7 +522,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
       message: 'error',
       child: AdwEntry(
         controller: _entryError,
-        placeholder: 'Error',
+        placeholder: l10n.styleClassesError,
         style: AdwEntryStyle.error,
         suffix: const AdwIcon(AdwIcons.edit_copy_symbolic),
       ),
@@ -494,7 +530,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
 
     return AdwPreferencesGroup(
       boxed: false,
-      title: const Text('Entries'),
+      title: Text(l10n.styleClassesEntries),
       children: [
         Column(
           children: [
@@ -529,7 +565,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
     );
   }
 
-  Widget _buildToggleGroupsGroup(AdwThemeData theme, bool isNarrow) {
+  Widget _buildToggleGroupsGroup(AppLocalizations l10n, bool isNarrow) {
     final flatGroup = AdwTooltip(
       message: 'flat',
       child: AdwToggleGroup<int>(
@@ -538,8 +574,14 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
         selectedValue: _flatToggle,
         onChanged: (v) => setState(() => _flatToggle = v),
         items: [
-          AdwToggleItem.withLabel(value: 0, label: const Text('Flat')),
-          AdwToggleItem.withLabel(value: 1, label: const Text('Flat')),
+          AdwToggleItem.withLabel(
+            value: 0,
+            label: Text(l10n.styleClassesFlat),
+          ),
+          AdwToggleItem.withLabel(
+            value: 1,
+            label: Text(l10n.styleClassesFlat),
+          ),
         ],
       ),
     );
@@ -552,8 +594,14 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
         selectedValue: _roundToggle,
         onChanged: (v) => setState(() => _roundToggle = v),
         items: [
-          AdwToggleItem.withLabel(value: 0, label: const Text('Round')),
-          AdwToggleItem.withLabel(value: 1, label: const Text('Round')),
+          AdwToggleItem.withLabel(
+            value: 0,
+            label: Text(l10n.styleClassesRound),
+          ),
+          AdwToggleItem.withLabel(
+            value: 1,
+            label: Text(l10n.styleClassesRound),
+          ),
         ],
       ),
     );
@@ -564,9 +612,9 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
         style: AdwToggleGroupStyle.osd,
         homogeneous: true,
         selectedValue: _osdToggle,
-        items: const [
-          AdwToggleItem(value: 0, label: Text('OSD')),
-          AdwToggleItem(value: 1, label: Text('OSD')),
+        items: [
+          AdwToggleItem(value: 0, label: Text(l10n.styleClassesOsd)),
+          AdwToggleItem(value: 1, label: Text(l10n.styleClassesOsd)),
         ],
         onChanged: (value) => setState(() => _osdToggle = value),
       ),
@@ -574,10 +622,8 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
 
     return AdwPreferencesGroup(
       boxed: false,
-      title: const Text('Toggle Groups'),
-      description: const Text(
-        'The "flat", "round" and "osd" style classes action can all be used together',
-      ),
+      title: Text(l10n.pageToggleGroups),
+      description: Text(l10n.styleClassesToggleGroupsDesc),
       children: [
         if (isNarrow)
           Column(
@@ -604,16 +650,11 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
     );
   }
 
-  Widget _buildLinkedControlsGroup(AdwThemeData theme) {
-    final gapColor =
-        theme.colors.isDark ? const Color(0xFF4C4C4E) : const Color(0xFFD4D4D5);
-
+  Widget _buildLinkedControlsGroup(AppLocalizations l10n) {
     return AdwPreferencesGroup(
       boxed: false,
-      title: const Text('Linked Controls'),
-      description: const Text(
-        'The "linked" style on GtkBox and similar containers allows to visually join related button-like and entry-like widgets',
-      ),
+      title: Text(l10n.styleClassesLinkedControls),
+      description: Text(l10n.styleClassesLinkedControlsDesc),
       children: [
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -623,7 +664,6 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                 AdwTooltip(
                   message: 'linked',
                   child: AdwLinkedBox(
-                    dividerColor: gapColor,
                     children: [
                       AdwButton(
                         width: 34.0,
@@ -641,8 +681,10 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                         isChecked: _linkedViewToggle == 1,
                         borderRadius: BorderRadius.zero,
                         onPressed: () => setState(() => _linkedViewToggle = 1),
-                        child: const AdwIcon(AdwIcons.view_list_symbolic,
-                            size: 16.0),
+                        child: const AdwIcon(
+                          AdwIcons.view_list_symbolic,
+                          size: 16.0,
+                        ),
                       ),
                     ],
                   ),
@@ -653,19 +695,18 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                     message: 'linked',
                     child: AdwLinkedBox(
                       mainAxisSize: MainAxisSize.max,
-                      dividerColor: gapColor,
                       children: [
                         Expanded(
                           child: AdwEntry(
                             controller: _linkedEntry1,
-                            placeholder: 'Entry',
+                            placeholder: l10n.styleClassesEntry,
                             borderRadius: BorderRadius.zero,
                           ),
                         ),
                         Expanded(
                           child: AdwEntry(
                             controller: _linkedEntry2,
-                            placeholder: 'Entry',
+                            placeholder: l10n.styleClassesEntry,
                             borderRadius: BorderRadius.zero,
                           ),
                         ),
@@ -674,7 +715,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                           padding: const EdgeInsets.symmetric(horizontal: 17.0),
                           borderRadius: BorderRadius.zero,
                           onPressed: () {},
-                          child: const Text('Button'),
+                          child: Text(l10n.styleClassesButton),
                         ),
                       ],
                     ),
@@ -690,7 +731,6 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                   message: 'linked',
                   child: AdwLinkedBox(
                     direction: Axis.vertical,
-                    dividerColor: gapColor,
                     children: [
                       AdwButton(
                         width: 34.0,
@@ -698,8 +738,10 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                         padding: EdgeInsets.zero,
                         borderRadius: BorderRadius.zero,
                         onPressed: () {},
-                        child: const AdwIcon(AdwIcons.edit_cut_symbolic,
-                            size: 16.0),
+                        child: const AdwIcon(
+                          AdwIcons.edit_cut_symbolic,
+                          size: 16.0,
+                        ),
                       ),
                       AdwButton(
                         width: 34.0,
@@ -707,8 +749,10 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                         padding: EdgeInsets.zero,
                         borderRadius: BorderRadius.zero,
                         onPressed: () {},
-                        child: const AdwIcon(AdwIcons.edit_copy_symbolic,
-                            size: 16.0),
+                        child: const AdwIcon(
+                          AdwIcons.edit_copy_symbolic,
+                          size: 16.0,
+                        ),
                       ),
                       AdwButton(
                         width: 34.0,
@@ -716,8 +760,10 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                         padding: EdgeInsets.zero,
                         borderRadius: BorderRadius.zero,
                         onPressed: () {},
-                        child: const AdwIcon(AdwIcons.edit_paste_symbolic,
-                            size: 16.0),
+                        child: const AdwIcon(
+                          AdwIcons.edit_paste_symbolic,
+                          size: 16.0,
+                        ),
                       ),
                     ],
                   ),
@@ -728,21 +774,20 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                     message: 'linked',
                     child: AdwLinkedBox(
                       direction: Axis.vertical,
-                      dividerColor: gapColor,
                       children: [
                         AdwEntry(
                           controller: _streetEntry,
-                          placeholder: 'Street',
+                          placeholder: l10n.styleClassesStreet,
                           borderRadius: BorderRadius.zero,
                         ),
                         AdwEntry(
                           controller: _cityEntry,
-                          placeholder: 'City',
+                          placeholder: l10n.styleClassesCity,
                           borderRadius: BorderRadius.zero,
                         ),
                         AdwEntry(
                           controller: _provinceEntry,
-                          placeholder: 'Province',
+                          placeholder: l10n.styleClassesProvince,
                           borderRadius: BorderRadius.zero,
                         ),
                       ],
@@ -757,7 +802,11 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
     );
   }
 
-  Widget _buildLabelsGroup(AdwThemeData theme, bool isNarrow) {
+  Widget _buildLabelsGroup(
+    AdwThemeData theme,
+    AppLocalizations l10n,
+    bool isNarrow,
+  ) {
     final typo = theme.typography;
     final colors = theme.colors;
 
@@ -766,33 +815,33 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
       children: [
         AdwTooltip(
           message: 'title-1',
-          child: Text('Title 1', style: typo.title1),
+          child: Text(l10n.styleClassesTitle1, style: typo.title1),
         ),
         const SizedBox(height: 12.0),
         AdwTooltip(
           message: 'title-2',
-          child: Text('Title 2', style: typo.title2),
+          child: Text(l10n.styleClassesTitle2, style: typo.title2),
         ),
         const SizedBox(height: 12.0),
         AdwTooltip(
           message: 'title-3',
-          child: Text('Title 3', style: typo.title3),
+          child: Text(l10n.styleClassesTitle3, style: typo.title3),
         ),
         const SizedBox(height: 12.0),
         AdwTooltip(
           message: 'title-4',
-          child: Text('Title 4', style: typo.title4),
+          child: Text(l10n.styleClassesTitle4, style: typo.title4),
         ),
         const SizedBox(height: 12.0),
         AdwTooltip(
           message: 'monospace',
-          child: Text('Monospace', style: typo.code),
+          child: Text(l10n.styleClassesMonospace, style: typo.code),
         ),
         const SizedBox(height: 12.0),
         AdwTooltip(
           message: 'numeric',
           child: Text(
-            'Numeric (1234567890)',
+            l10n.styleClassesNumeric,
             style: typo.body.copyWith(
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
@@ -802,33 +851,32 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
         AdwTooltip(
           message: 'accent',
           child: Text(
-            'Accent',
-            style:
-                typo.body.copyWith(color: theme.colors.standaloneAccentColor),
+            l10n.styleClassesAccent,
+            style: typo.body.copyWith(color: colors.standaloneAccentColor),
           ),
         ),
         const SizedBox(height: 12.0),
         AdwTooltip(
           message: 'success',
           child: Text(
-            'Success',
-            style: typo.body.copyWith(color: _standaloneSuccessColor(theme)),
+            l10n.styleClassesSuccess,
+            style: typo.body.copyWith(color: colors.standaloneSuccessColor),
           ),
         ),
         const SizedBox(height: 12.0),
         AdwTooltip(
           message: 'warning',
           child: Text(
-            'Warning',
-            style: typo.body.copyWith(color: _standaloneWarningColor(theme)),
+            l10n.styleClassesWarning,
+            style: typo.body.copyWith(color: colors.standaloneWarningColor),
           ),
         ),
         const SizedBox(height: 12.0),
         AdwTooltip(
           message: 'error',
           child: Text(
-            'Error',
-            style: typo.body.copyWith(color: _standaloneErrorColor(theme)),
+            l10n.styleClassesError,
+            style: typo.body.copyWith(color: colors.standaloneErrorColor),
           ),
         ),
       ],
@@ -840,44 +888,39 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
         AdwTooltip(
           message: 'document',
           child: Text(
-            'This is a document paragraph. It should be used for the app\'s main content.',
+            l10n.styleClassesDocumentText,
             style: typo.body.copyWith(height: 1.45),
           ),
         ),
         const SizedBox(height: 12.0),
         AdwTooltip(
           message: 'heading',
-          child: Text('Heading', style: typo.heading),
+          child: Text(l10n.styleClassesHeading, style: typo.heading),
         ),
         const SizedBox(height: 12.0),
         AdwTooltip(
           message: 'body',
-          child: Text(
-            'This is a paragraph of a body copy, to be used for medium-long text such as descriptions in the UI.',
-            style: typo.body,
-          ),
+          child: Text(l10n.styleClassesBodyText, style: typo.body),
         ),
         const SizedBox(height: 12.0),
         AdwTooltip(
           message: 'caption-heading',
-          child: Text('Caption Heading', style: typo.captionHeading),
+          child: Text(
+            l10n.styleClassesCaptionHeading,
+            style: typo.captionHeading,
+          ),
         ),
         const SizedBox(height: 12.0),
         AdwTooltip(
           message: 'caption',
-          child: Text(
-            'Caption body text, to be used for body copy on image captions and the like',
-            style: typo.caption,
-          ),
+          child: Text(l10n.styleClassesCaptionText, style: typo.caption),
         ),
         const SizedBox(height: 12.0),
         AdwTooltip(
           message: 'dimmed',
           child: Text(
-            'This is a dimmed paragraph, mostly used for secondary labels or descriptions.',
-            style: typo.body.copyWith(
-              color: colors.windowForeground.withValues(alpha: 0.55),
-            ),
+            l10n.styleClassesDimmedText,
+            style: typo.body.copyWith(color: colors.secondaryForeground),
           ),
         ),
       ],
@@ -885,7 +928,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
 
     return AdwPreferencesGroup(
       boxed: false,
-      title: const Text('Labels'),
+      title: Text(l10n.styleClassesLabels),
       children: [
         if (isNarrow)
           Column(
@@ -909,15 +952,11 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
     );
   }
 
-  Widget _buildCardsAndListsGroup(AdwThemeData theme) {
+  Widget _buildCardsAndListsGroup(AdwThemeData theme, AppLocalizations l10n) {
     return AdwPreferencesGroup(
       boxed: false,
-      title: const Text('Cards and Boxed Lists'),
-      description: const Text(
-        'The "boxed-list" style class can be used with GtkListBox to create boxed lists.\n\n'
-        'The "card" style class can be used to achieve the same style with GtkBox or similar containers, and with GtkButton. '
-        'If used together with "activatable" style class, or on a GtkButton, the card will also have hover and press styles.',
-      ),
+      title: Text(l10n.styleClassesCardsAndLists),
+      description: Text(l10n.styleClassesCardsAndListsDesc),
       children: [
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -932,7 +971,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                       child: AdwCard(
                         alignment: Alignment.center,
                         child: Text(
-                          'Card',
+                          l10n.styleClassesCard,
                           textAlign: TextAlign.center,
                           style: theme.typography.body,
                         ),
@@ -948,7 +987,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                         onPressed: () {},
                         alignment: Alignment.center,
                         child: Text(
-                          'Card (Activatable)',
+                          l10n.styleClassesCardActivatable,
                           textAlign: TextAlign.center,
                           style: theme.typography.body,
                         ),
@@ -964,7 +1003,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                         onPressed: () {},
                         alignment: Alignment.center,
                         child: Text(
-                          'Card (Button)',
+                          l10n.styleClassesCardButton,
                           textAlign: TextAlign.center,
                           style: theme.typography.body,
                         ),
@@ -980,12 +1019,12 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
               child: AdwPreferencesGroup(
                 boxed: true,
                 children: [
-                  const AdwActionRow(
-                    title: Text('Row'),
+                  AdwActionRow(
+                    title: Text(l10n.styleClassesRow),
                     isActivatable: false,
                   ),
                   AdwActionRow(
-                    title: const Text('Row (Activatable)'),
+                    title: Text(l10n.styleClassesRowActivatable),
                     onPressed: () {},
                   ),
                 ],
@@ -997,14 +1036,11 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
     );
   }
 
-  Widget _buildAppIconsGroup(AdwThemeData theme) {
+  Widget _buildAppIconsGroup(AdwThemeData theme, AppLocalizations l10n) {
     return AdwPreferencesGroup(
       boxed: false,
-      title: const Text('App Icons'),
-      description: const Text(
-        'The "icon-dropshadow" style class ensures legibility when displaying app icons. '
-        'For 32x32 and smaller app icons, "lowres-icon" should be used instead.',
-      ),
+      title: Text(l10n.styleClassesAppIcons),
+      description: Text(l10n.styleClassesAppIconsDesc),
       children: [
         Row(
           crossAxisAlignment: CrossAxisAlignment.end,
@@ -1050,13 +1086,11 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
     );
   }
 
-  Widget _buildCheckButtonsGroup(AdwThemeData theme) {
+  Widget _buildCheckButtonsGroup(AdwThemeData theme, AppLocalizations l10n) {
     return AdwPreferencesGroup(
       boxed: false,
-      title: const Text('Check Buttons'),
-      description: const Text(
-        'The "selection-mode" style class can be used with GtkCheckButton to make them large and round',
-      ),
+      title: Text(l10n.styleClassesCheckButtons),
+      description: Text(l10n.styleClassesCheckButtonsDesc),
       children: [
         Row(
           children: [
@@ -1086,7 +1120,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                     ),
                   ),
                   const SizedBox(height: 6.0),
-                  Text('Regular', style: theme.typography.body),
+                  Text(l10n.styleClassesRegular, style: theme.typography.body),
                 ],
               ),
             ),
@@ -1123,7 +1157,10 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                     ),
                   ),
                   const SizedBox(height: 6.0),
-                  Text('Selection Mode', style: theme.typography.body),
+                  Text(
+                    l10n.styleClassesSelectionMode,
+                    style: theme.typography.body,
+                  ),
                 ],
               ),
             ),
@@ -1133,15 +1170,11 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
     );
   }
 
-  Widget _buildToolbarsGroup(AdwThemeData theme) {
+  Widget _buildToolbarsGroup(AdwThemeData theme, AppLocalizations l10n) {
     return AdwPreferencesGroup(
       boxed: false,
-      title: const Text('Toolbars'),
-      description: const Text(
-        'The "toolbar" style class on GtkBox and similar containers gives the same padding, spacing and button appearance as GtkHeaderBar and GtkActionBar have. '
-        'A toolbar can additionally have the "osd" style class, useful for floating media controls.\n\n'
-        'The "raised" style class can be used to make a button inside a toolbar use default appearance instead.',
-      ),
+      title: Text(l10n.styleClassesToolbars),
+      description: Text(l10n.styleClassesToolbarsDesc),
       children: [
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1156,20 +1189,26 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                 ),
                 child: Row(
                   children: [
-                    AdwButton.flat(
-                      key: _openMenuBtnKey,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10.0,
-                        vertical: 5.0,
-                      ),
-                      onPressed: () => _showDemoPopoverMenu(_openMenuBtnKey),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: const [
-                          Text('Open'),
-                          SizedBox(width: 4.0),
-                          AdwIcon(AdwIcons.pan_down_symbolic, size: 16.0),
-                        ],
+                    AdwTooltip(
+                      message: 'raised',
+                      child: AdwButton(
+                        key: _openMenuBtnKey,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10.0,
+                          vertical: 5.0,
+                        ),
+                        onPressed: () => _showDemoPopoverMenu(_openMenuBtnKey),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(l10n.buttonsOpenLabel),
+                            const SizedBox(width: 4.0),
+                            const AdwIcon(
+                              AdwIcons.pan_down_symbolic,
+                              size: 16.0,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                     const SizedBox(width: 6.0),
@@ -1186,8 +1225,10 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                       height: 34.0,
                       padding: EdgeInsets.zero,
                       onPressed: () {},
-                      child: const AdwIcon(AdwIcons.edit_undo_symbolic,
-                          size: 16.0),
+                      child: const AdwIcon(
+                        AdwIcons.edit_undo_symbolic,
+                        size: 16.0,
+                      ),
                     ),
                     const SizedBox(width: 6.0),
                     AdwButton.flat(
@@ -1195,8 +1236,10 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                       height: 34.0,
                       padding: EdgeInsets.zero,
                       onPressed: () {},
-                      child: const AdwIcon(AdwIcons.edit_redo_symbolic,
-                          size: 16.0),
+                      child: const AdwIcon(
+                        AdwIcons.edit_redo_symbolic,
+                        size: 16.0,
+                      ),
                     ),
                     const SizedBox(width: 18.0),
                     AdwButton.flat(
@@ -1205,8 +1248,10 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                       height: 34.0,
                       padding: EdgeInsets.zero,
                       onPressed: () => _showDemoPopoverMenu(_moreMenuBtnKey),
-                      child: const AdwIcon(AdwIcons.view_more_symbolic,
-                          size: 16.0),
+                      child: const AdwIcon(
+                        AdwIcons.view_more_symbolic,
+                        size: 16.0,
+                      ),
                     ),
                   ],
                 ),
@@ -1275,13 +1320,11 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
     );
   }
 
-  Widget _buildBackgroundsGroup(AdwThemeData theme) {
+  Widget _buildBackgroundsGroup(AdwThemeData theme, AppLocalizations l10n) {
     return AdwPreferencesGroup(
       boxed: false,
-      title: const Text('Backgrounds'),
-      description: const Text(
-        'These style classes can be applied to any widgets that need the specific background and text color',
-      ),
+      title: Text(l10n.styleClassesBackgrounds),
+      description: Text(l10n.styleClassesBackgroundsDesc),
       children: [
         SizedBox(
           height: 100.0,
@@ -1295,7 +1338,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                     alignment: Alignment.center,
                     padding: const EdgeInsets.all(8.0),
                     child: Text(
-                      'Background',
+                      l10n.styleClassesBackground,
                       textAlign: TextAlign.center,
                       style: theme.typography.body.copyWith(
                         color: theme.colors.windowForeground,
@@ -1312,7 +1355,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                     alignment: Alignment.center,
                     padding: const EdgeInsets.all(8.0),
                     child: Text(
-                      'View',
+                      l10n.styleClassesView,
                       textAlign: TextAlign.center,
                       style: theme.typography.body.copyWith(
                         color: theme.colors.viewForeground,
@@ -1329,7 +1372,7 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
                     alignment: Alignment.center,
                     padding: const EdgeInsets.all(8.0),
                     child: Text(
-                      'OSD',
+                      l10n.styleClassesOsd,
                       textAlign: TextAlign.center,
                       style: theme.typography.body.copyWith(
                         color: theme.colors.osdForeground,
@@ -1345,41 +1388,45 @@ class _StyleDemoDialogState extends State<_StyleDemoDialog> {
     );
   }
 
-  Widget _buildMiscGroup(BuildContext context, AdwThemeData theme) {
+  Widget _buildMiscGroup(
+    BuildContext context,
+    AdwThemeData theme,
+    AppLocalizations l10n,
+  ) {
     return AdwPreferencesGroup(
       boxed: true,
-      title: const Text('Misc'),
+      title: Text(l10n.styleClassesMisc),
       children: [
         AdwActionRow(
-          title: const Text('Status Pages'),
+          title: Text(l10n.styleClassesStatusPages),
           onPressed: () => _openStatusPagesDialog(context),
           trailing: AdwIcon(
             AdwIcons.go_next_symbolic,
             size: 16.0,
-            color: theme.colors.windowForeground.withValues(alpha: 0.55),
+            color: theme.colors.secondaryForeground,
           ),
         ),
         AdwActionRow(
-          title: const Text('Sidebar'),
+          title: Text(l10n.splitViewSidebar),
           onPressed: () => _openSidebarDialog(context),
           trailing: AdwIcon(
             AdwIcons.go_next_symbolic,
             size: 16.0,
-            color: theme.colors.windowForeground.withValues(alpha: 0.55),
+            color: theme.colors.secondaryForeground,
           ),
         ),
         ValueListenableBuilder<bool>(
           valueListenable: AdwWindow.develMode,
           builder: (context, isDevel, _) => AdwSwitchRow(
-            title: const Text('Development Window'),
-            subtitle: const Text('"devel" style class on GtkWindow'),
+            title: Text(l10n.styleClassesDevWindow),
+            subtitle: Text(l10n.styleClassesDevWindowDesc),
             value: isDevel,
             onChanged: (v) => AdwWindow.develMode.value = v,
           ),
         ),
         AdwSwitchRow(
-          title: const Text('OSD Progress Bar'),
-          subtitle: const Text('"osd" style class on GtkProgressBar'),
+          title: Text(l10n.styleClassesOsdProgress),
+          subtitle: Text(l10n.styleClassesOsdProgressDesc),
           value: _osdProgress,
           onChanged: (v) => setState(() => _osdProgress = v),
         ),

@@ -1,17 +1,69 @@
 #include "pty/pty_bridge.h"
 
+#include <algorithm>
 #include <cstdint>
+#include <cwctype>
 #include <string>
 #include <utility>
 #include <vector>
 
 #include "common/win32_utils.h"
+#include "process/process_runner.h"
 
 namespace libadwaitter {
 
 namespace {
 
 constexpr char kPtyChannelName[] = "com.carrster.libadwaitter/pty";
+constexpr size_t kMaxPtyWriteQueueBytes = 4 * 1024 * 1024;
+
+using CreatePseudoConsoleFn = HRESULT(WINAPI*)(COORD, HANDLE, HANDLE, DWORD,
+                                               HPCON*);
+using ResizePseudoConsoleFn = HRESULT(WINAPI*)(HPCON, COORD);
+using ClosePseudoConsoleFn = void(WINAPI*)(HPCON);
+
+struct ConPtyApi {
+  CreatePseudoConsoleFn create = nullptr;
+  ResizePseudoConsoleFn resize = nullptr;
+  ClosePseudoConsoleFn close = nullptr;
+  bool available = false;
+};
+
+const ConPtyApi& GetConPtyApi() {
+  static const ConPtyApi api = []() {
+    ConPtyApi res;
+    HMODULE kernel32 = ::GetModuleHandleW(L"kernel32.dll");
+    if (kernel32 != nullptr) {
+      res.create = reinterpret_cast<CreatePseudoConsoleFn>(
+          ::GetProcAddress(kernel32, "CreatePseudoConsole"));
+      res.resize = reinterpret_cast<ResizePseudoConsoleFn>(
+          ::GetProcAddress(kernel32, "ResizePseudoConsole"));
+      res.close = reinterpret_cast<ClosePseudoConsoleFn>(
+          ::GetProcAddress(kernel32, "ClosePseudoConsole"));
+      res.available =
+          res.create != nullptr && res.resize != nullptr && res.close != nullptr;
+    }
+    return res;
+  }();
+  return api;
+}
+
+SHORT ClampPtyCoord(int value, SHORT fallback) {
+  if (value <= 0) return fallback;
+  return static_cast<SHORT>(std::clamp(value, 1, 32767));
+}
+
+struct WideCaseInsensitiveLess {
+  bool operator()(const std::wstring& a, const std::wstring& b) const {
+    const size_t n = std::min(a.size(), b.size());
+    for (size_t i = 0; i < n; ++i) {
+      const wchar_t ca = static_cast<wchar_t>(::towupper(a[i]));
+      const wchar_t cb = static_cast<wchar_t>(::towupper(b[i]));
+      if (ca != cb) return ca < cb;
+    }
+    return a.size() < b.size();
+  }
+};
 
 void PushPtyEvent(const std::shared_ptr<PtyBridge::EventSharedState>& state,
                   PtyBridge::PtyEvent event) {
@@ -197,13 +249,20 @@ HWND PtyBridge::ResolveTopLevelWindow() {
   return top_level_hwnd_;
 }
 
-std::optional<LRESULT> PtyBridge::HandleWindowProc(HWND /*hwnd*/,
+std::optional<LRESULT> PtyBridge::HandleWindowProc(HWND hwnd,
                                                    UINT message,
                                                    WPARAM /*wparam*/,
                                                    LPARAM /*lparam*/) {
   if (message == kPtyEventMessage) {
     DispatchPendingEvents();
     return 0;
+  }
+  if ((message == WM_DESTROY || message == WM_NCDESTROY) &&
+      hwnd == top_level_hwnd_) {
+    top_level_hwnd_ = nullptr;
+    if (shared_state_) {
+      shared_state_->notify_hwnd.store(nullptr);
+    }
   }
   return std::nullopt;
 }
@@ -232,6 +291,18 @@ void PtyBridge::DispatchPendingEvents() {
         channel_->InvokeMethod(
             "onData", std::make_unique<flutter::EncodableValue>(args));
       } else {
+        std::unique_ptr<Session> finished_session;
+        {
+          std::lock_guard<std::mutex> lock(sessions_mutex_);
+          auto it = sessions_.find(ev.session_id);
+          if (it != sessions_.end()) {
+            finished_session = std::move(it->second);
+            sessions_.erase(it);
+          }
+        }
+        if (finished_session) {
+          CleanupSession(std::move(finished_session));
+        }
         args[flutter::EncodableValue("exitCode")] =
             flutter::EncodableValue(ev.exit_code);
         channel_->InvokeMethod(
@@ -244,30 +315,55 @@ void PtyBridge::DispatchPendingEvents() {
 void PtyBridge::CleanupSession(std::unique_ptr<Session> session) {
   if (!session) return;
   session->closed.store(true);
+  {
+    std::lock_guard<std::mutex> lock(session->write_mutex);
+    session->write_queue.clear();
+    session->write_queued_bytes = 0;
+  }
+  session->write_cv.notify_all();
+  if (session->job_handle != nullptr) {
+    ::TerminateJobObject(session->job_handle, 0);
+  }
   if (session->process_handle != nullptr) {
-    TerminateProcess(session->process_handle, 0);
+    ::TerminateProcess(session->process_handle, 0);
   }
   if (session->hpc != nullptr) {
-    ClosePseudoConsole(session->hpc);
+    const ConPtyApi& api = GetConPtyApi();
+    if (api.close != nullptr) {
+      api.close(session->hpc);
+    }
     session->hpc = nullptr;
+  }
+  if (session->input_write != nullptr) {
+    ::CancelIoEx(session->input_write, nullptr);
+  }
+  if (session->writer_thread.joinable()) {
+    session->writer_thread.join();
+  }
+  if (session->output_read != nullptr) {
+    ::CancelIoEx(session->output_read, nullptr);
   }
   if (session->reader_thread.joinable()) {
     session->reader_thread.join();
   }
   if (session->input_write != nullptr) {
-    CloseHandle(session->input_write);
+    ::CloseHandle(session->input_write);
     session->input_write = nullptr;
   }
   if (session->output_read != nullptr) {
-    CloseHandle(session->output_read);
+    ::CloseHandle(session->output_read);
     session->output_read = nullptr;
   }
+  if (session->job_handle != nullptr) {
+    ::CloseHandle(session->job_handle);
+    session->job_handle = nullptr;
+  }
   if (session->process_handle != nullptr) {
-    CloseHandle(session->process_handle);
+    ::CloseHandle(session->process_handle);
     session->process_handle = nullptr;
   }
   if (session->thread_handle != nullptr) {
-    CloseHandle(session->thread_handle);
+    ::CloseHandle(session->thread_handle);
     session->thread_handle = nullptr;
   }
 }
@@ -295,10 +391,18 @@ void PtyBridge::HandleMethodCall(
 void PtyBridge::HandleStart(
     const flutter::EncodableMap* args,
     std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
+  const ConPtyApi& conpty = GetConPtyApi();
+  if (!conpty.available) {
+    result->Error("PTY_UNSUPPORTED",
+                  "ConPTY requires Windows 10 1809 or newer");
+    return;
+  }
+
   ResolveTopLevelWindow();
 
   int cols = 80;
   int rows = 24;
+  bool include_parent_env = true;
   std::string executable = "powershell.exe";
   std::string working_dir;
   std::vector<std::string> arguments;
@@ -312,6 +416,12 @@ void PtyBridge::HandleStart(
     if (auto it = args->find(flutter::EncodableValue("rows"));
         it != args->end()) {
       if (const auto* v = std::get_if<int>(&it->second)) rows = *v;
+    }
+    if (auto it = args->find(flutter::EncodableValue("includeParentEnvironment"));
+        it != args->end()) {
+      if (const auto* v = std::get_if<bool>(&it->second)) {
+        include_parent_env = *v;
+      }
     }
     if (auto it = args->find(flutter::EncodableValue("executable"));
         it != args->end()) {
@@ -364,10 +474,9 @@ void PtyBridge::HandleStart(
     return;
   }
 
-  COORD size{static_cast<SHORT>(cols > 0 ? cols : 80),
-             static_cast<SHORT>(rows > 0 ? rows : 24)};
+  COORD size{ClampPtyCoord(cols, 80), ClampPtyCoord(rows, 24)};
   HPCON hpc = nullptr;
-  HRESULT hr = CreatePseudoConsole(size, input_read, output_write, 0, &hpc);
+  HRESULT hr = conpty.create(size, input_read, output_write, 0, &hpc);
   CloseHandle(input_read);
   CloseHandle(output_write);
   if (FAILED(hr)) {
@@ -381,10 +490,17 @@ void PtyBridge::HandleStart(
   InitializeProcThreadAttributeList(nullptr, 1, 0, &attr_size);
   std::vector<BYTE> attr_buf(attr_size);
   auto* attr_list = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(attr_buf.data());
-  if (!InitializeProcThreadAttributeList(attr_list, 1, 0, &attr_size) ||
-      !UpdateProcThreadAttribute(attr_list, 0, PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE,
+  if (!InitializeProcThreadAttributeList(attr_list, 1, 0, &attr_size)) {
+    conpty.close(hpc);
+    CloseHandle(input_write);
+    CloseHandle(output_read);
+    result->Error("PTY_ATTR_FAILED", "InitializeProcThreadAttributeList failed");
+    return;
+  }
+  if (!UpdateProcThreadAttribute(attr_list, 0, PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE,
                                  hpc, sizeof(hpc), nullptr, nullptr)) {
-    ClosePseudoConsole(hpc);
+    DeleteProcThreadAttributeList(attr_list);
+    conpty.close(hpc);
     CloseHandle(input_write);
     CloseHandle(output_read);
     result->Error("PTY_ATTR_FAILED", "UpdateProcThreadAttribute failed");
@@ -400,52 +516,80 @@ void PtyBridge::HandleStart(
   si.lpAttributeList = attr_list;
   PROCESS_INFORMATION pi{};
 
-  std::wstring cmd = Utf8ToWide(executable);
+  std::vector<std::wstring> wide_args;
+  wide_args.reserve(arguments.size());
   for (const auto& arg : arguments) {
-    cmd += L" ";
-    std::wstring warg = Utf8ToWide(arg);
-    if (warg.find(L' ') != std::wstring::npos || warg.empty()) {
-      cmd += L"\"" + warg + L"\"";
-    } else {
-      cmd += warg;
-    }
+    wide_args.push_back(Utf8ToWide(arg));
   }
+  std::wstring cmd = BuildWindowsCommandLine(Utf8ToWide(executable), wide_args);
+  std::vector<wchar_t> cmd_buf(cmd.begin(), cmd.end());
+  cmd_buf.push_back(L'\0');
   std::wstring cwd = Utf8ToWide(working_dir);
 
   std::wstring env_block;
-  DWORD creation_flags = EXTENDED_STARTUPINFO_PRESENT;
-  if (!env_overrides.empty()) {
+  DWORD creation_flags = EXTENDED_STARTUPINFO_PRESENT | CREATE_SUSPENDED;
+  if (!include_parent_env || !env_overrides.empty()) {
     creation_flags |= CREATE_UNICODE_ENVIRONMENT;
-    LPWCH parent_env = GetEnvironmentStringsW();
-    if (parent_env != nullptr) {
-      for (LPWCH p = parent_env; *p != L'\0'; p += wcslen(p) + 1) {
-        env_block.append(p);
-        env_block.push_back(L'\0');
+    std::map<std::wstring, std::wstring, WideCaseInsensitiveLess> merged_env;
+    if (include_parent_env) {
+      LPWCH parent_env = GetEnvironmentStringsW();
+      if (parent_env != nullptr) {
+        for (LPWCH p = parent_env; *p != L'\0'; p += wcslen(p) + 1) {
+          std::wstring entry(p);
+          const size_t eq = entry.find(L'=', 1);
+          if (eq != std::wstring::npos) {
+            merged_env[entry.substr(0, eq)] = entry.substr(eq + 1);
+          }
+        }
+        FreeEnvironmentStringsW(parent_env);
       }
-      FreeEnvironmentStringsW(parent_env);
     }
     for (const auto& kv : env_overrides) {
-      env_block.append(Utf8ToWide(kv.first));
+      std::wstring wk = Utf8ToWide(kv.first);
+      if (!wk.empty()) {
+        merged_env[wk] = Utf8ToWide(kv.second);
+      }
+    }
+    for (const auto& kv : merged_env) {
+      env_block.append(kv.first);
       env_block.push_back(L'=');
-      env_block.append(Utf8ToWide(kv.second));
+      env_block.append(kv.second);
+      env_block.push_back(L'\0');
+    }
+    if (env_block.empty()) {
       env_block.push_back(L'\0');
     }
     env_block.push_back(L'\0');
   }
 
   BOOL ok = CreateProcessW(
-      nullptr, cmd.data(), nullptr, nullptr, FALSE, creation_flags,
+      nullptr, cmd_buf.data(), nullptr, nullptr, FALSE, creation_flags,
       env_block.empty() ? nullptr : env_block.data(),
       cwd.empty() ? nullptr : cwd.c_str(), &si.StartupInfo, &pi);
   DeleteProcThreadAttributeList(attr_list);
 
   if (!ok) {
-    ClosePseudoConsole(hpc);
+    conpty.close(hpc);
     CloseHandle(input_write);
     CloseHandle(output_read);
     result->Error("PTY_SPAWN_FAILED", "CreateProcessW failed");
     return;
   }
+
+  // Bind the spawned shell to a Kill-On-Close Job Object so terminating the
+  // session also cleans up descendant processes holding ConPTY pipe handles.
+  HANDLE job = ::CreateJobObjectW(nullptr, nullptr);
+  if (job != nullptr) {
+    JOBOBJECT_EXTENDED_LIMIT_INFORMATION jeli{};
+    jeli.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+    ::SetInformationJobObject(job, JobObjectExtendedLimitInformation, &jeli,
+                              sizeof(jeli));
+    if (!::AssignProcessToJobObject(job, pi.hProcess)) {
+      ::CloseHandle(job);
+      job = nullptr;
+    }
+  }
+  ::ResumeThread(pi.hThread);
 
   auto session = std::make_unique<Session>();
   session->id = next_session_id_++;
@@ -454,9 +598,40 @@ void PtyBridge::HandleStart(
   session->output_read = output_read;
   session->process_handle = pi.hProcess;
   session->thread_handle = pi.hThread;
+  session->job_handle = job;
 
   int session_id = session->id;
   Session* raw_session = session.get();
+  session->writer_thread = std::thread([raw_session]() {
+    for (;;) {
+      std::string chunk;
+      {
+        std::unique_lock<std::mutex> lock(raw_session->write_mutex);
+        raw_session->write_cv.wait(lock, [raw_session]() {
+          return raw_session->closed.load() ||
+                 !raw_session->write_queue.empty();
+        });
+        if (raw_session->closed.load() || raw_session->write_queue.empty()) {
+          break;
+        }
+        chunk = std::move(raw_session->write_queue.front());
+        raw_session->write_queue.pop_front();
+        raw_session->write_queued_bytes -= chunk.size();
+      }
+      size_t offset = 0;
+      while (offset < chunk.size() && !raw_session->closed.load()) {
+        DWORD written = 0;
+        if (!::WriteFile(raw_session->input_write, chunk.data() + offset,
+                         static_cast<DWORD>(chunk.size() - offset), &written,
+                         nullptr) ||
+            written == 0) {
+          return;
+        }
+        offset += static_cast<size_t>(written);
+      }
+    }
+  });
+
   auto state = shared_state_;
   session->reader_thread = std::thread([state, raw_session, session_id]() {
     Utf8StreamSanitizer sanitizer;
@@ -520,10 +695,16 @@ void PtyBridge::HandleWrite(const flutter::EncodableMap* args) {
 
   std::lock_guard<std::mutex> lock(sessions_mutex_);
   auto it = sessions_.find(id);
-  if (it != sessions_.end() && it->second->input_write != nullptr) {
-    DWORD written = 0;
-    WriteFile(it->second->input_write, data.data(),
-              static_cast<DWORD>(data.size()), &written, nullptr);
+  if (it != sessions_.end() && !it->second->closed.load()) {
+    Session* s = it->second.get();
+    {
+      std::lock_guard<std::mutex> wlock(s->write_mutex);
+      if (s->write_queued_bytes + data.size() <= kMaxPtyWriteQueueBytes) {
+        s->write_queued_bytes += data.size();
+        s->write_queue.push_back(std::move(data));
+      }
+    }
+    s->write_cv.notify_one();
   }
 }
 
@@ -545,12 +726,14 @@ void PtyBridge::HandleResize(const flutter::EncodableMap* args) {
     if (const auto* v = std::get_if<int>(&it->second)) rows = *v;
   }
 
+  const ConPtyApi& conpty = GetConPtyApi();
+  if (!conpty.available) return;
+
   std::lock_guard<std::mutex> lock(sessions_mutex_);
   auto it = sessions_.find(id);
   if (it != sessions_.end() && it->second->hpc != nullptr) {
-    COORD size{static_cast<SHORT>(cols > 0 ? cols : 80),
-               static_cast<SHORT>(rows > 0 ? rows : 24)};
-    ResizePseudoConsole(it->second->hpc, size);
+    COORD size{ClampPtyCoord(cols, 80), ClampPtyCoord(rows, 24)};
+    conpty.resize(it->second->hpc, size);
   }
 }
 

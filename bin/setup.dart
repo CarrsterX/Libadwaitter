@@ -78,8 +78,11 @@ void main(List<String> args) {
   }
 
   final existingCpp = myAppFile.readAsStringSync();
+  final alreadyPatched = existingCpp.contains('libadwaitter-csd') ||
+      existingCpp.contains('libadwaitter-root-overlay') ||
+      existingCpp.contains('libadwaitter/window');
   if (options.backup &&
-      !existingCpp.contains('libadwaitter/window') &&
+      !alreadyPatched &&
       !File('${myAppFile.path}.bak').existsSync()) {
     myAppFile.copySync('${myAppFile.path}.bak');
     stdout.writeln('Backup created: linux/runner/my_application.cc.bak');
@@ -264,12 +267,30 @@ Other:
 ''');
 }
 
+String _parseYamlScalarValue(String rawValue) {
+  var value = rawValue.trim();
+  if (value.isEmpty) return '';
+  if ((value.startsWith('"') && value.length >= 2) ||
+      (value.startsWith("'") && value.length >= 2)) {
+    final quote = value[0];
+    final endIdx = value.indexOf(quote, 1);
+    if (endIdx > 0) {
+      return value.substring(1, endIdx).trim();
+    }
+  }
+  final commentIdx = value.indexOf('#');
+  if (commentIdx >= 0) {
+    value = value.substring(0, commentIdx).trim();
+  }
+  return value;
+}
+
 String _inferSlugFromPubspec(File pubspecFile) {
   final lines = pubspecFile.readAsLinesSync();
   for (final line in lines) {
     final trimmed = line.trim();
     if (trimmed.startsWith('name:')) {
-      final raw = trimmed.substring('name:'.length).trim();
+      final raw = _parseYamlScalarValue(trimmed.substring('name:'.length));
       if (raw.isNotEmpty) return raw;
     }
   }
@@ -335,11 +356,16 @@ void _writeFlatpakPackaging({
   final dir = Directory('${cwd.path}/linux/packaging/flatpak');
   dir.createSync(recursive: true);
 
+  final safeDesktopTitle = _sanitizeDesktopValue(title);
+  final safeDesktopExec = _sanitizeDesktopValue(binaryName);
+  final safeXmlTitle = _escapeXml(title);
+  final safeXmlAppId = _escapeXml(appId);
+
   final desktopFile = File('${dir.path}/$appId.desktop');
   desktopFile.writeAsStringSync('''[Desktop Entry]
 Type=Application
-Name=$title
-Exec=$binaryName
+Name=$safeDesktopTitle
+Exec=$safeDesktopExec
 Icon=$appId
 Terminal=false
 Categories=Utility;GTK;
@@ -350,15 +376,15 @@ StartupWMClass=$appId
   final metainfoFile = File('${dir.path}/$appId.metainfo.xml');
   metainfoFile.writeAsStringSync('''<?xml version="1.0" encoding="UTF-8"?>
 <component type="desktop-application">
-  <id>$appId</id>
+  <id>$safeXmlAppId</id>
   <metadata_license>CC0-1.0</metadata_license>
   <project_license>MIT</project_license>
-  <name>$title</name>
-  <summary>$title built with Libadwaitter</summary>
+  <name>$safeXmlTitle</name>
+  <summary>$safeXmlTitle built with Libadwaitter</summary>
   <description>
-    <p>$title is a desktop application built with Flutter and Libadwaitter.</p>
+    <p>$safeXmlTitle is a desktop application built with Flutter and Libadwaitter.</p>
   </description>
-  <launchable type="desktop-id">$appId.desktop</launchable>
+  <launchable type="desktop-id">$safeXmlAppId.desktop</launchable>
   <releases>
     <release version="0.1.0" date="2026-01-01" type="${channel == 'beta' ? 'development' : 'stable'}"/>
   </releases>
@@ -444,12 +470,15 @@ void _writeSnapPackaging({
   final snapDir = Directory('${cwd.path}/snap');
   snapDir.createSync(recursive: true);
 
+  final safeYamlTitle = _escapeYamlSingleQuoted(title);
+  final safeBlockTitle = title.replaceAll('\r', ' ').replaceAll('\n', ' ');
+
   final snapFile = File('${snapDir.path}/snapcraft.yaml');
   snapFile.writeAsStringSync('''name: $snapName
 version: '0.1.0'
-summary: $title
+summary: $safeYamlTitle
 description: |
-  $title built with Flutter and Libadwaitter.
+  $safeBlockTitle built with Flutter and Libadwaitter.
 base: core24
 confinement: strict
 grade: ${channel == 'beta' ? 'devel' : 'stable'}
@@ -481,7 +510,7 @@ String _inferTitleFromPubspec(File pubspecFile) {
   for (final line in lines) {
     final trimmed = line.trim();
     if (trimmed.startsWith('name:')) {
-      final raw = trimmed.substring('name:'.length).trim();
+      final raw = _parseYamlScalarValue(trimmed.substring('name:'.length));
       if (raw.isEmpty) break;
       return raw
           .split('_')
@@ -494,11 +523,41 @@ String _inferTitleFromPubspec(File pubspecFile) {
 }
 
 String _escapeCString(String input) {
-  return input.replaceAll('\\', '\\\\').replaceAll('"', '\\"');
+  return input
+      .replaceAll('\\', '\\\\')
+      .replaceAll('"', '\\"')
+      .replaceAll('\r', '\\r')
+      .replaceAll('\n', '\\n');
 }
 
 String _escapeDartSingleQuote(String input) {
-  return input.replaceAll('\\', '\\\\').replaceAll("'", "\\'");
+  return input
+      .replaceAll('\\', '\\\\')
+      .replaceAll("'", "\\'")
+      .replaceAll(r'$', r'\$')
+      .replaceAll('\r', r'\r')
+      .replaceAll('\n', r'\n');
+}
+
+String _escapeXml(String input) {
+  return input
+      .replaceAll('&', '&amp;')
+      .replaceAll('<', '&lt;')
+      .replaceAll('>', '&gt;')
+      .replaceAll('"', '&quot;')
+      .replaceAll("'", '&apos;');
+}
+
+String _sanitizeDesktopValue(String input) {
+  return input
+      .replaceAll('\\', '\\\\')
+      .replaceAll('\r', ' ')
+      .replaceAll('\n', ' ');
+}
+
+String _escapeYamlSingleQuoted(String input) {
+  final singleLine = input.replaceAll('\r', ' ').replaceAll('\n', ' ');
+  return "'${singleLine.replaceAll("'", "''")}'";
 }
 
 String _renderMyApplicationCc({
@@ -520,7 +579,6 @@ String _renderCounterMainDart({required String title}) {
   final escapedTitle = _escapeDartSingleQuote(title);
   return '''import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
-import 'package:adwaitter_icons/adwaitter_icons.dart';
 
 void main() {
   runApp(const CounterApp());
@@ -553,6 +611,7 @@ class _CounterHomePageState extends State<CounterHomePage> {
   @override
   Widget build(BuildContext context) {
     return AdwToolbarView(
+      bottomSafeArea: false,
       topBar: const AdwHeaderBar(
         showWindowControls: true,
         title: Text('$escapedTitle'),
@@ -589,14 +648,7 @@ class _CounterHomePageState extends State<CounterHomePage> {
                 isPill: true,
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                 onPressed: () => setState(() => _counter++),
-                child: const Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(AdwIcons.list_add_symbolic, size: 16),
-                    SizedBox(width: 8),
-                    Text('Increment'),
-                  ],
-                ),
+                child: const Text('+ Increment'),
               ),
             ],
           ),

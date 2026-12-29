@@ -719,41 +719,11 @@ abstract class AppLocalizations {
   /// **'This Is Another Subpage'**
   String get prefsThisIsAnotherSubpage;
 
-  /// No description provided for @appearanceTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Appearance & Accent'**
-  String get appearanceTitle;
-
-  /// No description provided for @appearanceDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Configure color schemes and system accent color.'**
-  String get appearanceDesc;
-
   /// No description provided for @colorSchemeTitle.
   ///
   /// In en, this message translates to:
   /// **'Color Scheme'**
   String get colorSchemeTitle;
-
-  /// No description provided for @colorSchemeDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Choose light, dark, or follow system'**
-  String get colorSchemeDesc;
-
-  /// No description provided for @themeModeTitle.
-  ///
-  /// In en, this message translates to:
-  /// **'Theme Mode'**
-  String get themeModeTitle;
-
-  /// No description provided for @themeModeSystemDefault.
-  ///
-  /// In en, this message translates to:
-  /// **'System Default'**
-  String get themeModeSystemDefault;
 
   /// No description provided for @themeModeSystem.
   ///
@@ -1259,17 +1229,17 @@ abstract class AppLocalizations {
   /// **'A widget for switching between different layouts'**
   String get multiLayoutDesc;
 
-  /// No description provided for @buttonsDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'Button helper widgets'**
-  String get buttonsDesc;
-
   /// No description provided for @buttonsOpenClicked.
   ///
   /// In en, this message translates to:
   /// **'Open clicked'**
   String get buttonsOpenClicked;
+
+  /// No description provided for @buttonsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Button helper widgets'**
+  String get buttonsDesc;
 
   /// No description provided for @buttonsOpenLabel.
   ///
@@ -1298,7 +1268,7 @@ abstract class AppLocalizations {
   /// No description provided for @consoleDesc.
   ///
   /// In en, this message translates to:
-  /// **'Single-terminal view with native PTY, WSL, and inline Flutter graphics'**
+  /// **'Multi-tab terminal view with native PTY, WSL, and inline Flutter graphics'**
   String get consoleDesc;
 
   /// No description provided for @consoleOpen.
@@ -1342,12 +1312,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open Document Viewer'**
   String get documentViewerOpen;
-
-  /// No description provided for @avatarDesc.
-  ///
-  /// In en, this message translates to:
-  /// **'A user or entity avatar with initials or custom image'**
-  String get avatarDesc;
 
   /// No description provided for @notificationsDesc.
   ///
@@ -3173,6 +3137,30 @@ abstract class AppLocalizations {
   /// **'System Actions'**
   String get filesSystemActions;
 
+  /// No description provided for @filesRun.
+  ///
+  /// In en, this message translates to:
+  /// **'Run'**
+  String get filesRun;
+
+  /// No description provided for @filesRunAsAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Run as Administrator'**
+  String get filesRunAsAdmin;
+
+  /// No description provided for @filesRunInTerminal.
+  ///
+  /// In en, this message translates to:
+  /// **'Run in Terminal'**
+  String get filesRunInTerminal;
+
+  /// No description provided for @filesRunInTerminalAsAdmin.
+  ///
+  /// In en, this message translates to:
+  /// **'Run in Terminal as Administrator'**
+  String get filesRunInTerminalAsAdmin;
+
   /// No description provided for @filesOpenInTerminal.
   ///
   /// In en, this message translates to:
@@ -3910,6 +3898,912 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count} items selected ({size})'**
   String filesStatusSelectedMixed(int count, String size);
+
+  /// No description provided for @filesNameLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get filesNameLabel;
+
+  /// No description provided for @filesRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove'**
+  String get filesRemove;
+
+  /// No description provided for @filesMount.
+  ///
+  /// In en, this message translates to:
+  /// **'Mount'**
+  String get filesMount;
+
+  /// No description provided for @filesUnmount.
+  ///
+  /// In en, this message translates to:
+  /// **'Unmount'**
+  String get filesUnmount;
+
+  /// No description provided for @filesEject.
+  ///
+  /// In en, this message translates to:
+  /// **'Eject'**
+  String get filesEject;
+
+  /// No description provided for @boxedExpanderRows.
+  ///
+  /// In en, this message translates to:
+  /// **'Expander Rows'**
+  String get boxedExpanderRows;
+
+  /// No description provided for @boxedPropertyRows.
+  ///
+  /// In en, this message translates to:
+  /// **'Property Rows'**
+  String get boxedPropertyRows;
+
+  /// No description provided for @boxedButtonRows.
+  ///
+  /// In en, this message translates to:
+  /// **'Button Rows'**
+  String get boxedButtonRows;
+
+  /// No description provided for @toastsDismissAll.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss all Toasts'**
+  String get toastsDismissAll;
+
+  /// No description provided for @toastsDismiss.
+  ///
+  /// In en, this message translates to:
+  /// **'Dismiss'**
+  String get toastsDismiss;
+
+  /// No description provided for @avatarSelectTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Select an Avatar'**
+  String get avatarSelectTitle;
+
+  /// No description provided for @avatarSaveTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Save Avatar'**
+  String get avatarSaveTitle;
+
+  /// No description provided for @avatarExportError.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not export avatar'**
+  String get avatarExportError;
+
+  /// No description provided for @progressBarOsdDeterminate.
+  ///
+  /// In en, this message translates to:
+  /// **'Use Determinate Progress'**
+  String get progressBarOsdDeterminate;
+
+  /// No description provided for @styleClassesHint.
+  ///
+  /// In en, this message translates to:
+  /// **'Hover over widgets to see their exact style class names'**
+  String get styleClassesHint;
+
+  /// No description provided for @styleClassesButtonsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The \"flat\", \"suggested-action\" and \"destructive-action\" style classes can be used together with \"pill\" or \"circular\".\n\nThe \"opaque\" style class allows creating buttons with custom colors that look similar to \"suggested-action\".'**
+  String get styleClassesButtonsDesc;
+
+  /// No description provided for @styleClassesRegular.
+  ///
+  /// In en, this message translates to:
+  /// **'Regular'**
+  String get styleClassesRegular;
+
+  /// No description provided for @styleClassesFlat.
+  ///
+  /// In en, this message translates to:
+  /// **'Flat'**
+  String get styleClassesFlat;
+
+  /// No description provided for @styleClassesSuggested.
+  ///
+  /// In en, this message translates to:
+  /// **'Suggested'**
+  String get styleClassesSuggested;
+
+  /// No description provided for @styleClassesDestructive.
+  ///
+  /// In en, this message translates to:
+  /// **'Destructive'**
+  String get styleClassesDestructive;
+
+  /// No description provided for @styleClassesPillButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Pill Button'**
+  String get styleClassesPillButton;
+
+  /// No description provided for @styleClassesEntries.
+  ///
+  /// In en, this message translates to:
+  /// **'Entries'**
+  String get styleClassesEntries;
+
+  /// No description provided for @styleClassesSuccess.
+  ///
+  /// In en, this message translates to:
+  /// **'Success'**
+  String get styleClassesSuccess;
+
+  /// No description provided for @styleClassesWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'Warning'**
+  String get styleClassesWarning;
+
+  /// No description provided for @styleClassesError.
+  ///
+  /// In en, this message translates to:
+  /// **'Error'**
+  String get styleClassesError;
+
+  /// No description provided for @styleClassesRound.
+  ///
+  /// In en, this message translates to:
+  /// **'Round'**
+  String get styleClassesRound;
+
+  /// No description provided for @styleClassesOsd.
+  ///
+  /// In en, this message translates to:
+  /// **'OSD'**
+  String get styleClassesOsd;
+
+  /// No description provided for @styleClassesToggleGroupsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The \"flat\", \"round\" and \"osd\" style classes can all be used together'**
+  String get styleClassesToggleGroupsDesc;
+
+  /// No description provided for @styleClassesLinkedControls.
+  ///
+  /// In en, this message translates to:
+  /// **'Linked Controls'**
+  String get styleClassesLinkedControls;
+
+  /// No description provided for @styleClassesLinkedControlsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The \"linked\" style on GtkBox and similar containers allows visually joining related button-like and entry-like widgets'**
+  String get styleClassesLinkedControlsDesc;
+
+  /// No description provided for @styleClassesEntry.
+  ///
+  /// In en, this message translates to:
+  /// **'Entry'**
+  String get styleClassesEntry;
+
+  /// No description provided for @styleClassesButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Button'**
+  String get styleClassesButton;
+
+  /// No description provided for @styleClassesStreet.
+  ///
+  /// In en, this message translates to:
+  /// **'Street'**
+  String get styleClassesStreet;
+
+  /// No description provided for @styleClassesCity.
+  ///
+  /// In en, this message translates to:
+  /// **'City'**
+  String get styleClassesCity;
+
+  /// No description provided for @styleClassesProvince.
+  ///
+  /// In en, this message translates to:
+  /// **'Province'**
+  String get styleClassesProvince;
+
+  /// No description provided for @styleClassesLabels.
+  ///
+  /// In en, this message translates to:
+  /// **'Labels'**
+  String get styleClassesLabels;
+
+  /// No description provided for @styleClassesTitle1.
+  ///
+  /// In en, this message translates to:
+  /// **'Title 1'**
+  String get styleClassesTitle1;
+
+  /// No description provided for @styleClassesTitle2.
+  ///
+  /// In en, this message translates to:
+  /// **'Title 2'**
+  String get styleClassesTitle2;
+
+  /// No description provided for @styleClassesTitle3.
+  ///
+  /// In en, this message translates to:
+  /// **'Title 3'**
+  String get styleClassesTitle3;
+
+  /// No description provided for @styleClassesTitle4.
+  ///
+  /// In en, this message translates to:
+  /// **'Title 4'**
+  String get styleClassesTitle4;
+
+  /// No description provided for @styleClassesMonospace.
+  ///
+  /// In en, this message translates to:
+  /// **'Monospace'**
+  String get styleClassesMonospace;
+
+  /// No description provided for @styleClassesNumeric.
+  ///
+  /// In en, this message translates to:
+  /// **'Numeric (1234567890)'**
+  String get styleClassesNumeric;
+
+  /// No description provided for @styleClassesAccent.
+  ///
+  /// In en, this message translates to:
+  /// **'Accent'**
+  String get styleClassesAccent;
+
+  /// No description provided for @styleClassesDocumentText.
+  ///
+  /// In en, this message translates to:
+  /// **'This is a document paragraph. It should be used for the app\'s main content.'**
+  String get styleClassesDocumentText;
+
+  /// No description provided for @styleClassesHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Heading'**
+  String get styleClassesHeading;
+
+  /// No description provided for @styleClassesBodyText.
+  ///
+  /// In en, this message translates to:
+  /// **'This is a paragraph of body copy, to be used for medium-long text such as descriptions in the UI.'**
+  String get styleClassesBodyText;
+
+  /// No description provided for @styleClassesCaptionHeading.
+  ///
+  /// In en, this message translates to:
+  /// **'Caption Heading'**
+  String get styleClassesCaptionHeading;
+
+  /// No description provided for @styleClassesCaptionText.
+  ///
+  /// In en, this message translates to:
+  /// **'Caption body text, to be used for body copy on image captions and the like'**
+  String get styleClassesCaptionText;
+
+  /// No description provided for @styleClassesDimmedText.
+  ///
+  /// In en, this message translates to:
+  /// **'This is a dimmed paragraph, mostly used for secondary labels or descriptions.'**
+  String get styleClassesDimmedText;
+
+  /// No description provided for @styleClassesCardsAndLists.
+  ///
+  /// In en, this message translates to:
+  /// **'Cards and Boxed Lists'**
+  String get styleClassesCardsAndLists;
+
+  /// No description provided for @styleClassesCardsAndListsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The \"boxed-list\" style class can be used with GtkListBox to create boxed lists.\n\nThe \"card\" style class can be used to achieve the same style with GtkBox or similar containers, and with GtkButton. If used together with \"activatable\" style class, or on a GtkButton, the card will also have hover and press styles.'**
+  String get styleClassesCardsAndListsDesc;
+
+  /// No description provided for @styleClassesCard.
+  ///
+  /// In en, this message translates to:
+  /// **'Card'**
+  String get styleClassesCard;
+
+  /// No description provided for @styleClassesCardActivatable.
+  ///
+  /// In en, this message translates to:
+  /// **'Card (Activatable)'**
+  String get styleClassesCardActivatable;
+
+  /// No description provided for @styleClassesCardButton.
+  ///
+  /// In en, this message translates to:
+  /// **'Card (Button)'**
+  String get styleClassesCardButton;
+
+  /// No description provided for @styleClassesRow.
+  ///
+  /// In en, this message translates to:
+  /// **'Row'**
+  String get styleClassesRow;
+
+  /// No description provided for @styleClassesRowActivatable.
+  ///
+  /// In en, this message translates to:
+  /// **'Row (Activatable)'**
+  String get styleClassesRowActivatable;
+
+  /// No description provided for @styleClassesAppIcons.
+  ///
+  /// In en, this message translates to:
+  /// **'App Icons'**
+  String get styleClassesAppIcons;
+
+  /// No description provided for @styleClassesAppIconsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The \"icon-dropshadow\" style class ensures legibility when displaying app icons. For 32x32 and smaller app icons, \"lowres-icon\" should be used instead.'**
+  String get styleClassesAppIconsDesc;
+
+  /// No description provided for @styleClassesCheckButtons.
+  ///
+  /// In en, this message translates to:
+  /// **'Check Buttons'**
+  String get styleClassesCheckButtons;
+
+  /// No description provided for @styleClassesCheckButtonsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The \"selection-mode\" style class can be used with GtkCheckButton to make them large and round'**
+  String get styleClassesCheckButtonsDesc;
+
+  /// No description provided for @styleClassesSelectionMode.
+  ///
+  /// In en, this message translates to:
+  /// **'Selection Mode'**
+  String get styleClassesSelectionMode;
+
+  /// No description provided for @styleClassesToolbars.
+  ///
+  /// In en, this message translates to:
+  /// **'Toolbars'**
+  String get styleClassesToolbars;
+
+  /// No description provided for @styleClassesToolbarsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'The \"toolbar\" style class on GtkBox and similar containers gives the same padding, spacing and button appearance as GtkHeaderBar and GtkActionBar have. A toolbar can additionally have the \"osd\" style class, useful for floating media controls.\n\nThe \"raised\" style class can be used to make a button inside a toolbar use default appearance instead.'**
+  String get styleClassesToolbarsDesc;
+
+  /// No description provided for @styleClassesBackgrounds.
+  ///
+  /// In en, this message translates to:
+  /// **'Backgrounds'**
+  String get styleClassesBackgrounds;
+
+  /// No description provided for @styleClassesBackgroundsDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'These style classes can be applied to any widgets that need the specific background and text color'**
+  String get styleClassesBackgroundsDesc;
+
+  /// No description provided for @styleClassesBackground.
+  ///
+  /// In en, this message translates to:
+  /// **'Background'**
+  String get styleClassesBackground;
+
+  /// No description provided for @styleClassesView.
+  ///
+  /// In en, this message translates to:
+  /// **'View'**
+  String get styleClassesView;
+
+  /// No description provided for @styleClassesMisc.
+  ///
+  /// In en, this message translates to:
+  /// **'Misc'**
+  String get styleClassesMisc;
+
+  /// No description provided for @styleClassesStatusPages.
+  ///
+  /// In en, this message translates to:
+  /// **'Status Pages'**
+  String get styleClassesStatusPages;
+
+  /// No description provided for @styleClassesCompact.
+  ///
+  /// In en, this message translates to:
+  /// **'Compact'**
+  String get styleClassesCompact;
+
+  /// No description provided for @styleClassesCompactDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'This status page has the \"compact\" style class'**
+  String get styleClassesCompactDesc;
+
+  /// No description provided for @styleClassesRegularStatusDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'This is a regular status page for comparison'**
+  String get styleClassesRegularStatusDesc;
+
+  /// No description provided for @styleClassesSidebarDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'Select an item from the sidebar'**
+  String get styleClassesSidebarDesc;
+
+  /// No description provided for @styleClassesDevWindow.
+  ///
+  /// In en, this message translates to:
+  /// **'Development Window'**
+  String get styleClassesDevWindow;
+
+  /// No description provided for @styleClassesDevWindowDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'\"devel\" style class on GtkWindow'**
+  String get styleClassesDevWindowDesc;
+
+  /// No description provided for @styleClassesOsdProgress.
+  ///
+  /// In en, this message translates to:
+  /// **'OSD Progress Bar'**
+  String get styleClassesOsdProgress;
+
+  /// No description provided for @styleClassesOsdProgressDesc.
+  ///
+  /// In en, this message translates to:
+  /// **'\"osd\" style class on GtkProgressBar'**
+  String get styleClassesOsdProgressDesc;
+
+  /// No description provided for @consoleRunLiveDemo.
+  ///
+  /// In en, this message translates to:
+  /// **'Run Live Demo'**
+  String get consoleRunLiveDemo;
+
+  /// No description provided for @consoleInlineBlockTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Inline Flutter Graphic Block'**
+  String get consoleInlineBlockTitle;
+
+  /// No description provided for @consoleInlineBlockSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Images, charts & interactive widgets inside terminal scrollback'**
+  String get consoleInlineBlockSubtitle;
+
+  /// No description provided for @consoleWebFileManagerUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Opening folders in the file manager is not supported on Web.'**
+  String get consoleWebFileManagerUnsupported;
+
+  /// No description provided for @textEditorCursorPos.
+  ///
+  /// In en, this message translates to:
+  /// **'Ln {line}, Col {column}'**
+  String textEditorCursorPos(int line, int column);
+
+  /// No description provided for @textEditorSpaces.
+  ///
+  /// In en, this message translates to:
+  /// **'Spaces: {width}'**
+  String textEditorSpaces(int width);
+
+  /// No description provided for @textEditorTabs.
+  ///
+  /// In en, this message translates to:
+  /// **'Tabs: {width}'**
+  String textEditorTabs(int width);
+
+  /// No description provided for @dndShareTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Share from Adwaitter Demo'**
+  String get dndShareTitle;
+
+  /// No description provided for @dndDroppedFileSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'[{time}] File: {path}'**
+  String dndDroppedFileSubtitle(String time, String path);
+
+  /// No description provided for @dndDroppedTextSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'[{time}] Dropped text'**
+  String dndDroppedTextSubtitle(String time);
+
+  /// No description provided for @dndFilesReadyToShare.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{1 file ready to share} other{{count} files ready to share}}'**
+  String dndFilesReadyToShare(int count);
+
+  /// No description provided for @dndEmojiSelected.
+  ///
+  /// In en, this message translates to:
+  /// **'Selected: {emoji}'**
+  String dndEmojiSelected(String emoji);
+
+  /// No description provided for @dndEmojiPick.
+  ///
+  /// In en, this message translates to:
+  /// **'Pick {emoji}'**
+  String dndEmojiPick(String emoji);
+
+  /// No description provided for @dndFileSizeBytes.
+  ///
+  /// In en, this message translates to:
+  /// **'{bytes} bytes'**
+  String dndFileSizeBytes(int bytes);
+
+  /// No description provided for @dndDropHereTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Drop files or text here'**
+  String get dndDropHereTitle;
+
+  /// No description provided for @dndDropHereSubtitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Supports multi-file drops and plain text / URLs'**
+  String get dndDropHereSubtitle;
+
+  /// No description provided for @dndDroppedItemsTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Dropped Items'**
+  String get dndDroppedItemsTitle;
+
+  /// No description provided for @dndNothingDropped.
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing dropped yet'**
+  String get dndNothingDropped;
+
+  /// No description provided for @mediaLoopShuffleValue.
+  ///
+  /// In en, this message translates to:
+  /// **'Loop: {loop}  •  Shuffle: {shuffle}'**
+  String mediaLoopShuffleValue(String loop, String shuffle);
+
+  /// No description provided for @mediaLoopNone.
+  ///
+  /// In en, this message translates to:
+  /// **'None'**
+  String get mediaLoopNone;
+
+  /// No description provided for @mediaLoopPlaylist.
+  ///
+  /// In en, this message translates to:
+  /// **'Playlist'**
+  String get mediaLoopPlaylist;
+
+  /// No description provided for @mediaLoopTrack.
+  ///
+  /// In en, this message translates to:
+  /// **'Track'**
+  String get mediaLoopTrack;
+
+  /// No description provided for @mediaOn.
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get mediaOn;
+
+  /// No description provided for @mediaOff.
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get mediaOff;
+
+  /// No description provided for @notifDefaultBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Interactive system notification from Libadwaitter.'**
+  String get notifDefaultBody;
+
+  /// No description provided for @notifPriorityLow.
+  ///
+  /// In en, this message translates to:
+  /// **'Low'**
+  String get notifPriorityLow;
+
+  /// No description provided for @notifPriorityNormal.
+  ///
+  /// In en, this message translates to:
+  /// **'Normal'**
+  String get notifPriorityNormal;
+
+  /// No description provided for @notifPriorityHigh.
+  ///
+  /// In en, this message translates to:
+  /// **'High'**
+  String get notifPriorityHigh;
+
+  /// No description provided for @notifPriorityUrgent.
+  ///
+  /// In en, this message translates to:
+  /// **'Urgent'**
+  String get notifPriorityUrgent;
+
+  /// No description provided for @notifActionOpen.
+  ///
+  /// In en, this message translates to:
+  /// **'Open'**
+  String get notifActionOpen;
+
+  /// No description provided for @notifActionAck.
+  ///
+  /// In en, this message translates to:
+  /// **'Acknowledge'**
+  String get notifActionAck;
+
+  /// No description provided for @notifStatusUnsupported.
+  ///
+  /// In en, this message translates to:
+  /// **'Unsupported'**
+  String get notifStatusUnsupported;
+
+  /// No description provided for @notifStatusCancelled.
+  ///
+  /// In en, this message translates to:
+  /// **'Cancelled'**
+  String get notifStatusCancelled;
+
+  /// No description provided for @notifStatusError.
+  ///
+  /// In en, this message translates to:
+  /// **'Error'**
+  String get notifStatusError;
+
+  /// No description provided for @notifEventTappedBody.
+  ///
+  /// In en, this message translates to:
+  /// **'Tapped notification body'**
+  String get notifEventTappedBody;
+
+  /// No description provided for @notifEventClickedAction.
+  ///
+  /// In en, this message translates to:
+  /// **'Clicked action \"{action}\"'**
+  String notifEventClickedAction(String action);
+
+  /// No description provided for @notifWithdrawErrorToast.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not withdraw notification ({status})'**
+  String notifWithdrawErrorToast(String status);
+
+  /// No description provided for @trayCheckingWin.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking Windows notification area bridge...'**
+  String get trayCheckingWin;
+
+  /// No description provided for @trayCheckingLinux.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking D-Bus StatusNotifierWatcher...'**
+  String get trayCheckingLinux;
+
+  /// No description provided for @trayAvailableWin.
+  ///
+  /// In en, this message translates to:
+  /// **'Available (Windows Shell_NotifyIconW active)'**
+  String get trayAvailableWin;
+
+  /// No description provided for @trayAvailableLinux.
+  ///
+  /// In en, this message translates to:
+  /// **'Available (StatusNotifierHost / AppIndicator detected)'**
+  String get trayAvailableLinux;
+
+  /// No description provided for @trayUnavailableWin.
+  ///
+  /// In en, this message translates to:
+  /// **'Unavailable (Windows desktop runner required)'**
+  String get trayUnavailableWin;
+
+  /// No description provided for @trayUnavailableLinux.
+  ///
+  /// In en, this message translates to:
+  /// **'Unavailable (Linux desktop with AppIndicator / SNI host required)'**
+  String get trayUnavailableLinux;
+
+  /// No description provided for @trayShowIconDescWin.
+  ///
+  /// In en, this message translates to:
+  /// **'Registers a Shell_NotifyIconW tray icon and Win32 popup menu'**
+  String get trayShowIconDescWin;
+
+  /// No description provided for @trayShowIconDescLinux.
+  ///
+  /// In en, this message translates to:
+  /// **'Publishes org.kde.StatusNotifierItem + com.canonical.dbusmenu'**
+  String get trayShowIconDescLinux;
+
+  /// No description provided for @trayTooltip.
+  ///
+  /// In en, this message translates to:
+  /// **'Adwaitter Demo — Running in background'**
+  String get trayTooltip;
+
+  /// No description provided for @trayMenuShow.
+  ///
+  /// In en, this message translates to:
+  /// **'Show Adwaitter Demo'**
+  String get trayMenuShow;
+
+  /// No description provided for @trayMenuPing.
+  ///
+  /// In en, this message translates to:
+  /// **'Send Ping'**
+  String get trayMenuPing;
+
+  /// No description provided for @trayMenuPingCount.
+  ///
+  /// In en, this message translates to:
+  /// **'Send Ping ({count})'**
+  String trayMenuPingCount(int count);
+
+  /// No description provided for @trayMenuRemove.
+  ///
+  /// In en, this message translates to:
+  /// **'Remove Tray Icon'**
+  String get trayMenuRemove;
+
+  /// No description provided for @trayShowFailed.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not register system tray icon'**
+  String get trayShowFailed;
+
+  /// No description provided for @trayEventRegistered.
+  ///
+  /// In en, this message translates to:
+  /// **'Tray icon registered'**
+  String get trayEventRegistered;
+
+  /// No description provided for @trayEventRemoved.
+  ///
+  /// In en, this message translates to:
+  /// **'Tray icon removed'**
+  String get trayEventRemoved;
+
+  /// No description provided for @trayEventActivated.
+  ///
+  /// In en, this message translates to:
+  /// **'Tray icon activated (primary click)'**
+  String get trayEventActivated;
+
+  /// No description provided for @trayEventMenuClicked.
+  ///
+  /// In en, this message translates to:
+  /// **'Menu item clicked: \"{id}\"'**
+  String trayEventMenuClicked(String id);
+
+  /// No description provided for @trayEventHidden.
+  ///
+  /// In en, this message translates to:
+  /// **'Window hidden to background'**
+  String get trayEventHidden;
+
+  /// No description provided for @trayEventRestored.
+  ///
+  /// In en, this message translates to:
+  /// **'Window restored from background'**
+  String get trayEventRestored;
+
+  /// No description provided for @polkitNotChecked.
+  ///
+  /// In en, this message translates to:
+  /// **'Not checked yet'**
+  String get polkitNotChecked;
+
+  /// No description provided for @polkitNoCommandYet.
+  ///
+  /// In en, this message translates to:
+  /// **'No command executed yet'**
+  String get polkitNoCommandYet;
+
+  /// No description provided for @polkitWaitingUac.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for Windows UAC confirmation...'**
+  String get polkitWaitingUac;
+
+  /// No description provided for @polkitWaitingPolkit.
+  ///
+  /// In en, this message translates to:
+  /// **'Waiting for Polkit authentication...'**
+  String get polkitWaitingPolkit;
+
+  /// No description provided for @polkitCheckingSilently.
+  ///
+  /// In en, this message translates to:
+  /// **'Checking authorization silently...'**
+  String get polkitCheckingSilently;
+
+  /// No description provided for @polkitAuthGrantedUac.
+  ///
+  /// In en, this message translates to:
+  /// **'Authorized (UAC granted)'**
+  String get polkitAuthGrantedUac;
+
+  /// No description provided for @polkitAuthGrantedPolkit.
+  ///
+  /// In en, this message translates to:
+  /// **'Authorized (Polkit granted)'**
+  String get polkitAuthGrantedPolkit;
+
+  /// No description provided for @polkitRunningCmd.
+  ///
+  /// In en, this message translates to:
+  /// **'Running {command}...'**
+  String polkitRunningCmd(String command);
+
+  /// No description provided for @polkitExitCodeLabel.
+  ///
+  /// In en, this message translates to:
+  /// **'Exit code: {code}'**
+  String polkitExitCodeLabel(int code);
+
+  /// No description provided for @polkitSubtitleNoPrompt.
+  ///
+  /// In en, this message translates to:
+  /// **'{command} (no elevation prompt)'**
+  String polkitSubtitleNoPrompt(String command);
+
+  /// No description provided for @polkitSubtitleElevatedUac.
+  ///
+  /// In en, this message translates to:
+  /// **'whoami /priv (elevated administrator token)'**
+  String get polkitSubtitleElevatedUac;
+
+  /// No description provided for @polkitSubtitlePkexec.
+  ///
+  /// In en, this message translates to:
+  /// **'pkexec id -un (should output \"root\")'**
+  String get polkitSubtitlePkexec;
+
+  /// No description provided for @polkitExampleExecWin.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. whoami, cmd, notepad'**
+  String get polkitExampleExecWin;
+
+  /// No description provided for @polkitExampleExecLinux.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. id, whoami, gnome-calculator'**
+  String get polkitExampleExecLinux;
+
+  /// No description provided for @polkitExampleArgsWin.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. /priv'**
+  String get polkitExampleArgsWin;
+
+  /// No description provided for @polkitExampleArgsLinux.
+  ///
+  /// In en, this message translates to:
+  /// **'e.g. -un'**
+  String get polkitExampleArgsLinux;
+
+  /// No description provided for @polkitUnsupportedPlatform.
+  ///
+  /// In en, this message translates to:
+  /// **'Privilege elevation is only available on Linux (Polkit) and Windows (UAC).'**
+  String get polkitUnsupportedPlatform;
 }
 
 class _AppLocalizationsDelegate

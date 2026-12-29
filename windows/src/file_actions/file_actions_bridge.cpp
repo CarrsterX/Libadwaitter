@@ -13,8 +13,10 @@
 #include <cctype>
 #include <cwctype>
 #include <filesystem>
+#include <mutex>
 #include <set>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -27,6 +29,41 @@ namespace {
 using Microsoft::WRL::ComPtr;
 
 constexpr char kFileActionsChannelName[] = "libadwaitter/file_actions";
+
+std::mutex g_actions_cache_mutex;
+std::unordered_map<std::string, std::string> g_discovered_actions_cache;
+
+std::wstring BuildSystem32FilePath(const wchar_t* relative_path) {
+  wchar_t sys_dir[MAX_PATH] = {};
+  const UINT len = ::GetSystemDirectoryW(sys_dir, MAX_PATH);
+  if (len == 0 || len >= MAX_PATH) {
+    return std::wstring(relative_path != nullptr ? relative_path : L"");
+  }
+  std::wstring out(sys_dir, len);
+  if (out.back() != L'\\') {
+    out.push_back(L'\\');
+  }
+  if (relative_path != nullptr) {
+    out.append(relative_path);
+  }
+  return out;
+}
+
+std::wstring BuildWindowsFilePath(const wchar_t* relative_path) {
+  wchar_t win_dir[MAX_PATH] = {};
+  const UINT len = ::GetWindowsDirectoryW(win_dir, MAX_PATH);
+  if (len == 0 || len >= MAX_PATH) {
+    return std::wstring(relative_path != nullptr ? relative_path : L"");
+  }
+  std::wstring out(win_dir, len);
+  if (out.back() != L'\\') {
+    out.push_back(L'\\');
+  }
+  if (relative_path != nullptr) {
+    out.append(relative_path);
+  }
+  return out;
+}
 
 class ScopedComInit {
  public:
@@ -75,12 +112,47 @@ std::string WideToUtf8(const std::wstring& wide) {
   return out;
 }
 
+std::string PercentDecodeFileUriUtf8(const std::string& input) {
+  std::string out;
+  out.reserve(input.size());
+  auto hex_val = [](char c) -> int {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    return -1;
+  };
+  for (size_t i = 0; i < input.size(); ++i) {
+    if (input[i] == '%' && i + 2 < input.size()) {
+      const int hi = hex_val(input[i + 1]);
+      const int lo = hex_val(input[i + 2]);
+      if (hi >= 0 && lo >= 0) {
+        const unsigned char byte = static_cast<unsigned char>((hi << 4) | lo);
+        if (byte == 0) {
+          return "";
+        }
+        out.push_back(static_cast<char>(byte));
+        i += 2;
+        continue;
+      }
+    }
+    out.push_back(input[i]);
+  }
+  return out;
+}
+
 std::wstring NormalizeWinPath(const std::string& raw) {
   std::string s = raw;
+  bool is_uri = false;
   if (s.rfind("file:///", 0) == 0) {
     s = s.substr(8);
+    is_uri = true;
   } else if (s.rfind("file://", 0) == 0) {
     s = s.substr(7);
+    is_uri = true;
+  }
+  if (is_uri) {
+    s = PercentDecodeFileUriUtf8(s);
+    if (s.empty()) return L"";
   }
   for (char& ch : s) {
     if (ch == '/') {
@@ -116,12 +188,27 @@ std::wstring QuoteArg(const std::wstring& arg) {
   if (arg.empty()) {
     return L"\"\"";
   }
-  std::wstring out = L"\"";
+  std::wstring out;
+  out.reserve(arg.size() + 4);
+  out.push_back(L'"');
+  size_t backslashes = 0;
   for (wchar_t ch : arg) {
-    if (ch == L'"') {
-      out.push_back(L'\\');
+    if (ch == L'\\') {
+      ++backslashes;
+    } else if (ch == L'"') {
+      out.append(backslashes * 2 + 1, L'\\');
+      out.push_back(L'"');
+      backslashes = 0;
+    } else {
+      if (backslashes > 0) {
+        out.append(backslashes, L'\\');
+        backslashes = 0;
+      }
+      out.push_back(ch);
     }
-    out.push_back(ch);
+  }
+  if (backslashes > 0) {
+    out.append(backslashes * 2, L'\\');
   }
   out.push_back(L'"');
   return out;
@@ -189,10 +276,12 @@ std::wstring ReadRegString(HKEY root,
     ::RegCloseKey(key);
     return L"";
   }
-  std::wstring buf(size / sizeof(wchar_t), L'\0');
+  const size_t wchar_count = (size + sizeof(wchar_t) - 1) / sizeof(wchar_t);
+  std::wstring buf(wchar_count, L'\0');
+  DWORD buf_bytes = static_cast<DWORD>(buf.size() * sizeof(wchar_t));
   if (::RegQueryValueExW(key, value_name, nullptr, &type,
                          reinterpret_cast<LPBYTE>(buf.data()),
-                         &size) != ERROR_SUCCESS) {
+                         &buf_bytes) != ERROR_SUCCESS) {
     ::RegCloseKey(key);
     return L"";
   }
@@ -510,7 +599,8 @@ void AppendRegistryVerbs(HKEY root,
          verb_lower == L"openas" || verb_lower == L"opennewwindow" ||
          verb_lower == L"edit" || verb_lower == L"print" ||
          verb_lower == L"printto" || verb_lower == L"explore" ||
-         verb_lower == L"find" || verb_lower == L"properties")) {
+         verb_lower == L"find" || verb_lower == L"properties" ||
+         verb_lower == L"runas" || verb_lower == L"runasuser")) {
       continue;
     }
 
@@ -689,6 +779,22 @@ flutter::EncodableList GetSystemActionsImpl(
                       seen_ids, results);
   AppendRegistryVerbs(HKEY_CLASSES_ROOT, L"AllFilesystemObjects\\shell", "",
                       seen_ids, results);
+
+  {
+    std::lock_guard<std::mutex> lock(g_actions_cache_mutex);
+    if (g_discovered_actions_cache.size() > 2048) {
+      g_discovered_actions_cache.clear();
+    }
+    for (const auto& item : results) {
+      const auto* map = std::get_if<flutter::EncodableMap>(&item);
+      if (map == nullptr) continue;
+      const std::string id = ExtractString(*map, "id");
+      const std::string cmd = ExtractString(*map, "command");
+      if (!id.empty() && !cmd.empty()) {
+        g_discovered_actions_cache[id] = cmd;
+      }
+    }
+  }
   return results;
 }
 
@@ -699,16 +805,35 @@ std::wstring ExpandCommandTemplate(const std::wstring& tmpl,
   out.reserve(tmpl.size() + target.size() + 16);
   bool replaced = false;
   for (size_t i = 0; i < tmpl.size(); ++i) {
+    // Handle quoted placeholder tokens like "%1", "%L", "%V", "%W" by
+    // unwrapping the outer quotes and applying proper Win32 argument quoting
+    // (escaping embedded quotes and trailing backslashes such as C:\).
+    if (tmpl[i] == L'"' && i + 3 < tmpl.size() && tmpl[i + 1] == L'%' &&
+        tmpl[i + 3] == L'"') {
+      const wchar_t next = tmpl[i + 2];
+      if (next == L'1' || next == L'L' || next == L'l') {
+        out += QuoteArg(target);
+        replaced = true;
+        i += 3;
+        continue;
+      }
+      if (next == L'V' || next == L'v' || next == L'W' || next == L'w') {
+        out += QuoteArg(cwd.empty() ? target : cwd);
+        replaced = true;
+        i += 3;
+        continue;
+      }
+    }
     if (tmpl[i] == L'%' && i + 1 < tmpl.size()) {
       const wchar_t next = tmpl[i + 1];
       if (next == L'1' || next == L'L' || next == L'l') {
-        out += target;
+        out += QuoteArg(target);
         replaced = true;
         ++i;
         continue;
       }
       if (next == L'V' || next == L'v' || next == L'W' || next == L'w') {
-        out += cwd.empty() ? target : cwd;
+        out += QuoteArg(cwd.empty() ? target : cwd);
         replaced = true;
         ++i;
         continue;
@@ -728,15 +853,17 @@ std::wstring ExpandCommandTemplate(const std::wstring& tmpl,
   return out;
 }
 
-bool RunCommandLine(std::wstring cmd_line, const std::wstring& cwd) {
+bool RunCommandLine(std::wstring cmd_line,
+                    const std::wstring& cwd,
+                    const wchar_t* application_name = nullptr) {
   STARTUPINFOW si = {};
   si.cb = sizeof(si);
   si.dwFlags = STARTF_USESHOWWINDOW;
   si.wShowWindow = SW_SHOWNORMAL;
   PROCESS_INFORMATION pi = {};
   const wchar_t* cwd_ptr = cwd.empty() ? nullptr : cwd.c_str();
-  if (::CreateProcessW(nullptr, cmd_line.data(), nullptr, nullptr, FALSE,
-                       CREATE_NEW_CONSOLE, nullptr, cwd_ptr, &si, &pi)) {
+  if (::CreateProcessW(application_name, cmd_line.data(), nullptr, nullptr,
+                       FALSE, CREATE_NEW_CONSOLE, nullptr, cwd_ptr, &si, &pi)) {
     ::CloseHandle(pi.hThread);
     ::CloseHandle(pi.hProcess);
     return true;
@@ -745,11 +872,22 @@ bool RunCommandLine(std::wstring cmd_line, const std::wstring& cwd) {
 }
 
 bool RunSystemActionImpl(const std::string& id,
-                         const std::string& raw_command,
                          const std::vector<std::string>& raw_paths,
                          const std::string& raw_cwd) {
-  (void)id;
-  if (raw_command.empty()) {
+  if (id.empty()) {
+    return false;
+  }
+
+  std::string trusted_command;
+  {
+    std::lock_guard<std::mutex> lock(g_actions_cache_mutex);
+    const auto it = g_discovered_actions_cache.find(id);
+    if (it == g_discovered_actions_cache.end()) {
+      return false;
+    }
+    trusted_command = it->second;
+  }
+  if (trusted_command.empty()) {
     return false;
   }
 
@@ -758,7 +896,7 @@ bool RunSystemActionImpl(const std::string& id,
   const std::wstring target =
       raw_paths.empty() ? cwd : NormalizeWinPath(raw_paths.front());
 
-  if (raw_command == "builtin:setdesktopwallpaper") {
+  if (trusted_command == "builtin:setdesktopwallpaper") {
     if (target.empty()) {
       return false;
     }
@@ -768,7 +906,7 @@ bool RunSystemActionImpl(const std::string& id,
                SPIF_UPDATEINIFILE | SPIF_SENDCHANGE) != FALSE;
   }
 
-  const std::wstring command = Utf8ToWide(raw_command);
+  const std::wstring command = Utf8ToWide(trusted_command);
   std::wstring effective_cwd = cwd;
   if (effective_cwd.empty() && !target.empty()) {
     std::error_code ec;
@@ -784,19 +922,150 @@ bool RunSystemActionImpl(const std::string& id,
   return RunCommandLine(expanded, effective_cwd);
 }
 
+std::wstring LowerExt(const std::wstring& path) {
+  std::wstring ext = std::filesystem::path(path).extension().wstring();
+  for (wchar_t& ch : ext) {
+    ch = static_cast<wchar_t>(::towlower(ch));
+  }
+  return ext;
+}
+
+bool IsExecutableFileImpl(const std::string& raw_path) {
+  if (raw_path.empty()) {
+    return false;
+  }
+  const std::wstring path = NormalizeWinPath(raw_path);
+  std::error_code ec;
+  if (path.empty() || !std::filesystem::exists(path, ec) ||
+      std::filesystem::is_directory(path, ec)) {
+    return false;
+  }
+  const std::wstring ext = LowerExt(path);
+  const wchar_t* kExecExts[] = {
+      L".exe", L".com", L".bat", L".cmd", L".msi",
+      L".ps1", L".vbs", L".js",  L".wsf", L".msc",
+      L".scr",
+  };
+  for (const wchar_t* cand : kExecExts) {
+    if (ext == cand) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool RunExecutableFileImpl(const std::string& raw_path,
+                           bool in_terminal,
+                           bool as_admin) {
+  if (!IsExecutableFileImpl(raw_path)) {
+    return false;
+  }
+  const std::wstring path = NormalizeWinPath(raw_path);
+  const std::wstring dir = std::filesystem::path(path).parent_path().wstring();
+  const std::wstring ext = LowerExt(path);
+  const wchar_t* verb = as_admin ? L"runas" : L"open";
+
+  if (!in_terminal) {
+    if (ext == L".ps1") {
+      const std::wstring ps_exe =
+          BuildSystem32FilePath(L"WindowsPowerShell\\v1.0\\powershell.exe");
+      const std::wstring params =
+          L"-ExecutionPolicy Bypass -File " + QuoteArg(path);
+      if (as_admin) {
+        const INT_PTR rc = reinterpret_cast<INT_PTR>(::ShellExecuteW(
+            nullptr, L"runas", ps_exe.c_str(), params.c_str(),
+            dir.empty() ? nullptr : dir.c_str(), SW_SHOWNORMAL));
+        return rc > 32;
+      }
+      std::wstring ps_cmd = QuoteArg(ps_exe) + L" " + params;
+      return RunCommandLine(ps_cmd, dir, ps_exe.c_str());
+    }
+    const INT_PTR rc = reinterpret_cast<INT_PTR>(::ShellExecuteW(
+        nullptr, verb, path.c_str(), nullptr,
+        dir.empty() ? nullptr : dir.c_str(), SW_SHOWNORMAL));
+    return rc > 32;
+  }
+
+  wchar_t local_app_data[MAX_PATH] = {};
+  const bool has_local_app_data =
+      ::GetEnvironmentVariableW(L"LOCALAPPDATA", local_app_data, MAX_PATH) > 0;
+  std::error_code ec;
+  const std::wstring wt_path =
+      has_local_app_data
+          ? (std::wstring(local_app_data) + L"\\Microsoft\\WindowsApps\\wt.exe")
+          : L"";
+  const bool has_wt =
+      !as_admin && !wt_path.empty() && std::filesystem::exists(wt_path, ec);
+
+  if (ext == L".ps1") {
+    const std::wstring ps_exe =
+        BuildSystem32FilePath(L"WindowsPowerShell\\v1.0\\powershell.exe");
+    const std::wstring ps_args =
+        L"-NoExit -ExecutionPolicy Bypass -File " + QuoteArg(path);
+    if (as_admin) {
+      const INT_PTR rc = reinterpret_cast<INT_PTR>(::ShellExecuteW(
+          nullptr, L"runas", ps_exe.c_str(), ps_args.c_str(),
+          dir.empty() ? nullptr : dir.c_str(), SW_SHOWNORMAL));
+      return rc > 32;
+    }
+    if (has_wt) {
+      const std::wstring params =
+          L"-d " + QuoteArg(dir) + L" " + QuoteArg(ps_exe) + L" " + ps_args;
+      const INT_PTR rc = reinterpret_cast<INT_PTR>(::ShellExecuteW(
+          nullptr, L"open", wt_path.c_str(), params.c_str(),
+          dir.empty() ? nullptr : dir.c_str(), SW_SHOWNORMAL));
+      if (rc > 32) {
+        return true;
+      }
+    }
+    std::wstring ps_cmd = QuoteArg(ps_exe) + L" " + ps_args;
+    return RunCommandLine(ps_cmd, dir, ps_exe.c_str());
+  }
+
+  const std::wstring cmd_exe = BuildSystem32FilePath(L"cmd.exe");
+  if (as_admin) {
+    const std::wstring cmd_args = L"/K " + QuoteArg(path);
+    const INT_PTR rc = reinterpret_cast<INT_PTR>(::ShellExecuteW(
+        nullptr, L"runas", cmd_exe.c_str(), cmd_args.c_str(),
+        dir.empty() ? nullptr : dir.c_str(), SW_SHOWNORMAL));
+    return rc > 32;
+  }
+  if (has_wt) {
+    const std::wstring params = L"-d " + QuoteArg(dir) + L" " +
+                                QuoteArg(cmd_exe) + L" /K " + QuoteArg(path);
+    const INT_PTR rc = reinterpret_cast<INT_PTR>(::ShellExecuteW(
+        nullptr, L"open", wt_path.c_str(), params.c_str(),
+        dir.empty() ? nullptr : dir.c_str(), SW_SHOWNORMAL));
+    if (rc > 32) {
+      return true;
+    }
+  }
+  std::wstring cmd = QuoteArg(cmd_exe) + L" /K " + QuoteArg(path);
+  return RunCommandLine(cmd, dir, cmd_exe.c_str());
+}
+
 bool OpenInTerminalImpl(const std::string& raw_path) {
   if (raw_path.empty()) {
     return false;
   }
-  const std::wstring dir = NormalizeWinPath(raw_path);
+  const std::wstring raw_dir = NormalizeWinPath(raw_path);
+  std::error_code ec;
+  const std::wstring dir =
+      std::filesystem::is_directory(raw_dir, ec)
+          ? raw_dir
+          : std::filesystem::path(raw_dir).parent_path().wstring();
+  if (dir.empty()) {
+    return false;
+  }
 
-  // 1. Prefer Windows Terminal (wt.exe)
+  // 1. Prefer Windows Terminal (wt.exe) resolved exclusively from trusted
+  //    system/LocalAppData locations so an untrusted wt.exe inside `dir`
+  //    cannot be hijacked via binary planting.
   wchar_t local_app_data[MAX_PATH] = {};
   if (::GetEnvironmentVariableW(L"LOCALAPPDATA", local_app_data, MAX_PATH) >
       0) {
     const std::wstring wt_path =
         std::wstring(local_app_data) + L"\\Microsoft\\WindowsApps\\wt.exe";
-    std::error_code ec;
     if (std::filesystem::exists(wt_path, ec)) {
       const std::wstring params = L"-d " + QuoteArg(dir);
       const INT_PTR rc = reinterpret_cast<INT_PTR>(::ShellExecuteW(
@@ -807,38 +1076,24 @@ bool OpenInTerminalImpl(const std::string& raw_path) {
       }
     }
   }
+
+  // 2. Fallback to PowerShell using its absolute System32 path and setting the
+  //    working directory via CreateProcessW's lpCurrentDirectory (zero string
+  //    interpolation into PowerShell syntax).
   {
-    const std::wstring params = L"-d " + QuoteArg(dir);
-    const INT_PTR rc = reinterpret_cast<INT_PTR>(::ShellExecuteW(
-        nullptr, L"open", L"wt.exe", params.c_str(), dir.c_str(),
-        SW_SHOWNORMAL));
-    if (rc > 32) {
+    const std::wstring ps_exe =
+        BuildSystem32FilePath(L"WindowsPowerShell\\v1.0\\powershell.exe");
+    std::wstring ps_cmd = QuoteArg(ps_exe) + L" -NoExit";
+    if (RunCommandLine(ps_cmd, dir, ps_exe.c_str())) {
       return true;
     }
   }
 
-  // 2. Fallback to PowerShell
-  {
-    std::wstring escaped_dir;
-    escaped_dir.reserve(dir.size() + 4);
-    for (wchar_t ch : dir) {
-      if (ch == L'\'') {
-        escaped_dir += L"''";
-      } else {
-        escaped_dir.push_back(ch);
-      }
-    }
-    std::wstring ps_cmd =
-        L"powershell.exe -NoExit -Command \"Set-Location -LiteralPath '" +
-        escaped_dir + L"'\"";
-    if (RunCommandLine(ps_cmd, dir)) {
-      return true;
-    }
-  }
-
-  // 3. Final fallback to cmd.exe
-  std::wstring cmd = L"cmd.exe /K cd /d " + QuoteArg(dir);
-  return RunCommandLine(cmd, dir);
+  // 3. Final fallback to cmd.exe using its absolute System32 path and
+  //    lpCurrentDirectory (no `cd /d` expansion of %ENV%).
+  const std::wstring cmd_exe = BuildSystem32FilePath(L"cmd.exe");
+  std::wstring cmd = QuoteArg(cmd_exe) + L" /K";
+  return RunCommandLine(cmd, dir, cmd_exe.c_str());
 }
 
 bool RevealInFileManagerImpl(const std::string& raw_path) {
@@ -848,10 +1103,22 @@ bool RevealInFileManagerImpl(const std::string& raw_path) {
   const std::wstring target = NormalizeWinPath(raw_path);
   std::error_code ec;
   const bool is_dir = std::filesystem::is_directory(target, ec);
+  if (!is_dir) {
+    ScopedComInit com;
+    PIDLIST_ABSOLUTE pidl = ::ILCreateFromPathW(target.c_str());
+    if (pidl != nullptr) {
+      const HRESULT hr = ::SHOpenFolderAndSelectItems(pidl, 0, nullptr, 0);
+      ::ILFree(pidl);
+      if (SUCCEEDED(hr)) {
+        return true;
+      }
+    }
+  }
+  const std::wstring explorer_exe = BuildWindowsFilePath(L"explorer.exe");
   const std::wstring params =
       is_dir ? QuoteArg(target) : (L"/select," + QuoteArg(target));
   const INT_PTR rc = reinterpret_cast<INT_PTR>(::ShellExecuteW(
-      nullptr, L"open", L"explorer.exe", params.c_str(), nullptr,
+      nullptr, L"open", explorer_exe.c_str(), params.c_str(), nullptr,
       SW_SHOWNORMAL));
   return rc > 32;
 }
@@ -920,8 +1187,11 @@ std::string CreateShortcutImpl(const std::string& raw_target,
 FileActionsBridge::FileActionsBridge(
     flutter::PluginRegistrarWindows* registrar)
     : registrar_(registrar) {
+  if (registrar_ == nullptr) {
+    return;
+  }
   channel_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
-      registrar->messenger(), kFileActionsChannelName,
+      registrar_->messenger(), kFileActionsChannelName,
       &flutter::StandardMethodCodec::GetInstance());
   channel_->SetMethodCallHandler(
       [this](const flutter::MethodCall<flutter::EncodableValue>& call,
@@ -1010,11 +1280,33 @@ void FileActionsBridge::HandleMethodCall(
       return;
     }
     const std::string id = ExtractString(*args, "id");
-    const std::string command = ExtractString(*args, "command");
     const auto paths = ExtractStringList(*args, "paths");
     const std::string cwd = ExtractString(*args, "currentDirectory");
     result->Success(
-        flutter::EncodableValue(RunSystemActionImpl(id, command, paths, cwd)));
+        flutter::EncodableValue(RunSystemActionImpl(id, paths, cwd)));
+    return;
+  }
+
+  if (method == "isExecutable") {
+    if (args == nullptr) {
+      result->Success(flutter::EncodableValue(false));
+      return;
+    }
+    const std::string path = ExtractString(*args, "path");
+    result->Success(flutter::EncodableValue(IsExecutableFileImpl(path)));
+    return;
+  }
+
+  if (method == "runExecutable") {
+    if (args == nullptr) {
+      result->Success(flutter::EncodableValue(false));
+      return;
+    }
+    const std::string path = ExtractString(*args, "path");
+    const bool in_terminal = ExtractBool(*args, "inTerminal", false);
+    const bool as_admin = ExtractBool(*args, "asAdmin", false);
+    result->Success(flutter::EncodableValue(
+        RunExecutableFileImpl(path, in_terminal, as_admin)));
     return;
   }
 

@@ -40,6 +40,16 @@
 /// ```
 library libadwaitter;
 
+import 'package:adwaitter/adwaitter.dart';
+import 'package:flutter/foundation.dart' show kIsWeb, visibleForTesting;
+
+import 'src/bridges/adw_native_desktop_settings_bridge.dart';
+import 'src/bridges/adw_native_style_bridge.dart';
+import 'src/bridges/adw_native_text_platform_bridge.dart';
+import 'src/bridges/adw_native_window_controller.dart';
+import 'src/bridges/adw_native_windowing_stub.dart'
+    if (dart.library.io) 'src/bridges/adw_native_windowing_io.dart';
+
 export 'package:adwaitter/adwaitter.dart';
 export 'src/adw_drag_drop.dart';
 export 'src/adw_file_actions.dart';
@@ -48,6 +58,10 @@ export 'src/adw_portal.dart';
 export 'src/adw_pty.dart';
 export 'src/adw_storage.dart';
 export 'src/adw_system_tray.dart';
+export 'src/bridges/adw_native_desktop_settings_bridge.dart';
+export 'src/bridges/adw_native_style_bridge.dart';
+export 'src/bridges/adw_native_text_platform_bridge.dart';
+export 'src/bridges/adw_native_window_controller.dart';
 export 'src/views/console/adw_console.dart';
 export 'src/views/document_view/adw_document.dart';
 export 'src/views/files/adw_files.dart';
@@ -55,8 +69,47 @@ export 'src/views/image_viewer/adw_image_viewer.dart';
 export 'src/views/media_player/adw_media_player.dart';
 export 'src/views/text_editor/adw_text_editor.dart';
 
-/// No-op Dart plugin registration for Android, Linux, Web, and Windows.
+/// Pure-Dart plugin registrant wiring all `libadwaitter` native bridges
+/// (settings, style, window CSD, desktop multi-windowing, and text/portal
+/// actions) into `package:adwaitter`'s pure-UI delegates.
 class LibadwaitterDartPlugin {
-  /// Registers the pure-Dart side of the `libadwaitter` plugin.
-  static void registerWith([Object? registrar]) {}
+  static bool _registered = false;
+
+  /// Registers all `libadwaitter` platform delegates into `adwaitter`.
+  ///
+  /// Invoked automatically by Flutter's generated plugin registrant on
+  /// Android, Linux, Windows, and Web.
+  static void registerWith([Object? registrar]) {
+    if (_registered) return;
+    _registered = true;
+
+    if (!kIsWeb) {
+      AdwDesktopSettings.delegate ??= AdwNativeDesktopSettingsDelegate();
+      AdwStyleManager.delegate ??= AdwNativeStyleDelegate();
+      AdwWindowController.defaultFactory ??=
+          AdwNativeWindowController.createDefault;
+      AdwSubWindowManager.nativeWindowingDelegate ??=
+          createAdwNativeWindowingDelegate();
+    }
+    AdwTextSelectionControls.platformDelegate ??=
+        AdwNativeTextPlatformDelegate();
+  }
+
+  /// Idempotently ensures all `libadwaitter` bridges are registered.
+  static void ensureInitialized() => registerWith();
+
+  /// Resets plugin registration state and registered delegates for tests.
+  @visibleForTesting
+  static void resetForTesting() {
+    _registered = false;
+    // ignore: invalid_use_of_visible_for_testing_member
+    AdwDesktopSettings.resetForTesting(clearDelegate: true);
+    // ignore: invalid_use_of_visible_for_testing_member
+    AdwStyleManager.resetForTesting(clearDelegate: true);
+    AdwWindowController.defaultFactory = null;
+    // ignore: invalid_use_of_visible_for_testing_member
+    AdwNativeWindowController.resetForTesting();
+    AdwSubWindowManager.nativeWindowingDelegate = null;
+    AdwTextSelectionControls.platformDelegate = null;
+  }
 }

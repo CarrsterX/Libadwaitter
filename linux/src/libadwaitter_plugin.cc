@@ -26,6 +26,8 @@ G_DEFINE_TYPE(LibadwaitterPlugin, libadwaitter_plugin, g_object_get_type())
 
 static void on_application_shutdown(GApplication* application,
                                     gpointer user_data) {
+  libadwaitter::UnregisterDndBridge();
+  libadwaitter::UnregisterPortalBridge();
   libadwaitter::UnregisterMprisBridge();
   libadwaitter::UnregisterTrayBridge();
   libadwaitter::UnregisterPtyBridge();
@@ -64,7 +66,11 @@ void libadwaitter_plugin_register_with_registrar(FlPluginRegistrar* registrar) {
     libadwaitter::RegisterTextActionsBridge(registrar, window);
 
     GtkApplication* app = gtk_window_get_application(window);
-    if (app != nullptr) {
+    if (app != nullptr &&
+        GPOINTER_TO_INT(g_object_get_data(
+            G_OBJECT(app), "libadwaitter-shutdown-hooked")) == 0) {
+      g_object_set_data(G_OBJECT(app), "libadwaitter-shutdown-hooked",
+                        GINT_TO_POINTER(1));
       g_signal_connect(app, "shutdown", G_CALLBACK(on_application_shutdown),
                        nullptr);
     }

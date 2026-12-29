@@ -81,7 +81,7 @@ Future<void> showAdwDemoPreferencesDialog(BuildContext context) {
                       l10n.prefsOtherWidgets,
                       overflow: TextOverflow.ellipsis,
                       style: theme.typography.body.copyWith(
-                        color: theme.colors.foreground.withValues(alpha: 0.55),
+                        color: theme.colors.secondaryForeground,
                       ),
                     ),
                   ),
@@ -170,9 +170,13 @@ void _pushSubpage1(BuildContext context) {
         topBar: const AdwHeaderBar(isFlat: true),
         content: AdwStatusPage(
           title: Text(l10n.prefsThisIsSubpage),
-          child: AdwButton.pill(
-            onPressed: () => _pushSubpage2(context),
-            child: Text(l10n.prefsOpenAnotherSubpage),
+          child: Builder(
+            builder: (subpageContext) => AdwButton.pill(
+              onPressed: () => _pushSubpage2(subpageContext),
+              child: Text(
+                AppLocalizations.of(subpageContext)!.prefsOpenAnotherSubpage,
+              ),
+            ),
           ),
         ),
       ),

@@ -11,8 +11,33 @@ typedef WebNotificationCallback = void Function(
 
 final Map<String, JSObject> _activeNotifications = <String, JSObject>{};
 final Map<String, String> _webFileNamesByBlobUrl = <String, String>{};
+const int _kMaxTrackedBlobUrls = 128;
 
 String? webFileNameForUrl(String url) => _webFileNamesByBlobUrl[url];
+
+void webRevokeBlobUrl(String blobUrl) {
+  _webFileNamesByBlobUrl.remove(blobUrl);
+  try {
+    final urlApi = _window['URL'] as JSObject?;
+    urlApi?.callMethod<JSAny?>('revokeObjectURL'.toJS, blobUrl.toJS);
+  } catch (_) {}
+}
+
+String? webRegisterBlobFile(JSObject file) {
+  final urlApi = _window['URL'] as JSObject?;
+  if (urlApi == null) return null;
+  final blobUrl =
+      urlApi.callMethod<JSString>('createObjectURL'.toJS, file).toDart;
+  final name = (file['name'] as JSString?)?.toDart;
+  if (name != null && name.isNotEmpty) {
+    if (_webFileNamesByBlobUrl.length >= _kMaxTrackedBlobUrls) {
+      final oldest = _webFileNamesByBlobUrl.keys.first;
+      webRevokeBlobUrl(oldest);
+    }
+    _webFileNamesByBlobUrl[blobUrl] = name;
+  }
+  return blobUrl;
+}
 
 @JS('window')
 external JSObject get _window;
@@ -200,11 +225,13 @@ Future<Map<String, dynamic>> webSendNotification({
       try {
         _window.callMethod<JSAny?>('focus'.toJS);
       } catch (_) {}
-      onEvent(id, 'default', false);
+      onEvent(id, '', false);
     }).toJS;
 
     notif['onclose'] = (() {
-      _activeNotifications.remove(id);
+      if (identical(_activeNotifications[id], notif)) {
+        _activeNotifications.remove(id);
+      }
       onEvent(id, '', true);
     }).toJS;
 
@@ -238,6 +265,10 @@ Future<Map<String, dynamic>> webOpenFiles({
     }
     final input = doc.callMethod<JSObject>('createElement'.toJS, 'input'.toJS);
     input['type'] = 'file'.toJS;
+    final style = input['style'] as JSObject?;
+    if (style != null) {
+      style['display'] = 'none'.toJS;
+    }
     if (multiple) {
       input['multiple'] = true.toJS;
     }
@@ -245,13 +276,47 @@ Future<Map<String, dynamic>> webOpenFiles({
       input['webkitdirectory'] = true.toJS;
     }
 
+    final body = doc['body'] as JSObject?;
+    body?.callMethod<JSAny?>('appendChild'.toJS, input);
+
     final completer = Completer<Map<String, dynamic>>();
+    Timer? focusFallbackTimer;
+    late final JSFunction onWindowFocus;
+
+    void cleanup() {
+      focusFallbackTimer?.cancel();
+      focusFallbackTimer = null;
+      try {
+        _window.callMethod<JSAny?>(
+          'removeEventListener'.toJS,
+          'focus'.toJS,
+          onWindowFocus,
+        );
+      } catch (_) {}
+      try {
+        input.callMethod<JSAny?>('remove'.toJS);
+      } catch (_) {}
+    }
 
     void finish(Map<String, dynamic> result) {
       if (!completer.isCompleted) {
+        cleanup();
         completer.complete(result);
       }
     }
+
+    onWindowFocus = ((JSAny? _) {
+      focusFallbackTimer?.cancel();
+      focusFallbackTimer = Timer(const Duration(milliseconds: 350), () {
+        if (!completer.isCompleted) {
+          final files = input['files'] as JSObject?;
+          final len = (files?['length'] as JSNumber?)?.toDartInt ?? 0;
+          if (len == 0) {
+            finish(const {'status': 'cancelled'});
+          }
+        }
+      });
+    }).toJS;
 
     input.callMethod<JSAny?>(
       'addEventListener'.toJS,
@@ -264,19 +329,14 @@ Future<Map<String, dynamic>> webOpenFiles({
             finish(const {'status': 'cancelled'});
             return;
           }
-          final urlApi = _window['URL'] as JSObject?;
           final urls = <String>[];
           for (int i = 0; i < len; i++) {
             final file = files.callMethod<JSObject?>('item'.toJS, i.toJS);
-            if (file != null && urlApi != null) {
-              final blobUrl = urlApi
-                  .callMethod<JSString>('createObjectURL'.toJS, file)
-                  .toDart;
-              final name = (file['name'] as JSString?)?.toDart;
-              if (name != null && name.isNotEmpty) {
-                _webFileNamesByBlobUrl[blobUrl] = name;
+            if (file != null) {
+              final blobUrl = webRegisterBlobFile(file);
+              if (blobUrl != null) {
+                urls.add(blobUrl);
               }
-              urls.add(blobUrl);
             }
           }
           finish({'status': 'granted', 'value': urls});
@@ -290,6 +350,12 @@ Future<Map<String, dynamic>> webOpenFiles({
       'addEventListener'.toJS,
       'cancel'.toJS,
       ((JSAny? _) => finish(const {'status': 'cancelled'})).toJS,
+    );
+
+    _window.callMethod<JSAny?>(
+      'addEventListener'.toJS,
+      'focus'.toJS,
+      onWindowFocus,
     );
 
     input.callMethod<JSAny?>('click'.toJS);
@@ -336,5 +402,25 @@ Future<Map<String, dynamic>> webSaveFileBytes({
     return {'status': 'granted', 'value': fileName};
   } catch (e) {
     return {'status': 'error', 'errorMessage': e.toString()};
+  }
+}
+
+Future<String?> webReadBlobAsText(
+  String blobUrl, {
+  bool revokeAfterRead = true,
+}) async {
+  try {
+    final fetchPromise =
+        _window.callMethod<JSPromise<JSObject>>('fetch'.toJS, blobUrl.toJS);
+    final response = await fetchPromise.toDart;
+    final textPromise = response.callMethod<JSPromise<JSString>>('text'.toJS);
+    final jsText = await textPromise.toDart;
+    return jsText.toDart;
+  } catch (_) {
+    return null;
+  } finally {
+    if (revokeAfterRead) {
+      webRevokeBlobUrl(blobUrl);
+    }
   }
 }

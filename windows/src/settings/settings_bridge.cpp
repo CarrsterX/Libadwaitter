@@ -112,15 +112,19 @@ void SettingsBridge::StartRegistryWatcher(const wchar_t* subkey,
   watchers_.push_back(std::move(watcher));
 }
 
-void SettingsBridge::RearmRegistryWatchers() {
+bool SettingsBridge::RearmDirtyRegistryWatchers() {
+  bool any_rearmed = false;
   for (const auto& watcher : watchers_) {
-    if (watcher->hkey != nullptr && watcher->event_handle != nullptr) {
+    if (watcher->hkey != nullptr && watcher->event_handle != nullptr &&
+        watcher->dirty.exchange(false, std::memory_order_acq_rel)) {
+      any_rearmed = true;
       ::RegNotifyChangeKeyValue(watcher->hkey,
                                 watcher->watch_subtree ? TRUE : FALSE,
                                 REG_NOTIFY_CHANGE_LAST_SET,
                                 watcher->event_handle, TRUE);
     }
   }
+  return any_rearmed;
 }
 
 void SettingsBridge::StopRegistryWatchers() {
@@ -149,7 +153,8 @@ VOID CALLBACK SettingsBridge::OnRegistryChangedCallback(PVOID context,
   if (watcher == nullptr || watcher->owner == nullptr) {
     return;
   }
-  HWND hwnd = watcher->owner->target_hwnd_.load();
+  watcher->dirty.store(true, std::memory_order_release);
+  HWND hwnd = watcher->owner->target_hwnd_.load(std::memory_order_acquire);
   if (hwnd != nullptr && ::IsWindow(hwnd)) {
     ::PostMessageW(hwnd, kMsgSettingsRegistryChanged, 0, 0);
   }
@@ -238,11 +243,14 @@ std::optional<LRESULT> SettingsBridge::HandleWindowProc(HWND hwnd,
                                                          WPARAM wparam,
                                                          LPARAM lparam) {
   (void)lparam;
-  if (hwnd != nullptr && target_hwnd_.load() == nullptr) {
-    target_hwnd_.store(hwnd);
+  if (hwnd != nullptr && target_hwnd_.load(std::memory_order_acquire) == nullptr) {
+    target_hwnd_.store(hwnd, std::memory_order_release);
+    if (RearmDirtyRegistryWatchers()) {
+      EmitIfChanged();
+    }
   }
   if (message == kMsgSettingsRegistryChanged) {
-    RearmRegistryWatchers();
+    RearmDirtyRegistryWatchers();
     EmitIfChanged();
     return 0;
   }

@@ -8,6 +8,8 @@
 #include <windows.h>
 
 #include <atomic>
+#include <condition_variable>
+#include <deque>
 #include <map>
 #include <memory>
 #include <mutex>
@@ -52,7 +54,13 @@ class PtyBridge {
     HANDLE output_read = nullptr;
     HANDLE process_handle = nullptr;
     HANDLE thread_handle = nullptr;
+    HANDLE job_handle = nullptr;
     std::atomic<bool> closed{false};
+    std::mutex write_mutex;
+    std::condition_variable write_cv;
+    std::deque<std::string> write_queue;
+    size_t write_queued_bytes = 0;
+    std::thread writer_thread;
     std::thread reader_thread;
   };
 

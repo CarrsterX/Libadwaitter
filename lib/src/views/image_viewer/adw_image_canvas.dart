@@ -1,4 +1,5 @@
 import 'package:adwaitter/adwaitter.dart';
+import 'package:flutter/scheduler.dart' show SchedulerBinding, SchedulerPhase;
 import 'package:flutter/widgets.dart';
 
 import 'adw_image_item.dart';
@@ -37,13 +38,13 @@ class _AdwImageCanvasState extends State<AdwImageCanvas> {
   late AdwCarouselController _carouselController;
   final Map<String, AdwZoomController> _zoomControllersById = {};
   final Map<String, Size> _resolvedSizesById = {};
+  AdwImageViewerController? _listenedController;
 
   int _lastTransformVersion = -1;
   int _lastSyncedIndex = -1;
   String? _lastImageId;
   ImageStream? _imageStream;
   ImageStreamListener? _imageListener;
-  Object? _decodeError;
 
   @override
   void initState() {
@@ -59,18 +60,68 @@ class _AdwImageCanvasState extends State<AdwImageCanvas> {
       AdwImageViewerScope.maybeOf(context)?.config ??
       const AdwImageViewerConfig();
 
+  void _attachControllerListener(AdwImageViewerController controller) {
+    if (identical(_listenedController, controller)) return;
+    _listenedController?.removeListener(_onControllerChanged);
+    _listenedController = controller;
+    controller.addListener(_onControllerChanged);
+  }
+
+  void _pruneZoomControllers(AdwImageViewerController controller) {
+    final activeIds = controller.images.map((e) => e.id).toSet();
+    final staleIds = _zoomControllersById.keys
+        .where((id) => !activeIds.contains(id))
+        .toList();
+    for (final id in staleIds) {
+      _zoomControllersById.remove(id)?.dispose();
+    }
+    _resolvedSizesById.removeWhere((id, _) => !activeIds.contains(id));
+  }
+
+  void _onControllerChanged() {
+    if (!mounted) return;
+    final controller = _listenedController;
+    if (controller == null) return;
+    final config = _resolveConfig(context);
+    _pruneZoomControllers(controller);
+    _syncPageFromController(controller);
+    _syncTransformFromController(controller, config);
+    _resolveImageDimensions(controller);
+    if (widget.controller != null) {
+      setState(() {});
+    }
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     final controller = _resolveController(context);
     final config = _resolveConfig(context);
+    _attachControllerListener(controller);
+    _pruneZoomControllers(controller);
     _syncPageFromController(controller);
     _syncTransformFromController(controller, config);
     _resolveImageDimensions(controller);
   }
 
   @override
+  void didUpdateWidget(covariant AdwImageCanvas oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      final controller = _resolveController(context);
+      final config = _resolveConfig(context);
+      _attachControllerListener(controller);
+      _pruneZoomControllers(controller);
+      _syncPageFromController(controller);
+      _syncTransformFromController(controller, config);
+      _resolveImageDimensions(controller);
+    }
+  }
+
+  @override
   void dispose() {
+    _listenedController?.removeListener(_onControllerChanged);
+    _listenedController = null;
     _detachImageListener();
     for (final zoomController in _zoomControllersById.values) {
       zoomController.dispose();
@@ -98,6 +149,10 @@ class _AdwImageCanvasState extends State<AdwImageCanvas> {
   }
 
   void _syncPageFromController(AdwImageViewerController controller) {
+    if (controller.isEmpty) {
+      _lastSyncedIndex = -1;
+      return;
+    }
     final targetIndex = controller.currentIndex;
     if (_lastSyncedIndex == targetIndex) return;
     final isFirstSync = _lastSyncedIndex < 0;
@@ -136,10 +191,24 @@ class _AdwImageCanvasState extends State<AdwImageCanvas> {
     if (_lastTransformVersion == controller.transformVersion) return;
     _lastTransformVersion = controller.transformVersion;
     final current = controller.currentImage;
-    if (current != null) {
-      final zoomController = _zoomControllerFor(current, config, controller);
-      zoomController.setZoom(controller.zoom);
-      zoomController.setQuarterTurns(controller.quarterTurns);
+    if (current == null) return;
+    final targetZoom = controller.zoom;
+    final targetTurns = controller.quarterTurns;
+    final zoomController = _zoomControllerFor(current, config, controller);
+    final phase = SchedulerBinding.instance.schedulerPhase;
+    if (phase == SchedulerPhase.persistentCallbacks ||
+        phase == SchedulerPhase.midFrameMicrotasks) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted ||
+            !identical(_zoomControllersById[current.id], zoomController)) {
+          return;
+        }
+        zoomController.setZoom(targetZoom);
+        zoomController.setQuarterTurns(targetTurns);
+      });
+    } else {
+      zoomController.setZoom(targetZoom);
+      zoomController.setQuarterTurns(targetTurns);
     }
   }
 
@@ -151,8 +220,8 @@ class _AdwImageCanvasState extends State<AdwImageCanvas> {
       return;
     }
     if (_lastImageId == item.id) return;
-    _lastImageId = item.id;
-    _decodeError = null;
+    final itemId = item.id;
+    _lastImageId = itemId;
     _detachImageListener();
 
     final stream = item.imageProvider.resolve(
@@ -161,19 +230,23 @@ class _AdwImageCanvasState extends State<AdwImageCanvas> {
     _imageStream = stream;
     _imageListener = ImageStreamListener(
       (info, _) {
-        if (!mounted) return;
+        if (!mounted || _lastImageId != itemId) return;
         final w = info.image.width.toDouble();
         final h = info.image.height.toDouble();
         final logicalSize = Size(w / info.scale, h / info.scale);
-        _resolvedSizesById[item.id] = logicalSize;
+        _resolvedSizesById[itemId] = logicalSize;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) return;
+          if (!mounted ||
+              _lastImageId != itemId ||
+              controller.currentImage?.id != itemId) {
+            return;
+          }
           controller.setResolvedImageSize(Size(w, h));
         });
       },
-      onError: (error, _) {
-        if (!mounted) return;
-        setState(() => _decodeError = error);
+      onError: (_, __) {
+        // Per-page errorBuilder renders the error state without blocking
+        // horizontal swipes to neighboring images.
       },
     );
     stream.addListener(_imageListener!);
@@ -226,16 +299,6 @@ class _AdwImageCanvasState extends State<AdwImageCanvas> {
       );
     }
 
-    if (_decodeError != null) {
-      return Center(
-        child: AdwStatusPage(
-          icon: config.icons.resolveError(context),
-          title: Text(config.labels.unableToDisplayImageTitle),
-          description: Text(controller.currentImage?.title ?? ''),
-        ),
-      );
-    }
-
     return DecoratedBox(
       decoration: BoxDecoration(color: theme.colors.windowBackground),
       child: AdwCarousel.builder(
@@ -255,10 +318,6 @@ class _AdwImageCanvasState extends State<AdwImageCanvas> {
           final item = controller.images[index];
           final isActive = index == controller.currentIndex;
           final zoomController = _zoomControllerFor(item, config, controller);
-          if (isActive &&
-              zoomController.quarterTurns != controller.quarterTurns) {
-            zoomController.setQuarterTurns(controller.quarterTurns);
-          }
 
           Widget imageWidget = Image(
             key: ValueKey(item.id),

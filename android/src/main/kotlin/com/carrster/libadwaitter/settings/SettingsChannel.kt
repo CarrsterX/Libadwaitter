@@ -18,6 +18,8 @@ internal class SettingsChannel(
     private val contextProvider: () -> Context?,
 ) : MethodCallHandler {
     private val channel = MethodChannel(messenger, "libadwaitter/settings")
+    @Volatile
+    private var disposed = false
     private var animatorScaleObserver: ContentObserver? = null
     private var highTextContrastObserver: ContentObserver? = null
     private var contrastChangeListener: Any? = null
@@ -29,6 +31,7 @@ internal class SettingsChannel(
     }
 
     fun dispose() {
+        disposed = true
         unregisterAnimatorScaleObserver()
         unregisterContrastObservers()
         channel.setMethodCallHandler(null)
@@ -94,6 +97,7 @@ internal class SettingsChannel(
     }
 
     private fun emitContrastChanged() {
+        if (disposed) return
         channel.invokeMethod(
             "onContrastSettingsChanged",
             buildAndroidContrastSettingsMap(),
@@ -105,6 +109,7 @@ internal class SettingsChannel(
         if (animatorScaleObserver != null) return
         val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) {
+                if (disposed) return
                 channel.invokeMethod(
                     "onAnimationSettingsChanged",
                     buildAndroidAnimationSettingsMap(),

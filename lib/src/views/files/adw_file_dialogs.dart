@@ -1,10 +1,39 @@
 import 'package:adwaitter/adwaitter.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/widgets.dart';
 
 import 'adw_file_backend.dart';
 import 'adw_file_entry.dart';
 import 'adw_file_view_config.dart';
 import 'adw_file_view_scope.dart';
+
+bool get _isCaseInsensitiveFs =>
+    !kIsWeb &&
+    (defaultTargetPlatform == TargetPlatform.windows ||
+        defaultTargetPlatform == TargetPlatform.macOS);
+
+String _collisionKey(String name) =>
+    _isCaseInsensitiveFs ? name.toLowerCase() : name;
+
+bool _hasNameCollision(
+  Set<String> existingNames,
+  String candidate, {
+  String? currentName,
+}) {
+  if (!_isCaseInsensitiveFs) {
+    return existingNames.contains(candidate);
+  }
+  final key = candidate.toLowerCase();
+  final currentKey = currentName?.toLowerCase();
+  for (final existing in existingNames) {
+    final existingKey = existing.toLowerCase();
+    if (existingKey == key && existingKey != currentKey) {
+      return true;
+    }
+  }
+  return false;
+}
 
 /// Opens the GNOME-style "New Folder" dialog and returns the entered folder name.
 Future<String?> showAdwNewFolderDialog(
@@ -48,10 +77,13 @@ class _AdwNewFolderDialogState extends State<_AdwNewFolderDialog> {
   String? _validationError(AdwFileViewLabels labels) {
     final trimmed = _controller.text.trim();
     if (trimmed.isEmpty) return null;
-    if (trimmed.contains('/') || trimmed.contains('\\')) {
+    if (trimmed == '.' ||
+        trimmed == '..' ||
+        trimmed.contains('/') ||
+        trimmed.contains('\\')) {
       return labels.folderNameSlashesError;
     }
-    if (widget.existingNames.contains(trimmed)) {
+    if (_hasNameCollision(widget.existingNames, trimmed)) {
       return labels.itemExistsError;
     }
     return null;
@@ -217,10 +249,17 @@ class _AdwRenamePopoverContentState extends State<_AdwRenamePopoverContent> {
   String? _validationError(AdwFileViewLabels labels) {
     final trimmed = _controller.text.trim();
     if (trimmed.isEmpty || trimmed == widget.entry.name) return null;
-    if (trimmed.contains('/') || trimmed.contains('\\')) {
+    if (trimmed == '.' ||
+        trimmed == '..' ||
+        trimmed.contains('/') ||
+        trimmed.contains('\\')) {
       return labels.nameSlashesError;
     }
-    if (widget.existingNames.contains(trimmed)) {
+    if (_hasNameCollision(
+      widget.existingNames,
+      trimmed,
+      currentName: widget.entry.name,
+    )) {
       return labels.itemExistsError;
     }
     return null;
@@ -282,6 +321,130 @@ class _AdwRenamePopoverContentState extends State<_AdwRenamePopoverContent> {
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Opens a GNOME Files-style inline rename popover for a sidebar place,
+/// anchored to the right edge of the row with a left-pointing arrow.
+void showAdwSidebarRenamePopover(
+  BuildContext context, {
+  required String currentLabel,
+  required Rect anchorRect,
+  required ValueChanged<String> onRename,
+}) {
+  final labels =
+      (AdwFileViewScope.maybeOf(context)?.config ?? const AdwFileViewConfig())
+          .labels;
+  showAdwPopover(
+    context: context,
+    anchorRect: anchorRect,
+    parentAnchor: AdwPopoverAnchor.right,
+    childAnchor: AdwPopoverAnchor.left,
+    offset: const Offset(4, 0),
+    constraints: const BoxConstraints(minWidth: 260, maxWidth: 320),
+    builder: (popoverContext, handle) => AdwPopoverSurface(
+      arrowSide: AdwPopoverArrowSide.left,
+      child: _AdwSidebarRenamePopoverContent(
+        currentLabel: currentLabel,
+        labels: labels,
+        onRename: (newLabel) {
+          handle.dismiss();
+          onRename(newLabel);
+        },
+      ),
+    ),
+  );
+}
+
+class _AdwSidebarRenamePopoverContent extends StatefulWidget {
+  final String currentLabel;
+  final AdwFileViewLabels labels;
+  final ValueChanged<String> onRename;
+
+  const _AdwSidebarRenamePopoverContent({
+    required this.currentLabel,
+    required this.labels,
+    required this.onRename,
+  });
+
+  @override
+  State<_AdwSidebarRenamePopoverContent> createState() =>
+      _AdwSidebarRenamePopoverContentState();
+}
+
+class _AdwSidebarRenamePopoverContentState
+    extends State<_AdwSidebarRenamePopoverContent> {
+  late final TextEditingController _controller;
+  final FocusNode _focusNode = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = TextEditingController(text: widget.currentLabel);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      _focusNode.requestFocus();
+      _controller.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: _controller.text.length,
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
+
+  bool _canSubmit() {
+    final trimmed = _controller.text.trim();
+    return trimmed.isNotEmpty && trimmed != widget.currentLabel;
+  }
+
+  void _submit() {
+    if (!_canSubmit()) return;
+    widget.onRename(_controller.text.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = AdwTheme.of(context);
+    final labels = widget.labels;
+
+    return Padding(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            labels.nameLabel,
+            style: theme.typography.heading,
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: AdwEntry(
+                  controller: _controller,
+                  focusNode: _focusNode,
+                  onChanged: (_) => setState(() {}),
+                  onSubmitted: (_) => _submit(),
+                ),
+              ),
+              const SizedBox(width: 8),
+              AdwButton(
+                style: AdwButtonStyle.suggested,
+                onPressed: _canSubmit() ? _submit : null,
+                child: Text(labels.renameTitle),
+              ),
+            ],
+          ),
         ],
       ),
     );
@@ -766,7 +929,8 @@ class _AdwBatchRenameDialogState extends State<_AdwBatchRenameDialog> {
 
     final nameCounts = <String, int>{};
     for (final p in previews) {
-      nameCounts[p.newName] = (nameCounts[p.newName] ?? 0) + 1;
+      final key = _collisionKey(p.newName);
+      nameCounts[key] = (nameCounts[key] ?? 0) + 1;
     }
 
     final rowErrors = <String?>[];
@@ -778,14 +942,17 @@ class _AdwBatchRenameDialogState extends State<_AdwBatchRenameDialog> {
       String? rowError;
       if (p.newName.isEmpty) {
         rowError = labels.batchRenameErrorEmptyLabel;
-      } else if (p.newName.contains('/') || p.newName.contains('\\')) {
+      } else if (p.newName == '.' ||
+          p.newName == '..' ||
+          p.newName.contains('/') ||
+          p.newName.contains('\\')) {
         rowError = labels.batchRenameErrorSlashesLabel;
-      } else if ((nameCounts[p.newName] ?? 0) > 1) {
+      } else if ((nameCounts[_collisionKey(p.newName)] ?? 0) > 1) {
         rowError = labels.batchRenameErrorDuplicateBuilder != null
             ? labels.batchRenameErrorDuplicateBuilder!(p.newName)
             : labels.batchRenameErrorDuplicateLabel
                 .replaceAll('{name}', p.newName);
-      } else if (_otherExistingNames.contains(p.newName)) {
+      } else if (_hasNameCollision(_otherExistingNames, p.newName)) {
         rowError = labels.batchRenameErrorExistsBuilder != null
             ? labels.batchRenameErrorExistsBuilder!(p.newName)
             : labels.batchRenameErrorExistsLabel
@@ -809,7 +976,7 @@ class _AdwBatchRenameDialogState extends State<_AdwBatchRenameDialog> {
       alpha: theme.colors.isDark ? 0.12 : 0.10,
     );
     final conflictBg = theme.colors.warningColor;
-    final conflictFg = AdwColors.dark5;
+    const conflictFg = AdwColors.dark5;
     final conflictBorderColor = AdwColors.dark5.withValues(alpha: 0.22);
     final findQuery = _findController.text;
     final highlightMatches =

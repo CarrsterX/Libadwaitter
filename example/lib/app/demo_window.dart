@@ -1,9 +1,10 @@
 import 'package:adwaitter_icons/adwaitter_icons.dart';
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:libadwaitter/libadwaitter.dart';
 
-import '../features/appearance/appearance_page.dart';
 import '../features/appearance/demo_colors_dialog.dart';
 import '../features/bottom_sheet/bottom_sheet_page.dart';
 import '../features/boxed_lists/boxed_lists_page.dart';
@@ -89,8 +90,11 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
   }
 
   void _closeWindowOrQuit(BuildContext windowContext) {
+    final bool hasNativeDesktopWindow = !kIsWeb &&
+        (defaultTargetPlatform == TargetPlatform.linux ||
+            defaultTargetPlatform == TargetPlatform.windows);
     final controller = AdwWindowScope.maybeOf(windowContext)?.controller;
-    if (controller != null) {
+    if (hasNativeDesktopWindow && controller != null) {
       controller.close();
     } else {
       SystemNavigator.pop();
@@ -197,14 +201,14 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
                   label: l10n.menuInspector,
                   onTap: () {
                     handle.dismiss();
-                    _showToast(l10n.menuInspectorToast);
+                    _showToast(dialogContext, l10n.menuInspectorToast);
                   },
                 ),
                 AdwPopoverMenuItem(
                   label: l10n.menuAdaptivePreview,
                   onTap: () {
                     handle.dismiss();
-                    _showToast(l10n.menuAdaptivePreviewToast);
+                    _showToast(dialogContext, l10n.menuAdaptivePreviewToast);
                   },
                 ),
                 const AdwPopoverDivider(),
@@ -252,8 +256,9 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
     );
   }
 
-  void _showToast(String title) {
-    AdwToastOverlay.maybeOf(context)?.addToast(
+  void _showToast(BuildContext toastContext, String title) {
+    if (!toastContext.mounted) return;
+    AdwToastOverlay.maybeOf(toastContext)?.addToast(
       AdwToast(title: Text(title)),
     );
   }
@@ -275,24 +280,30 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
               showWindowControls: true,
               showStartWindowControls: true,
               showEndWindowControls: isCollapsed,
-              start: AdwButton(
-                style: _searchBarVisible
-                    ? AdwButtonStyle.standard
-                    : AdwButtonStyle.flat,
-                width: 34,
-                height: 34,
-                padding: EdgeInsets.zero,
-                onPressed: _toggleSidebarSearch,
-                child: const AdwIcon(AdwIcons.edit_find_symbolic, size: 16),
+              start: AdwTooltip(
+                message: l10n.searchFindPages,
+                child: AdwButton(
+                  style: _searchBarVisible
+                      ? AdwButtonStyle.standard
+                      : AdwButtonStyle.flat,
+                  width: 34,
+                  height: 34,
+                  padding: EdgeInsets.zero,
+                  onPressed: _toggleSidebarSearch,
+                  child: const AdwIcon(AdwIcons.edit_find_symbolic, size: 16),
+                ),
               ),
               title: Text(l10n.appTitle),
-              end: AdwButton.flat(
-                key: _menuButtonKey,
-                width: 34,
-                height: 34,
-                padding: EdgeInsets.zero,
-                onPressed: () => _showMainMenu(sidebarContext),
-                child: const AdwIcon(AdwIcons.open_menu_symbolic, size: 16),
+              end: AdwTooltip(
+                message: l10n.shortcutsOpenMenu,
+                child: AdwButton.flat(
+                  key: _menuButtonKey,
+                  width: 34,
+                  height: 34,
+                  padding: EdgeInsets.zero,
+                  onPressed: () => _showMainMenu(sidebarContext),
+                  child: const AdwIcon(AdwIcons.open_menu_symbolic, size: 16),
+                ),
               ),
             );
           },
@@ -407,22 +418,7 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
   }
 
   bool _isScrollablePage(DemoPage page) {
-    return switch (page) {
-      DemoPage.boxedLists ||
-      DemoPage.toggleGroups ||
-      DemoPage.buttons ||
-      DemoPage.banner ||
-      DemoPage.progressBar ||
-      DemoPage.avatar ||
-      DemoPage.notifications ||
-      DemoPage.mediaPlayer ||
-      DemoPage.systemTray ||
-      DemoPage.dragDrop ||
-      DemoPage.polkit ||
-      DemoPage.appearance =>
-        true,
-      _ => false,
-    };
+    return page != DemoPage.carousel && page != DemoPage.bottomSheet;
   }
 
   Widget _buildContent() {
@@ -474,12 +470,6 @@ class _AdwaitaDemoWindowState extends State<AdwaitaDemoWindow> {
       DemoPage.toasts => const ToastPage(),
       DemoPage.alertDialog => const AlertDialogPage(),
       DemoPage.aboutDialog => const AboutDialogPage(),
-      DemoPage.appearance => AppearancePage(
-          currentThemeMode: widget.currentThemeMode,
-          currentAccent: widget.currentAccent,
-          onThemeModeChanged: widget.onThemeModeChanged,
-          onAccentChanged: widget.onAccentChanged,
-        ),
       DemoPage.spinner => const SpinnerPage(),
       DemoPage.progressBar => const ProgressBarPage(),
       DemoPage.avatar => const AvatarPage(),

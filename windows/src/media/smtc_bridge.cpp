@@ -5,12 +5,15 @@
 #include <roapi.h>
 #include <systemmediatransportcontrolsinterop.h>
 #include <windows.foundation.h>
+#include <windows.storage.h>
 #include <windows.storage.streams.h>
 #include <wrl/wrappers/corewrappers.h>
 #pragma warning(pop)
 
 #include <flutter/standard_method_codec.h>
 
+#include <algorithm>
+#include <limits>
 #include <string>
 #include <vector>
 
@@ -30,7 +33,79 @@ using WRL::Wrappers::HStringReference;
 
 namespace WinMedia = ABI::Windows::Media;
 namespace WinFound = ABI::Windows::Foundation;
+namespace WinStorage = ABI::Windows::Storage;
 namespace WinStreams = ABI::Windows::Storage::Streams;
+
+using StorageFileAsyncOp =
+    WinFound::IAsyncOperation<WinStorage::StorageFile*>;
+using StorageFileCompletedHandler =
+    WinFound::IAsyncOperationCompletedHandler<WinStorage::StorageFile*>;
+
+int SmtcHexDigit(char c) {
+  if (c >= '0' && c <= '9') return c - '0';
+  if (c >= 'a' && c <= 'f') return 10 + (c - 'a');
+  if (c >= 'A' && c <= 'F') return 10 + (c - 'A');
+  return -1;
+}
+
+bool PercentDecodeSmtcUtf8(const std::string& input, std::string* out) {
+  out->clear();
+  out->reserve(input.size());
+  for (size_t i = 0; i < input.size(); ++i) {
+    if (input[i] == '\0') {
+      return false;
+    }
+    if (input[i] == '%' && i + 2 < input.size()) {
+      const int hi = SmtcHexDigit(input[i + 1]);
+      const int lo = SmtcHexDigit(input[i + 2]);
+      if (hi >= 0 && lo >= 0) {
+        const char decoded = static_cast<char>((hi << 4) | lo);
+        if (decoded == '\0') {
+          return false;
+        }
+        out->push_back(decoded);
+        i += 2;
+        continue;
+      }
+    }
+    out->push_back(input[i]);
+  }
+  return true;
+}
+
+bool TryResolveLocalArtPath(const std::string& art_url,
+                            std::wstring* path_out) {
+  path_out->clear();
+  std::string raw_path;
+  if (art_url.size() >= 8 && _strnicmp(art_url.c_str(), "file:///", 8) == 0) {
+    if (!PercentDecodeSmtcUtf8(art_url.substr(8), &raw_path)) {
+      return false;
+    }
+  } else if (art_url.size() >= 3 &&
+             ((art_url[0] >= 'A' && art_url[0] <= 'Z') ||
+              (art_url[0] >= 'a' && art_url[0] <= 'z')) &&
+             art_url[1] == ':' && (art_url[2] == '\\' || art_url[2] == '/')) {
+    raw_path = art_url;
+  } else {
+    return false;
+  }
+  std::wstring wide = Utf8ToWide(raw_path);
+  if (wide.empty()) {
+    return false;
+  }
+  std::replace(wide.begin(), wide.end(), L'/', L'\\');
+  // Reject UNC paths for artwork loads.
+  if (wide.size() >= 2 && wide[0] == L'\\' && wide[1] == L'\\') {
+    return false;
+  }
+  const DWORD attrs = ::GetFileAttributesW(wide.c_str());
+  if (attrs == INVALID_FILE_ATTRIBUTES ||
+      (attrs & FILE_ATTRIBUTE_DIRECTORY) != 0) {
+    return false;
+  }
+  *path_out = std::move(wide);
+  return true;
+}
 
 using ButtonPressedHandler =
     __FITypedEventHandler_2_Windows__CMedia__CSystemMediaTransportControls_Windows__CMedia__CSystemMediaTransportControlsButtonPressedEventArgs;
@@ -308,6 +383,12 @@ bool SmtcBridge::EnsureSmtc() {
 }
 
 void SmtcBridge::ReleaseSmtc() {
+  ++thumbnail_generation_;
+  if (shared_state_) {
+    std::lock_guard<std::mutex> lock(shared_state_->mutex);
+    shared_state_->pending_thumb.Reset();
+    shared_state_->pending_thumb_generation = 0;
+  }
   if (smtc_) {
     if (has_button_token_) {
       smtc_->remove_ButtonPressed(button_token_);
@@ -359,8 +440,11 @@ void SmtcBridge::UpdateTimeline() {
     return;
   }
 
-  const int64_t duration_us = duration_us_ > 0 ? duration_us_ : 0;
-  int64_t pos_us = position_us_ > 0 ? position_us_ : 0;
+  constexpr int64_t kMaxTimeSpanUs =
+      (std::numeric_limits<int64_t>::max)() / 10;
+  const int64_t duration_us =
+      std::clamp<int64_t>(duration_us_, 0, kMaxTimeSpanUs);
+  int64_t pos_us = std::clamp<int64_t>(position_us_, 0, kMaxTimeSpanUs);
   if (duration_us > 0 && pos_us > duration_us) {
     pos_us = duration_us;
   }
@@ -408,6 +492,25 @@ void SmtcBridge::DispatchPendingCommands() {
   }
 }
 
+void SmtcBridge::ApplyPendingThumbnail() {
+  if (!shared_state_ || !updater_) {
+    return;
+  }
+  ComPtr<WinStreams::IRandomAccessStreamReference> thumb;
+  uint64_t gen = 0;
+  {
+    std::lock_guard<std::mutex> lock(shared_state_->mutex);
+    thumb = std::move(shared_state_->pending_thumb);
+    gen = shared_state_->pending_thumb_generation;
+    shared_state_->pending_thumb_generation = 0;
+  }
+  if (gen != thumbnail_generation_ || !thumb) {
+    return;
+  }
+  updater_->put_Thumbnail(thumb.Get());
+  updater_->Update();
+}
+
 std::optional<LRESULT> SmtcBridge::HandleWindowProc(HWND hwnd,
                                                     UINT message,
                                                     WPARAM wparam,
@@ -421,6 +524,11 @@ std::optional<LRESULT> SmtcBridge::HandleWindowProc(HWND hwnd,
 
   if (message == kMediaCommandMessage) {
     DispatchPendingCommands();
+    return 0;
+  }
+
+  if (message == kThumbnailReadyMessage) {
+    ApplyPendingThumbnail();
     return 0;
   }
 
@@ -471,35 +579,105 @@ void SmtcBridge::HandleMethodCall(
         }
       }
 
+      // Always clear any stale thumbnail first so a missing or failing artwork
+      // URL never leaves the previous track's cover art on screen.
+      const uint64_t thumb_gen = ++thumbnail_generation_;
+      updater_->put_Thumbnail(nullptr);
+
       if (!art_url.empty()) {
-        ComPtr<WinFound::IUriRuntimeClassFactory> uri_factory;
-        if (SUCCEEDED(WinFound::GetActivationFactory(
-                HStringReference(RuntimeClass_Windows_Foundation_Uri).Get(),
-                &uri_factory)) &&
-            uri_factory) {
-          const std::wstring wurl = Utf8ToWide(art_url);
-          ComPtr<WinFound::IUriRuntimeClass> uri;
-          if (SUCCEEDED(uri_factory->CreateUri(
-                  HStringReference(wurl.c_str()).Get(), &uri)) &&
-              uri) {
-            ComPtr<WinStreams::IRandomAccessStreamReferenceStatics>
-                stream_statics;
-            if (SUCCEEDED(WinFound::GetActivationFactory(
-                    HStringReference(
-                        RuntimeClass_Windows_Storage_Streams_RandomAccessStreamReference)
-                        .Get(),
-                    &stream_statics)) &&
-                stream_statics) {
-              ComPtr<WinStreams::IRandomAccessStreamReference> thumb;
-              if (SUCCEEDED(stream_statics->CreateFromUri(uri.Get(), &thumb)) &&
-                  thumb) {
-                updater_->put_Thumbnail(thumb.Get());
+        std::wstring local_art_path;
+        if (TryResolveLocalArtPath(art_url, &local_art_path)) {
+          ComPtr<WinStorage::IStorageFileStatics> file_statics;
+          if (SUCCEEDED(WinFound::GetActivationFactory(
+                  HStringReference(RuntimeClass_Windows_Storage_StorageFile)
+                      .Get(),
+                  &file_statics)) &&
+              file_statics) {
+            ComPtr<StorageFileAsyncOp> async_op;
+            if (SUCCEEDED(file_statics->GetFileFromPathAsync(
+                    HStringReference(local_art_path.c_str()).Get(),
+                    &async_op)) &&
+                async_op) {
+              auto state = shared_state_;
+              auto completed = Callback<StorageFileCompletedHandler>(
+                  [state, thumb_gen](StorageFileAsyncOp* op,
+                                     WinFound::AsyncStatus status) -> HRESULT {
+                    if (!state || !state->alive.load() ||
+                        status != WinFound::AsyncStatus::Completed ||
+                        op == nullptr) {
+                      return S_OK;
+                    }
+                    ComPtr<WinStorage::IStorageFile> file;
+                    if (FAILED(op->GetResults(&file)) || !file) {
+                      return S_OK;
+                    }
+                    ComPtr<WinStreams::IRandomAccessStreamReferenceStatics>
+                        stream_statics;
+                    if (FAILED(WinFound::GetActivationFactory(
+                            HStringReference(
+                                RuntimeClass_Windows_Storage_Streams_RandomAccessStreamReference)
+                                .Get(),
+                            &stream_statics)) ||
+                        !stream_statics) {
+                      return S_OK;
+                    }
+                    ComPtr<WinStreams::IRandomAccessStreamReference> thumb;
+                    if (SUCCEEDED(
+                            stream_statics->CreateFromFile(file.Get(),
+                                                           &thumb)) &&
+                        thumb) {
+                      {
+                        std::lock_guard<std::mutex> lock(state->mutex);
+                        if (thumb_gen >= state->pending_thumb_generation) {
+                          state->pending_thumb_generation = thumb_gen;
+                          state->pending_thumb = std::move(thumb);
+                        }
+                      }
+                      HWND hwnd = state->notify_hwnd.load();
+                      if (hwnd != nullptr && ::IsWindow(hwnd)) {
+                        ::PostMessageW(hwnd, SmtcBridge::kThumbnailReadyMessage,
+                                       0, 0);
+                      }
+                    }
+                    return S_OK;
+                  });
+              if (completed) {
+                async_op->put_Completed(completed.Get());
+              }
+            }
+          }
+        } else if ((art_url.size() >= 7 &&
+                    _strnicmp(art_url.c_str(), "http://", 7) == 0) ||
+                   (art_url.size() >= 8 &&
+                    _strnicmp(art_url.c_str(), "https://", 8) == 0)) {
+          ComPtr<WinFound::IUriRuntimeClassFactory> uri_factory;
+          if (SUCCEEDED(WinFound::GetActivationFactory(
+                  HStringReference(RuntimeClass_Windows_Foundation_Uri).Get(),
+                  &uri_factory)) &&
+              uri_factory) {
+            const std::wstring wurl = Utf8ToWide(art_url);
+            ComPtr<WinFound::IUriRuntimeClass> uri;
+            if (SUCCEEDED(uri_factory->CreateUri(
+                    HStringReference(wurl.c_str()).Get(), &uri)) &&
+                uri) {
+              ComPtr<WinStreams::IRandomAccessStreamReferenceStatics>
+                  stream_statics;
+              if (SUCCEEDED(WinFound::GetActivationFactory(
+                      HStringReference(
+                          RuntimeClass_Windows_Storage_Streams_RandomAccessStreamReference)
+                          .Get(),
+                      &stream_statics)) &&
+                  stream_statics) {
+                ComPtr<WinStreams::IRandomAccessStreamReference> thumb;
+                if (SUCCEEDED(
+                        stream_statics->CreateFromUri(uri.Get(), &thumb)) &&
+                    thumb) {
+                  updater_->put_Thumbnail(thumb.Get());
+                }
               }
             }
           }
         }
-      } else {
-        updater_->put_Thumbnail(nullptr);
       }
 
       updater_->Update();

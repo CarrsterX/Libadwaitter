@@ -302,6 +302,7 @@ class AdwConsoleConfig {
     bool? forceEmulated,
     String? emulatedPromptPrefix,
     bool? showHeaderBar,
+    bool? enableTabs,
     bool? showWindowControls,
     bool? enableOpenInFileManager,
     bool? showOptionsAction,
@@ -310,6 +311,7 @@ class AdwConsoleConfig {
     EdgeInsets? terminalPadding,
     String? copiedToastMessage,
     String? webFileManagerUnsupportedMessage,
+    AdwConsoleLabels? labels,
     AdwConsoleIcons? icons,
     List<Widget> Function(
       BuildContext context,
@@ -334,6 +336,7 @@ class AdwConsoleConfig {
       forceEmulated: forceEmulated ?? this.forceEmulated,
       emulatedPromptPrefix: emulatedPromptPrefix ?? this.emulatedPromptPrefix,
       showHeaderBar: showHeaderBar ?? this.showHeaderBar,
+      enableTabs: enableTabs ?? this.enableTabs,
       showWindowControls: showWindowControls ?? this.showWindowControls,
       enableOpenInFileManager:
           enableOpenInFileManager ?? this.enableOpenInFileManager,
@@ -344,6 +347,7 @@ class AdwConsoleConfig {
       copiedToastMessage: copiedToastMessage ?? this.copiedToastMessage,
       webFileManagerUnsupportedMessage: webFileManagerUnsupportedMessage ??
           this.webFileManagerUnsupportedMessage,
+      labels: labels ?? this.labels,
       icons: icons ?? this.icons,
       extraMenuItems: extraMenuItems ?? this.extraMenuItems,
       terminalContextMenuBuilder:

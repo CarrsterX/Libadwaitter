@@ -9,9 +9,11 @@
 #pragma warning(pop)
 
 #include <algorithm>
+#include <atomic>
 #include <cstdint>
 #include <cstdio>
 #include <cwchar>
+#include <cwctype>
 
 #include "common/portal_result.h"
 
@@ -21,10 +23,28 @@ namespace {
 
 using Microsoft::WRL::ComPtr;
 
+std::atomic<uint64_t> g_screenshot_seq{1};
+
+struct ScopedStaCom {
+  bool uninit = false;
+  ScopedStaCom() {
+    const HRESULT hr = ::CoInitializeEx(
+        nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    uninit = (hr == S_OK || hr == S_FALSE);
+  }
+  ~ScopedStaCom() {
+    if (uninit) {
+      ::CoUninitialize();
+    }
+  }
+};
+
 constexpr wchar_t kRunRegistrySubkey[] =
     L"Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 constexpr wchar_t kWebcamConsentSubkey[] =
     L"Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\webcam";
+constexpr wchar_t kWebcamNonPackagedSubkey[] =
+    L"Software\\Microsoft\\Windows\\CurrentVersion\\CapabilityAccessManager\\ConsentStore\\webcam\\NonPackaged";
 
 std::string FormatWin32Error(const char* prefix, DWORD code) {
   char buf[128]{};
@@ -63,16 +83,20 @@ std::wstring BuildAutostartValueName(const std::wstring& exe_path) {
   return L"Libadwaitter_" + name;
 }
 
-bool IsConsentStoreDenied(HKEY root) {
+bool IsConsentStoreKeyDenied(HKEY root, const wchar_t* subkey) {
   wchar_t value[64]{};
   DWORD size = sizeof(value);
   const LSTATUS status = ::RegGetValueW(
-      root, kWebcamConsentSubkey, L"Value", RRF_RT_REG_SZ, nullptr, value,
-      &size);
+      root, subkey, L"Value", RRF_RT_REG_SZ, nullptr, value, &size);
   if (status != ERROR_SUCCESS) {
     return false;
   }
   return ::_wcsicmp(value, L"Deny") == 0;
+}
+
+bool IsConsentStoreDenied(HKEY root) {
+  return IsConsentStoreKeyDenied(root, kWebcamConsentSubkey) ||
+         IsConsentStoreKeyDenied(root, kWebcamNonPackagedSubkey);
 }
 
 bool IsHexDigit(char ch, uint8_t* out) {
@@ -91,25 +115,72 @@ bool IsHexDigit(char ch, uint8_t* out) {
   return false;
 }
 
-std::string PercentDecodeUtf8(const std::string& input) {
+bool PercentDecodeUtf8Strict(const std::string& input, std::string* out_decoded) {
+  if (out_decoded == nullptr) return false;
   std::string out;
   out.reserve(input.size());
   for (size_t i = 0; i < input.size(); ++i) {
+    if (input[i] == '\0') {
+      return false;
+    }
     if (input[i] == '%' && i + 2 < input.size()) {
       uint8_t hi = 0;
       uint8_t lo = 0;
       if (IsHexDigit(input[i + 1], &hi) && IsHexDigit(input[i + 2], &lo)) {
-        out.push_back(static_cast<char>((hi << 4) | lo));
+        const uint8_t byte = static_cast<uint8_t>((hi << 4) | lo);
+        if (byte == 0) {
+          return false;
+        }
+        out.push_back(static_cast<char>(byte));
         i += 2;
         continue;
       }
     }
     out.push_back(input[i]);
   }
-  return out;
+  *out_decoded = std::move(out);
+  return true;
 }
 
-bool TryFileUriToWindowsPath(const std::string& uri, std::wstring* path_out) {
+bool IsBlockedExecutableExtension(const std::wstring& path) {
+  std::wstring lower = path;
+  while (!lower.empty() && (lower.back() == L' ' || lower.back() == L'.')) {
+    lower.pop_back();
+  }
+  std::transform(lower.begin(), lower.end(), lower.begin(),
+                 [](wchar_t c) { return static_cast<wchar_t>(::towlower(c)); });
+  static constexpr const wchar_t* kBlockedExts[] = {
+      L".exe", L".com", L".bat", L".cmd", L".ps1", L".vbs", L".vbe",
+      L".js",  L".jse", L".wsf", L".wsh", L".msi", L".msp", L".scr",
+      L".pif", L".hta", L".cpl", L".msc", L".lnk", L".reg", L".jar",
+  };
+  for (const wchar_t* ext : kBlockedExts) {
+    const size_t elen = std::wcslen(ext);
+    if (lower.size() >= elen &&
+        lower.compare(lower.size() - elen, elen, ext) == 0) {
+      return true;
+    }
+  }
+  return false;
+}
+
+bool HasAllowedExternalUriScheme(const std::string& uri) {
+  const size_t colon = uri.find(':');
+  if (colon == std::string::npos || colon == 0) {
+    return false;
+  }
+  std::string scheme = uri.substr(0, colon);
+  std::transform(scheme.begin(), scheme.end(), scheme.begin(),
+                 [](unsigned char c) {
+                   return static_cast<char>(c >= 'A' && c <= 'Z' ? c + 32 : c);
+                 });
+  return scheme == "http" || scheme == "https" || scheme == "mailto" ||
+         scheme == "tel" || scheme == "ms-settings";
+}
+
+bool TryLocalFileUriToWindowsPath(const std::string& uri,
+                                  std::wstring* path_out,
+                                  std::string* error_out) {
   if (path_out == nullptr || uri.size() < 7) {
     return false;
   }
@@ -122,7 +193,11 @@ bool TryFileUriToWindowsPath(const std::string& uri, std::wstring* path_out) {
     return false;
   }
 
-  std::string rest = PercentDecodeUtf8(uri.substr(7));
+  std::string rest;
+  if (!PercentDecodeUtf8Strict(uri.substr(7), &rest)) {
+    if (error_out) *error_out = "Invalid percent-encoded NUL byte in file URI.";
+    return false;
+  }
   if (rest.size() >= 10) {
     std::string host = rest.substr(0, 10);
     std::transform(host.begin(), host.end(), host.begin(),
@@ -135,20 +210,27 @@ bool TryFileUriToWindowsPath(const std::string& uri, std::wstring* path_out) {
     }
   }
 
-  if (rest.size() >= 3 && rest[0] == '/' &&
-      ((rest[1] >= 'A' && rest[1] <= 'Z') ||
-       (rest[1] >= 'a' && rest[1] <= 'z')) &&
-      rest[2] == ':') {
-    // Local drive URI: file:///C:/path -> C:\path
-    rest = rest.substr(1);
-  } else if (!rest.empty() && rest[0] != '/') {
-    // UNC / WSL URI: file://wsl.localhost/Ubuntu/... -> \\wsl.localhost\Ubuntu\...
-    rest = "//" + rest;
+  // Only allow local drive paths (file:///C:/...); block remote UNC/SMB shares.
+  if (rest.size() < 3 || rest[0] != '/' ||
+      !((rest[1] >= 'A' && rest[1] <= 'Z') ||
+        (rest[1] >= 'a' && rest[1] <= 'z')) ||
+      rest[2] != ':') {
+    if (error_out) {
+      *error_out = "Refusing remote UNC or non-local file URI.";
+    }
+    return false;
   }
-
+  rest = rest.substr(1);
   std::replace(rest.begin(), rest.end(), '/', '\\');
   const std::wstring wide = Utf8ToWide(rest);
   if (wide.empty()) {
+    if (error_out) *error_out = "Failed to encode file URI path.";
+    return false;
+  }
+  if (IsBlockedExecutableExtension(wide)) {
+    if (error_out) {
+      *error_out = "Refusing to execute local executable via openUri.";
+    }
     return false;
   }
   *path_out = wide;
@@ -162,10 +244,27 @@ std::string WindowsPathToFileUri(const std::wstring& path) {
   if (utf8.empty()) {
     return std::string();
   }
-  if (!utf8.empty() && utf8.front() == '/') {
-    return "file://" + utf8;
+  static constexpr char kHex[] = "0123456789ABCDEF";
+  std::string encoded;
+  encoded.reserve(utf8.size() + 16);
+  for (size_t i = 0; i < utf8.size(); ++i) {
+    const unsigned char c = static_cast<unsigned char>(utf8[i]);
+    const bool is_unreserved =
+        (c >= 'A' && c <= 'Z') || (c >= 'a' && c <= 'z') ||
+        (c >= '0' && c <= '9') || c == '-' || c == '.' || c == '_' ||
+        c == '~' || c == '/' || (c == ':' && i == 1);
+    if (is_unreserved) {
+      encoded.push_back(static_cast<char>(c));
+    } else {
+      encoded.push_back('%');
+      encoded.push_back(kHex[(c >> 4) & 0x0F]);
+      encoded.push_back(kHex[c & 0x0F]);
+    }
   }
-  return "file:///" + utf8;
+  if (!encoded.empty() && encoded.front() == '/') {
+    return "file://" + encoded;
+  }
+  return "file:///" + encoded;
 }
 
 bool SaveBgrBitmapAsPng(int width,
@@ -174,6 +273,7 @@ bool SaveBgrBitmapAsPng(int width,
                         const BYTE* pixels,
                         const std::wstring& output_path,
                         std::string* error_out) {
+  ScopedStaCom com;
   ComPtr<IWICImagingFactory> factory;
   HRESULT hr = ::CoCreateInstance(CLSID_WICImagingFactory, nullptr,
                                   CLSCTX_INPROC_SERVER,
@@ -182,6 +282,19 @@ bool SaveBgrBitmapAsPng(int width,
     if (error_out) {
       *error_out =
           FormatHResultError("Failed to initialize WIC imaging factory", hr);
+    }
+    return false;
+  }
+
+  const UINT buffer_size = stride * static_cast<UINT>(height);
+  ComPtr<IWICBitmap> src_bitmap;
+  hr = factory->CreateBitmapFromMemory(
+      static_cast<UINT>(width), static_cast<UINT>(height),
+      GUID_WICPixelFormat32bppBGR, stride, buffer_size,
+      const_cast<BYTE*>(pixels), &src_bitmap);
+  if (FAILED(hr) || !src_bitmap) {
+    if (error_out) {
+      *error_out = FormatHResultError("Failed to wrap screenshot bitmap", hr);
     }
     return false;
   }
@@ -233,14 +346,21 @@ bool SaveBgrBitmapAsPng(int width,
   if (SUCCEEDED(hr)) {
     hr = frame->SetSize(static_cast<UINT>(width), static_cast<UINT>(height));
   }
+  WICPixelFormatGUID target_format = GUID_WICPixelFormat24bppBGR;
   if (SUCCEEDED(hr)) {
-    WICPixelFormatGUID format = GUID_WICPixelFormat32bppBGR;
-    hr = frame->SetPixelFormat(&format);
+    hr = frame->SetPixelFormat(&target_format);
   }
   if (SUCCEEDED(hr)) {
-    const UINT buffer_size = stride * static_cast<UINT>(height);
-    hr = frame->WritePixels(static_cast<UINT>(height), stride, buffer_size,
-                            const_cast<BYTE*>(pixels));
+    ComPtr<IWICFormatConverter> converter;
+    hr = factory->CreateFormatConverter(&converter);
+    if (SUCCEEDED(hr) && converter) {
+      hr = converter->Initialize(src_bitmap.Get(), target_format,
+                                 WICBitmapDitherTypeNone, nullptr, 0.0,
+                                 WICBitmapPaletteTypeCustom);
+    }
+    if (SUCCEEDED(hr) && converter) {
+      hr = frame->WriteSource(converter.Get(), nullptr);
+    }
   }
   if (SUCCEEDED(hr)) {
     hr = frame->Commit();
@@ -280,15 +400,25 @@ SystemPortalService::~SystemPortalService() {
 bool SystemPortalService::OpenUri(HWND owner,
                                   const std::string& uri,
                                   std::string* error_out) {
-  if (uri.empty()) {
+  if (uri.empty() || uri.find('\0') != std::string::npos) {
     if (error_out) {
       *error_out = "URI must not be empty.";
     }
     return false;
   }
+
   std::wstring wide_target;
-  if (!TryFileUriToWindowsPath(uri, &wide_target)) {
+  if (uri.size() >= 7 && _strnicmp(uri.c_str(), "file://", 7) == 0) {
+    if (!TryLocalFileUriToWindowsPath(uri, &wide_target, error_out)) {
+      return false;
+    }
+  } else if (HasAllowedExternalUriScheme(uri)) {
     wide_target = Utf8ToWide(uri);
+  } else {
+    if (error_out) {
+      *error_out = "Unsupported or disallowed URI scheme.";
+    }
+    return false;
   }
   if (wide_target.empty()) {
     if (error_out) {
@@ -326,6 +456,7 @@ PortalDialogStatus SystemPortalService::OpenFiles(
     return PortalDialogStatus::kError;
   }
   paths_out->clear();
+  ScopedStaCom com;
 
   ComPtr<IFileOpenDialog> dialog;
   HRESULT hr = ::CoCreateInstance(CLSID_FileOpenDialog, nullptr,
@@ -341,7 +472,7 @@ PortalDialogStatus SystemPortalService::OpenFiles(
   DWORD options = 0;
   if (SUCCEEDED(dialog->GetOptions(&options))) {
     options |= FOS_FORCEFILESYSTEM;
-    if (multiple && !directory) {
+    if (multiple) {
       options |= FOS_ALLOWMULTISELECT;
     }
     if (directory) {
@@ -398,6 +529,7 @@ PortalDialogStatus SystemPortalService::SaveFile(HWND owner,
     return PortalDialogStatus::kError;
   }
   path_out->clear();
+  ScopedStaCom com;
 
   ComPtr<IFileSaveDialog> dialog;
   HRESULT hr = ::CoCreateInstance(CLSID_FileSaveDialog, nullptr,
@@ -511,12 +643,25 @@ bool SystemPortalService::CheckCameraPermission(bool* granted_out,
   return true;
 }
 
-bool SystemPortalService::TakeScreenshot(std::string* uri_out,
-                                         std::string* error_out) {
+PortalDialogStatus SystemPortalService::TakeScreenshot(
+    HWND owner,
+    bool interactive,
+    std::string* uri_out,
+    std::string* error_out) {
   if (uri_out == nullptr) {
-    return false;
+    return PortalDialogStatus::kError;
   }
   uri_out->clear();
+
+  if (interactive) {
+    const int choice = ::MessageBoxW(
+        owner,
+        L"Allow this application to capture a screenshot of your screen?",
+        L"Take Screenshot", MB_OKCANCEL | MB_ICONQUESTION);
+    if (choice != IDOK) {
+      return PortalDialogStatus::kCancelled;
+    }
+  }
 
   int left = ::GetSystemMetrics(SM_XVIRTUALSCREEN);
   int top = ::GetSystemMetrics(SM_YVIRTUALSCREEN);
@@ -532,7 +677,7 @@ bool SystemPortalService::TakeScreenshot(std::string* uri_out,
     if (error_out) {
       *error_out = "Unable to query desktop screen dimensions.";
     }
-    return false;
+    return PortalDialogStatus::kError;
   }
 
   HDC screen_dc = ::GetDC(nullptr);
@@ -540,7 +685,7 @@ bool SystemPortalService::TakeScreenshot(std::string* uri_out,
     if (error_out) {
       *error_out = "GetDC failed for screen capture.";
     }
-    return false;
+    return PortalDialogStatus::kError;
   }
   HDC mem_dc = ::CreateCompatibleDC(screen_dc);
   if (mem_dc == nullptr) {
@@ -548,7 +693,7 @@ bool SystemPortalService::TakeScreenshot(std::string* uri_out,
     if (error_out) {
       *error_out = "CreateCompatibleDC failed for screen capture.";
     }
-    return false;
+    return PortalDialogStatus::kError;
   }
 
   BITMAPINFO bi{};
@@ -571,7 +716,7 @@ bool SystemPortalService::TakeScreenshot(std::string* uri_out,
     if (error_out) {
       *error_out = "CreateDIBSection failed for screen capture.";
     }
-    return false;
+    return PortalDialogStatus::kError;
   }
 
   HGDIOBJ old_obj = ::SelectObject(mem_dc, dib);
@@ -588,7 +733,7 @@ bool SystemPortalService::TakeScreenshot(std::string* uri_out,
       *error_out =
           FormatWin32Error("BitBlt screen capture failed", ::GetLastError());
     }
-    return false;
+    return PortalDialogStatus::kError;
   }
 
   wchar_t temp_dir[MAX_PATH]{};
@@ -598,12 +743,15 @@ bool SystemPortalService::TakeScreenshot(std::string* uri_out,
     if (error_out) {
       *error_out = "GetTempPathW failed for screenshot output.";
     }
-    return false;
+    return PortalDialogStatus::kError;
   }
 
   wchar_t filename[128]{};
-  std::swprintf(filename, 128, L"libadwaitter_screenshot_%llu.png",
-                static_cast<unsigned long long>(::GetTickCount64()));
+  const uint64_t seq = g_screenshot_seq.fetch_add(1);
+  std::swprintf(filename, 128, L"libadwaitter_screenshot_%lu_%llu_%llu.png",
+                static_cast<unsigned long>(::GetCurrentProcessId()),
+                static_cast<unsigned long long>(::GetTickCount64()),
+                static_cast<unsigned long long>(seq));
   const std::wstring output_path = std::wstring(temp_dir) + filename;
 
   const UINT stride = static_cast<UINT>(width * 4);
@@ -613,11 +761,12 @@ bool SystemPortalService::TakeScreenshot(std::string* uri_out,
   ::DeleteObject(dib);
 
   if (!saved) {
-    return false;
+    return PortalDialogStatus::kError;
   }
 
   *uri_out = WindowsPathToFileUri(output_path);
-  return !uri_out->empty();
+  return !uri_out->empty() ? PortalDialogStatus::kGranted
+                           : PortalDialogStatus::kError;
 }
 
 std::string SystemPortalService::Inhibit(HWND owner,

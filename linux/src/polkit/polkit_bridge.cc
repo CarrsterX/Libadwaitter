@@ -73,21 +73,31 @@ static void on_polkit_check_done(GObject *source_object, GAsyncResult *res,
   g_object_unref(method_call);
 }
 
+static gchar *bytes_to_valid_utf8(GBytes *bytes) {
+  if (bytes == nullptr) return g_strdup("");
+  gsize len = 0;
+  const gchar *data = static_cast<const gchar *>(g_bytes_get_data(bytes, &len));
+  if (data == nullptr || len == 0) return g_strdup("");
+  return g_utf8_make_valid(data, static_cast<gssize>(len));
+}
+
 static void on_pkexec_communicate_done(GObject *source_object,
                                        GAsyncResult *res, gpointer user_data) {
   FlMethodCall *method_call = FL_METHOD_CALL(user_data);
   GSubprocess *proc = G_SUBPROCESS(source_object);
   g_autoptr(GError) error = nullptr;
-  g_autofree gchar *stdout_buf = nullptr;
-  g_autofree gchar *stderr_buf = nullptr;
-  gboolean ok = g_subprocess_communicate_utf8_finish(proc, res, &stdout_buf,
-                                                     &stderr_buf, &error);
+  g_autoptr(GBytes) stdout_bytes = nullptr;
+  g_autoptr(GBytes) stderr_bytes = nullptr;
+  gboolean ok = g_subprocess_communicate_finish(proc, res, &stdout_bytes,
+                                                &stderr_bytes, &error);
   g_autoptr(FlValue) reply = nullptr;
   if (!ok) {
     reply = libadwaitter::BuildPortalResult(
         "error", nullptr,
         error != nullptr ? error->message : "Failed to run pkexec.");
   } else {
+    g_autofree gchar *stdout_buf = bytes_to_valid_utf8(stdout_bytes);
+    g_autofree gchar *stderr_buf = bytes_to_valid_utf8(stderr_bytes);
     gint exit_code =
         g_subprocess_get_if_exited(proc) ? g_subprocess_get_exit_status(proc) : -1;
     if (exit_code == 126) {
@@ -102,17 +112,60 @@ static void on_pkexec_communicate_done(GObject *source_object,
     } else {
       FlValue *val = fl_value_new_map();
       fl_value_set_string_take(val, "exitCode", fl_value_new_int(exit_code));
-      fl_value_set_string_take(
-          val, "stdout",
-          fl_value_new_string(stdout_buf != nullptr ? stdout_buf : ""));
-      fl_value_set_string_take(
-          val, "stderr",
-          fl_value_new_string(stderr_buf != nullptr ? stderr_buf : ""));
+      fl_value_set_string_take(val, "stdout", fl_value_new_string(stdout_buf));
+      fl_value_set_string_take(val, "stderr", fl_value_new_string(stderr_buf));
       reply = libadwaitter::BuildPortalResult("granted", val, nullptr);
     }
   }
   fl_method_call_respond_success(method_call, reply, nullptr);
   g_object_unref(method_call);
+}
+
+struct PolkitBusRequest {
+  FlMethodCall *method_call;
+  gchar *action_id;
+  gboolean allow_interaction;
+};
+
+static void on_polkit_sys_bus_ready(GObject *source_object, GAsyncResult *res,
+                                    gpointer user_data) {
+  auto *req = static_cast<PolkitBusRequest *>(user_data);
+  g_autoptr(GError) bus_err = nullptr;
+  g_autoptr(GDBusConnection) sys_bus = g_bus_get_finish(res, &bus_err);
+  if (sys_bus == nullptr) {
+    g_autoptr(FlValue) reply = libadwaitter::BuildPortalResult(
+        "error", nullptr,
+        bus_err != nullptr ? bus_err->message
+                           : "Failed to connect to system D-Bus.");
+    fl_method_call_respond_success(req->method_call, reply, nullptr);
+    g_object_unref(req->method_call);
+    g_free(req->action_id);
+    g_free(req);
+    return;
+  }
+  GVariantBuilder subject_details;
+  g_variant_builder_init(&subject_details, G_VARIANT_TYPE("a{sv}"));
+  g_variant_builder_add(&subject_details, "{sv}", "pid",
+                        g_variant_new_uint32(static_cast<guint32>(getpid())));
+  g_variant_builder_add(&subject_details, "{sv}", "start-time",
+                        g_variant_new_uint64(get_process_start_time()));
+  g_variant_builder_add(&subject_details, "{sv}", "uid",
+                        g_variant_new_int32(static_cast<gint32>(getuid())));
+
+  GVariantBuilder details;
+  g_variant_builder_init(&details, G_VARIANT_TYPE("a{ss}"));
+
+  g_dbus_connection_call(
+      sys_bus, "org.freedesktop.PolicyKit1",
+      "/org/freedesktop/PolicyKit1/Authority",
+      "org.freedesktop.PolicyKit1.Authority", "CheckAuthorization",
+      g_variant_new("((sa{sv})sa{ss}us)", "unix-process", &subject_details,
+                    req->action_id, &details,
+                    req->allow_interaction ? 1u : 0u, ""),
+      G_VARIANT_TYPE("((bba{ss}))"), G_DBUS_CALL_FLAGS_NONE, G_MAXINT, nullptr,
+      on_polkit_check_done, req->method_call);
+  g_free(req->action_id);
+  g_free(req);
 }
 
 }  // namespace
@@ -133,38 +186,11 @@ void HandleRequestAdminAuthorization(FlMethodCall* method_call, FlValue* args) {
         allow_interaction = fl_value_get_bool(v);
       }
     }
-    g_autoptr(GError) bus_err = nullptr;
-    g_autoptr(GDBusConnection) sys_bus =
-        g_bus_get_sync(G_BUS_TYPE_SYSTEM, nullptr, &bus_err);
-    if (sys_bus == nullptr) {
-      g_autoptr(FlValue) reply = libadwaitter::BuildPortalResult(
-          "error", nullptr,
-          bus_err != nullptr ? bus_err->message
-                             : "Failed to connect to system D-Bus.");
-      fl_method_call_respond_success(method_call, reply, nullptr);
-      return;
-    }
-    GVariantBuilder subject_details;
-    g_variant_builder_init(&subject_details, G_VARIANT_TYPE("a{sv}"));
-    g_variant_builder_add(&subject_details, "{sv}", "pid",
-                          g_variant_new_uint32(static_cast<guint32>(getpid())));
-    g_variant_builder_add(&subject_details, "{sv}", "start-time",
-                          g_variant_new_uint64(get_process_start_time()));
-    g_variant_builder_add(&subject_details, "{sv}", "uid",
-                          g_variant_new_int32(static_cast<gint32>(getuid())));
-
-    GVariantBuilder details;
-    g_variant_builder_init(&details, G_VARIANT_TYPE("a{ss}"));
-
-    g_dbus_connection_call(
-        sys_bus, "org.freedesktop.PolicyKit1",
-        "/org/freedesktop/PolicyKit1/Authority",
-        "org.freedesktop.PolicyKit1.Authority", "CheckAuthorization",
-        g_variant_new("((sa{sv})sa{ss}us)", "unix-process", &subject_details,
-                      action_id, &details, allow_interaction ? 1u : 0u, ""),
-        G_VARIANT_TYPE("((bba{ss}))"), G_DBUS_CALL_FLAGS_NONE, G_MAXINT,
-        nullptr, on_polkit_check_done, g_object_ref(method_call));
-
+    auto *req = g_new0(PolkitBusRequest, 1);
+    req->method_call = FL_METHOD_CALL(g_object_ref(method_call));
+    req->action_id = g_strdup(action_id);
+    req->allow_interaction = allow_interaction;
+    g_bus_get(G_BUS_TYPE_SYSTEM, nullptr, on_polkit_sys_bus_ready, req);
 }
 
 void HandleRunElevated(FlMethodCall* method_call, FlValue* args) {
@@ -181,15 +207,34 @@ void HandleRunElevated(FlMethodCall* method_call, FlValue* args) {
         cmd_args = v;
       }
     }
-    if (executable == nullptr || executable[0] == '\0') {
-      g_autoptr(FlValue) reply =
-          libadwaitter::BuildPortalResult("error", nullptr, "Missing executable argument.");
+    if (executable == nullptr || executable[0] == '\0' ||
+        executable[0] == '-') {
+      g_autoptr(FlValue) reply = libadwaitter::BuildPortalResult(
+          "error", nullptr, "Invalid or missing executable argument.");
+      fl_method_call_respond_success(method_call, reply, nullptr);
+      return;
+    }
+    for (const gchar *p = executable; *p != '\0'; ++p) {
+      const unsigned char ch = static_cast<unsigned char>(*p);
+      if (ch < 0x20 || ch == 0x7f) {
+        g_autoptr(FlValue) reply = libadwaitter::BuildPortalResult(
+            "error", nullptr, "Executable contains invalid control characters.");
+        fl_method_call_respond_success(method_call, reply, nullptr);
+        return;
+      }
+    }
+    g_autofree gchar *resolved_executable =
+        (executable[0] == '/') ? g_strdup(executable)
+                               : g_find_program_in_path(executable);
+    if (resolved_executable == nullptr || resolved_executable[0] != '/') {
+      g_autoptr(FlValue) reply = libadwaitter::BuildPortalResult(
+          "error", nullptr, "Executable not found or invalid path.");
       fl_method_call_respond_success(method_call, reply, nullptr);
       return;
     }
     GPtrArray *argv = g_ptr_array_new();
     g_ptr_array_add(argv, const_cast<gchar *>("pkexec"));
-    g_ptr_array_add(argv, const_cast<gchar *>(executable));
+    g_ptr_array_add(argv, resolved_executable);
     if (cmd_args != nullptr) {
       size_t count = fl_value_get_length(cmd_args);
       for (size_t i = 0; i < count; ++i) {
@@ -217,9 +262,9 @@ void HandleRunElevated(FlMethodCall* method_call, FlValue* args) {
       fl_method_call_respond_success(method_call, reply, nullptr);
       return;
     }
-    g_subprocess_communicate_utf8_async(proc, nullptr, nullptr,
-                                        on_pkexec_communicate_done,
-                                        g_object_ref(method_call));
+    g_subprocess_communicate_async(proc, nullptr, nullptr,
+                                   on_pkexec_communicate_done,
+                                   g_object_ref(method_call));
 
 }
 

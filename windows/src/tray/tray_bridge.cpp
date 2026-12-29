@@ -218,15 +218,30 @@ HICON CreateHiconFromPngFile(const std::wstring& path, int size_px) {
   return icon;
 }
 
+std::wstring EscapeWin32MenuLabel(const std::wstring& label) {
+  std::wstring out;
+  out.reserve(label.size() + 4);
+  for (wchar_t ch : label) {
+    if (ch == L'&') {
+      out.append(L"&&");
+    } else {
+      out.push_back(ch);
+    }
+  }
+  return out;
+}
+
 }  // namespace
 
 TrayBridge::TrayBridge(flutter::PluginRegistrarWindows* registrar)
     : registrar_(registrar),
-      channel_(std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
-          registrar->messenger(),
-          "libadwaitter/tray",
-          &flutter::StandardMethodCodec::GetInstance())),
       taskbar_created_msg_(::RegisterWindowMessageW(L"TaskbarCreated")) {
+  if (registrar_ == nullptr) {
+    return;
+  }
+  channel_ = std::make_unique<flutter::MethodChannel<flutter::EncodableValue>>(
+      registrar_->messenger(), "libadwaitter/tray",
+      &flutter::StandardMethodCodec::GetInstance());
   channel_->SetMethodCallHandler(
       [this](const flutter::MethodCall<flutter::EncodableValue>& call,
              std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>>
@@ -241,11 +256,18 @@ TrayBridge::TrayBridge(flutter::PluginRegistrarWindows* registrar)
 }
 
 TrayBridge::~TrayBridge() {
+  if (alive_) {
+    alive_->store(false);
+  }
   RemoveTrayIcon();
   DestroyTrayIcon();
   if (registrar_ != nullptr && window_proc_id_ != -1) {
     registrar_->UnregisterTopLevelWindowProcDelegate(window_proc_id_);
     window_proc_id_ = -1;
+  }
+  if (channel_) {
+    channel_->SetMethodCallHandler(nullptr);
+    channel_.reset();
   }
 }
 
@@ -354,7 +376,8 @@ std::optional<LRESULT> TrayBridge::HandleWindowProc(HWND hwnd,
     return std::nullopt;
   }
 
-  if (message == WM_CLOSE && hide_on_close_ && tray_active_) {
+  if (message == WM_CLOSE && hide_on_close_ && tray_active_ &&
+      hwnd == main_window_) {
     HideMainWindow();
     return 0;
   }
@@ -519,19 +542,22 @@ void TrayBridge::ShowContextMenu() {
     return;
   }
 
+  const std::vector<TrayMenuItem> items_snapshot = menu_items_;
+  auto alive = alive_;
+
   HMENU menu = ::CreatePopupMenu();
   if (menu == nullptr) {
     return;
   }
 
-  for (size_t i = 0; i < menu_items_.size(); ++i) {
-    const TrayMenuItem& item = menu_items_[i];
+  for (size_t i = 0; i < items_snapshot.size(); ++i) {
+    const TrayMenuItem& item = items_snapshot[i];
     if (item.is_separator) {
       ::AppendMenuW(menu, MF_SEPARATOR, 0, nullptr);
       continue;
     }
     const UINT flags = MF_STRING | (item.enabled ? MF_ENABLED : MF_GRAYED);
-    const std::wstring label = Utf8ToWide(item.label);
+    const std::wstring label = EscapeWin32MenuLabel(Utf8ToWide(item.label));
     ::AppendMenuW(menu, flags, kMenuCommandBase + static_cast<UINT>(i),
                   label.c_str());
   }
@@ -544,13 +570,19 @@ void TrayBridge::ShowContextMenu() {
   const UINT chosen = static_cast<UINT>(::TrackPopupMenuEx(
       menu, TPM_RIGHTBUTTON | TPM_RETURNCMD | TPM_NONOTIFY, pt.x, pt.y, hwnd,
       nullptr));
-  ::PostMessageW(hwnd, WM_NULL, 0, 0);
+  if (::IsWindow(hwnd)) {
+    ::PostMessageW(hwnd, WM_NULL, 0, 0);
+  }
   ::DestroyMenu(menu);
+
+  if (!alive || !alive->load()) {
+    return;
+  }
 
   if (chosen >= kMenuCommandBase) {
     const size_t idx = static_cast<size_t>(chosen - kMenuCommandBase);
-    if (idx < menu_items_.size() && !menu_items_[idx].is_separator) {
-      EmitTrayEvent("menuItemClicked", menu_items_[idx].id);
+    if (idx < items_snapshot.size() && !items_snapshot[idx].is_separator) {
+      EmitTrayEvent("menuItemClicked", items_snapshot[idx].id);
     }
   }
 }

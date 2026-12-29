@@ -282,6 +282,7 @@ class AdwImageViewerConfig {
   });
 
   AdwImageViewerConfig copyWith({
+    AdwImageViewerLabels? labels,
     AdwImageViewerIcons? icons,
     double? minZoom,
     double? maxZoom,
@@ -303,6 +304,7 @@ class AdwImageViewerConfig {
     List<AdwPopoverMenuItem>? extraMenuItems,
   }) {
     return AdwImageViewerConfig(
+      labels: labels ?? this.labels,
       icons: icons ?? this.icons,
       minZoom: minZoom ?? this.minZoom,
       maxZoom: maxZoom ?? this.maxZoom,

@@ -55,7 +55,8 @@ class AdwConsoleOptionsDialog extends StatefulWidget {
 }
 
 class _AdwConsoleOptionsDialogState extends State<AdwConsoleOptionsDialog> {
-  late Future<List<AdwShellProfile>> _profilesFuture;
+  Future<List<AdwShellProfile>>? _profilesFuture;
+  AdwConsoleController? _loadedController;
 
   AdwConsoleController get _controller =>
       widget.controller ?? AdwConsoleScope.of(context).controller;
@@ -66,7 +67,23 @@ class _AdwConsoleOptionsDialogState extends State<AdwConsoleOptionsDialog> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _profilesFuture = _controller.refreshProfiles();
+    final ctrl = _controller;
+    if (!identical(_loadedController, ctrl)) {
+      _loadedController = ctrl;
+      _profilesFuture = ctrl.refreshProfiles();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant AdwConsoleOptionsDialog oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      final ctrl = _controller;
+      if (!identical(_loadedController, ctrl)) {
+        _loadedController = ctrl;
+        _profilesFuture = ctrl.refreshProfiles();
+      }
+    }
   }
 
   @override

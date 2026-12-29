@@ -11,15 +11,24 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.media.MediaMetadata
 import android.media.session.MediaSession
 import android.media.session.PlaybackState
+import android.net.Uri
 import android.os.Build
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import io.flutter.plugin.common.MethodChannel.MethodCallHandler
 import io.flutter.plugin.common.MethodChannel.Result
+import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicLong
 
 internal class MediaChannel(
     messenger: BinaryMessenger,
@@ -27,18 +36,28 @@ internal class MediaChannel(
     private val activityProvider: () -> Activity?,
 ) : MethodCallHandler {
     private companion object {
-        const val ACTION_MEDIA_CONTROL = "com.carrster.libadwaitter.MEDIA_CONTROL"
+        const val CUSTOM_ACTION_SHUFFLE = "com.carrster.libadwaitter.ACTION_SHUFFLE"
+        const val CUSTOM_ACTION_LOOP = "com.carrster.libadwaitter.ACTION_LOOP"
         const val EXTRA_MEDIA_COMMAND = "libadwaitter_media_command"
         const val MEDIA_NOTIFICATION_ID = 41999
         const val MEDIA_CHANNEL_ID = "libadwaitter_media"
+        const val MAX_ARTWORK_DIM = 512
     }
 
     private val channel = MethodChannel(messenger, "libadwaitter/media")
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val artExecutor = Executors.newSingleThreadExecutor()
+    private val artGeneration = AtomicLong(0L)
     private var mediaSession: MediaSession? = null
     private var mediaReceiver: BroadcastReceiver? = null
+    private var receiverContext: Context? = null
+    @Volatile
+    private var disposed: Boolean = false
     private var mediaTitle: String = ""
     private var mediaArtist: String = ""
     private var mediaAlbum: String = ""
+    private var mediaArtUrl: String? = null
+    private var mediaArtBitmap: Bitmap? = null
     private var mediaDurationMs: Long = 0L
     private var mediaStatus: String = "stopped"
     private var mediaPositionMs: Long = 0L
@@ -56,8 +75,19 @@ internal class MediaChannel(
     }
 
     fun dispose() {
+        disposed = true
+        artGeneration.incrementAndGet()
         releaseMediaSession()
+        artExecutor.shutdownNow()
         channel.setMethodCallHandler(null)
+    }
+
+    private fun mediaControlAction(ctx: Context): String =
+        "${ctx.packageName}.libadwaitter.MEDIA_CONTROL"
+
+    private fun appContext(): Context? {
+        return contextProvider()?.applicationContext
+            ?: activityProvider()?.applicationContext
     }
 
     override fun onMethodCall(call: MethodCall, result: Result) {
@@ -67,8 +97,14 @@ internal class MediaChannel(
                 mediaTitle = call.argument<String>("title") ?: ""
                 mediaArtist = call.argument<String>("artist") ?: ""
                 mediaAlbum = call.argument<String>("album") ?: ""
+                val nextArtUrl = call.argument<String>("artUrl")?.takeIf { it.isNotBlank() }
                 val durationUs = (call.argument<Number>("durationUs"))?.toLong() ?: 0L
                 mediaDurationMs = if (durationUs > 0) durationUs / 1000L else 0L
+                if (nextArtUrl != mediaArtUrl) {
+                    mediaArtUrl = nextArtUrl
+                    mediaArtBitmap = null
+                    loadArtworkAsync(nextArtUrl)
+                }
                 updateAndroidMediaMetadata()
                 updateAndroidMediaNotification()
                 result.success(null)
@@ -120,16 +156,78 @@ internal class MediaChannel(
         if (shuffle != null) {
             args["shuffle"] = shuffle
         }
-        val act = activityProvider()
-        if (act != null) {
-            act.runOnUiThread { channel.invokeMethod("onMediaCommand", args) }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            if (!disposed) {
+                channel.invokeMethod("onMediaCommand", args)
+            }
         } else {
-            channel.invokeMethod("onMediaCommand", args)
+            mainHandler.post {
+                if (!disposed) {
+                    channel.invokeMethod("onMediaCommand", args)
+                }
+            }
+        }
+    }
+
+    private fun toggleShuffleFromSystem() {
+        mediaShuffle = !mediaShuffle
+        dispatchMediaCommand("setShuffle", shuffle = mediaShuffle)
+        updateAndroidPlaybackState()
+        updateAndroidMediaNotification()
+    }
+
+    private fun cycleLoopFromSystem() {
+        mediaLoopMode = when (mediaLoopMode) {
+            "none" -> "playlist"
+            "playlist" -> "track"
+            else -> "none"
+        }
+        dispatchMediaCommand("setLoopMode", loopMode = mediaLoopMode)
+        updateAndroidPlaybackState()
+        updateAndroidMediaNotification()
+    }
+
+    private fun loadArtworkAsync(artUrl: String?) {
+        val gen = artGeneration.incrementAndGet()
+        if (artUrl.isNullOrBlank()) return
+        val localPath = when {
+            artUrl.startsWith("file://", ignoreCase = true) -> Uri.parse(artUrl).path
+            artUrl.startsWith("/") -> artUrl
+            else -> null
+        } ?: return
+        artExecutor.execute {
+            val bmp = try {
+                val file = File(localPath)
+                if (!file.exists() || !file.isFile || !file.canRead()) {
+                    null
+                } else {
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    BitmapFactory.decodeFile(file.absolutePath, bounds)
+                    val maxSide = maxOf(bounds.outWidth, bounds.outHeight)
+                    var sample = 1
+                    while (maxSide / (sample * 2) >= MAX_ARTWORK_DIM) {
+                        sample *= 2
+                    }
+                    val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                    BitmapFactory.decodeFile(file.absolutePath, opts)
+                }
+            } catch (_: Throwable) {
+                null
+            }
+            mainHandler.post {
+                if (disposed || artGeneration.get() != gen) {
+                    bmp?.recycle()
+                    return@post
+                }
+                mediaArtBitmap = bmp
+                updateAndroidMediaMetadata()
+                updateAndroidMediaNotification()
+            }
         }
     }
 
     private fun ensureMediaSession() {
-        val ctx = activityProvider() ?: contextProvider() ?: return
+        val ctx = appContext() ?: return
         if (mediaSession == null) {
             val session = MediaSession(ctx, "LibadwaitterMediaSession")
             session.setCallback(
@@ -140,6 +238,12 @@ internal class MediaChannel(
                     override fun onSkipToNext() = dispatchMediaCommand("next")
                     override fun onSkipToPrevious() = dispatchMediaCommand("previous")
                     override fun onSeekTo(pos: Long) = dispatchMediaCommand("setPosition", pos * 1000L)
+                    override fun onCustomAction(action: String, extras: Bundle?) {
+                        when (action) {
+                            CUSTOM_ACTION_SHUFFLE -> toggleShuffleFromSystem()
+                            CUSTOM_ACTION_LOOP -> cycleLoopFromSystem()
+                        }
+                    }
                 },
             )
             session.isActive = true
@@ -150,25 +254,13 @@ internal class MediaChannel(
                 override fun onReceive(context: Context?, intent: Intent?) {
                     val cmd = intent?.getStringExtra(EXTRA_MEDIA_COMMAND) ?: return
                     when (cmd) {
-                        "toggleShuffle" -> {
-                            mediaShuffle = !mediaShuffle
-                            dispatchMediaCommand("setShuffle", shuffle = mediaShuffle)
-                            updateAndroidMediaNotification()
-                        }
-                        "cycleLoop" -> {
-                            mediaLoopMode = when (mediaLoopMode) {
-                                "none" -> "playlist"
-                                "playlist" -> "track"
-                                else -> "none"
-                            }
-                            dispatchMediaCommand("setLoopMode", loopMode = mediaLoopMode)
-                            updateAndroidMediaNotification()
-                        }
+                        "toggleShuffle" -> toggleShuffleFromSystem()
+                        "cycleLoop" -> cycleLoopFromSystem()
                         else -> dispatchMediaCommand(cmd)
                     }
                 }
             }
-            val filter = IntentFilter(ACTION_MEDIA_CONTROL)
+            val filter = IntentFilter(mediaControlAction(ctx))
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 ctx.registerReceiver(receiver, filter, Context.RECEIVER_NOT_EXPORTED)
             } else {
@@ -176,18 +268,30 @@ internal class MediaChannel(
                 ctx.registerReceiver(receiver, filter)
             }
             mediaReceiver = receiver
+            receiverContext = ctx
         }
     }
 
     private fun updateAndroidMediaMetadata() {
         val session = mediaSession ?: return
-        val meta = MediaMetadata.Builder()
+        val metaBuilder = MediaMetadata.Builder()
             .putString(MediaMetadata.METADATA_KEY_TITLE, mediaTitle)
             .putString(MediaMetadata.METADATA_KEY_ARTIST, mediaArtist)
             .putString(MediaMetadata.METADATA_KEY_ALBUM, mediaAlbum)
             .putLong(MediaMetadata.METADATA_KEY_DURATION, mediaDurationMs)
-            .build()
-        session.setMetadata(meta)
+        val art = mediaArtBitmap
+        if (art != null && !art.isRecycled) {
+            metaBuilder.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art)
+        } else {
+            val artUrl = mediaArtUrl
+            if (!artUrl.isNullOrBlank() &&
+                (artUrl.startsWith("http://", ignoreCase = true) ||
+                    artUrl.startsWith("https://", ignoreCase = true))
+            ) {
+                metaBuilder.putString(MediaMetadata.METADATA_KEY_ALBUM_ART_URI, artUrl)
+            }
+        }
+        session.setMetadata(metaBuilder.build())
     }
 
     private fun updateAndroidPlaybackState() {
@@ -204,15 +308,39 @@ internal class MediaChannel(
         if (mediaCanGoPrevious) actions = actions or PlaybackState.ACTION_SKIP_TO_PREVIOUS
         if (mediaCanSeek) actions = actions or PlaybackState.ACTION_SEEK_TO
 
+        val loopLabel = when (mediaLoopMode) {
+            "track" -> "Repeat Track"
+            "playlist" -> "Repeat All"
+            else -> "Repeat Off"
+        }
         val pb = PlaybackState.Builder()
             .setActions(actions)
             .setState(state, mediaPositionMs, if (state == PlaybackState.STATE_PLAYING) mediaRate else 0f)
+            .addCustomAction(
+                PlaybackState.CustomAction.Builder(
+                    CUSTOM_ACTION_SHUFFLE,
+                    if (mediaShuffle) "Shuffle On" else "Shuffle",
+                    android.R.drawable.ic_menu_sort_by_size,
+                ).build(),
+            )
+            .addCustomAction(
+                PlaybackState.CustomAction.Builder(
+                    CUSTOM_ACTION_LOOP,
+                    loopLabel,
+                    android.R.drawable.ic_menu_rotate,
+                ).build(),
+            )
             .build()
         session.setPlaybackState(pb)
     }
 
     private fun updateAndroidMediaNotification() {
-        val ctx = activityProvider() ?: contextProvider() ?: return
+        val ctx = appContext() ?: return
+        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+        if (mediaStatus == "stopped") {
+            nm.cancel(MEDIA_NOTIFICATION_ID)
+            return
+        }
         val session = mediaSession ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
             ctx.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) !=
@@ -220,7 +348,6 @@ internal class MediaChannel(
         ) {
             return
         }
-        val nm = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
             nm.getNotificationChannel(MEDIA_CHANNEL_ID) == null
         ) {
@@ -265,9 +392,10 @@ internal class MediaChannel(
         val isPlaying = mediaStatus == "playing"
         val pendingFlags = PendingIntent.FLAG_UPDATE_CURRENT or
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) PendingIntent.FLAG_IMMUTABLE else 0
+        val actionName = mediaControlAction(ctx)
 
         fun mediaActionIntent(command: String, reqCode: Int): PendingIntent {
-            val intent = Intent(ACTION_MEDIA_CONTROL).apply {
+            val intent = Intent(actionName).apply {
                 setPackage(ctx.packageName)
                 putExtra(EXTRA_MEDIA_COMMAND, command)
             }
@@ -280,11 +408,11 @@ internal class MediaChannel(
             .setContentText(mediaArtist)
             .setOngoing(isPlaying)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
-            .setStyle(
-                Notification.MediaStyle()
-                    .setMediaSession(session.sessionToken)
-                    .setShowActionsInCompactView(1, 2, 3),
-            )
+
+        val art = mediaArtBitmap
+        if (art != null && !art.isRecycled) {
+            builder.setLargeIcon(art)
+        }
 
         ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.let { launch ->
             val openIntent = Intent(launch).apply {
@@ -295,72 +423,93 @@ internal class MediaChannel(
             )
         }
 
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            @Suppress("DEPRECATION")
-            builder.addAction(
-                Notification.Action.Builder(
-                    android.R.drawable.ic_menu_sort_by_size,
-                    if (mediaShuffle) "Shuffle On" else "Shuffle",
-                    mediaActionIntent("toggleShuffle", MEDIA_NOTIFICATION_ID + 4),
-                ).build(),
-            )
-            @Suppress("DEPRECATION")
-            builder.addAction(
-                Notification.Action.Builder(
-                    android.R.drawable.ic_media_previous,
-                    "Previous",
-                    mediaActionIntent("previous", MEDIA_NOTIFICATION_ID + 1),
-                ).build(),
-            )
-            @Suppress("DEPRECATION")
-            builder.addAction(
-                Notification.Action.Builder(
-                    if (isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
-                    if (isPlaying) "Pause" else "Play",
-                    mediaActionIntent("playPause", MEDIA_NOTIFICATION_ID + 2),
-                ).build(),
-            )
-            @Suppress("DEPRECATION")
-            builder.addAction(
-                Notification.Action.Builder(
-                    android.R.drawable.ic_media_next,
-                    "Next",
-                    mediaActionIntent("next", MEDIA_NOTIFICATION_ID + 3),
-                ).build(),
-            )
-            val loopLabel = when (mediaLoopMode) {
-                "track" -> "Repeat Track"
-                "playlist" -> "Repeat All"
-                else -> "Repeat Off"
+        var actionCount = 0
+        val compactIndices = mutableListOf<Int>()
+        fun addMediaAction(iconRes: Int, title: String, intent: PendingIntent, compact: Boolean = false) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                @Suppress("DEPRECATION")
+                builder.addAction(
+                    Notification.Action.Builder(iconRes, title, intent).build(),
+                )
+            } else {
+                @Suppress("DEPRECATION")
+                builder.addAction(iconRes, title, intent)
             }
-            @Suppress("DEPRECATION")
-            builder.addAction(
-                Notification.Action.Builder(
-                    android.R.drawable.ic_menu_rotate,
-                    loopLabel,
-                    mediaActionIntent("cycleLoop", MEDIA_NOTIFICATION_ID + 5),
-                ).build(),
+            if (compact && compactIndices.size < 3) {
+                compactIndices.add(actionCount)
+            }
+            actionCount++
+        }
+
+        addMediaAction(
+            android.R.drawable.ic_menu_sort_by_size,
+            if (mediaShuffle) "Shuffle On" else "Shuffle",
+            mediaActionIntent("toggleShuffle", MEDIA_NOTIFICATION_ID + 4),
+        )
+        if (mediaCanGoPrevious) {
+            addMediaAction(
+                android.R.drawable.ic_media_previous,
+                "Previous",
+                mediaActionIntent("previous", MEDIA_NOTIFICATION_ID + 1),
+                compact = true,
             )
         }
+        if ((isPlaying && mediaCanPause) || (!isPlaying && mediaCanPlay)) {
+            addMediaAction(
+                if (isPlaying) android.R.drawable.ic_media_pause else android.R.drawable.ic_media_play,
+                if (isPlaying) "Pause" else "Play",
+                mediaActionIntent("playPause", MEDIA_NOTIFICATION_ID + 2),
+                compact = true,
+            )
+        }
+        if (mediaCanGoNext) {
+            addMediaAction(
+                android.R.drawable.ic_media_next,
+                "Next",
+                mediaActionIntent("next", MEDIA_NOTIFICATION_ID + 3),
+                compact = true,
+            )
+        }
+        val loopLabel = when (mediaLoopMode) {
+            "track" -> "Repeat Track"
+            "playlist" -> "Repeat All"
+            else -> "Repeat Off"
+        }
+        addMediaAction(
+            android.R.drawable.ic_menu_rotate,
+            loopLabel,
+            mediaActionIntent("cycleLoop", MEDIA_NOTIFICATION_ID + 5),
+        )
+
+        val mediaStyle = Notification.MediaStyle()
+            .setMediaSession(session.sessionToken)
+        if (compactIndices.isNotEmpty()) {
+            mediaStyle.setShowActionsInCompactView(*compactIndices.toIntArray())
+        }
+        builder.setStyle(mediaStyle)
 
         nm.notify(MEDIA_NOTIFICATION_ID, builder.build())
     }
 
     private fun releaseMediaSession() {
-        val ctx = activityProvider() ?: contextProvider()
+        artGeneration.incrementAndGet()
+        mediaArtBitmap = null
+        mediaArtUrl = null
+        val regCtx = receiverContext ?: appContext()
         mediaReceiver?.let { receiver ->
             try {
-                ctx?.unregisterReceiver(receiver)
+                regCtx?.unregisterReceiver(receiver)
             } catch (_: Exception) {
             }
         }
         mediaReceiver = null
+        receiverContext = null
         mediaSession?.let { session ->
             session.isActive = false
             session.release()
         }
         mediaSession = null
-        val nm = ctx?.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        val nm = appContext()?.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
         nm?.cancel(MEDIA_NOTIFICATION_ID)
     }
 }

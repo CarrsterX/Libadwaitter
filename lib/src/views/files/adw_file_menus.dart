@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart';
 
 import '../../adw_file_actions.dart';
 import '../../adw_portal.dart';
+import '../../adw_storage.dart';
 import 'adw_file_dialogs.dart';
 import 'adw_file_entry.dart';
 import 'adw_file_view_config.dart';
@@ -98,6 +99,7 @@ void showAdwFileFolderMenu(
   );
   final tab = controller.activeTab;
   if (tab == null) return;
+  final isInTrash = AdwFileViewController.isTrashPath(tab.currentPath);
 
   showAdwPopover(
     context: context,
@@ -117,7 +119,7 @@ void showAdwFileFolderMenu(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (config.enableNewFolder)
+              if (!isInTrash && config.enableNewFolder)
                 AdwPopoverMenuItem(
                   label: config.labels.newFolderLabel,
                   trailing: Text(
@@ -126,6 +128,7 @@ void showAdwFileFolderMenu(
                   ),
                   onTap: () async {
                     handle.dismiss();
+                    if (!context.mounted) return;
                     final existing = {for (final e in tab.rawEntries) e.name};
                     final name = await showAdwNewFolderDialog(
                       context,
@@ -136,7 +139,7 @@ void showAdwFileFolderMenu(
                     }
                   },
                 ),
-              if (config.enableNewDocument)
+              if (!isInTrash && config.enableNewDocument)
                 AdwPopoverMenuItem(
                   label: config.labels.newDocumentLabel,
                   onTap: () {
@@ -144,7 +147,7 @@ void showAdwFileFolderMenu(
                     controller.createNewDocument();
                   },
                 ),
-              if (config.enableImportExport) ...[
+              if (!isInTrash && config.enableImportExport) ...[
                 AdwPopoverMenuItem(
                   label: config.labels.importFilesLabel,
                   onTap: () {
@@ -161,7 +164,8 @@ void showAdwFileFolderMenu(
                     },
                   ),
               ],
-              if (!controller.backend.isVirtual &&
+              if (!isInTrash &&
+                  !controller.backend.isVirtual &&
                   config.enableOpenInTerminal &&
                   AdwFileActions.isSupported)
                 AdwPopoverMenuItem(
@@ -171,7 +175,8 @@ void showAdwFileFolderMenu(
                     AdwFileActions.openInTerminal(tab.currentPath);
                   },
                 ),
-              if (!controller.backend.isVirtual &&
+              if (!isInTrash &&
+                  !controller.backend.isVirtual &&
                   config.enableShowInFileManager &&
                   AdwFileActions.isSupported)
                 AdwPopoverMenuItem(
@@ -181,20 +186,21 @@ void showAdwFileFolderMenu(
                     AdwFileActions.revealInFileManager(tab.currentPath);
                   },
                 ),
-              if (!controller.backend.isVirtual)
+              if (!isInTrash &&
+                  !controller.backend.isVirtual &&
+                  config.enableOpenWithSystem &&
+                  AdwFileActions.isSupported)
                 AdwPopoverMenuItem(
                   label: config.labels.openWithLabel,
                   onTap: () {
                     handle.dismiss();
-                    AdwPortal.share(
-                      title: tab.folderTitle(controller.backend),
-                      filePaths: [tab.currentPath],
-                    );
+                    AdwFileActions.showOpenWithDialog([tab.currentPath]);
                   },
                 ),
               if (config.extraFolderMenuItems != null)
                 ...config.extraFolderMenuItems!(popoverContext, handle),
-              const AdwPopoverDivider(),
+              if (!isInTrash || config.extraFolderMenuItems != null)
+                const AdwPopoverDivider(),
               AdwPopoverMenuItem(
                 label: config.labels.reloadLabel,
                 trailing: Text('F5', style: shortcutStyle),
@@ -426,7 +432,21 @@ List<Widget> buildAdwFileItemContextMenu(
       config.extraItemMenuItems != null;
 
   final rootItems = <Widget>[
-    if (!isMultiSelection)
+    if (!isMultiSelection &&
+        showNativeActions &&
+        !entry.isDirectory &&
+        config.enableRunExecutable)
+      _AdwOpenOrRunMenuItem(
+        path: entry.path,
+        openLabel: config.labels.openLabel,
+        runLabel: config.labels.runLabel,
+        runAsAdminLabel: config.labels.runAsAdminLabel,
+        runInTerminalLabel: config.labels.runInTerminalLabel,
+        runInTerminalAsAdminLabel: config.labels.runInTerminalAsAdminLabel,
+        onOpen: onOpenEntry,
+        handle: handle,
+      )
+    else if (!isMultiSelection)
       AdwPopoverMenuItem(
         label: config.labels.openLabel,
         onTap: () {
@@ -576,6 +596,45 @@ List<Widget> buildAdwFileBackgroundContextMenu(
   required AdwPopoverHandle handle,
   required VoidCallback onNewFolder,
 }) {
+  final isInTrash = AdwFileViewController.isTrashPath(tab.currentPath);
+  if (isInTrash) {
+    final trashItems = <Widget>[
+      AdwPopoverMenuItem(
+        label: config.labels.reloadLabel,
+        onTap: () {
+          handle.dismiss();
+          controller.refresh();
+        },
+      ),
+      if (entries.isNotEmpty)
+        AdwPopoverMenuItem(
+          label: config.labels.selectAllLabel,
+          onTap: () {
+            handle.dismiss();
+            tab.selectedKeys = {for (final e in entries) e.path};
+            tab.notify();
+          },
+        ),
+      if (!controller.backend.isVirtual && controller.trashHasItems) ...[
+        const AdwPopoverDivider(),
+        AdwPopoverMenuItem(
+          label: config.labels.emptyTrashLabel,
+          onTap: () async {
+            handle.dismiss();
+            if (!context.mounted) return;
+            final confirmed =
+                await showAdwEmptyTrashConfirmationDialog(context);
+            if (confirmed == true) {
+              await controller.emptyTrash();
+            }
+          },
+        ),
+      ],
+    ];
+    return [
+      AdwDrilldownMenu(rootItems: trashItems),
+    ];
+  }
   final showNativeActions =
       !controller.backend.isVirtual && AdwFileActions.isSupported;
   final rootItems = <Widget>[
@@ -655,6 +714,200 @@ List<Widget> buildAdwFileBackgroundContextMenu(
   ];
 }
 
+/// Builds context menu items for a sidebar [place] (Places section).
+List<Widget> buildAdwFilePlaceContextMenu(
+  BuildContext context, {
+  required AdwFileViewController controller,
+  required AdwFileViewConfig config,
+  required AdwFilePlace place,
+  required String displayLabel,
+  required AdwPopoverHandle handle,
+  required VoidCallback onOpen,
+  VoidCallback? onRename,
+  VoidCallback? onRemove,
+  VoidCallback? onShowProperties,
+}) {
+  final isTrash = place.kind == AdwFilePlaceKind.trash;
+  final showOpenInTerminal = !isTrash &&
+      !controller.backend.isVirtual &&
+      config.enableOpenInTerminal &&
+      AdwFileActions.isSupported;
+  final canRename = config.enableRename &&
+      onRename != null &&
+      place.kind != AdwFilePlaceKind.home &&
+      place.kind != AdwFilePlaceKind.drive &&
+      place.kind != AdwFilePlaceKind.trash;
+  final canRemove = place.isBookmark && onRemove != null;
+  final showEmptyTrash = isTrash && !controller.backend.isVirtual;
+  final showProperties = !isTrash &&
+      !controller.backend.isVirtual &&
+      config.enableProperties &&
+      onShowProperties != null;
+
+  final hasMiddleSection =
+      showOpenInTerminal || canRename || canRemove || showEmptyTrash;
+
+  return [
+    AdwPopoverMenuItem(
+      label: config.labels.openLabel,
+      onTap: () {
+        handle.dismiss();
+        onOpen();
+      },
+    ),
+    if (config.enableTabs)
+      AdwPopoverMenuItem(
+        label: config.labels.openInNewTabLabel,
+        onTap: () {
+          handle.dismiss();
+          controller.openNewTab(place.path);
+        },
+      ),
+    if (hasMiddleSection) const AdwPopoverDivider(),
+    if (showOpenInTerminal)
+      AdwPopoverMenuItem(
+        label: config.labels.openInTerminalLabel,
+        onTap: () {
+          handle.dismiss();
+          AdwFileActions.openInTerminal(place.path);
+        },
+      ),
+    if (canRename)
+      AdwPopoverMenuItem(
+        label: config.labels.renameLabel,
+        onTap: () {
+          handle.dismiss();
+          onRename();
+        },
+      ),
+    if (canRemove)
+      AdwPopoverMenuItem(
+        label: config.labels.removeLabel,
+        onTap: () {
+          handle.dismiss();
+          onRemove();
+        },
+      ),
+    if (showEmptyTrash)
+      AdwPopoverMenuItem(
+        label: config.labels.emptyTrashLabel,
+        enabled: controller.trashHasItems,
+        onTap: controller.trashHasItems
+            ? () async {
+                handle.dismiss();
+                if (!context.mounted) return;
+                final confirmed =
+                    await showAdwEmptyTrashConfirmationDialog(context);
+                if (confirmed == true) {
+                  await controller.emptyTrash();
+                }
+              }
+            : null,
+      ),
+    if (showProperties) ...[
+      const AdwPopoverDivider(),
+      AdwPopoverMenuItem(
+        label: config.labels.propertiesLabel,
+        onTap: () {
+          handle.dismiss();
+          onShowProperties();
+        },
+      ),
+    ],
+  ];
+}
+
+/// Builds context menu items for a sidebar storage [volume] (Devices section).
+List<Widget> buildAdwFileVolumeContextMenu(
+  BuildContext context, {
+  required AdwFileViewController controller,
+  required AdwFileViewConfig config,
+  required AdwStorageVolume volume,
+  required AdwPopoverHandle handle,
+  required VoidCallback onOpen,
+  VoidCallback? onShowProperties,
+}) {
+  final mountPoint = volume.mountPoint;
+  final hasMountPoint = mountPoint != null && mountPoint.isNotEmpty;
+  final showMount = !volume.isMounted && volume.canMount;
+  final showUnmount = volume.isMounted && volume.canUnmount;
+  final showEject = volume.canEject;
+  final showOpenInTerminal = volume.isMounted &&
+      hasMountPoint &&
+      !controller.backend.isVirtual &&
+      config.enableOpenInTerminal &&
+      AdwFileActions.isSupported;
+  final showProperties = volume.isMounted &&
+      hasMountPoint &&
+      !controller.backend.isVirtual &&
+      config.enableProperties &&
+      onShowProperties != null;
+
+  final hasActionSection =
+      showMount || showUnmount || showEject || showOpenInTerminal;
+
+  return [
+    AdwPopoverMenuItem(
+      label: config.labels.openLabel,
+      onTap: () {
+        handle.dismiss();
+        onOpen();
+      },
+    ),
+    if (config.enableTabs && hasMountPoint)
+      AdwPopoverMenuItem(
+        label: config.labels.openInNewTabLabel,
+        onTap: () {
+          handle.dismiss();
+          controller.openNewTab(mountPoint);
+        },
+      ),
+    if (hasActionSection) const AdwPopoverDivider(),
+    if (showMount)
+      AdwPopoverMenuItem(
+        label: config.labels.mountLabel,
+        onTap: () {
+          handle.dismiss();
+          controller.mountAndOpenVolume(volume);
+        },
+      ),
+    if (showUnmount)
+      AdwPopoverMenuItem(
+        label: config.labels.unmountLabel,
+        onTap: () {
+          handle.dismiss();
+          controller.unmountVolume(volume);
+        },
+      ),
+    if (showEject)
+      AdwPopoverMenuItem(
+        label: config.labels.ejectLabel,
+        onTap: () {
+          handle.dismiss();
+          controller.ejectVolume(volume);
+        },
+      ),
+    if (showOpenInTerminal)
+      AdwPopoverMenuItem(
+        label: config.labels.openInTerminalLabel,
+        onTap: () {
+          handle.dismiss();
+          AdwFileActions.openInTerminal(mountPoint);
+        },
+      ),
+    if (showProperties) ...[
+      const AdwPopoverDivider(),
+      AdwPopoverMenuItem(
+        label: config.labels.propertiesLabel,
+        onTap: () {
+          handle.dismiss();
+          onShowProperties();
+        },
+      ),
+    ],
+  ];
+}
+
 class _AdwSystemActionsSection extends StatefulWidget {
   final List<String> paths;
   final String currentDirectory;
@@ -707,6 +960,14 @@ class _AdwSystemActionsSectionState extends State<_AdwSystemActionsSection> {
         });
       }
       return actions;
+    }).catchError((Object _) {
+      if (mounted) {
+        setState(() {
+          _actions = const <AdwFileSystemAction>[];
+          _inFlight = null;
+        });
+      }
+      return const <AdwFileSystemAction>[];
     });
     _inFlight = future;
     return future;
@@ -928,6 +1189,146 @@ class _AdwSystemActionsPageState extends State<_AdwSystemActionsPage> {
         widget.currentDirectory,
         widget.handle,
       ),
+    );
+  }
+}
+
+bool _isKnownWindowsExecutablePath(String path) {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.windows) {
+    return false;
+  }
+  final lower = path.toLowerCase();
+  const exts = <String>[
+    '.exe',
+    '.com',
+    '.bat',
+    '.cmd',
+    '.msi',
+    '.ps1',
+    '.vbs',
+    '.js',
+    '.wsf',
+    '.msc',
+    '.scr',
+  ];
+  for (final ext in exts) {
+    if (lower.endsWith(ext)) return true;
+  }
+  return false;
+}
+
+class _AdwOpenOrRunMenuItem extends StatefulWidget {
+  final String path;
+  final String openLabel;
+  final String runLabel;
+  final String runAsAdminLabel;
+  final String runInTerminalLabel;
+  final String runInTerminalAsAdminLabel;
+  final VoidCallback onOpen;
+  final AdwPopoverHandle handle;
+
+  const _AdwOpenOrRunMenuItem({
+    required this.path,
+    required this.openLabel,
+    required this.runLabel,
+    required this.runAsAdminLabel,
+    required this.runInTerminalLabel,
+    required this.runInTerminalAsAdminLabel,
+    required this.onOpen,
+    required this.handle,
+  });
+
+  @override
+  State<_AdwOpenOrRunMenuItem> createState() => _AdwOpenOrRunMenuItemState();
+}
+
+class _AdwOpenOrRunMenuItemState extends State<_AdwOpenOrRunMenuItem> {
+  late bool _isExecutable;
+
+  @override
+  void initState() {
+    super.initState();
+    _isExecutable = _isKnownWindowsExecutablePath(widget.path);
+    _check();
+  }
+
+  Future<void> _check() async {
+    final exec = await AdwFileActions.isExecutable(widget.path);
+    if (!mounted) return;
+    if (exec != _isExecutable) {
+      setState(() => _isExecutable = exec);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!_isExecutable) {
+      return AdwPopoverMenuItem(
+        label: widget.openLabel,
+        onTap: () {
+          widget.handle.dismiss();
+          widget.onOpen();
+        },
+      );
+    }
+    final theme = AdwTheme.of(context);
+    return AdwPopoverMenuItem(
+      label: widget.runLabel,
+      trailing: SizedBox(
+        width: 16,
+        height: 16,
+        child: CustomPaint(
+          painter: AdwChevronPainter(
+            direction: AdwGlyphDirection.right,
+            color: theme.colors.secondaryForeground,
+          ),
+        ),
+      ),
+      onTap: () {
+        final drilldown = AdwDrilldownMenuScope.maybeOf(context);
+        if (drilldown == null) return;
+        drilldown.push(
+          widget.runLabel,
+          (_) => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AdwPopoverMenuItem(
+                label: widget.runLabel,
+                onTap: () {
+                  widget.handle.dismiss();
+                  AdwFileActions.runExecutable(widget.path);
+                },
+              ),
+              AdwPopoverMenuItem(
+                label: widget.runAsAdminLabel,
+                onTap: () {
+                  widget.handle.dismiss();
+                  AdwFileActions.runExecutable(widget.path, asAdmin: true);
+                },
+              ),
+              AdwPopoverMenuItem(
+                label: widget.runInTerminalLabel,
+                onTap: () {
+                  widget.handle.dismiss();
+                  AdwFileActions.runExecutable(widget.path, inTerminal: true);
+                },
+              ),
+              AdwPopoverMenuItem(
+                label: widget.runInTerminalAsAdminLabel,
+                onTap: () {
+                  widget.handle.dismiss();
+                  AdwFileActions.runExecutable(
+                    widget.path,
+                    inTerminal: true,
+                    asAdmin: true,
+                  );
+                },
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

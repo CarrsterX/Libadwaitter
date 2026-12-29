@@ -20,7 +20,7 @@ class _ClampPageState extends State<ClampPage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return AdwStatusPage(
-      icon: DemoWidgetIcon(DemoIconType.clamp, size: 128),
+      icon: const DemoWidgetIcon(DemoIconType.clamp, size: 128),
       title: Text(l10n.pageClamp),
       description: Text(l10n.clampDesc),
       maxWidth: 400.0,

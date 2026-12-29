@@ -1,3 +1,12 @@
+## 1.0.0-alpha.31
+
+- **Tabs & Universal Views**: Added live vector `thumbnailBuilder` implementations for `AdwFileView`, `AdwTextEditorView`, `AdwConsoleView`, and the `Tab View` demo window.
+- **Files & Actions**: Added executable detection with Run submenu (normal, admin/runas filter, terminal), sidebar context menus/icons, and mouse back/forward navigation.
+- **Linux & Windows Bridges**: Fixed Linux symlinked Nautilus extensions/scripts validation and D-Bus flush on `--activate`; intercepted hide-on-close before Flutter's GTK handler and added symbolic tray icon support on Linux; eliminated Windows window-open flicker and guarded the main HWND during tray hide/restore.
+- **Android**: Fixed `MediaChannel.onCustomAction` override for Kotlin 2 and migrated `android/build.gradle` to Built-in Kotlin (no KGP warnings).
+- **Example & Audit**: Moved remaining native bridges out of UI code, resolved audit issues, hardened runners, aligned carousel/buttons/boxed lists/view switcher/about dialog with `adwaita-1-demo`, and formatted the codebase with `dart format`.
+- Bumped `adwaitter` dependency to `^1.0.0-alpha.31`.
+
 ## 1.0.0-alpha.30
 
 - **Windowing**: Updated universal views to use `AdwSubWindowHandle.isNativeWindow` instead of internal `windowController`, and explicitly opted into `AdwApplication(enableNativeWindowing: true)` in `example/lib/main.dart`.

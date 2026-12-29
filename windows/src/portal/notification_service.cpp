@@ -46,6 +46,12 @@ std::wstring EscapeXml(const std::wstring& input) {
   std::wstring out;
   out.reserve(input.size() + 16);
   for (const wchar_t ch : input) {
+    // Strip illegal XML 1.0 control characters and non-characters so
+    // IXmlDocumentIO::LoadXml never fails on malformed text.
+    if ((ch < 0x20 && ch != L'\t' && ch != L'\n' && ch != L'\r') ||
+        ch == 0xFFFE || ch == 0xFFFF) {
+      continue;
+    }
     switch (ch) {
       case L'&':
         out.append(L"&amp;");
@@ -374,17 +380,46 @@ std::wstring FindBundledSymbolicIcon(const std::wstring& exe_dir) {
   return FindFirstMatchingPng(exe_dir + L"\\data", L"*-symbolic.png");
 }
 
+bool HasPathTraversalSegment(const std::wstring& path) {
+  size_t start = 0;
+  while (start < path.size()) {
+    size_t end = path.find_first_of(L"\\/", start);
+    if (end == std::wstring::npos) {
+      end = path.size();
+    }
+    if (end - start == 2 && path[start] == L'.' && path[start + 1] == L'.') {
+      return true;
+    }
+    start = end + 1;
+  }
+  return false;
+}
+
 std::wstring ResolveExplicitIconSource(const std::wstring& exe_dir,
                                        const std::string& icon_name) {
   if (icon_name.empty()) {
     return std::wstring();
   }
   std::wstring rel = Utf8ToWide(icon_name);
+  if (rel.empty()) {
+    return std::wstring();
+  }
   std::replace(rel.begin(), rel.end(), L'/', L'\\');
+  // Reject UNC paths (preventing SMB/NTLM leaks) and parent-directory traversal.
+  if (rel.size() >= 2 && rel[0] == L'\\' && rel[1] == L'\\') {
+    return std::wstring();
+  }
+  if (HasPathTraversalSegment(rel)) {
+    return std::wstring();
+  }
   if (FileExists(rel)) {
     return rel;
   }
   if (exe_dir.empty()) {
+    return std::wstring();
+  }
+  // Do not treat absolute or drive-relative paths as asset-relative names.
+  if (rel[0] == L'\\' || (rel.size() >= 2 && rel[1] == L':')) {
     return std::wstring();
   }
 
@@ -597,6 +632,7 @@ NotificationService::~NotificationService() {
     shared_state_->notify_hwnd.store(nullptr);
   }
   active_toasts_.clear();
+  toast_order_.clear();
   notifier_.Reset();
   if (ro_initialized_) {
     ::RoUninitialize();
@@ -619,7 +655,36 @@ void NotificationService::SetNotifyWindow(HWND hwnd) {
   }
 }
 
+void NotificationService::PruneDismissedToasts() {
+  if (shared_state_) {
+    std::vector<std::wstring> dismissed;
+    {
+      std::lock_guard<std::mutex> lock(shared_state_->mutex);
+      dismissed.swap(shared_state_->dismissed_tags);
+    }
+    for (const auto& tag : dismissed) {
+      active_toasts_.erase(tag);
+    }
+  }
+  constexpr size_t kMaxActiveToasts = 64;
+  while (active_toasts_.size() > kMaxActiveToasts && !toast_order_.empty()) {
+    const std::wstring oldest = std::move(toast_order_.front());
+    toast_order_.pop_front();
+    active_toasts_.erase(oldest);
+  }
+  if (toast_order_.size() > kMaxActiveToasts * 4) {
+    std::deque<std::wstring> compacted;
+    for (const auto& t : toast_order_) {
+      if (active_toasts_.find(t) != active_toasts_.end()) {
+        compacted.push_back(t);
+      }
+    }
+    toast_order_.swap(compacted);
+  }
+}
+
 std::vector<NotificationActionEvent> NotificationService::TakePendingEvents() {
+  PruneDismissedToasts();
   std::vector<NotificationActionEvent> out;
   if (!shared_state_) {
     return out;
@@ -849,6 +914,7 @@ bool NotificationService::SendNotification(const NotificationRequest& request,
   if (!EnsureNotifier(error_out)) {
     return false;
   }
+  PruneDismissedToasts();
   RefreshAppIconRegistration();
 
   const std::wstring logo_path = ResolveToastLogoPath(request.icon_name);
@@ -914,7 +980,8 @@ bool NotificationService::SendNotification(const NotificationRequest& request,
     return false;
   }
 
-  const std::wstring tag = MakeNotificationTag(request.id);
+  const std::string notif_id = request.id.empty() ? "default" : request.id;
+  const std::wstring tag = MakeNotificationTag(notif_id);
   ComPtr<WinUI::IToastNotification2> toast2;
   if (SUCCEEDED(toast.As(&toast2)) && toast2) {
     toast2->put_Tag(HStringReference(tag.c_str()).Get());
@@ -923,9 +990,14 @@ bool NotificationService::SendNotification(const NotificationRequest& request,
 
   using ActivatedHandler =
       WinFound::ITypedEventHandler<WinUI::ToastNotification*, IInspectable*>;
+  using DismissedHandler =
+      WinFound::ITypedEventHandler<WinUI::ToastNotification*,
+                                   WinUI::ToastDismissedEventArgs*>;
+  using FailedHandler =
+      WinFound::ITypedEventHandler<WinUI::ToastNotification*,
+                                   WinUI::ToastFailedEventArgs*>;
   EventRegistrationToken token{};
   auto state = shared_state_;
-  const std::string notif_id = request.id.empty() ? "default" : request.id;
   const std::string payload = request.payload;
 
   auto callback = Callback<ActivatedHandler>(
@@ -972,7 +1044,50 @@ bool NotificationService::SendNotification(const NotificationRequest& request,
     toast->add_Activated(callback.Get(), &token);
   }
 
+  auto dismissed_cb = Callback<DismissedHandler>(
+      [state, tag](WinUI::IToastNotification*,
+                   WinUI::IToastDismissedEventArgs*) -> HRESULT {
+        if (!state || !state->alive.load()) {
+          return S_OK;
+        }
+        {
+          std::lock_guard<std::mutex> lock(state->mutex);
+          state->dismissed_tags.push_back(tag);
+        }
+        HWND hwnd = state->notify_hwnd.load();
+        if (hwnd != nullptr && ::IsWindow(hwnd)) {
+          ::PostMessageW(hwnd, kNotificationActionMessage, 0, 0);
+        }
+        return S_OK;
+      });
+  if (dismissed_cb) {
+    EventRegistrationToken dismissed_token{};
+    toast->add_Dismissed(dismissed_cb.Get(), &dismissed_token);
+  }
+
+  auto failed_cb = Callback<FailedHandler>(
+      [state, tag](WinUI::IToastNotification*,
+                   WinUI::IToastFailedEventArgs*) -> HRESULT {
+        if (!state || !state->alive.load()) {
+          return S_OK;
+        }
+        {
+          std::lock_guard<std::mutex> lock(state->mutex);
+          state->dismissed_tags.push_back(tag);
+        }
+        HWND hwnd = state->notify_hwnd.load();
+        if (hwnd != nullptr && ::IsWindow(hwnd)) {
+          ::PostMessageW(hwnd, kNotificationActionMessage, 0, 0);
+        }
+        return S_OK;
+      });
+  if (failed_cb) {
+    EventRegistrationToken failed_token{};
+    toast->add_Failed(failed_cb.Get(), &failed_token);
+  }
+
   active_toasts_[tag] = toast;
+  toast_order_.push_back(tag);
   hr = notifier_->Show(toast.Get());
   if (FAILED(hr)) {
     active_toasts_.erase(tag);
@@ -981,6 +1096,7 @@ bool NotificationService::SendNotification(const NotificationRequest& request,
     }
     return false;
   }
+  PruneDismissedToasts();
 
   return true;
 }
@@ -989,7 +1105,8 @@ bool NotificationService::WithdrawNotification(const std::string& id,
                                                std::string* error_out) {
   EnsureRoInitialized();
   EnsureAumidRegistered();
-  const std::wstring tag = MakeNotificationTag(id);
+  const std::string notif_id = id.empty() ? "default" : id;
+  const std::wstring tag = MakeNotificationTag(notif_id);
   active_toasts_.erase(tag);
 
   ComPtr<WinUI::IToastNotificationManagerStatics2> manager_statics2;

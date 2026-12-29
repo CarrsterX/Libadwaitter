@@ -237,6 +237,57 @@ class AdwFileActions {
     }
   }
 
+  /// Returns whether [path] is a runnable executable file on the host OS:
+  /// * Linux: regular file with execute permission (`+x`) matching an ELF
+  ///   binary, shebang script, executable content type, or common executable
+  ///   extension (`.AppImage`, `.sh`, `.run`, `.desktop`, etc.).
+  /// * Windows: existing file with a runnable extension (`.exe`, `.bat`,
+  ///   `.cmd`, `.msi`, `.ps1`, `.vbs`, etc.).
+  ///
+  /// Always returns `false` on unsupported platforms (Android, iOS, macOS, Web).
+  static Future<bool> isExecutable(String path) async {
+    if (!isSupported || path.isEmpty) return false;
+    try {
+      final ok = await _channel.invokeMethod<bool>(
+        'isExecutable',
+        {'path': path},
+      );
+      return ok ?? false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
+  /// Executes [path] directly, inside the system terminal emulator when
+  /// [inTerminal] is `true`, and elevated (Polkit `pkexec` on Linux, UAC
+  /// `runas` on Windows) when [asAdmin] is `true`.
+  ///
+  /// Always returns `false` on unsupported platforms (Android, iOS, macOS, Web).
+  static Future<bool> runExecutable(
+    String path, {
+    bool inTerminal = false,
+    bool asAdmin = false,
+  }) async {
+    if (!isSupported || path.isEmpty) return false;
+    try {
+      final ok = await _channel.invokeMethod<bool>(
+        'runExecutable',
+        {
+          'path': path,
+          'inTerminal': inTerminal,
+          'asAdmin': asAdmin,
+        },
+      );
+      return ok ?? false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
   /// Opens the user's terminal emulator at [directoryPath].
   static Future<bool> openInTerminal(String directoryPath) async {
     if (!isSupported || directoryPath.isEmpty) return false;

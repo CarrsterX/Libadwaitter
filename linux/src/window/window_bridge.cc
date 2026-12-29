@@ -1,4 +1,5 @@
 #include "window/window_bridge.h"
+#include "tray/tray_bridge.h"
 #include "window/wayland_icon.h"
 
 #include <cstring>
@@ -36,12 +37,14 @@ static void draw_sub_window_corner_shadows(GtkWidget *widget, cairo_t *cr,
 static void (*g_orig_gtk_window_realize)(GtkWidget *widget) = nullptr;
 
 static void libadwaitter_gtk_window_realize(GtkWidget *widget) {
-  if (GTK_IS_WINDOW(widget)) {
+  if (GTK_IS_WINDOW(widget) && !GTK_IS_DIALOG(widget)) {
     GtkWindow *win = GTK_WINDOW(widget);
-    if (gtk_window_get_window_type(win) == GTK_WINDOW_TOPLEVEL) {
+    if (gtk_window_get_window_type(win) == GTK_WINDOW_TOPLEVEL &&
+        gtk_window_get_type_hint(win) == GDK_WINDOW_TYPE_HINT_NORMAL) {
       libadwaitter::AttachWaylandWindowIcon(win);
     }
     if (gtk_window_get_window_type(win) == GTK_WINDOW_TOPLEVEL &&
+        gtk_window_get_type_hint(win) == GDK_WINDOW_TYPE_HINT_NORMAL &&
         !gtk_window_get_decorated(win) &&
         gtk_window_get_titlebar(win) == nullptr) {
       GdkScreen *screen = gtk_window_get_screen(win);
@@ -130,6 +133,7 @@ static gboolean on_window_state_changed(GtkWidget *widget,
       g_object_get_data(G_OBJECT(widget), "libadwaitter-view-id"));
   GdkWindowState state = event->new_window_state;
   gboolean is_max = (state & GDK_WINDOW_STATE_MAXIMIZED) != 0;
+  gboolean is_fullscreen = (state & GDK_WINDOW_STATE_FULLSCREEN) != 0;
   gboolean is_tiled =
       (state & (GDK_WINDOW_STATE_TILED | GDK_WINDOW_STATE_TOP_TILED |
                 GDK_WINDOW_STATE_RIGHT_TILED | GDK_WINDOW_STATE_BOTTOM_TILED |
@@ -140,6 +144,8 @@ static gboolean on_window_state_changed(GtkWidget *widget,
   g_autoptr(FlValue) args = fl_value_new_map();
   fl_value_set_string_take(args, "viewId", fl_value_new_int(view_id));
   fl_value_set_string_take(args, "isMaximized", fl_value_new_bool(is_max));
+  fl_value_set_string_take(args, "isFullscreen",
+                           fl_value_new_bool(is_fullscreen));
   fl_value_set_string_take(args, "isTiled", fl_value_new_bool(is_tiled));
   fl_value_set_string_take(args, "isHidden", fl_value_new_bool(is_hidden));
   fl_method_channel_invoke_method(channel, "onWindowStateChanged", args,
@@ -258,7 +264,7 @@ static gboolean on_window_post_drag_event(GtkWidget *widget, GdkEvent *event,
 }
 
 typedef struct {
-  GdkDevice *device;
+  GWeakRef device_ref;
   gint button;
   gdouble x;
   gdouble y;
@@ -266,6 +272,13 @@ typedef struct {
   gdouble root_y;
   guint32 timestamp;
 } LastPointerState;
+
+static void last_pointer_state_free(gpointer data) {
+  auto *state = static_cast<LastPointerState *>(data);
+  if (state == nullptr) return;
+  g_weak_ref_clear(&state->device_ref);
+  g_free(state);
+}
 
 static gboolean on_capture_pointer_event(GtkWidget *widget, GdkEvent *event,
                                          gpointer user_data) {
@@ -276,12 +289,13 @@ static gboolean on_capture_pointer_event(GtkWidget *widget, GdkEvent *event,
       g_object_get_data(G_OBJECT(window), "libadwaitter-last-pointer"));
   if (state == nullptr) {
     state = g_new0(LastPointerState, 1);
+    g_weak_ref_init(&state->device_ref, nullptr);
     g_object_set_data_full(G_OBJECT(window), "libadwaitter-last-pointer", state,
-                           g_free);
+                           last_pointer_state_free);
   }
   GdkDevice *dev = gdk_event_get_device(event);
   if (dev != nullptr) {
-    state->device = dev;
+    g_weak_ref_set(&state->device_ref, dev);
   }
   gdouble wx = 0, wy = 0;
   if (gdk_event_get_coords(event, &wx, &wy)) {
@@ -327,20 +341,95 @@ static void release_fl_view_pointer_state(GtkWindow *window,
   rel->button.button =
       (state != nullptr && state->button > 0) ? state->button : 1;
   rel->button.state = GDK_BUTTON1_MASK;
-  if (state != nullptr && state->device != nullptr) {
-    gdk_event_set_device(rel, state->device);
+  if (state != nullptr) {
+    g_autoptr(GdkDevice) dev = GDK_DEVICE(g_weak_ref_get(&state->device_ref));
+    if (dev != nullptr) {
+      gdk_event_set_device(rel, dev);
+    }
   }
   gtk_widget_event(view_widget, rel);
   gdk_event_free(rel);
 }
 
+static GtkWindow *resolve_verified_toplevel_window(int64_t handle) {
+  if (handle == 0) {
+    return nullptr;
+  }
+  gpointer target = reinterpret_cast<gpointer>(static_cast<intptr_t>(handle));
+  GtkWindow *found = nullptr;
+  GList *toplevels = gtk_window_list_toplevels();
+  for (GList *l = toplevels; l != nullptr; l = l->next) {
+    if (l->data == target && GTK_IS_WINDOW(l->data)) {
+      found = GTK_WINDOW(l->data);
+      break;
+    }
+  }
+  g_list_free(toplevels);
+  return found;
+}
+
+static FlView *find_verified_fl_view(GtkWidget *root, int64_t handle) {
+  if (root == nullptr || handle == 0) {
+    return nullptr;
+  }
+  gpointer target = reinterpret_cast<gpointer>(static_cast<intptr_t>(handle));
+  if (static_cast<gpointer>(root) == target && FL_IS_VIEW(root)) {
+    return FL_VIEW(root);
+  }
+  if (!GTK_IS_CONTAINER(root)) {
+    return nullptr;
+  }
+  FlView *found = nullptr;
+  GList *children = gtk_container_get_children(GTK_CONTAINER(root));
+  for (GList *l = children; l != nullptr && found == nullptr; l = l->next) {
+    found = find_verified_fl_view(GTK_WIDGET(l->data), handle);
+  }
+  g_list_free(children);
+  return found;
+}
+
+struct WindowBridgeState {
+  FlMethodChannel *channel = nullptr;
+  GWeakRef window_ref;
+  gint main_view_id = 0;
+};
+
+static void window_bridge_state_free(gpointer data) {
+  auto *state = static_cast<WindowBridgeState *>(data);
+  if (state == nullptr) return;
+  if (state->channel != nullptr) {
+    fl_method_channel_set_method_call_handler(state->channel, nullptr, nullptr,
+                                              nullptr);
+  }
+  if (g_windows_by_view_id != nullptr) {
+    g_hash_table_remove(g_windows_by_view_id, GINT_TO_POINTER(0));
+    g_hash_table_remove(g_windows_by_view_id,
+                        GINT_TO_POINTER(state->main_view_id));
+  }
+  g_weak_ref_clear(&state->window_ref);
+  g_clear_object(&state->channel);
+  g_free(state);
+}
+
 static void window_method_call_handler(FlMethodChannel *channel,
                                        FlMethodCall *method_call,
                                        gpointer user_data) {
-  GtkWindow *default_window = GTK_WINDOW(user_data);
+  auto *bridge_state = static_cast<WindowBridgeState *>(user_data);
+  g_autoptr(GtkWindow) default_window =
+      bridge_state != nullptr
+          ? GTK_WINDOW(g_weak_ref_get(&bridge_state->window_ref))
+          : nullptr;
   FlValue *call_args = fl_method_call_get_args(method_call);
   GtkWindow *window = resolve_target_window(default_window, call_args);
   const gchar *method = fl_method_call_get_name(method_call);
+
+  if (window == nullptr && strcmp(method, "attachSubWindow") != 0 &&
+      strcmp(method, "attachPopupWindow") != 0) {
+    fl_method_call_respond_error(method_call, "NO_WINDOW",
+                                 "Target window is no longer available.",
+                                 nullptr, nullptr);
+    return;
+  }
 
   if (strcmp(method, "attachSubWindow") == 0) {
     if (call_args != nullptr &&
@@ -348,12 +437,23 @@ static void window_method_call_handler(FlMethodChannel *channel,
       FlValue *win_val = fl_value_lookup_string(call_args, "windowHandle");
       FlValue *view_val = fl_value_lookup_string(call_args, "viewHandle");
       FlValue *id_val = fl_value_lookup_string(call_args, "viewId");
-      if (win_val != nullptr && view_val != nullptr && id_val != nullptr) {
+      if (win_val != nullptr &&
+          fl_value_get_type(win_val) == FL_VALUE_TYPE_INT &&
+          view_val != nullptr &&
+          fl_value_get_type(view_val) == FL_VALUE_TYPE_INT &&
+          id_val != nullptr &&
+          fl_value_get_type(id_val) == FL_VALUE_TYPE_INT) {
         GtkWindow *sub_win =
-            GTK_WINDOW(reinterpret_cast<gpointer>(fl_value_get_int(win_val)));
+            resolve_verified_toplevel_window(fl_value_get_int(win_val));
         FlView *sub_view =
-            FL_VIEW(reinterpret_cast<gpointer>(fl_value_get_int(view_val)));
+            find_verified_fl_view(GTK_WIDGET(sub_win), fl_value_get_int(view_val));
         gint view_id = static_cast<gint>(fl_value_get_int(id_val));
+        if (sub_win == nullptr || sub_view == nullptr) {
+          fl_method_call_respond_error(method_call, "INVALID_HANDLE",
+                                       "Unverified sub-window or view handle.",
+                                       nullptr, nullptr);
+          return;
+        }
         if (g_windows_by_view_id == nullptr) {
           g_windows_by_view_id =
               g_hash_table_new(g_direct_hash, g_direct_equal);
@@ -407,45 +507,54 @@ static void window_method_call_handler(FlMethodChannel *channel,
         if (sub_ctx != nullptr) {
           gtk_style_context_add_class(sub_ctx, "libadwaitter-csd");
         }
-        g_signal_connect(sub_win, "destroy",
-                         G_CALLBACK(on_sub_window_destroyed),
-                         GINT_TO_POINTER(view_id));
-        auto *draw_state = g_new0(SubWindowDrawState, 1);
-        draw_state->view = GTK_WIDGET(sub_view);
-        draw_state->full_draws_remaining = 3;
-        g_object_set_data_full(G_OBJECT(sub_win), "libadwaitter-draw-state",
-                               draw_state, destroy_sub_window_draw_state);
-        g_signal_connect(sub_win, "draw", G_CALLBACK(window_draw_cb),
-                         draw_state);
-        g_signal_connect_after(sub_win, "draw",
-                               G_CALLBACK(on_sub_window_draw_after),
-                               draw_state);
-        g_signal_connect(sub_win, "size-allocate",
-                         G_CALLBACK(on_sub_window_size_allocate), draw_state);
-        g_signal_connect(sub_win, "window-state-event",
-                         G_CALLBACK(on_sub_window_state_invalidate),
-                         draw_state);
-        g_signal_connect(sub_win, "notify::is-active",
-                         G_CALLBACK(on_sub_window_active_invalidate),
-                         draw_state);
-        g_signal_connect(sub_win, "style-updated",
-                         G_CALLBACK(on_sub_window_style_invalidate),
-                         draw_state);
-        g_signal_connect(sub_win, "notify::is-active",
-                         G_CALLBACK(on_window_active_changed), channel);
-        g_signal_connect(sub_win, "window-state-event",
-                         G_CALLBACK(on_window_state_changed), channel);
-        gtk_widget_add_events(GTK_WIDGET(sub_win),
-                              GDK_ENTER_NOTIFY_MASK | GDK_BUTTON_RELEASE_MASK);
-        g_signal_connect(sub_view, "button-press-event",
-                         G_CALLBACK(on_capture_pointer_event), sub_win);
-        g_signal_connect(sub_view, "motion-notify-event",
-                         G_CALLBACK(on_capture_pointer_event), sub_win);
-        attach_touchpad_pinch(sub_win, GTK_WIDGET(sub_view), channel);
-        g_signal_connect(sub_win, "enter-notify-event",
-                         G_CALLBACK(on_window_post_drag_event), channel);
-        g_signal_connect(sub_win, "button-release-event",
-                         G_CALLBACK(on_window_post_drag_event), channel);
+        const gboolean already_attached =
+            GPOINTER_TO_INT(g_object_get_data(
+                G_OBJECT(sub_win), "libadwaitter-subwindow-attached")) != 0;
+        if (!already_attached) {
+          g_object_set_data(G_OBJECT(sub_win),
+                            "libadwaitter-subwindow-attached",
+                            GINT_TO_POINTER(1));
+          g_signal_connect(sub_win, "destroy",
+                           G_CALLBACK(on_sub_window_destroyed),
+                           GINT_TO_POINTER(view_id));
+          auto *draw_state = g_new0(SubWindowDrawState, 1);
+          draw_state->view = GTK_WIDGET(sub_view);
+          draw_state->full_draws_remaining = 3;
+          g_object_set_data_full(G_OBJECT(sub_win), "libadwaitter-draw-state",
+                                 draw_state, destroy_sub_window_draw_state);
+          g_signal_connect(sub_win, "draw", G_CALLBACK(window_draw_cb),
+                           draw_state);
+          g_signal_connect_after(sub_win, "draw",
+                                 G_CALLBACK(on_sub_window_draw_after),
+                                 draw_state);
+          g_signal_connect(sub_win, "size-allocate",
+                           G_CALLBACK(on_sub_window_size_allocate), draw_state);
+          g_signal_connect(sub_win, "window-state-event",
+                           G_CALLBACK(on_sub_window_state_invalidate),
+                           draw_state);
+          g_signal_connect(sub_win, "notify::is-active",
+                           G_CALLBACK(on_sub_window_active_invalidate),
+                           draw_state);
+          g_signal_connect(sub_win, "style-updated",
+                           G_CALLBACK(on_sub_window_style_invalidate),
+                           draw_state);
+          g_signal_connect(sub_win, "notify::is-active",
+                           G_CALLBACK(on_window_active_changed), channel);
+          g_signal_connect(sub_win, "window-state-event",
+                           G_CALLBACK(on_window_state_changed), channel);
+          gtk_widget_add_events(
+              GTK_WIDGET(sub_win),
+              GDK_ENTER_NOTIFY_MASK | GDK_BUTTON_RELEASE_MASK);
+          g_signal_connect(sub_view, "button-press-event",
+                           G_CALLBACK(on_capture_pointer_event), sub_win);
+          g_signal_connect(sub_view, "motion-notify-event",
+                           G_CALLBACK(on_capture_pointer_event), sub_win);
+          attach_touchpad_pinch(sub_win, GTK_WIDGET(sub_view), channel);
+          g_signal_connect(sub_win, "enter-notify-event",
+                           G_CALLBACK(on_window_post_drag_event), channel);
+          g_signal_connect(sub_win, "button-release-event",
+                           G_CALLBACK(on_window_post_drag_event), channel);
+        }
         gtk_widget_grab_focus(GTK_WIDGET(sub_view));
         gtk_window_present_with_time(sub_win, gtk_get_current_event_time());
         on_window_active_changed(G_OBJECT(sub_win), nullptr, channel);
@@ -464,7 +573,9 @@ static void window_method_call_handler(FlMethodChannel *channel,
                                  static_cast<gint>(state->root_y),
                                  state->timestamp);
     } else {
-      GdkSeat *seat = gdk_display_get_default_seat(gdk_display_get_default());
+      GdkDisplay *display = gdk_display_get_default();
+      GdkSeat *seat =
+          display != nullptr ? gdk_display_get_default_seat(display) : nullptr;
       GdkDevice *pointer =
           seat != nullptr ? gdk_seat_get_pointer(seat) : nullptr;
       gint x = 0, y = 0;
@@ -518,7 +629,9 @@ static void window_method_call_handler(FlMethodChannel *channel,
           static_cast<gint>(state->root_x), static_cast<gint>(state->root_y),
           state->timestamp);
     } else {
-      GdkSeat *seat = gdk_display_get_default_seat(gdk_display_get_default());
+      GdkDisplay *display = gdk_display_get_default();
+      GdkSeat *seat =
+          display != nullptr ? gdk_display_get_default_seat(display) : nullptr;
       GdkDevice *pointer =
           seat != nullptr ? gdk_seat_get_pointer(seat) : nullptr;
       gint x = 0, y = 0;
@@ -530,7 +643,9 @@ static void window_method_call_handler(FlMethodChannel *channel,
     }
     fl_method_call_respond_success(method_call, nullptr, nullptr);
   } else if (strcmp(method, "close") == 0) {
-    gtk_window_close(window);
+    if (!libadwaitter::HandleTrayCloseIfEnabled(window)) {
+      gtk_window_close(window);
+    }
     fl_method_call_respond_success(method_call, nullptr, nullptr);
   } else if (strcmp(method, "minimize") == 0) {
     gtk_window_iconify(window);
@@ -617,9 +732,10 @@ static void window_method_call_handler(FlMethodChannel *channel,
     if (call_args != nullptr &&
         fl_value_get_type(call_args) == FL_VALUE_TYPE_MAP) {
       FlValue *win_val = fl_value_lookup_string(call_args, "windowHandle");
-      if (win_val != nullptr) {
+      if (win_val != nullptr &&
+          fl_value_get_type(win_val) == FL_VALUE_TYPE_INT) {
         GtkWindow *popup_win =
-            GTK_WINDOW(reinterpret_cast<gpointer>(fl_value_get_int(win_val)));
+            resolve_verified_toplevel_window(fl_value_get_int(win_val));
         if (popup_win != nullptr) {
           FlValue *accept_focus_val =
               fl_value_lookup_string(call_args, "acceptFocus");
@@ -634,8 +750,13 @@ static void window_method_call_handler(FlMethodChannel *channel,
               gdk_window_set_pass_through(gdk_win, TRUE);
             }
           }
-          g_signal_connect(popup_win, "draw", G_CALLBACK(window_draw_cb),
-                           nullptr);
+          if (GPOINTER_TO_INT(g_object_get_data(
+                  G_OBJECT(popup_win), "libadwaitter-popup-attached")) == 0) {
+            g_object_set_data(G_OBJECT(popup_win), "libadwaitter-popup-attached",
+                              GINT_TO_POINTER(1));
+            g_signal_connect(popup_win, "draw", G_CALLBACK(window_draw_cb),
+                             nullptr);
+          }
         }
       }
     }
@@ -906,8 +1027,15 @@ void RegisterWindowBridge(FlPluginRegistrar* registrar, FlView* view,
   g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
   FlMethodChannel* window_channel = fl_method_channel_new(
       messenger, kWindowChannelName, FL_METHOD_CODEC(codec));
+  gint main_view_id = static_cast<gint>(fl_view_get_id(view));
+  auto* bridge_state = g_new0(WindowBridgeState, 1);
+  bridge_state->channel = window_channel;
+  bridge_state->main_view_id = main_view_id;
+  g_weak_ref_init(&bridge_state->window_ref, window);
+  g_object_set_data_full(G_OBJECT(window), "libadwaitter-window-bridge",
+                         bridge_state, window_bridge_state_free);
   fl_method_channel_set_method_call_handler(
-      window_channel, window_method_call_handler, window, nullptr);
+      window_channel, window_method_call_handler, bridge_state, nullptr);
   g_signal_connect(window, "notify::is-active",
                    G_CALLBACK(on_window_active_changed), window_channel);
   g_signal_connect(window, "window-state-event",
@@ -915,7 +1043,6 @@ void RegisterWindowBridge(FlPluginRegistrar* registrar, FlView* view,
   if (g_windows_by_view_id == nullptr) {
     g_windows_by_view_id = g_hash_table_new(g_direct_hash, g_direct_equal);
   }
-  gint main_view_id = static_cast<gint>(fl_view_get_id(view));
   g_hash_table_insert(g_windows_by_view_id, GINT_TO_POINTER(0), window);
   g_hash_table_insert(g_windows_by_view_id, GINT_TO_POINTER(main_view_id),
                       window);

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <!--
     If you are serving your web app in a path other than the root, change the
@@ -19,6 +19,8 @@
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="Interactive showcase of Libadwaitter — pure Dart & Flutter GNOME Libadwaita design system.">
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FAFAFA">
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#242424">
 
   <!-- iOS meta tags & icons -->
   <meta name="mobile-web-app-capable" content="yes">
@@ -34,6 +36,12 @@
   <style>
     html, body {
       overscroll-behavior-x: none;
+      background-color: #FAFAFA;
+    }
+    @media (prefers-color-scheme: dark) {
+      html, body {
+        background-color: #242424;
+      }
     }
   </style>
 </head>

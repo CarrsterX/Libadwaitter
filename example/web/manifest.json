@@ -6,7 +6,7 @@
     "background_color": "#242424",
     "theme_color": "#3584E4",
     "description": "Interactive showcase of Libadwaitter — pure Dart & Flutter GNOME Libadwaita design system.",
-    "orientation": "portrait-primary",
+    "orientation": "any",
     "prefer_related_applications": false,
     "icons": [
         {

@@ -143,8 +143,8 @@ class _CarouselSettingsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context)!;
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.symmetric(vertical: 16),
         child: AdwClamp(
           maximumSize: 400,
           child: AdwPreferencesGroup(

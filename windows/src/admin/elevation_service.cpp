@@ -1,6 +1,7 @@
 #include "admin/elevation_service.h"
 
 #include <objbase.h>
+#include <sddl.h>
 #include <shellapi.h>
 
 #include <cstdio>
@@ -55,19 +56,6 @@ std::string FormatWin32ErrorCode(const char* prefix, DWORD err) {
   return std::string(buf);
 }
 
-std::wstring EscapePowerShellSingleQuoted(const std::wstring& input) {
-  std::wstring out;
-  out.reserve(input.size() + 8);
-  for (const wchar_t ch : input) {
-    if (ch == L'\'') {
-      out.append(L"''");
-    } else {
-      out.push_back(ch);
-    }
-  }
-  return out;
-}
-
 std::wstring Base64EncodeUtf16Le(const std::wstring& text) {
   static constexpr wchar_t kTable[] =
       L"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -90,36 +78,149 @@ std::wstring Base64EncodeUtf16Le(const std::wstring& text) {
   return out;
 }
 
-std::wstring CreateUniqueTempFilePath(const wchar_t* tag) {
+struct SecureTempSession {
+  std::wstring dir_path;
+  std::wstring out_path;
+  std::wstring err_path;
+  std::wstring ok_path;
+  std::wstring script_path;
+};
+
+bool IsReparsePointPath(const std::wstring& path) {
+  const DWORD attrs = ::GetFileAttributesW(path.c_str());
+  return attrs != INVALID_FILE_ATTRIBUTES &&
+         (attrs & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
+}
+
+bool CreateSecureTempFile(const std::wstring& path,
+                          SECURITY_ATTRIBUTES* sa,
+                          const std::string* initial_bytes = nullptr) {
+  HANDLE file = ::CreateFileW(
+      path.c_str(), GENERIC_WRITE, 0, sa, CREATE_NEW,
+      FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT, nullptr);
+  if (file == INVALID_HANDLE_VALUE) {
+    return false;
+  }
+  bool ok = true;
+  if (initial_bytes != nullptr && !initial_bytes->empty()) {
+    DWORD written = 0;
+    ok = ::WriteFile(file, initial_bytes->data(),
+                     static_cast<DWORD>(initial_bytes->size()), &written,
+                     nullptr) != FALSE &&
+         written == static_cast<DWORD>(initial_bytes->size());
+  }
+  ::CloseHandle(file);
+  if (!ok) {
+    ::DeleteFileW(path.c_str());
+  }
+  return ok;
+}
+
+bool CreateSecureTempSession(SecureTempSession* out_session,
+                             std::string* out_error) {
+  if (out_session == nullptr) return false;
   wchar_t temp_dir[MAX_PATH]{};
   const DWORD len = ::GetTempPathW(MAX_PATH, temp_dir);
   const std::wstring base_dir =
       (len > 0 && len < MAX_PATH) ? std::wstring(temp_dir, len)
                                   : std::wstring(L".\\");
-  const uint64_t seq = g_temp_file_seq.fetch_add(1);
-  const DWORD pid = ::GetCurrentProcessId();
-  wchar_t file_name[96]{};
-  std::swprintf(file_name, 96, L"libadwaitter_uac_%s_%lu_%llu.txt", tag,
-                static_cast<unsigned long>(pid),
-                static_cast<unsigned long long>(seq));
-  return base_dir + std::wstring(file_name);
+
+  GUID guid{};
+  wchar_t guid_str[64]{};
+  if (SUCCEEDED(::CoCreateGuid(&guid)) &&
+      ::StringFromGUID2(guid, guid_str, 64) > 0) {
+    // Strip braces from GUID string for a clean directory name.
+    std::wstring g(guid_str);
+    if (!g.empty() && g.front() == L'{') g.erase(g.begin());
+    if (!g.empty() && g.back() == L'}') g.pop_back();
+    out_session->dir_path = base_dir + L"libadwaitter_uac_" + g;
+  } else {
+    const uint64_t seq = g_temp_file_seq.fetch_add(1);
+    const DWORD pid = ::GetCurrentProcessId();
+    wchar_t dir_name[96]{};
+    std::swprintf(dir_name, 96, L"libadwaitter_uac_%lu_%llu_%llu",
+                  static_cast<unsigned long>(pid),
+                  static_cast<unsigned long long>(::GetTickCount64()),
+                  static_cast<unsigned long long>(seq));
+    out_session->dir_path = base_dir + std::wstring(dir_name);
+  }
+
+  // Restrict the private temp directory strictly to Owner, Built-in
+  // Administrators, and SYSTEM (protected DACL, no inheritance from %TEMP%).
+  PSECURITY_DESCRIPTOR sd = nullptr;
+  SECURITY_ATTRIBUTES sa{};
+  sa.nLength = sizeof(sa);
+  sa.bInheritHandle = FALSE;
+  if (::ConvertStringSecurityDescriptorToSecurityDescriptorW(
+          L"D:P(A;OICI;FA;;;OW)(A;OICI;FA;;;BA)(A;OICI;FA;;;SY)",
+          SDDL_REVISION_1, &sd, nullptr) == FALSE) {
+    if (out_error != nullptr) {
+      *out_error = FormatWin32ErrorCode(
+          "Failed to build secure ACL for UAC temp directory",
+          ::GetLastError());
+    }
+    return false;
+  }
+  sa.lpSecurityDescriptor = sd;
+
+  const BOOL dir_ok = ::CreateDirectoryW(out_session->dir_path.c_str(), &sa);
+  if (dir_ok == FALSE || IsReparsePointPath(out_session->dir_path)) {
+    const DWORD err = ::GetLastError();
+    ::LocalFree(sd);
+    if (out_error != nullptr) {
+      *out_error = FormatWin32ErrorCode(
+          "Failed to create private UAC temp directory", err);
+    }
+    return false;
+  }
+
+  out_session->out_path = out_session->dir_path + L"\\out.txt";
+  out_session->err_path = out_session->dir_path + L"\\err.txt";
+  out_session->ok_path = out_session->dir_path + L"\\started.flag";
+  out_session->script_path = out_session->dir_path + L"\\run.ps1";
+
+  const bool files_ok =
+      CreateSecureTempFile(out_session->out_path, &sa) &&
+      CreateSecureTempFile(out_session->err_path, &sa);
+  ::LocalFree(sd);
+  if (!files_ok) {
+    ::DeleteFileW(out_session->out_path.c_str());
+    ::DeleteFileW(out_session->err_path.c_str());
+    ::RemoveDirectoryW(out_session->dir_path.c_str());
+    if (out_error != nullptr) {
+      *out_error = "Failed to initialize private UAC output files.";
+    }
+    return false;
+  }
+  return true;
+}
+
+void CleanupSecureTempSession(const SecureTempSession& session) {
+  if (!session.out_path.empty()) ::DeleteFileW(session.out_path.c_str());
+  if (!session.err_path.empty()) ::DeleteFileW(session.err_path.c_str());
+  if (!session.ok_path.empty()) ::DeleteFileW(session.ok_path.c_str());
+  if (!session.script_path.empty()) ::DeleteFileW(session.script_path.c_str());
+  if (!session.dir_path.empty()) ::RemoveDirectoryW(session.dir_path.c_str());
 }
 
 std::string ReadWholeFileAndDelete(const std::wstring& path) {
   std::string raw;
-  HANDLE file = ::CreateFileW(path.c_str(), GENERIC_READ,
-                              FILE_SHARE_READ | FILE_SHARE_WRITE |
-                                  FILE_SHARE_DELETE,
-                              nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL,
-                              nullptr);
-  if (file != INVALID_HANDLE_VALUE) {
-    char buf[4096];
-    DWORD bytes_read = 0;
-    while (::ReadFile(file, buf, sizeof(buf), &bytes_read, nullptr) != FALSE &&
-           bytes_read > 0) {
-      raw.append(buf, bytes_read);
+  if (!IsReparsePointPath(path)) {
+    HANDLE file = ::CreateFileW(
+        path.c_str(), GENERIC_READ,
+        FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+        OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL | FILE_FLAG_OPEN_REPARSE_POINT,
+        nullptr);
+    if (file != INVALID_HANDLE_VALUE) {
+      char buf[4096];
+      DWORD bytes_read = 0;
+      while (::ReadFile(file, buf, sizeof(buf), &bytes_read, nullptr) !=
+                 FALSE &&
+             bytes_read > 0) {
+        raw.append(buf, bytes_read);
+      }
+      ::CloseHandle(file);
     }
-    ::CloseHandle(file);
   }
   ::DeleteFileW(path.c_str());
   return DecodeConsoleOutputToUtf8(raw);
@@ -170,41 +271,68 @@ std::wstring BuildJoinedArguments(const std::vector<std::string>& arguments) {
 std::wstring BuildElevatedPowerShellScript(const std::wstring& exe_path,
                                            const std::wstring& joined_args,
                                            const std::wstring& out_path,
-                                           const std::wstring& err_path) {
+                                           const std::wstring& err_path,
+                                           const std::wstring& ok_path) {
+  // Pass all dynamic strings Base64-encoded (strictly ASCII [A-Za-z0-9+/=])
+  // so no ASCII or Unicode PowerShell quote delimiter (U+0027, U+2018-U+201B)
+  // can ever break out of string literals in the elevated PowerShell parser.
+  const std::wstring out_b64 = Base64EncodeUtf16Le(out_path);
+  const std::wstring err_b64 = Base64EncodeUtf16Le(err_path);
+  const std::wstring ok_b64 = Base64EncodeUtf16Le(ok_path);
+  const std::wstring exe_b64 = Base64EncodeUtf16Le(exe_path);
+  const std::wstring args_b64 = Base64EncodeUtf16Le(joined_args);
+
   std::wstring script;
-  script.reserve(1024);
+  script.reserve(1280 + out_b64.size() + err_b64.size() + ok_b64.size() +
+                 exe_b64.size() + args_b64.size());
   script.append(L"$ErrorActionPreference = 'Stop'\n");
-  script.append(L"$outPath = '");
-  script.append(EscapePowerShellSingleQuoted(out_path));
-  script.append(L"'\n$errPath = '");
-  script.append(EscapePowerShellSingleQuoted(err_path));
+  script.append(
+      L"$dec = { param([string]$s) "
+      L"[System.Text.Encoding]::Unicode.GetString("
+      L"[System.Convert]::FromBase64String($s)) }\n");
+  script.append(
+      L"$safeWrite = { param([string]$path, [string]$text) "
+      L"$attr = [System.IO.File]::GetAttributes($path); "
+      L"if (($attr -band [System.IO.FileAttributes]::ReparsePoint) -ne 0) { "
+      L"throw 'Refusing to write to reparse point' }; "
+      L"$utf8 = [System.Text.UTF8Encoding]::new($false); "
+      L"$bytes = $utf8.GetBytes($text); "
+      L"$fs = [System.IO.File]::Open($path, [System.IO.FileMode]::Truncate, "
+      L"[System.IO.FileAccess]::Write, [System.IO.FileShare]::None); "
+      L"try { $fs.Write($bytes, 0, $bytes.Length) } finally { $fs.Dispose() } "
+      L"}\n");
+  script.append(L"$outPath = & $dec '");
+  script.append(out_b64);
+  script.append(L"'\n$errPath = & $dec '");
+  script.append(err_b64);
+  script.append(L"'\n$okPath = & $dec '");
+  script.append(ok_b64);
   script.append(L"'\ntry {\n");
   script.append(L"  $psi = [System.Diagnostics.ProcessStartInfo]::new()\n");
-  script.append(L"  $psi.FileName = '");
-  script.append(EscapePowerShellSingleQuoted(exe_path));
+  script.append(L"  $psi.FileName = & $dec '");
+  script.append(exe_b64);
   script.append(L"'\n");
-  script.append(L"  $psi.Arguments = '");
-  script.append(EscapePowerShellSingleQuoted(joined_args));
+  script.append(L"  $psi.Arguments = & $dec '");
+  script.append(args_b64);
   script.append(L"'\n");
   script.append(L"  $psi.UseShellExecute = $false\n");
   script.append(L"  $psi.CreateNoWindow = $true\n");
   script.append(L"  $psi.RedirectStandardOutput = $true\n");
   script.append(L"  $psi.RedirectStandardError = $true\n");
   script.append(L"  $p = [System.Diagnostics.Process]::Start($psi)\n");
+  script.append(
+      L"  [System.IO.File]::WriteAllText($okPath, '1', "
+      L"[System.Text.UTF8Encoding]::new($false))\n");
   script.append(L"  $errTask = $p.StandardError.ReadToEndAsync()\n");
   script.append(L"  $stdout = $p.StandardOutput.ReadToEnd()\n");
   script.append(L"  $stderr = $errTask.GetAwaiter().GetResult()\n");
   script.append(L"  $p.WaitForExit()\n");
-  script.append(L"  $utf8 = [System.Text.UTF8Encoding]::new($false)\n");
-  script.append(L"  [System.IO.File]::WriteAllText($outPath, $stdout, $utf8)\n");
-  script.append(L"  [System.IO.File]::WriteAllText($errPath, $stderr, $utf8)\n");
+  script.append(L"  & $safeWrite $outPath $stdout\n");
+  script.append(L"  & $safeWrite $errPath $stderr\n");
   script.append(L"  exit $p.ExitCode\n");
   script.append(L"} catch {\n");
-  script.append(L"  $utf8 = [System.Text.UTF8Encoding]::new($false)\n");
-  script.append(
-      L"  [System.IO.File]::WriteAllText($errPath, $_.Exception.Message, "
-      L"$utf8)\n");
-  script.append(L"  exit 127\n");
+  script.append(L"  & $safeWrite $errPath $_.Exception.Message\n");
+  script.append(L"  exit 1\n");
   script.append(L"}\n");
   return script;
 }
@@ -239,6 +367,12 @@ ElevationService::~ElevationService() {
     shared_state_->notify_hwnd.store(nullptr);
     std::lock_guard<std::mutex> lock(shared_state_->mutex);
     shared_state_->completed.clear();
+  }
+  for (auto& kv : pending_results_) {
+    if (kv.second) {
+      kv.second->Success(
+          flutter::EncodableValue(BuildPortalResult("cancelled")));
+    }
   }
   pending_results_.clear();
 }
@@ -383,18 +517,50 @@ void ElevationService::RunElevated(
         nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
     const bool com_init = (com_hr == S_OK || com_hr == S_FALSE);
 
-    const std::wstring out_path = CreateUniqueTempFilePath(L"out");
-    const std::wstring err_path = CreateUniqueTempFilePath(L"err");
+    SecureTempSession temp_session;
+    std::string temp_err;
+    if (!CreateSecureTempSession(&temp_session, &temp_err)) {
+      if (com_init) {
+        ::CoUninitialize();
+      }
+      PostTaskCompletion(state, request_id,
+                         BuildPortalResult("error", nullptr, &temp_err));
+      return;
+    }
+
     const std::wstring wide_exe = Utf8ToWide(executable);
     const std::wstring joined_args = BuildJoinedArguments(arguments);
     const std::wstring ps_script = BuildElevatedPowerShellScript(
-        wide_exe, joined_args, out_path, err_path);
+        wide_exe, joined_args, temp_session.out_path, temp_session.err_path,
+        temp_session.ok_path);
     const std::wstring encoded = Base64EncodeUtf16Le(ps_script);
     const std::wstring ps_exe =
         BuildSystem32Path(L"WindowsPowerShell\\v1.0\\powershell.exe");
-    const std::wstring ps_params =
+
+    std::wstring ps_params =
         L"-NoProfile -NonInteractive -WindowStyle Hidden -EncodedCommand " +
         encoded;
+    // Stay safely below Windows command-line limits (~32 KB) by falling back
+    // to a UTF-8 script inside the ACL-protected private temp directory.
+    if (ps_params.size() > 24000) {
+      const std::string utf8_script = "\xEF\xBB\xBF" + WideToUtf8(ps_script);
+      if (!CreateSecureTempFile(temp_session.script_path, nullptr,
+                                &utf8_script)) {
+        CleanupSecureTempSession(temp_session);
+        if (com_init) {
+          ::CoUninitialize();
+        }
+        const std::string err_msg =
+            "Failed to write elevated PowerShell script file.";
+        PostTaskCompletion(state, request_id,
+                           BuildPortalResult("error", nullptr, &err_msg));
+        return;
+      }
+      ps_params =
+          L"-NoProfile -NonInteractive -WindowStyle Hidden "
+          L"-ExecutionPolicy Bypass -File " +
+          QuoteWindowsArg(temp_session.script_path);
+    }
 
     SHELLEXECUTEINFOW sei{};
     sei.cbSize = sizeof(sei);
@@ -410,8 +576,7 @@ void ElevationService::RunElevated(
     flutter::EncodableMap reply;
     if (::ShellExecuteExW(&sei) == FALSE) {
       const DWORD err = ::GetLastError();
-      ::DeleteFileW(out_path.c_str());
-      ::DeleteFileW(err_path.c_str());
+      CleanupSecureTempSession(temp_session);
       reply = MapShellExecuteFailure(err, false);
     } else {
       DWORD exit_code_dw = static_cast<DWORD>(-1);
@@ -420,16 +585,22 @@ void ElevationService::RunElevated(
         ::GetExitCodeProcess(sei.hProcess, &exit_code_dw);
         ::CloseHandle(sei.hProcess);
       }
+      const bool process_started =
+          ::GetFileAttributesW(temp_session.ok_path.c_str()) !=
+          INVALID_FILE_ATTRIBUTES;
       const int exit_code = static_cast<int>(static_cast<int32_t>(exit_code_dw));
-      const std::string stdout_utf8 = ReadWholeFileAndDelete(out_path);
-      const std::string stderr_utf8 = ReadWholeFileAndDelete(err_path);
+      const std::string stdout_utf8 =
+          ReadWholeFileAndDelete(temp_session.out_path);
+      const std::string stderr_utf8 =
+          ReadWholeFileAndDelete(temp_session.err_path);
+      CleanupSecureTempSession(temp_session);
 
-      if (exit_code == 127) {
+      if (!process_started) {
         const std::string err_msg =
             !stderr_utf8.empty()
                 ? stderr_utf8
-                : "Authorization failed or executable not found.";
-        reply = BuildPortalResult("denied", nullptr, &err_msg);
+                : "Failed to start elevated executable.";
+        reply = BuildPortalResult("error", nullptr, &err_msg);
       } else {
         reply = BuildCommandResultMap(exit_code, stdout_utf8, stderr_utf8);
       }

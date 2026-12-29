@@ -6,14 +6,57 @@
 
 #include <algorithm>
 #include <cstring>
+#include <errno.h>
+#include <limits.h>
+#include <mutex>
+#include <poll.h>
 #include <set>
+#include <signal.h>
+#include <stdlib.h>
 #include <string>
 #include <sys/stat.h>
+#include <sys/wait.h>
+#include <unistd.h>
+#include <unordered_map>
 #include <vector>
 
 namespace {
 
 const char* kFileActionsChannelName = "libadwaitter/file_actions";
+
+struct CachedSystemAction {
+  std::string source;
+  std::string command;
+};
+
+std::mutex g_actions_cache_mutex;
+std::unordered_map<std::string, CachedSystemAction> g_discovered_actions_cache;
+
+static bool IsPathWithinDirectory(const std::string& path,
+                                  const std::string& dir) {
+  if (path.empty() || dir.empty()) return false;
+  g_autofree gchar* parent_c = g_path_get_dirname(path.c_str());
+  g_autofree gchar* base_c = g_path_get_basename(path.c_str());
+  if (parent_c == nullptr || base_c == nullptr || base_c[0] == '\0' ||
+      std::strcmp(base_c, ".") == 0 || std::strcmp(base_c, "..") == 0 ||
+      std::strchr(base_c, '/') != nullptr) {
+    return false;
+  }
+  char resolved_parent[PATH_MAX];
+  char resolved_dir[PATH_MAX];
+  if (::realpath(parent_c, resolved_parent) == nullptr ||
+      ::realpath(dir.c_str(), resolved_dir) == nullptr) {
+    return false;
+  }
+  const std::string p(resolved_parent);
+  const std::string d(resolved_dir);
+  if (p == d) {
+    return g_file_test(path.c_str(), G_FILE_TEST_IS_REGULAR) == TRUE;
+  }
+  const std::string prefix = (d.back() == '/') ? d : (d + '/');
+  return p.compare(0, prefix.size(), prefix) == 0 &&
+         g_file_test(path.c_str(), G_FILE_TEST_IS_REGULAR) == TRUE;
+}
 
 static std::string ToNativePath(const std::string& path_or_uri) {
   if (path_or_uri.rfind("file://", 0) == 0) {
@@ -702,6 +745,9 @@ static void ScanKdeConnectActions(const std::vector<std::string>& paths,
       }
       const std::string device_path =
           std::string("/modules/kdeconnect/devices/") + device_id;
+      if (!g_variant_is_object_path(device_path.c_str())) {
+        continue;
+      }
       if (!KdeConnectDeviceHasSharePlugin(conn, device_path)) {
         continue;
       }
@@ -745,6 +791,9 @@ static bool RunKdeConnectAction(const std::string& device_id,
   }
   const std::string share_path =
       std::string("/modules/kdeconnect/devices/") + device_id + "/share";
+  if (!g_variant_is_object_path(share_path.c_str())) {
+    return false;
+  }
 
   GVariantBuilder builder;
   g_variant_builder_init(&builder, G_VARIANT_TYPE("as"));
@@ -970,13 +1019,13 @@ class _FakeMenuProvider:
 
 _REAL_GLIB = None
 
-def _pump_glib(timeout_ms=140):
+def _pump_glib(timeout_ms=260):
     ctx = _REAL_GLIB.MainContext.default() if _REAL_GLIB is not None else None
     if ctx is None:
         return
     deadline = _time.monotonic() + (timeout_ms / 1000.0)
-    # Give async D-Bus calls (e.g. GSConnect ObjectManager) a short window
-    # to complete without stalling.
+    # Give async D-Bus calls (e.g. GSConnect ObjectManager and DBusActionGroup)
+    # enough time to receive replies without stalling excessively.
     idle_ticks = 0
     while _time.monotonic() < deadline:
         did_work = False
@@ -987,9 +1036,9 @@ def _pump_glib(timeout_ms=140):
             idle_ticks = 0
         else:
             idle_ticks += 1
-            if idle_ticks >= 3:
+            if idle_ticks >= 8:
                 break
-        _time.sleep(0.008)
+        _time.sleep(0.01)
 
 def _install_shims():
     global _REAL_GLIB
@@ -1081,13 +1130,13 @@ def _collect_items(ext_file, files, is_bg):
         # First pump resolves async ObjectManager / DBusProxy init (GSConnect).
         # Warm-up invoke triggers lazy Gio.DBusActionGroup DescribeAll calls,
         # and the second pump receives the enabled action states.
-        _pump_glib(140)
+        _pump_glib(260)
         for prov in providers:
             try:
                 _invoke_provider(prov, files, is_bg)
             except Exception:
                 pass
-        _pump_glib(140)
+        _pump_glib(260)
     for p_idx, prov in enumerate(providers):
         try:
             raw = _invoke_provider(prov, files, is_bg)
@@ -1105,6 +1154,9 @@ def _collect_items(ext_file, files, is_bg):
 
 def _esc(s):
     return (s or "").replace("\\", "\\\\").replace("\t", " ").replace("\n", " ").replace("\r", " ")
+
+def _unesc(s):
+    return (s or "").replace("\\\\", "\\")
 
 def main():
     _install_shims()
@@ -1129,17 +1181,36 @@ def main():
                         _esc(item.icon),
                     ]))
     elif mode == "--activate":
-        target = sys.argv[3] if len(sys.argv) > 3 else ""
+        target = _unesc(sys.argv[3] if len(sys.argv) > 3 else "")
         paths = sys.argv[4:]
         if "::" not in target:
             sys.exit(1)
         ext_file, idx_str = target.rsplit("::", 1)
         idx = int(idx_str)
+        # Validate the entry's parent directory (not realpath of the file itself)
+        # so symlinked extensions inside nautilus-python/extensions (like
+        # nautilus-gsconnect.py) remain allowed while path traversal is blocked.
+        abs_ext = os.path.abspath(ext_file)
+        ext_dir = os.path.realpath(os.path.dirname(abs_ext))
+        ext_name = os.path.basename(abs_ext)
+        allowed = False
+        if ext_name.endswith(".py") and not ext_name.startswith(".") and os.path.isfile(abs_ext):
+            for d in _ext_dirs():
+                if os.path.realpath(d) == ext_dir:
+                    allowed = True
+                    break
+        if not allowed:
+            sys.exit(1)
         files = [_FakeFileInfo(p) for p in paths]
-        items = _collect_items(ext_file, files, is_bg)
+        items = _collect_items(abs_ext, files, is_bg)
         if 0 <= idx < len(items):
             items[idx][1].activate()
-            _pump_glib(120)
+            _pump_glib(220)
+            try:
+                from gi.repository import Gio as _gio
+                _gio.bus_get_sync(_gio.BusType.SESSION, None).flush_sync(None)
+            except Exception:
+                pass
             sys.exit(0)
         sys.exit(1)
 
@@ -1208,16 +1279,67 @@ static void ScanNautilusPythonExtensions(const std::vector<std::string>& paths,
   }
   argv.push_back(nullptr);
 
-  g_autofree gchar* stdout_buf = nullptr;
-  gint exit_status = 0;
+  GPid child_pid = 0;
+  gint stdout_fd = -1;
   g_autoptr(GError) err = nullptr;
-  if (!g_spawn_sync(nullptr, argv.data(), nullptr, G_SPAWN_STDERR_TO_DEV_NULL,
-                    nullptr, nullptr, &stdout_buf, nullptr, &exit_status,
-                    &err) ||
-      stdout_buf == nullptr) {
+  if (!g_spawn_async_with_pipes(
+          nullptr, argv.data(), nullptr,
+          static_cast<GSpawnFlags>(G_SPAWN_DO_NOT_REAP_CHILD |
+                                   G_SPAWN_STDERR_TO_DEV_NULL),
+          nullptr, nullptr, &child_pid, nullptr, &stdout_fd, nullptr, &err) ||
+      stdout_fd < 0) {
     return;
   }
-  gchar** lines = g_strsplit(stdout_buf, "\n", -1);
+
+  std::string stdout_str;
+  const gint64 deadline_us = g_get_monotonic_time() + 3000 * G_TIME_SPAN_MILLISECOND;
+  char buf[4096];
+  bool timed_out = false;
+  while (true) {
+    const gint64 remaining_us = deadline_us - g_get_monotonic_time();
+    if (remaining_us <= 0) {
+      timed_out = true;
+      break;
+    }
+    struct pollfd pfd {};
+    pfd.fd = stdout_fd;
+    pfd.events = POLLIN;
+    int timeout_ms = static_cast<int>(remaining_us / 1000);
+    if (timeout_ms < 1) timeout_ms = 1;
+    int pr = poll(&pfd, 1, timeout_ms);
+    if (pr < 0) {
+      if (errno == EINTR) continue;
+      break;
+    }
+    if (pr == 0) {
+      timed_out = true;
+      break;
+    }
+    ssize_t n = read(stdout_fd, buf, sizeof(buf));
+    if (n > 0) {
+      stdout_str.append(buf, static_cast<size_t>(n));
+      if (stdout_str.size() > 512 * 1024) {
+        timed_out = true;
+        break;
+      }
+    } else if (n == -1 && errno == EINTR) {
+      continue;
+    } else {
+      break;
+    }
+  }
+  close(stdout_fd);
+  if (timed_out) {
+    kill(child_pid, SIGKILL);
+  }
+  int wait_status = 0;
+  while (waitpid(child_pid, &wait_status, 0) == -1 && errno == EINTR) {
+  }
+  g_spawn_close_pid(child_pid);
+  if (timed_out || stdout_str.empty()) {
+    return;
+  }
+  gchar** lines = g_strsplit(stdout_str.c_str(), "\n", -1);
   if (lines == nullptr) {
     return;
   }
@@ -1332,6 +1454,26 @@ static FlValue* BuildSystemActions(const std::vector<std::string>& paths,
   ScanKdeConnectActions(paths, is_background, any_is_dir, result);
   ScanNautilusPythonExtensions(paths, is_background, result);
 
+  {
+    std::lock_guard<std::mutex> lock(g_actions_cache_mutex);
+    if (g_discovered_actions_cache.size() > 2048) {
+      g_discovered_actions_cache.clear();
+    }
+    const size_t count = fl_value_get_length(result);
+    for (size_t i = 0; i < count; ++i) {
+      FlValue* item = fl_value_get_list_value(result, i);
+      if (item == nullptr || fl_value_get_type(item) != FL_VALUE_TYPE_MAP) {
+        continue;
+      }
+      const std::string id = ExtractString(item, "id");
+      const std::string source = ExtractString(item, "source");
+      const std::string command = ExtractString(item, "command");
+      if (!id.empty() && !source.empty() && !command.empty()) {
+        g_discovered_actions_cache[id] = CachedSystemAction{source, command};
+      }
+    }
+  }
+
   return result;
 }
 
@@ -1349,8 +1491,122 @@ static std::string JoinQuoted(const std::vector<std::string>& values) {
   return out;
 }
 
-static std::string ExpandDesktopExec(const std::string& command,
-                                     const std::vector<std::string>& paths) {
+static bool IsPosixShellExecutable(const std::string& exe) {
+  g_autofree gchar* base = g_path_get_basename(exe.c_str());
+  if (base == nullptr) return false;
+  return std::strcmp(base, "sh") == 0 || std::strcmp(base, "bash") == 0 ||
+         std::strcmp(base, "dash") == 0 || std::strcmp(base, "zsh") == 0 ||
+         std::strcmp(base, "ash") == 0 || std::strcmp(base, "ksh") == 0;
+}
+
+static std::string ExpandShellScriptPlaceholders(
+    const std::string& script,
+    const std::vector<std::string>& native_paths,
+    const std::vector<std::string>& uris,
+    const std::vector<std::string>& dirs,
+    const std::vector<std::string>& names,
+    bool* replaced_placeholder) {
+  std::string out;
+  out.reserve(script.size() + 64);
+  for (size_t i = 0; i < script.size(); ++i) {
+    // Handle quoted single placeholders inside -c scripts, e.g. "%f" or '%F',
+    // by unwrapping the surrounding quote and emitting POSIX-safe ShellQuote.
+    if ((script[i] == '"' || script[i] == '\'') && i + 3 < script.size() &&
+        script[i + 1] == '%' && script[i + 3] == script[i]) {
+      const char code = script[i + 2];
+      if (code == 'f' || code == 'F' || code == 'u' || code == 'U' ||
+          code == 'd' || code == 'D' || code == 'n' || code == 'N') {
+        i += 3;
+        *replaced_placeholder = true;
+        switch (code) {
+          case 'f':
+            if (!native_paths.empty()) out += ShellQuote(native_paths.front());
+            break;
+          case 'F':
+            out += JoinQuoted(native_paths);
+            break;
+          case 'u':
+            if (!uris.empty()) out += ShellQuote(uris.front());
+            break;
+          case 'U':
+            out += JoinQuoted(uris);
+            break;
+          case 'd':
+            if (!dirs.empty()) out += ShellQuote(dirs.front());
+            break;
+          case 'D':
+            out += JoinQuoted(dirs);
+            break;
+          case 'n':
+            if (!names.empty()) out += ShellQuote(names.front());
+            break;
+          case 'N':
+            out += JoinQuoted(names);
+            break;
+        }
+        continue;
+      }
+    }
+    if (script[i] == '%' && i + 1 < script.size()) {
+      const char code = script[++i];
+      switch (code) {
+        case 'f':
+          if (!native_paths.empty()) out += ShellQuote(native_paths.front());
+          *replaced_placeholder = true;
+          break;
+        case 'F':
+          out += JoinQuoted(native_paths);
+          *replaced_placeholder = true;
+          break;
+        case 'u':
+          if (!uris.empty()) out += ShellQuote(uris.front());
+          *replaced_placeholder = true;
+          break;
+        case 'U':
+          out += JoinQuoted(uris);
+          *replaced_placeholder = true;
+          break;
+        case 'd':
+          if (!dirs.empty()) out += ShellQuote(dirs.front());
+          *replaced_placeholder = true;
+          break;
+        case 'D':
+          out += JoinQuoted(dirs);
+          *replaced_placeholder = true;
+          break;
+        case 'n':
+          if (!names.empty()) out += ShellQuote(names.front());
+          *replaced_placeholder = true;
+          break;
+        case 'N':
+          out += JoinQuoted(names);
+          *replaced_placeholder = true;
+          break;
+        case '%':
+          out += '%';
+          break;
+        default:
+          break;
+      }
+    } else {
+      out += script[i];
+    }
+  }
+  return out;
+}
+
+static bool BuildDesktopExecArgv(const std::string& command,
+                                 const std::vector<std::string>& paths,
+                                 std::vector<std::string>* out_argv) {
+  gint argc = 0;
+  gchar** raw_argv = nullptr;
+  g_autoptr(GError) parse_err = nullptr;
+  if (!g_shell_parse_argv(command.c_str(), &argc, &raw_argv, &parse_err) ||
+      argc <= 0 || raw_argv == nullptr) {
+    if (raw_argv != nullptr) g_strfreev(raw_argv);
+    return false;
+  }
+
   std::vector<std::string> native_paths;
   std::vector<std::string> uris;
   std::vector<std::string> dirs;
@@ -1365,67 +1621,132 @@ static std::string ExpandDesktopExec(const std::string& command,
     names.emplace_back(b != nullptr ? b : "");
   }
 
-  std::string expanded;
-  expanded.reserve(command.size() + 64);
+  const bool is_shell = IsPosixShellExecutable(raw_argv[0]);
+  bool next_is_shell_script = false;
   bool replaced_placeholder = false;
-  for (size_t i = 0; i < command.size(); ++i) {
-    if (command[i] == '%' && i + 1 < command.size()) {
-      const char code = command[++i];
-      switch (code) {
-        case 'f':
-          if (!native_paths.empty()) expanded += ShellQuote(native_paths.front());
-          replaced_placeholder = true;
-          break;
-        case 'F':
-          expanded += JoinQuoted(native_paths);
-          replaced_placeholder = true;
-          break;
-        case 'u':
-          if (!uris.empty()) expanded += ShellQuote(uris.front());
-          replaced_placeholder = true;
-          break;
-        case 'U':
-          expanded += JoinQuoted(uris);
-          replaced_placeholder = true;
-          break;
-        case 'd':
-          if (!dirs.empty()) expanded += ShellQuote(dirs.front());
-          replaced_placeholder = true;
-          break;
-        case 'D':
-          expanded += JoinQuoted(dirs);
-          replaced_placeholder = true;
-          break;
-        case 'n':
-          if (!names.empty()) expanded += ShellQuote(names.front());
-          replaced_placeholder = true;
-          break;
-        case 'N':
-          expanded += JoinQuoted(names);
-          replaced_placeholder = true;
-          break;
-        case '%':
-          expanded += '%';
-          break;
-        default:
-          // Ignore unknown field codes like %i, %c, %k.
-          break;
-      }
-    } else {
-      expanded += command[i];
+
+  for (gint i = 0; i < argc; ++i) {
+    const std::string tok(raw_argv[i]);
+    if (is_shell && next_is_shell_script) {
+      next_is_shell_script = false;
+      out_argv->push_back(ExpandShellScriptPlaceholders(
+          tok, native_paths, uris, dirs, names, &replaced_placeholder));
+      continue;
     }
+    if (is_shell && i > 0 && tok == "-c") {
+      next_is_shell_script = true;
+      out_argv->push_back(tok);
+      continue;
+    }
+
+    if (tok == "%F") {
+      out_argv->insert(out_argv->end(), native_paths.begin(),
+                       native_paths.end());
+      replaced_placeholder = true;
+      continue;
+    }
+    if (tok == "%U") {
+      out_argv->insert(out_argv->end(), uris.begin(), uris.end());
+      replaced_placeholder = true;
+      continue;
+    }
+    if (tok == "%D") {
+      out_argv->insert(out_argv->end(), dirs.begin(), dirs.end());
+      replaced_placeholder = true;
+      continue;
+    }
+    if (tok == "%N") {
+      out_argv->insert(out_argv->end(), names.begin(), names.end());
+      replaced_placeholder = true;
+      continue;
+    }
+    if (tok == "%f") {
+      if (!native_paths.empty()) out_argv->push_back(native_paths.front());
+      replaced_placeholder = true;
+      continue;
+    }
+    if (tok == "%u") {
+      if (!uris.empty()) out_argv->push_back(uris.front());
+      replaced_placeholder = true;
+      continue;
+    }
+    if (tok == "%d") {
+      if (!dirs.empty()) out_argv->push_back(dirs.front());
+      replaced_placeholder = true;
+      continue;
+    }
+    if (tok == "%n") {
+      if (!names.empty()) out_argv->push_back(names.front());
+      replaced_placeholder = true;
+      continue;
+    }
+    if (tok.size() == 2 && tok[0] == '%' && tok[1] != '%') {
+      // Ignore standalone deprecated/unknown field codes (%i, %c, %k, etc.).
+      continue;
+    }
+
+    std::string expanded;
+    expanded.reserve(tok.size() + 32);
+    for (size_t j = 0; j < tok.size(); ++j) {
+      if (tok[j] == '%' && j + 1 < tok.size()) {
+        const char code = tok[++j];
+        switch (code) {
+          case 'f':
+            if (!native_paths.empty()) expanded += native_paths.front();
+            replaced_placeholder = true;
+            break;
+          case 'u':
+            if (!uris.empty()) expanded += uris.front();
+            replaced_placeholder = true;
+            break;
+          case 'd':
+            if (!dirs.empty()) expanded += dirs.front();
+            replaced_placeholder = true;
+            break;
+          case 'n':
+            if (!names.empty()) expanded += names.front();
+            replaced_placeholder = true;
+            break;
+          case '%':
+            expanded += '%';
+            break;
+          default:
+            break;
+        }
+      } else {
+        expanded += tok[j];
+      }
+    }
+    out_argv->push_back(std::move(expanded));
   }
+
+  g_strfreev(raw_argv);
+
   if (!replaced_placeholder && !native_paths.empty()) {
-    expanded += ' ';
-    expanded += JoinQuoted(native_paths);
+    out_argv->insert(out_argv->end(), native_paths.begin(), native_paths.end());
   }
-  return expanded;
+  return !out_argv->empty();
 }
 
-static bool RunSystemAction(const std::string& source,
-                            const std::string& command,
+static bool RunSystemAction(const std::string& id,
                             const std::vector<std::string>& paths,
                             const std::string& current_dir) {
+  if (id.empty()) {
+    return false;
+  }
+
+  CachedSystemAction action;
+  {
+    std::lock_guard<std::mutex> lock(g_actions_cache_mutex);
+    auto it = g_discovered_actions_cache.find(id);
+    if (it == g_discovered_actions_cache.end()) {
+      return false;
+    }
+    action = it->second;
+  }
+
+  const std::string& source = action.source;
+  const std::string& command = action.command;
   if (command.empty()) {
     return false;
   }
@@ -1442,6 +1763,16 @@ static bool RunSystemAction(const std::string& source,
   }
 
   if (source == "nautilusScript") {
+    const char* data_home = g_get_user_data_dir();
+    if (data_home == nullptr || data_home[0] == '\0') {
+      return false;
+    }
+    g_autofree gchar* scripts_dir =
+        g_build_filename(data_home, "nautilus", "scripts", nullptr);
+    if (scripts_dir == nullptr ||
+        !IsPathWithinDirectory(command, scripts_dir)) {
+      return false;
+    }
     std::string selected_paths;
     std::string selected_uris;
     for (const std::string& p : paths) {
@@ -1471,19 +1802,21 @@ static bool RunSystemAction(const std::string& source,
   }
 
   if (source == "kdeServiceMenu" || source == "fileManagerAction") {
-    const std::string cmd_line = ExpandDesktopExec(command, paths);
-    gint argc = 0;
-    gchar** argv = nullptr;
-    g_autoptr(GError) parse_err = nullptr;
-    if (!g_shell_parse_argv(cmd_line.c_str(), &argc, &argv, &parse_err)) {
+    std::vector<std::string> argv_storage;
+    if (!BuildDesktopExecArgv(command, paths, &argv_storage)) {
       return false;
     }
+    std::vector<gchar*> argv;
+    argv.reserve(argv_storage.size() + 1);
+    for (auto& a : argv_storage) {
+      argv.push_back(const_cast<gchar*>(a.c_str()));
+    }
+    argv.push_back(nullptr);
     g_autoptr(GError) spawn_err = nullptr;
     const gboolean ok = g_spawn_async(
-        work_dir.empty() ? nullptr : work_dir.c_str(), argv, nullptr,
+        work_dir.empty() ? nullptr : work_dir.c_str(), argv.data(), nullptr,
         static_cast<GSpawnFlags>(G_SPAWN_SEARCH_PATH), nullptr, nullptr,
         nullptr, &spawn_err);
-    g_strfreev(argv);
     return ok == TRUE;
   }
 
@@ -1524,6 +1857,205 @@ static bool RunSystemAction(const std::string& source,
                                paths);
   }
 
+  return false;
+}
+
+static bool IsExecutableFile(const std::string& path_or_uri) {
+  const std::string native = ToNativePath(path_or_uri);
+  if (native.empty() || g_file_test(native.c_str(), G_FILE_TEST_IS_DIR) ||
+      !g_file_test(native.c_str(), G_FILE_TEST_EXISTS)) {
+    return false;
+  }
+  if (!g_file_test(native.c_str(), G_FILE_TEST_IS_EXECUTABLE)) {
+    return false;
+  }
+
+  g_autofree gchar* base = g_path_get_basename(native.c_str());
+  if (base != nullptr) {
+    const std::string lower = AsciiLower(base);
+    const char* exts[] = {
+        ".appimage", ".sh", ".bash", ".zsh", ".run",
+        ".bin",      ".py", ".pl",   ".rb",  ".desktop",
+    };
+    for (const char* ext : exts) {
+      const size_t ext_len = std::strlen(ext);
+      if (lower.size() > ext_len &&
+          lower.compare(lower.size() - ext_len, ext_len, ext) == 0) {
+        return true;
+      }
+    }
+  }
+
+  // Sniff ELF magic bytes or shebang header (covers extensionless binaries
+  // and scripts while avoiding false positives on FAT/NTFS +x data files).
+  FILE* fp = std::fopen(native.c_str(), "rb");
+  if (fp != nullptr) {
+    unsigned char header[4] = {};
+    const size_t n = std::fread(header, 1, sizeof(header), fp);
+    std::fclose(fp);
+    if (n >= 4 && header[0] == 0x7F && header[1] == 'E' && header[2] == 'L' &&
+        header[3] == 'F') {
+      return true;
+    }
+    if (n >= 2 && header[0] == '#' && header[1] == '!') {
+      return true;
+    }
+  }
+
+  const std::string mime = DetectContentType(native);
+  return g_content_type_can_be_executable(mime.c_str()) == TRUE;
+}
+
+static bool RunExecutableFile(GtkWindow* parent_window,
+                              const std::string& path_or_uri,
+                              bool in_terminal,
+                              bool as_admin) {
+  const std::string native = ToNativePath(path_or_uri);
+  if (!IsExecutableFile(native)) {
+    return false;
+  }
+  g_autofree gchar* parent_dir = g_path_get_dirname(native.c_str());
+  const std::string dir = parent_dir != nullptr ? std::string(parent_dir) : "";
+
+  g_autofree gchar* pkexec_path = nullptr;
+  if (as_admin) {
+    pkexec_path = g_find_program_in_path("pkexec");
+    if (pkexec_path == nullptr) {
+      return false;
+    }
+  }
+
+  if (!in_terminal) {
+    if (as_admin) {
+      std::vector<std::string> args;
+      args.push_back(pkexec_path);
+      args.push_back("env");
+      const char* preserved_vars[] = {
+          "DISPLAY",
+          "WAYLAND_DISPLAY",
+          "XAUTHORITY",
+          "XDG_RUNTIME_DIR",
+          "DBUS_SESSION_BUS_ADDRESS",
+      };
+      for (const char* var : preserved_vars) {
+        const char* val = g_getenv(var);
+        if (val != nullptr && val[0] != '\0') {
+          args.push_back(std::string(var) + "=" + val);
+        }
+      }
+      args.push_back(native);
+      std::vector<gchar*> argv;
+      argv.reserve(args.size() + 1);
+      for (auto& a : args) {
+        argv.push_back(const_cast<gchar*>(a.c_str()));
+      }
+      argv.push_back(nullptr);
+      g_autoptr(GError) err = nullptr;
+      return g_spawn_async(dir.empty() ? nullptr : dir.c_str(), argv.data(),
+                           nullptr, G_SPAWN_DEFAULT, nullptr, nullptr, nullptr,
+                           &err) == TRUE;
+    }
+    const std::string lower = AsciiLower(native);
+    if (lower.size() > 8 &&
+        lower.compare(lower.size() - 8, 8, ".desktop") == 0) {
+      g_autoptr(GDesktopAppInfo) desktop_info =
+          g_desktop_app_info_new_from_filename(native.c_str());
+      if (desktop_info != nullptr) {
+        GdkDisplay* display =
+            parent_window != nullptr
+                ? gtk_widget_get_display(GTK_WIDGET(parent_window))
+                : gdk_display_get_default();
+        g_autoptr(GAppLaunchContext) ctx =
+            display != nullptr
+                ? G_APP_LAUNCH_CONTEXT(
+                      gdk_display_get_app_launch_context(display))
+                : nullptr;
+        g_autoptr(GError) err = nullptr;
+        return g_app_info_launch(G_APP_INFO(desktop_info), nullptr, ctx,
+                                 &err) == TRUE;
+      }
+    }
+    gchar* argv[] = {const_cast<gchar*>(native.c_str()), nullptr};
+    g_autoptr(GError) err = nullptr;
+    return g_spawn_async(dir.empty() ? nullptr : dir.c_str(), argv, nullptr,
+                         G_SPAWN_DEFAULT, nullptr, nullptr, nullptr,
+                         &err) == TRUE;
+  }
+
+  const std::string quoted = ShellQuote(native);
+  const std::string run_cmd =
+      as_admin ? (ShellQuote(pkexec_path) + " " + quoted) : quoted;
+  const std::string shell_cmd =
+      run_cmd +
+      "; status=$?; echo; printf 'Process exited with code %s. Press Enter to "
+      "close...' \"$status\"; read -r _";
+
+  const char* candidates[] = {
+      "ptyxis",
+      "kgx",
+      "gnome-terminal",
+      "konsole",
+      "kitty",
+      "alacritty",
+      "xfce4-terminal",
+      "x-terminal-emulator",
+      "xterm",
+  };
+  for (const char* term : candidates) {
+    g_autofree gchar* exe = g_find_program_in_path(term);
+    if (exe == nullptr) {
+      continue;
+    }
+    std::vector<std::string> args;
+    args.push_back(exe);
+    if (std::strcmp(term, "konsole") == 0) {
+      if (!dir.empty()) {
+        args.push_back("--workdir");
+        args.push_back(dir);
+      }
+      args.push_back("-e");
+    } else if (std::strcmp(term, "gnome-terminal") == 0 ||
+               std::strcmp(term, "ptyxis") == 0 ||
+               std::strcmp(term, "kgx") == 0) {
+      if (!dir.empty()) {
+        args.push_back(std::string("--working-directory=") + dir);
+      }
+      args.push_back("--");
+    } else if (std::strcmp(term, "kitty") == 0) {
+      if (!dir.empty()) {
+        args.push_back("--directory");
+        args.push_back(dir);
+      }
+    } else if (std::strcmp(term, "alacritty") == 0) {
+      if (!dir.empty()) {
+        args.push_back("--working-directory");
+        args.push_back(dir);
+      }
+      args.push_back("-e");
+    } else if (std::strcmp(term, "xfce4-terminal") == 0) {
+      if (!dir.empty()) {
+        args.push_back(std::string("--working-directory=") + dir);
+      }
+      args.push_back("-e");
+    } else {
+      args.push_back("-e");
+    }
+    args.push_back("/bin/sh");
+    args.push_back("-c");
+    args.push_back(shell_cmd);
+
+    std::vector<gchar*> argv;
+    argv.reserve(args.size() + 1);
+    for (auto& a : args) {
+      argv.push_back(const_cast<gchar*>(a.c_str()));
+    }
+    argv.push_back(nullptr);
+    g_autoptr(GError) err = nullptr;
+    if (g_spawn_async(dir.empty() ? nullptr : dir.c_str(), argv.data(), nullptr,
+                      G_SPAWN_SEARCH_PATH, nullptr, nullptr, nullptr, &err)) {
+      return true;
+    }
+  }
   return false;
 }
 
@@ -1693,9 +2225,33 @@ static void RevealWorker(GTask* task,
   g_task_return_boolean(task, RevealInFileManager(req->path) ? TRUE : FALSE);
 }
 
+static bool ContainsControlChars(const std::string& value) {
+  for (unsigned char ch : value) {
+    if (ch == '\r' || ch == '\n' || ch == '\0') {
+      return true;
+    }
+  }
+  return false;
+}
+
+static std::string StripControlChars(const std::string& value) {
+  std::string out;
+  out.reserve(value.size());
+  for (unsigned char ch : value) {
+    if (ch >= 0x20 && ch != 0x7f) {
+      out.push_back(static_cast<char>(ch));
+    }
+  }
+  return out;
+}
+
 static std::string EscapeDesktopExecArg(const std::string& arg) {
   std::string out = "\"";
   for (char ch : arg) {
+    if (ch == '%') {
+      out += "%%";
+      continue;
+    }
     if (ch == '"' || ch == '\\' || ch == '$' || ch == '`') {
       out.push_back('\\');
     }
@@ -1708,7 +2264,8 @@ static std::string EscapeDesktopExecArg(const std::string& arg) {
 static std::string CreateDesktopShortcut(const std::string& path_or_uri,
                                          const std::string& dest_dir_raw) {
   const std::string target = ToNativePath(path_or_uri);
-  if (target.empty() || !g_file_test(target.c_str(), G_FILE_TEST_EXISTS)) {
+  if (target.empty() || ContainsControlChars(target) ||
+      !g_file_test(target.c_str(), G_FILE_TEST_EXISTS)) {
     return "";
   }
   const bool is_dir = g_file_test(target.c_str(), G_FILE_TEST_IS_DIR);
@@ -1719,12 +2276,14 @@ static std::string CreateDesktopShortcut(const std::string& path_or_uri,
   const std::string dest_dir = dest_dir_raw.empty()
                                    ? std::string(target_dir ? target_dir : "")
                                    : ToNativePath(dest_dir_raw);
-  if (dest_dir.empty()) {
+  if (dest_dir.empty() || ContainsControlChars(dest_dir)) {
     return "";
   }
 
   g_autofree gchar* base_c = g_path_get_basename(target.c_str());
-  const std::string base = (base_c && base_c[0] != '\0') ? base_c : "Shortcut";
+  const std::string safe_base =
+      StripControlChars((base_c && base_c[0] != '\0') ? base_c : "Shortcut");
+  const std::string base = safe_base.empty() ? "Shortcut" : safe_base;
 
   g_autofree gchar* initial_path =
       g_build_filename(dest_dir.c_str(), (base + ".desktop").c_str(), nullptr);
@@ -1739,7 +2298,8 @@ static std::string CreateDesktopShortcut(const std::string& path_or_uri,
         g_build_filename(dest_dir.c_str(), candidate_name.c_str(), nullptr);
     desktop_path = candidate ? candidate : "";
   }
-  if (desktop_path.empty()) {
+  if (desktop_path.empty() ||
+      g_file_test(desktop_path.c_str(), G_FILE_TEST_EXISTS)) {
     return "";
   }
 
@@ -1750,72 +2310,133 @@ static std::string CreateDesktopShortcut(const std::string& path_or_uri,
       is_dir ? "folder" : (is_exec ? "application-x-executable"
                                    : "text-x-generic");
 
-  std::string content = "[Desktop Entry]\n";
-  content += "Version=1.0\n";
-  content += "Type=Application\n";
-  content += "Name=" + base + "\n";
-  content += "Exec=" + exec_line + "\n";
+  g_autoptr(GKeyFile) key_file = g_key_file_new();
+  g_key_file_set_string(key_file, "Desktop Entry", "Version", "1.0");
+  g_key_file_set_string(key_file, "Desktop Entry", "Type", "Application");
+  g_key_file_set_string(key_file, "Desktop Entry", "Name", base.c_str());
+  g_key_file_set_string(key_file, "Desktop Entry", "Exec", exec_line.c_str());
   if (target_dir && target_dir[0] != '\0') {
-    content += "Path=" + std::string(target_dir) + "\n";
+    g_key_file_set_string(key_file, "Desktop Entry", "Path", target_dir);
   }
-  content += "Icon=" + std::string(icon) + "\n";
-  content += "Terminal=false\n";
+  g_key_file_set_string(key_file, "Desktop Entry", "Icon", icon);
+  g_key_file_set_boolean(key_file, "Desktop Entry", "Terminal", FALSE);
 
-  GError* err = nullptr;
-  if (!g_file_set_contents(desktop_path.c_str(), content.c_str(),
-                           static_cast<gssize>(content.size()), &err)) {
-    if (err) {
-      g_error_free(err);
-    }
+  gsize content_len = 0;
+  g_autoptr(GError) serialize_err = nullptr;
+  g_autofree gchar* content =
+      g_key_file_to_data(key_file, &content_len, &serialize_err);
+  if (content == nullptr) {
+    return "";
+  }
+
+  g_autoptr(GError) err = nullptr;
+  if (!g_file_set_contents(desktop_path.c_str(), content,
+                           static_cast<gssize>(content_len), &err)) {
     return "";
   }
   ::chmod(desktop_path.c_str(), 0755);
   return desktop_path;
 }
 
-static bool ShowOpenWithDialog(GtkWindow* parent_window,
-                               const std::vector<std::string>& paths) {
-  if (paths.empty()) {
-    return false;
-  }
-  const std::string native_path = ToNativePath(paths.front());
-  if (native_path.empty()) {
-    return false;
-  }
-  g_autoptr(GFile) file = g_file_new_for_path(native_path.c_str());
-  GtkWidget* dialog =
-      gtk_app_chooser_dialog_new(parent_window, GTK_DIALOG_MODAL, file);
-  if (dialog == nullptr) {
-    return false;
-  }
-  const gint response = gtk_dialog_run(GTK_DIALOG(dialog));
+struct OpenWithDialogAsyncContext {
+  FlMethodCall* method_call = nullptr;
+  std::vector<std::string> paths;
+};
+
+static void on_open_with_dialog_response(GtkDialog* dialog,
+                                         gint response,
+                                         gpointer user_data) {
+  auto* ctx = static_cast<OpenWithDialogAsyncContext*>(user_data);
   bool launched = false;
   if (response == GTK_RESPONSE_OK) {
     g_autoptr(GAppInfo) app_info =
         gtk_app_chooser_get_app_info(GTK_APP_CHOOSER(dialog));
     if (app_info != nullptr) {
       GList* files = nullptr;
-      for (const auto& p : paths) {
+      for (const auto& p : ctx->paths) {
         const std::string target = ToNativePath(p);
         if (!target.empty()) {
           files = g_list_append(files, g_file_new_for_path(target.c_str()));
         }
       }
       if (files != nullptr) {
-        launched = g_app_info_launch(app_info, files, nullptr, nullptr) == TRUE;
+        GdkDisplay* display = gtk_widget_get_display(GTK_WIDGET(dialog));
+        if (display == nullptr) {
+          display = gdk_display_get_default();
+        }
+        g_autoptr(GAppLaunchContext) launch_ctx =
+            display != nullptr
+                ? G_APP_LAUNCH_CONTEXT(
+                      gdk_display_get_app_launch_context(display))
+                : nullptr;
+        launched =
+            g_app_info_launch(app_info, files, launch_ctx, nullptr) == TRUE;
         g_list_free_full(files, g_object_unref);
       }
     }
   }
-  gtk_widget_destroy(dialog);
-  return launched || response == GTK_RESPONSE_CANCEL ||
-         response == GTK_RESPONSE_DELETE_EVENT;
+  const bool ok = launched || response == GTK_RESPONSE_CANCEL ||
+                  response == GTK_RESPONSE_DELETE_EVENT;
+  g_autoptr(FlValue) res = fl_value_new_bool(ok);
+  fl_method_call_respond_success(ctx->method_call, res, nullptr);
+  g_object_unref(ctx->method_call);
+  delete ctx;
+  gtk_widget_destroy(GTK_WIDGET(dialog));
+}
+
+static void ShowOpenWithDialogAsync(GtkWindow* parent_window,
+                                    const std::vector<std::string>& paths,
+                                    FlMethodCall* method_call) {
+  if (paths.empty()) {
+    g_autoptr(FlValue) ok = fl_value_new_bool(FALSE);
+    fl_method_call_respond_success(method_call, ok, nullptr);
+    return;
+  }
+  const std::string native_path = ToNativePath(paths.front());
+  if (native_path.empty()) {
+    g_autoptr(FlValue) ok = fl_value_new_bool(FALSE);
+    fl_method_call_respond_success(method_call, ok, nullptr);
+    return;
+  }
+  g_autoptr(GFile) file = g_file_new_for_path(native_path.c_str());
+  GtkWidget* dialog =
+      gtk_app_chooser_dialog_new(parent_window, GTK_DIALOG_MODAL, file);
+  if (dialog == nullptr) {
+    g_autoptr(FlValue) ok = fl_value_new_bool(FALSE);
+    fl_method_call_respond_success(method_call, ok, nullptr);
+    return;
+  }
+  auto* ctx = new OpenWithDialogAsyncContext{
+      FL_METHOD_CALL(g_object_ref(method_call)), paths};
+  g_signal_connect(dialog, "response", G_CALLBACK(on_open_with_dialog_response),
+                   ctx);
+  gtk_widget_show(dialog);
+}
+
+struct FileActionsBridgeState {
+  FlMethodChannel* channel = nullptr;
+  GWeakRef window_ref;
+};
+
+static void file_actions_bridge_state_free(gpointer data) {
+  auto* state = static_cast<FileActionsBridgeState*>(data);
+  if (state == nullptr) return;
+  if (state->channel != nullptr) {
+    fl_method_channel_set_method_call_handler(state->channel, nullptr, nullptr,
+                                              nullptr);
+  }
+  g_weak_ref_clear(&state->window_ref);
+  g_clear_object(&state->channel);
+  g_free(state);
 }
 
 static void file_actions_method_call_handler(FlMethodChannel* channel,
                                              FlMethodCall* method_call,
                                              gpointer user_data) {
-  GtkWindow* parent_window = GTK_WINDOW(user_data);
+  auto* state = static_cast<FileActionsBridgeState*>(user_data);
+  g_autoptr(GtkWindow) parent_window =
+      state != nullptr ? GTK_WINDOW(g_weak_ref_get(&state->window_ref))
+                       : nullptr;
   const gchar* method = fl_method_call_get_name(method_call);
   FlValue* args = fl_method_call_get_args(method_call);
 
@@ -1838,9 +2459,7 @@ static void file_actions_method_call_handler(FlMethodChannel* channel,
     fl_method_call_respond_success(method_call, ok, nullptr);
   } else if (std::strcmp(method, "showOpenWithDialog") == 0) {
     const auto paths = ExtractStringList(args, "paths");
-    g_autoptr(FlValue) ok =
-        fl_value_new_bool(ShowOpenWithDialog(parent_window, paths));
-    fl_method_call_respond_success(method_call, ok, nullptr);
+    ShowOpenWithDialogAsync(parent_window, paths, method_call);
   } else if (std::strcmp(method, "getSystemActions") == 0) {
     auto* req = new AsyncFileActionsRequest();
     req->method_call = FL_METHOD_CALL(g_object_ref(method_call));
@@ -1851,12 +2470,22 @@ static void file_actions_method_call_handler(FlMethodChannel* channel,
     g_task_set_task_data(task, req, nullptr);
     g_task_run_in_thread(task, SystemActionsWorker);
   } else if (std::strcmp(method, "runSystemAction") == 0) {
-    const std::string source = ExtractString(args, "source");
-    const std::string command = ExtractString(args, "command");
+    const std::string id = ExtractString(args, "id");
     const auto paths = ExtractStringList(args, "paths");
     const std::string current_dir = ExtractString(args, "currentDirectory");
+    g_autoptr(FlValue) ok =
+        fl_value_new_bool(RunSystemAction(id, paths, current_dir));
+    fl_method_call_respond_success(method_call, ok, nullptr);
+  } else if (std::strcmp(method, "isExecutable") == 0) {
+    const std::string path = ExtractString(args, "path");
+    g_autoptr(FlValue) ok = fl_value_new_bool(IsExecutableFile(path));
+    fl_method_call_respond_success(method_call, ok, nullptr);
+  } else if (std::strcmp(method, "runExecutable") == 0) {
+    const std::string path = ExtractString(args, "path");
+    const bool in_terminal = ExtractBool(args, "inTerminal", false);
+    const bool as_admin = ExtractBool(args, "asAdmin", false);
     g_autoptr(FlValue) ok = fl_value_new_bool(
-        RunSystemAction(source, command, paths, current_dir));
+        RunExecutableFile(parent_window, path, in_terminal, as_admin));
     fl_method_call_respond_success(method_call, ok, nullptr);
   } else if (std::strcmp(method, "openInTerminal") == 0) {
     const std::string path = ExtractString(args, "path");
@@ -1894,8 +2523,13 @@ void RegisterFileActionsBridge(FlPluginRegistrar* registrar,
   g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
   FlMethodChannel* channel = fl_method_channel_new(
       messenger, kFileActionsChannelName, FL_METHOD_CODEC(codec));
+  auto* state = g_new0(FileActionsBridgeState, 1);
+  state->channel = channel;
+  g_weak_ref_init(&state->window_ref, window);
+  g_object_set_data_full(G_OBJECT(window), "libadwaitter-file-actions-bridge",
+                         state, file_actions_bridge_state_free);
   fl_method_channel_set_method_call_handler(
-      channel, file_actions_method_call_handler, window, nullptr);
+      channel, file_actions_method_call_handler, state, nullptr);
 }
 
 }  // namespace libadwaitter

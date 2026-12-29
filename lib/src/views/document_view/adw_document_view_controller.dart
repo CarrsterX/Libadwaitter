@@ -42,6 +42,8 @@ class AdwDocumentViewController extends ChangeNotifier {
   int _matchCount = 0;
   List<AdwDocumentSearchMatch> _searchMatches = const [];
   double _textScale = 1.0;
+  bool _disposed = false;
+  int _openGeneration = 0;
 
   /// Optional callback invoked when a user-facing toast should be shown
   /// (for example, when attempting to open a non-Markdown file).
@@ -90,10 +92,18 @@ class AdwDocumentViewController extends ChangeNotifier {
   List<AdwDocumentSearchMatch> get searchMatches => _searchMatches;
   double get textScale => _textScale;
 
-  void updateConfig(AdwDocumentViewConfig config) {
-    if (_config == config) return;
+  void updateConfig(AdwDocumentViewConfig config, {bool notify = true}) {
+    if (_disposed || _config == config) return;
     _config = config;
-    notifyListeners();
+    pageZoomController.updateLimits(
+      minZoom: config.minPageZoom,
+      maxZoom: config.maxPageZoom,
+    );
+    _textScale =
+        _textScale.clamp(config.minTextScale, config.maxTextScale).toDouble();
+    if (notify) {
+      notifyListeners();
+    }
   }
 
   void setDocuments(List<AdwDocumentItem> documents, {int initialIndex = 0}) {
@@ -111,8 +121,10 @@ class AdwDocumentViewController extends ChangeNotifier {
       final updated = List<AdwDocumentItem>.from(_documents);
       updated[existingIndex] = document;
       _documents = List<AdwDocumentItem>.unmodifiable(updated);
-      if (select) {
-        _currentIndex = existingIndex;
+      if (select || existingIndex == _currentIndex) {
+        if (select) {
+          _currentIndex = existingIndex;
+        }
         _recomputeHeadings();
         _recomputeMatchCount();
       }
@@ -155,37 +167,61 @@ class AdwDocumentViewController extends ChangeNotifier {
   }
 
   Future<AdwDocumentItem?> openDocumentWithBackend({String? title}) async {
+    if (_disposed) return null;
+    final gen = ++_openGeneration;
     try {
       final doc = await backend.openDocument(
         title: title,
         allowedExtensions: _config.allowedExtensions,
       );
+      if (_disposed || gen != _openGeneration) return null;
       if (doc != null) {
         addDocument(doc);
       }
       return doc;
     } on AdwUnsupportedDocumentFormatException {
-      onToast?.call(_config.labels.markdownOnlyMessage);
+      if (!_disposed) {
+        onToast?.call(_config.labels.markdownOnlyMessage);
+      }
       return null;
     } on FormatException {
-      onToast?.call(_config.labels.markdownOnlyMessage);
+      if (!_disposed) {
+        onToast?.call(_config.labels.markdownOnlyMessage);
+      }
+      return null;
+    } catch (e) {
+      if (!_disposed) {
+        onToast?.call('Failed to open document: $e');
+      }
       return null;
     }
   }
 
   Future<AdwDocumentItem?> openFileFromPath(String path) async {
+    if (_disposed) return null;
+    final gen = ++_openGeneration;
     try {
       final doc = await backend.readPath(
         path,
         allowedExtensions: _config.allowedExtensions,
       );
+      if (_disposed || gen != _openGeneration) return null;
       addDocument(doc);
       return doc;
     } on AdwUnsupportedDocumentFormatException {
-      onToast?.call(_config.labels.markdownOnlyMessage);
+      if (!_disposed) {
+        onToast?.call(_config.labels.markdownOnlyMessage);
+      }
       return null;
     } on FormatException {
-      onToast?.call(_config.labels.markdownOnlyMessage);
+      if (!_disposed) {
+        onToast?.call(_config.labels.markdownOnlyMessage);
+      }
+      return null;
+    } catch (e) {
+      if (!_disposed) {
+        onToast?.call('Failed to open document: $e');
+      }
       return null;
     }
   }
@@ -354,35 +390,61 @@ class AdwDocumentViewController extends ChangeNotifier {
 
   void _recomputeMatchCount() {
     final doc = currentDocument;
-    final query = _searchQuery.trim().toLowerCase();
-    if (doc == null || query.isEmpty) {
+    final trimmedQuery = _searchQuery.trim();
+    if (doc == null || trimmedQuery.isEmpty) {
       _matchCount = 0;
       _searchMatches = const [];
       return;
     }
 
     final rawContent = doc.content;
-    final content = rawContent.toLowerCase();
 
-    // Map heading offsets in the raw markdown so each match can jump to its section.
+    // Map heading offsets in the raw markdown outside fenced code blocks so
+    // each match jumps to its real section heading.
     final headingOffsets = <({int offset, AdwMarkdownHeading heading})>[];
     if (_headings.isNotEmpty) {
-      final headingRegex = RegExp(r'^#{1,6}\s+(.+?)\s*#*$', multiLine: true);
+      final fenceRegex = RegExp(r'^\s{0,3}(`{3,}|~{3,})');
+      final headingRegex = RegExp(r'^#{1,6}\s+(.+?)\s*#*$');
       var headingIdx = 0;
-      for (final m in headingRegex.allMatches(rawContent)) {
-        if (headingIdx >= _headings.length) break;
-        headingOffsets.add((offset: m.start, heading: _headings[headingIdx]));
-        headingIdx++;
+      String? activeFenceChar;
+      int activeFenceLen = 0;
+      var lineOffset = 0;
+      for (final line in rawContent.split('\n')) {
+        final trimmed = line.trimRight();
+        final fenceMatch = fenceRegex.firstMatch(trimmed);
+        if (fenceMatch != null) {
+          final marker = fenceMatch.group(1)!;
+          final ch = marker[0];
+          if (activeFenceChar == null) {
+            activeFenceChar = ch;
+            activeFenceLen = marker.length;
+          } else if (activeFenceChar == ch && marker.length >= activeFenceLen) {
+            activeFenceChar = null;
+            activeFenceLen = 0;
+          }
+        } else if (activeFenceChar == null &&
+            headingIdx < _headings.length &&
+            headingRegex.hasMatch(trimmed)) {
+          headingOffsets.add((
+            offset: lineOffset,
+            heading: _headings[headingIdx],
+          ));
+          headingIdx++;
+        }
+        lineOffset += line.length + 1;
       }
     }
 
+    final queryPattern = RegExp(
+      RegExp.escape(trimmedQuery),
+      caseSensitive: false,
+    );
     final matches = <AdwDocumentSearchMatch>[];
     var count = 0;
-    var index = 0;
     var activeHeadingPtr = -1;
-    while (true) {
-      final found = content.indexOf(query, index);
-      if (found < 0) break;
+    for (final m in queryPattern.allMatches(rawContent)) {
+      final found = m.start;
+      final matchEnd = m.end;
 
       while (activeHeadingPtr + 1 < headingOffsets.length &&
           headingOffsets[activeHeadingPtr + 1].offset <= found) {
@@ -392,26 +454,23 @@ class AdwDocumentViewController extends ChangeNotifier {
           ? headingOffsets[activeHeadingPtr].heading
           : null;
 
-      final lineStart = rawContent.lastIndexOf('\n', found);
+      final lineStart =
+          found > 0 ? rawContent.lastIndexOf('\n', found - 1) : -1;
       final blockStart = lineStart >= 0 ? lineStart + 1 : 0;
-      final lineEnd = rawContent.indexOf('\n', found + query.length);
+      final lineEnd = rawContent.indexOf('\n', matchEnd);
       final blockEnd = lineEnd >= 0 ? lineEnd : rawContent.length;
 
       final cleanedLine = _stripMarkdownFormatting(
         rawContent.substring(blockStart, blockEnd),
       );
-      final lowerCleaned = cleanedLine.toLowerCase();
-      final matchInCleaned = lowerCleaned.indexOf(query);
+      final cleanedMatch = queryPattern.firstMatch(cleanedLine);
 
       String snippet;
-      if (cleanedLine.length <= 96 || matchInCleaned < 0) {
+      if (cleanedLine.length <= 96 || cleanedMatch == null) {
         snippet = cleanedLine;
       } else {
-        final sStart = (matchInCleaned - 36).clamp(0, cleanedLine.length);
-        final sEnd = (matchInCleaned + query.length + 48).clamp(
-          0,
-          cleanedLine.length,
-        );
+        final sStart = (cleanedMatch.start - 36).clamp(0, cleanedLine.length);
+        final sEnd = (cleanedMatch.end + 48).clamp(0, cleanedLine.length);
         final prefix = sStart > 0 ? '…' : '';
         final suffix = sEnd < cleanedLine.length ? '…' : '';
         snippet = '$prefix${cleanedLine.substring(sStart, sEnd).trim()}$suffix';
@@ -427,7 +486,6 @@ class AdwDocumentViewController extends ChangeNotifier {
         ),
       );
       count++;
-      index = found + query.length;
     }
     _matchCount = count;
     _searchMatches = List<AdwDocumentSearchMatch>.unmodifiable(matches);
@@ -466,6 +524,8 @@ class AdwDocumentViewController extends ChangeNotifier {
 
   @override
   void dispose() {
+    _disposed = true;
+    _openGeneration++;
     pageZoomController.dispose();
     super.dispose();
   }

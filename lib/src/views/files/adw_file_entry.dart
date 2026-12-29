@@ -43,12 +43,14 @@ class AdwFilePlace {
   final String path;
   final AdwFilePlaceKind kind;
   final Widget? icon;
+  final bool isBookmark;
 
   const AdwFilePlace({
     required this.label,
     required this.path,
     this.kind = AdwFilePlaceKind.folder,
     this.icon,
+    this.isBookmark = false,
   });
 }
 

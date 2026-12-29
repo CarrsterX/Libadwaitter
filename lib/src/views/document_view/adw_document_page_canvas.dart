@@ -92,6 +92,8 @@ class AdwDocumentPageCanvas extends StatelessWidget {
 
       return AdwZoomView(
         controller: effectiveZoomController,
+        minZoom: config.minPageZoom,
+        maxZoom: config.maxPageZoom,
         child: pageCard,
       );
     }

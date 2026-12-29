@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
+import 'package:flutter/rendering.dart' show HitTestResult;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
@@ -94,12 +95,13 @@ class AdwDragAndDrop {
       defaultTargetPlatform == TargetPlatform.windows ||
       defaultTargetPlatform == TargetPlatform.android;
 
-  /// Whether dragging files out to other desktop apps is supported (Linux or
-  /// Windows).
+  /// Whether dragging files out to other desktop or mobile apps is supported
+  /// (Linux, Windows, or Android).
   static bool get supportsExternalDragOut =>
       !kIsWeb &&
       (defaultTargetPlatform == TargetPlatform.linux ||
-          defaultTargetPlatform == TargetPlatform.windows);
+          defaultTargetPlatform == TargetPlatform.windows ||
+          defaultTargetPlatform == TargetPlatform.android);
 
   static const MethodChannel _defaultChannel =
       MethodChannel('libadwaitter/dnd');
@@ -238,9 +240,9 @@ class AdwDragAndDrop {
           'isCut': isCut,
         },
       );
-      return ok ?? true;
+      return ok ?? false;
     } catch (_) {
-      return true;
+      return false;
     }
   }
 
@@ -280,12 +282,18 @@ class AdwDragAndDrop {
 
   @visibleForTesting
   static void setChannelForTesting(MethodChannel channel) {
+    if (_handlerRegistered && !kIsWeb) {
+      _channel.setMethodCallHandler(null);
+    }
     _channel = channel;
     _handlerRegistered = false;
   }
 
   @visibleForTesting
   static void resetChannelForTesting() {
+    if (_handlerRegistered && !kIsWeb) {
+      _channel.setMethodCallHandler(null);
+    }
     _channel = _defaultChannel;
     _handlerRegistered = false;
   }
@@ -346,6 +354,8 @@ class _AdwDropTargetState extends State<AdwDropTarget> {
   final GlobalKey _key = GlobalKey();
   StreamSubscription<AdwDropEvent>? _sub;
   bool _isDraggingOver = false;
+  bool _routeIsCurrent = true;
+  bool _tickerEnabled = true;
 
   @override
   void initState() {
@@ -354,16 +364,66 @@ class _AdwDropTargetState extends State<AdwDropTarget> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _routeIsCurrent = ModalRoute.of(context)?.isCurrent ?? true;
+    _tickerEnabled = TickerMode.valuesOf(context).enabled;
+    if ((!_routeIsCurrent || !_tickerEnabled) && _isDraggingOver) {
+      _isDraggingOver = false;
+      final cb = widget.onDragStateChanged;
+      if (cb != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) cb(false);
+        });
+      }
+    }
+  }
+
+  @override
   void dispose() {
     _sub?.cancel();
     super.dispose();
   }
 
+  bool _isActivelyVisible() {
+    if (!mounted || !_routeIsCurrent || !_tickerEnabled) return false;
+    bool hiddenByOffstage = false;
+    context.visitAncestorElements((element) {
+      final w = element.widget;
+      if (w is Offstage && w.offstage) {
+        hiddenByOffstage = true;
+        return false;
+      }
+      return true;
+    });
+    if (hiddenByOffstage) return false;
+    final renderObject = _key.currentContext?.findRenderObject();
+    return renderObject is RenderBox &&
+        renderObject.attached &&
+        renderObject.hasSize;
+  }
+
   bool _containsGlobalPoint(Offset globalPos) {
     final renderObject = _key.currentContext?.findRenderObject();
-    if (renderObject is! RenderBox || !renderObject.hasSize) return false;
+    if (renderObject is! RenderBox ||
+        !renderObject.attached ||
+        !renderObject.hasSize) {
+      return false;
+    }
     final local = renderObject.globalToLocal(globalPos);
-    return (Offset.zero & renderObject.size).contains(local);
+    if (!(Offset.zero & renderObject.size).contains(local)) {
+      return false;
+    }
+    final view = View.maybeOf(context);
+    if (view == null) return true;
+    final result = HitTestResult();
+    WidgetsBinding.instance.hitTestInView(result, globalPos, view.viewId);
+    for (final entry in result.path) {
+      if (identical(entry.target, renderObject)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   void _setDraggingOver(bool value) {
@@ -373,7 +433,12 @@ class _AdwDropTargetState extends State<AdwDropTarget> {
   }
 
   void _handleEvent(AdwDropEvent event) {
-    if (!mounted) return;
+    if (!_isActivelyVisible()) {
+      if (mounted && _isDraggingOver) {
+        _setDraggingOver(false);
+      }
+      return;
+    }
     switch (event.type) {
       case AdwDropEventType.enter:
       case AdwDropEventType.update:
@@ -385,7 +450,8 @@ class _AdwDropTargetState extends State<AdwDropTarget> {
       case AdwDropEventType.leave:
         _setDraggingOver(false);
       case AdwDropEventType.drop:
-        final inside = _isDraggingOver || _containsGlobalPoint(event.position);
+        final inside = _containsGlobalPoint(event.position) ||
+            (event.position == Offset.zero && _isDraggingOver);
         if (inside && (event.files.isNotEmpty || event.text != null)) {
           widget.onDrop?.call(event.files, event.text);
           widget.onDropAt?.call(event.files, event.text, event.position);
@@ -399,8 +465,10 @@ class _AdwDropTargetState extends State<AdwDropTarget> {
     final content = widget.builder != null
         ? widget.builder!(context, _isDraggingOver, widget.child)
         : widget.child;
-    return KeyedSubtree(
+    return MetaData(
       key: _key,
+      behavior: HitTestBehavior.translucent,
+      metaData: this,
       child: content,
     );
   }
@@ -439,15 +507,16 @@ class AdwDragSource extends StatelessWidget {
   /// Optional callback invoked when the native drag session starts.
   final VoidCallback? onDragStarted;
 
-  Future<void> _beginDrag(Offset globalPosition) async {
+  Future<void> _beginDrag(BuildContext context, Offset globalPosition) async {
     final files =
         filesProvider != null ? await filesProvider!() : const <String>[];
+    if (!context.mounted) return;
     final started = await AdwDragAndDrop.startDrag(
       files: files,
       text: text,
       position: globalPosition,
     );
-    if (started) {
+    if (started && context.mounted) {
       onDragStarted?.call();
     }
   }
@@ -461,10 +530,12 @@ class AdwDragSource extends StatelessWidget {
       cursor: SystemMouseCursors.grab,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onPanStart:
-            isMobile ? null : (details) => _beginDrag(details.globalPosition),
-        onLongPressStart:
-            isMobile ? (details) => _beginDrag(details.globalPosition) : null,
+        onPanStart: isMobile
+            ? null
+            : (details) => _beginDrag(context, details.globalPosition),
+        onLongPressStart: isMobile
+            ? (details) => _beginDrag(context, details.globalPosition)
+            : null,
         child: child,
       ),
     );

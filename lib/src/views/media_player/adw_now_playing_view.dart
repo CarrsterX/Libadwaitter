@@ -130,7 +130,10 @@ class _AdwNowPlayingViewState extends State<AdwNowPlayingView> {
   void didUpdateWidget(covariant AdwNowPlayingView oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.controller != widget.controller) {
-      if (widget.controller == null && _ownedController == null) {
+      if (widget.controller != null && _ownedController != null) {
+        _ownedController!.dispose();
+        _ownedController = null;
+      } else if (widget.controller == null && _ownedController == null) {
         _ownedController = AdwMediaPlayerController(
           backend: widget.backend,
           config: widget.config,
@@ -390,6 +393,7 @@ class _AdwNowPlayingViewState extends State<AdwNowPlayingView> {
                 sidebar: queueWidget,
                 content: AdwToolbarView(
                   topBarStyle: topBarStyle,
+                  bottomSafeArea: false,
                   topBar: topBar,
                   content: stage,
                 ),
@@ -398,6 +402,7 @@ class _AdwNowPlayingViewState extends State<AdwNowPlayingView> {
 
             return AdwToolbarView(
               topBarStyle: topBarStyle,
+              bottomSafeArea: false,
               topBar: topBar,
               content: AdwOverlaySplitView(
                 sidebarPosition: AdwSplitViewPosition.end,

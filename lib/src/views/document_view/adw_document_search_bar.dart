@@ -39,9 +39,53 @@ class AdwDocumentSearchBar extends StatefulWidget {
 class _AdwDocumentSearchBarState extends State<AdwDocumentSearchBar> {
   final TextEditingController _textController = TextEditingController();
   final FocusNode _focusNode = FocusNode();
+  AdwDocumentViewController? _boundController;
+
+  void _bind(AdwDocumentViewController controller) {
+    if (identical(_boundController, controller)) return;
+    _boundController?.removeListener(_syncTextFromController);
+    _boundController = controller;
+    controller.addListener(_syncTextFromController);
+    _syncTextFromController();
+  }
+
+  void _syncTextFromController() {
+    final ctrl = _boundController;
+    if (ctrl == null) return;
+    if (_textController.text != ctrl.searchQuery) {
+      _textController.value = TextEditingValue(
+        text: ctrl.searchQuery,
+        selection: TextSelection.collapsed(offset: ctrl.searchQuery.length),
+      );
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final scope = AdwDocumentViewScope.maybeOf(context);
+    final controller = widget.controller ?? scope?.controller;
+    if (controller != null) {
+      _bind(controller);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant AdwDocumentSearchBar oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.controller != widget.controller) {
+      final scope = AdwDocumentViewScope.maybeOf(context);
+      final controller = widget.controller ?? scope?.controller;
+      if (controller != null) {
+        _bind(controller);
+      }
+    }
+  }
 
   @override
   void dispose() {
+    _boundController?.removeListener(_syncTextFromController);
+    _boundController = null;
     _textController.dispose();
     _focusNode.dispose();
     super.dispose();
@@ -58,9 +102,6 @@ class _AdwDocumentSearchBarState extends State<AdwDocumentSearchBar> {
     return ListenableBuilder(
       listenable: effectiveController,
       builder: (context, _) {
-        if (_textController.text != effectiveController.searchQuery) {
-          _textController.text = effectiveController.searchQuery;
-        }
         final searchBar = AdwSearchBar(
           revealed: effectiveController.searchOpen,
           controller: _textController,

@@ -47,6 +47,7 @@ class LibadwaitterPlugin :
     }
 
     override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {
+        detachActivity(permanent = true)
         settingsChannel?.dispose()
         mediaChannel?.dispose()
         styleChannel?.dispose()
@@ -68,7 +69,7 @@ class LibadwaitterPlugin :
     }
 
     override fun onDetachedFromActivityForConfigChanges() {
-        detachActivity()
+        detachActivity(permanent = false)
     }
 
     override fun onReattachedToActivityForConfigChanges(binding: ActivityPluginBinding) {
@@ -76,7 +77,7 @@ class LibadwaitterPlugin :
     }
 
     override fun onDetachedFromActivity() {
-        detachActivity()
+        detachActivity(permanent = true)
     }
 
     private fun attachActivity(binding: ActivityPluginBinding) {
@@ -90,8 +91,12 @@ class LibadwaitterPlugin :
         portalChannel?.handleNotificationIntent(binding.activity.intent)
     }
 
-    private fun detachActivity() {
+    private fun detachActivity(permanent: Boolean) {
         dndChannel?.detach(activity)
+        if (permanent) {
+            portalChannel?.onActivityDetached()
+            textActionsChannel?.onActivityDetached()
+        }
         activityBinding?.removeActivityResultListener(this)
         activityBinding?.removeOnNewIntentListener(this)
         activityBinding?.removeRequestPermissionsResultListener(this)

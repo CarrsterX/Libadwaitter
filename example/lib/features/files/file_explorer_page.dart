@@ -9,12 +9,12 @@ import '../../l10n/generated/app_localizations.dart';
 AdwSubWindowHandle openFilesDemoWindow(BuildContext context) {
   final l10n = AppLocalizations.of(context)!;
   return AdwSubWindowManager.instance.openWindow(
+    context: context,
     size: const Size(960, 640),
     title: l10n.pageFiles,
     delegateSafeAreaToChild: true,
     builder: (context, handle) => _FilesWindowContent(
       windowHandle: handle,
-      l10n: l10n,
     ),
   );
 }
@@ -47,15 +47,14 @@ class FileExplorerPage extends StatelessWidget {
 
 class _FilesWindowContent extends StatelessWidget {
   final AdwSubWindowHandle windowHandle;
-  final AppLocalizations l10n;
 
   const _FilesWindowContent({
     required this.windowHandle,
-    required this.l10n,
   });
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context)!;
     return AdwFileView(
       windowHandle: windowHandle,
       config: AdwFileViewConfig(
@@ -87,6 +86,11 @@ class _FilesWindowContent extends StatelessWidget {
           modifiedLabel: l10n.filesModified,
           newFolderTitle: l10n.filesNewFolderTitle,
           renameTitle: l10n.filesRenameTitle,
+          nameLabel: l10n.filesNameLabel,
+          removeLabel: l10n.filesRemove,
+          mountLabel: l10n.filesMount,
+          unmountLabel: l10n.filesUnmount,
+          ejectLabel: l10n.filesEject,
           unableToOpenFolderTitle: l10n.filesUnableToOpenFolder,
           retryLabel: l10n.filesRetry,
           browseVirtualFolderLabel: l10n.filesBrowseVirtualFolder,
@@ -100,6 +104,10 @@ class _FilesWindowContent extends StatelessWidget {
           openFolderLabel: l10n.filesOpenFolder,
           openWithLabel: l10n.filesOpenWith,
           systemActionsLabel: l10n.filesSystemActions,
+          runLabel: l10n.filesRun,
+          runAsAdminLabel: l10n.filesRunAsAdmin,
+          runInTerminalLabel: l10n.filesRunInTerminal,
+          runInTerminalAsAdminLabel: l10n.filesRunInTerminalAsAdmin,
           openInTerminalLabel: l10n.filesOpenInTerminal,
           showInFileManagerLabel: l10n.filesShowInFileManager,
           createShortcutLabel: l10n.filesCreateShortcut,
@@ -235,6 +243,15 @@ class _FilesWindowContent extends StatelessWidget {
           viewListIcon: const AdwIcon(AdwIcons.view_list_symbolic, size: 16),
           folderIcon: const AdwIcon(AdwIcons.folder_symbolic, size: 72),
           homeIcon: const AdwIcon(AdwIcons.user_home_symbolic, size: 15),
+          desktopIcon: const AdwIcon(AdwIcons.user_desktop_symbolic, size: 15),
+          documentsIcon:
+              const AdwIcon(AdwIcons.folder_documents_symbolic, size: 15),
+          downloadsIcon:
+              const AdwIcon(AdwIcons.folder_download_symbolic, size: 15),
+          musicIcon: const AdwIcon(AdwIcons.folder_music_symbolic, size: 15),
+          picturesIcon:
+              const AdwIcon(AdwIcons.folder_pictures_symbolic, size: 15),
+          videosIcon: const AdwIcon(AdwIcons.folder_videos_symbolic, size: 15),
           phoneIcon: const AdwIcon(AdwIcons.phone_symbolic, size: 15),
           driveIcon: const AdwIcon(AdwIcons.drive_harddisk_symbolic, size: 15),
           checkIcon: const AdwIcon(AdwIcons.object_select_symbolic, size: 15),

@@ -42,11 +42,14 @@ class BottomSheetPage extends StatelessWidget {
       ),
       bottomBar: SizedBox(
         height: 46.0,
-        child: Center(
-          child: Text(
-            l10n.bottomSheetPullUp,
-            style: theme.typography.body,
-            overflow: TextOverflow.ellipsis,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16.0),
+          child: Center(
+            child: Text(
+              l10n.bottomSheetPullUp,
+              style: theme.typography.body,
+              overflow: TextOverflow.ellipsis,
+            ),
           ),
         ),
       ),

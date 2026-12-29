@@ -6,6 +6,7 @@
 #include <flutter/plugin_registrar_windows.h>
 #include <windows.h>
 
+#include <atomic>
 #include <memory>
 #include <optional>
 
@@ -52,7 +53,9 @@ class PortalBridge {
   std::unique_ptr<ShareService> share_;
   std::unique_ptr<EmojiBridge> emoji_;
   std::unique_ptr<ElevationService> elevation_;
-  std::unique_ptr<SystemPortalService> system_portal_;
+  std::shared_ptr<SystemPortalService> system_portal_;
+  std::shared_ptr<std::atomic<bool>> alive_ =
+      std::make_shared<std::atomic<bool>>(true);
 };
 
 }  // namespace libadwaitter

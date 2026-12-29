@@ -117,30 +117,21 @@ class _AdwFileHeaderBarState extends State<AdwFileHeaderBar>
         (defaultTargetPlatform == TargetPlatform.android ||
             defaultTargetPlatform == TargetPlatform.iOS);
     final activeTab = controller.activeTab;
-    if (activeTab != null) {
-      return ListenableBuilder(
-        listenable: activeTab,
-        builder: (context, _) => _buildHeader(
-          context,
-          controller: controller,
-          config: config,
-          windowHandle: windowHandle,
-          onClose: onClose,
-          splitScope: splitScope,
-          isCollapsed: isCollapsed,
-          isMobilePlatform: isMobilePlatform,
-        ),
-      );
-    }
-    return _buildHeader(
-      context,
-      controller: controller,
-      config: config,
-      windowHandle: windowHandle,
-      onClose: onClose,
-      splitScope: splitScope,
-      isCollapsed: isCollapsed,
-      isMobilePlatform: isMobilePlatform,
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        controller,
+        if (activeTab != null) activeTab,
+      ]),
+      builder: (context, _) => _buildHeader(
+        context,
+        controller: controller,
+        config: config,
+        windowHandle: windowHandle,
+        onClose: onClose,
+        splitScope: splitScope,
+        isCollapsed: isCollapsed,
+        isMobilePlatform: isMobilePlatform,
+      ),
     );
   }
 
@@ -444,7 +435,7 @@ class _AdwFileHeaderBarState extends State<AdwFileHeaderBar>
             isInline: true,
           ),
         if (config.showVirtualModeBanner && controller.backend.isVirtual)
-          AdwBanner(
+          const AdwBanner(
             title: Text(
               kIsWeb
                   ? 'Web demo mode — browsing a virtual in-memory filesystem'

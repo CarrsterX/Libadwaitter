@@ -144,14 +144,16 @@ class _WrapBoxPageState extends State<WrapBoxPage> {
               _TagChip(
                 key: ValueKey(tag.id),
                 label: tag.label,
-                foregroundColor: theme.colors.windowForeground,
+                backgroundColor: theme.colors.buttonBackground,
+                borderColor: theme.colors.isHighContrast
+                    ? theme.colors.borderColor
+                    : null,
                 textStyle: theme.typography.body,
                 onRemove: () => _removeTag(tag.id),
               ),
-            AdwButton(
+            AdwButton.circular(
               style: AdwButtonStyle.flat,
-              isCircular: true,
-              padding: const EdgeInsets.all(9.0),
+              size: 34.0,
               onPressed: _addTag,
               child: const AdwIcon(
                 AdwIcons.list_add_symbolic,
@@ -174,14 +176,16 @@ class _TagItem {
 
 class _TagChip extends StatelessWidget {
   final String label;
-  final Color foregroundColor;
+  final Color backgroundColor;
+  final Color? borderColor;
   final TextStyle textStyle;
   final VoidCallback onRemove;
 
   const _TagChip({
     super.key,
     required this.label,
-    required this.foregroundColor,
+    required this.backgroundColor,
+    required this.borderColor,
     required this.textStyle,
     required this.onRemove,
   });
@@ -190,8 +194,9 @@ class _TagChip extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: foregroundColor.withValues(alpha: 0.10),
+        color: backgroundColor,
         borderRadius: BorderRadius.circular(99.0),
+        border: borderColor != null ? Border.all(color: borderColor!) : null,
       ),
       padding: const EdgeInsetsDirectional.only(start: 12.0),
       child: Row(
@@ -206,10 +211,9 @@ class _TagChip extends StatelessWidget {
           ),
           Padding(
             padding: const EdgeInsets.all(3.0),
-            child: AdwButton(
+            child: AdwButton.circular(
               style: AdwButtonStyle.flat,
-              isCircular: true,
-              padding: const EdgeInsets.all(6.0),
+              size: 28.0,
               onPressed: onRemove,
               child: const AdwIcon(
                 AdwIcons.window_close_symbolic,

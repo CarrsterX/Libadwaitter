@@ -20,22 +20,14 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
   final TextEditingController _titleController =
       TextEditingController(text: 'Adwaitter Demo');
-  final TextEditingController _bodyController = TextEditingController(
-    text: 'Interactive system notification from Libadwaitter.',
-  );
+  final TextEditingController _bodyController = TextEditingController();
+  bool _bodyInitialized = false;
 
-  int _priorityIndex = 1; // Normal
+  AdwNotificationPriority _priority = AdwNotificationPriority.normal;
   bool _includeActions = true;
   AdwPortalResult<dynamic>? _permissionResult = _cachedPermissionResult;
   final List<String> _eventLog = <String>[];
   StreamSubscription<AdwNotificationEvent>? _subscription;
-
-  static const List<String> _priorityLabels = [
-    'Low',
-    'Normal',
-    'High',
-    'Urgent',
-  ];
 
   static const List<AdwNotificationPriority> _priorities = [
     AdwNotificationPriority.low,
@@ -51,6 +43,15 @@ class _NotificationsPageState extends State<NotificationsPage> {
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_bodyInitialized) {
+      _bodyInitialized = true;
+      _bodyController.text = AppLocalizations.of(context)!.notifDefaultBody;
+    }
+  }
+
+  @override
   void dispose() {
     _subscription?.cancel();
     _titleController.dispose();
@@ -58,14 +59,27 @@ class _NotificationsPageState extends State<NotificationsPage> {
     super.dispose();
   }
 
+  String _localizedPriority(
+    AdwNotificationPriority priority,
+    AppLocalizations l10n,
+  ) {
+    return switch (priority) {
+      AdwNotificationPriority.low => l10n.notifPriorityLow,
+      AdwNotificationPriority.normal => l10n.notifPriorityNormal,
+      AdwNotificationPriority.high => l10n.notifPriorityHigh,
+      AdwNotificationPriority.urgent => l10n.notifPriorityUrgent,
+    };
+  }
+
   void _onNotificationEvent(AdwNotificationEvent event) {
     if (!mounted) return;
+    final l10n = AppLocalizations.of(context)!;
     final now = DateTime.now();
     final ts =
         '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}:${now.second.toString().padLeft(2, '0')}';
     final kind = event.isDefaultAction
-        ? 'Tapped notification body'
-        : 'Clicked action "${event.actionId}"';
+        ? l10n.notifEventTappedBody
+        : l10n.notifEventClickedAction(event.actionId ?? '');
     final payloadInfo =
         event.payload != null ? ' (payload: ${event.payload})' : '';
     setState(() {
@@ -80,14 +94,20 @@ class _NotificationsPageState extends State<NotificationsPage> {
   String _localizedPermissionStatus(AppLocalizations l10n) {
     final result = _permissionResult;
     if (result == null) return l10n.notifStatusNotRequested;
-    if (result.isGranted) return l10n.notifStatusGranted;
+    final base = switch (result.status) {
+      AdwPortalStatus.granted => l10n.notifStatusGranted,
+      AdwPortalStatus.denied => l10n.notifStatusDenied,
+      AdwPortalStatus.cancelled => l10n.notifStatusCancelled,
+      AdwPortalStatus.unsupported => l10n.notifStatusUnsupported,
+      AdwPortalStatus.error => l10n.notifStatusError,
+    };
+    if (result.isGranted) return base;
     final detail =
         result.errorMessage != null ? ' (${result.errorMessage})' : '';
-    return '${l10n.notifStatusDenied}$detail';
+    return '$base$detail';
   }
 
   Future<void> _requestPermission(BuildContext context) async {
-    final l10n = AppLocalizations.of(context)!;
     final result = await AdwPortal.requestNotificationPermission();
     if (!mounted) return;
     _cachedPermissionResult = result;
@@ -95,6 +115,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
       _permissionResult = result;
     });
     if (context.mounted) {
+      final l10n = AppLocalizations.of(context)!;
       AdwToastOverlay.maybeOf(context)?.addToast(
         AdwToast(
           title: Text(l10n.notifStatusLabel(_localizedPermissionStatus(l10n))),
@@ -104,8 +125,9 @@ class _NotificationsPageState extends State<NotificationsPage> {
   }
 
   Future<void> _sendNotification(BuildContext context) async {
+    final l10n = AppLocalizations.of(context)!;
     final title = _titleController.text.trim().isEmpty
-        ? 'Adwaitter Demo'
+        ? l10n.appTitle
         : _titleController.text.trim();
     final body = _bodyController.text.trim();
 
@@ -113,41 +135,45 @@ class _NotificationsPageState extends State<NotificationsPage> {
       id: _notificationId,
       title: title,
       body: body.isEmpty ? null : body,
-      priority: _priorities[_priorityIndex],
+      priority: _priority,
       payload: 'demo-payload',
       actions: (!kIsWeb && _includeActions)
-          ? const [
-              AdwNotificationAction(id: 'open', label: 'Open'),
-              AdwNotificationAction(id: 'ack', label: 'Acknowledge'),
+          ? [
+              AdwNotificationAction(id: 'open', label: l10n.notifActionOpen),
+              AdwNotificationAction(id: 'ack', label: l10n.notifActionAck),
             ]
           : const [],
     );
     if (!mounted) return;
-    if (result.isGranted) {
+    if (result.isGranted || result.isDenied) {
       _cachedPermissionResult = result;
       setState(() {
         _permissionResult = result;
       });
     }
     if (!mounted || !context.mounted) return;
-    final l10n = AppLocalizations.of(context)!;
+    final currentL10n = AppLocalizations.of(context)!;
     final message = result.isGranted
-        ? l10n.notifSentToast
-        : l10n.notifErrorToast(result.status.name, result.errorMessage ?? '');
+        ? currentL10n.notifSentToast
+        : currentL10n.notifErrorToast(
+            result.status.name,
+            result.errorMessage ?? '',
+          );
     AdwToastOverlay.maybeOf(context)?.addToast(
       AdwToast(title: Text(message)),
     );
   }
 
   Future<void> _withdrawNotification(BuildContext context) async {
-    await AdwPortal.withdrawNotification(_notificationId);
-    if (!mounted) return;
-    if (context.mounted) {
-      final l10n = AppLocalizations.of(context)!;
-      AdwToastOverlay.maybeOf(context)?.addToast(
-        AdwToast(title: Text(l10n.notifWithdrawnToast)),
-      );
-    }
+    final result = await AdwPortal.withdrawNotification(_notificationId);
+    if (!mounted || !context.mounted) return;
+    final l10n = AppLocalizations.of(context)!;
+    final message = result.isGranted
+        ? l10n.notifWithdrawnToast
+        : l10n.notifWithdrawErrorToast(result.status.name);
+    AdwToastOverlay.maybeOf(context)?.addToast(
+      AdwToast(title: Text(message)),
+    );
   }
 
   @override
@@ -157,16 +183,13 @@ class _NotificationsPageState extends State<NotificationsPage> {
 
     return Builder(
       builder: (toastContext) => AdwPreferencesPage(
+        icon: const AdwIcon(
+          AdwIcons.preferences_system_notifications_symbolic,
+          size: 128,
+        ),
+        title: Text(l10n.pageNotifications),
+        description: Text(l10n.notificationsDesc),
         children: [
-          AdwStatusPage(
-            icon: const AdwIcon(
-              AdwIcons.preferences_system_notifications_symbolic,
-              size: 128,
-            ),
-            title: Text(l10n.pageNotifications),
-            description: Text(l10n.notificationsDesc),
-          ),
-          const SizedBox(height: 16),
           AdwPreferencesGroup(
             title: Text(l10n.notifPermission),
             children: [
@@ -182,7 +205,6 @@ class _NotificationsPageState extends State<NotificationsPage> {
               ),
             ],
           ),
-          const SizedBox(height: 16),
           AdwPreferencesGroup(
             title: Text(l10n.notifCompose),
             children: [
@@ -194,14 +216,12 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 title: Text(l10n.notifBody),
                 controller: _bodyController,
               ),
-              AdwComboRow<String>(
+              AdwComboRow<AdwNotificationPriority>(
                 title: Text(l10n.notifPriority),
-                items: _priorityLabels,
-                selectedItem: _priorityLabels[_priorityIndex],
-                onSelected: (value) {
-                  final idx = _priorityLabels.indexOf(value);
-                  if (idx >= 0) setState(() => _priorityIndex = idx);
-                },
+                items: _priorities,
+                selectedItem: _priority,
+                itemTitleBuilder: (p) => _localizedPriority(p, l10n),
+                onSelected: (value) => setState(() => _priority = value),
               ),
               if (!kIsWeb)
                 AdwActionRow(
@@ -216,7 +236,6 @@ class _NotificationsPageState extends State<NotificationsPage> {
                 ),
             ],
           ),
-          const SizedBox(height: 16),
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
@@ -237,34 +256,30 @@ class _NotificationsPageState extends State<NotificationsPage> {
               ),
             ],
           ),
-          if (!kIsWeb) ...[
-            const SizedBox(height: 24),
-            AdwPreferencesGroup(
-              title: Text(l10n.notifReceivedEvents),
-              description: Text(l10n.notifReceivedEventsDesc),
-              headerSuffix: _eventLog.isNotEmpty
-                  ? AdwButton.flat(
-                      onPressed: () => setState(_eventLog.clear),
-                      child: Text(l10n.commonClear),
-                    )
-                  : null,
-              children: _eventLog.isEmpty
-                  ? [
-                      AdwActionRow(
-                        title: Text(
-                          l10n.notifNoEvents,
-                          style: theme.typography.body.copyWith(
-                            color: theme.colors.windowForeground
-                                .withValues(alpha: 0.6),
-                          ),
+          AdwPreferencesGroup(
+            title: Text(l10n.notifReceivedEvents),
+            description: Text(l10n.notifReceivedEventsDesc),
+            headerSuffix: _eventLog.isNotEmpty
+                ? AdwButton.flat(
+                    onPressed: () => setState(_eventLog.clear),
+                    child: Text(l10n.commonClear),
+                  )
+                : null,
+            children: _eventLog.isEmpty
+                ? [
+                    AdwActionRow(
+                      title: Text(
+                        l10n.notifNoEvents,
+                        style: theme.typography.body.copyWith(
+                          color: theme.colors.secondaryForeground,
                         ),
                       ),
-                    ]
-                  : _eventLog
-                      .map((entry) => AdwActionRow(title: Text(entry)))
-                      .toList(growable: false),
-            ),
-          ],
+                    ),
+                  ]
+                : _eventLog
+                    .map((entry) => AdwActionRow(title: Text(entry)))
+                    .toList(growable: false),
+          ),
         ],
       ),
     );

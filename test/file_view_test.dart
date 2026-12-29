@@ -1,3 +1,5 @@
+import 'package:flutter/gestures.dart'
+    show PointerDeviceKind, kBackMouseButton, kForwardMouseButton;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:libadwaitter/libadwaitter.dart';
@@ -379,6 +381,50 @@ void main() {
 
       expect(closed, isTrue);
       expect(controller.overviewOpen.value, isFalse);
+    },
+  );
+
+  testWidgets(
+    'AdwFileView navigates back and forward with mouse side buttons',
+    (WidgetTester tester) async {
+      final controller = AdwFileViewController(
+        backend: createAdwMemoryFileBackend(),
+      );
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        AdwApplication(
+          home: AdwWindow(
+            child: AdwFileView(controller: controller),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final page = controller.tabController.selectedPage!;
+      final tab = controller.activeTab!;
+      await controller.navigateTabTo(page, tab, '/home/user/Documents');
+      await tester.pumpAndSettle();
+      expect(tab.currentPath, '/home/user/Documents');
+
+      final center = tester.getCenter(find.byType(AdwFileView));
+      final backGesture = await tester.createGesture(
+        kind: PointerDeviceKind.mouse,
+        buttons: kBackMouseButton,
+      );
+      await backGesture.down(center);
+      await backGesture.up();
+      await tester.pumpAndSettle();
+      expect(tab.currentPath, '/home/user');
+
+      final forwardGesture = await tester.createGesture(
+        kind: PointerDeviceKind.mouse,
+        buttons: kForwardMouseButton,
+      );
+      await forwardGesture.down(center);
+      await forwardGesture.up();
+      await tester.pumpAndSettle();
+      expect(tab.currentPath, '/home/user/Documents');
     },
   );
 }

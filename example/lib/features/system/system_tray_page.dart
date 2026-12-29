@@ -18,9 +18,14 @@ class _SystemTrayPageState extends State<SystemTrayPage> {
   bool? _trayAvailable;
   bool _trayActive = false;
   bool _hideOnClose = false;
+  bool _isTogglingTray = false;
+  bool _isTogglingHideOnClose = false;
   int _pingCount = 0;
   final List<String> _eventLog = <String>[];
   StreamSubscription<AdwTrayEvent>? _eventSub;
+
+  static bool get _isWindows =>
+      !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
 
   @override
   void initState() {
@@ -32,8 +37,11 @@ class _SystemTrayPageState extends State<SystemTrayPage> {
   @override
   void dispose() {
     _eventSub?.cancel();
-    if (_trayActive) {
-      AdwSystemTray.hide();
+    if (_hideOnClose || _isTogglingHideOnClose) {
+      unawaited(AdwSystemTray.setHideOnClose(false));
+    }
+    if (_trayActive || _isTogglingTray) {
+      unawaited(AdwSystemTray.hide());
     }
     super.dispose();
   }
@@ -44,14 +52,16 @@ class _SystemTrayPageState extends State<SystemTrayPage> {
     setState(() => _trayAvailable = available);
   }
 
-  List<AdwTrayMenuItem> _buildMenuItems() => [
-        const AdwTrayMenuItem(id: 'show', label: 'Show Adwaitter Demo'),
+  List<AdwTrayMenuItem> _buildMenuItems(AppLocalizations l10n) => [
+        AdwTrayMenuItem(id: 'show', label: l10n.trayMenuShow),
         AdwTrayMenuItem(
           id: 'ping',
-          label: _pingCount == 0 ? 'Send Ping' : 'Send Ping ($_pingCount)',
+          label: _pingCount == 0
+              ? l10n.trayMenuPing
+              : l10n.trayMenuPingCount(_pingCount),
         ),
         const AdwTrayMenuItem.separator(),
-        const AdwTrayMenuItem(id: 'hide_tray', label: 'Remove Tray Icon'),
+        AdwTrayMenuItem(id: 'hide_tray', label: l10n.trayMenuRemove),
       ];
 
   void _logEvent(String text) {
@@ -68,167 +78,204 @@ class _SystemTrayPageState extends State<SystemTrayPage> {
 
   void _handleTrayEvent(AdwTrayEvent event) {
     if (!mounted) return;
+    final l10n = AppLocalizations.of(context)!;
     switch (event.type) {
       case AdwTrayEventType.activate:
         AdwSystemTray.showWindow();
-        _logEvent('Tray icon activated (primary click)');
+        _logEvent(l10n.trayEventActivated);
       case AdwTrayEventType.menuItemClicked:
         final id = event.itemId ?? '';
-        _logEvent('Menu item clicked: "$id"');
+        _logEvent(l10n.trayEventMenuClicked(id));
         if (id == 'show') {
           AdwSystemTray.showWindow();
         } else if (id == 'ping') {
           setState(() => _pingCount++);
-          AdwSystemTray.updateMenu(_buildMenuItems());
+          AdwSystemTray.updateMenu(_buildMenuItems(l10n));
         } else if (id == 'hide_tray') {
-          _toggleTray(false);
+          unawaited(_toggleTray(false));
         }
       case AdwTrayEventType.windowHiddenToTray:
-        _logEvent('Window hidden to background');
+        _logEvent(l10n.trayEventHidden);
       case AdwTrayEventType.windowRestored:
-        _logEvent('Window restored from background');
+        _logEvent(l10n.trayEventRestored);
     }
   }
 
-  Future<void> _toggleTray(bool enabled) async {
-    if (enabled) {
-      final ok = await AdwSystemTray.show(
-        title: 'Adwaitter Demo',
-        tooltip: 'Adwaitter Demo — Running in background',
-        iconName: 'applications-system-symbolic',
-        menuItems: _buildMenuItems(),
-      );
-      if (!mounted) return;
-      setState(() => _trayActive = ok);
-      if (ok) {
-        _logEvent('Tray icon registered');
+  Future<void> _toggleTray(bool enabled, [BuildContext? toastContext]) async {
+    if (_isTogglingTray) return;
+    setState(() => _isTogglingTray = true);
+    try {
+      if (enabled) {
+        final l10n = AppLocalizations.of(context)!;
+        final ok = await AdwSystemTray.show(
+          title: l10n.appTitle,
+          tooltip: l10n.trayTooltip,
+          iconName: 'libadwaitter-symbolic',
+          menuItems: _buildMenuItems(l10n),
+        );
+        if (!mounted) {
+          if (ok) {
+            unawaited(AdwSystemTray.hide());
+          }
+          return;
+        }
+        final currentL10n = AppLocalizations.of(context)!;
+        setState(() => _trayActive = ok);
+        if (ok) {
+          _logEvent(currentL10n.trayEventRegistered);
+        } else {
+          _logEvent(currentL10n.trayShowFailed);
+          if (toastContext != null && toastContext.mounted) {
+            AdwToastOverlay.maybeOf(toastContext)?.addToast(
+              AdwToast(title: Text(currentL10n.trayShowFailed)),
+            );
+          }
+        }
+      } else {
+        await AdwSystemTray.hide();
+        if (!mounted) return;
+        final currentL10n = AppLocalizations.of(context)!;
+        setState(() {
+          _trayActive = false;
+          _hideOnClose = false;
+        });
+        _logEvent(currentL10n.trayEventRemoved);
       }
-    } else {
-      await AdwSystemTray.hide();
-      if (!mounted) return;
-      setState(() {
-        _trayActive = false;
-        _hideOnClose = false;
-      });
-      _logEvent('Tray icon removed');
+    } finally {
+      if (mounted) {
+        setState(() => _isTogglingTray = false);
+      }
     }
   }
 
   Future<void> _toggleHideOnClose(bool enabled) async {
-    await AdwSystemTray.setHideOnClose(enabled);
-    if (!mounted) return;
-    setState(() => _hideOnClose = enabled);
+    if (_isTogglingHideOnClose) return;
+    setState(() => _isTogglingHideOnClose = true);
+    try {
+      await AdwSystemTray.setHideOnClose(enabled);
+      if (!mounted) {
+        if (enabled) {
+          unawaited(AdwSystemTray.setHideOnClose(false));
+        }
+        return;
+      }
+      setState(() => _hideOnClose = enabled);
+    } finally {
+      if (mounted) {
+        setState(() => _isTogglingHideOnClose = false);
+      }
+    }
   }
 
   @override
   Widget build(BuildContext context) {
     final theme = AdwTheme.of(context);
-    final isWindows =
-        !kIsWeb && defaultTargetPlatform == TargetPlatform.windows;
+    final l10n = AppLocalizations.of(context)!;
+    final canToggleTray = !_isTogglingTray &&
+        AdwSystemTray.isSupported &&
+        _trayAvailable != false;
     final statusText = switch (_trayAvailable) {
-      null => isWindows
-          ? 'Checking Windows notification area bridge...'
-          : 'Checking D-Bus StatusNotifierWatcher...',
-      true => isWindows
-          ? 'Available (Windows Shell_NotifyIconW active)'
-          : 'Available (StatusNotifierHost / AppIndicator detected)',
-      false => isWindows
-          ? 'Unavailable (Windows desktop runner required)'
-          : 'Unavailable (Linux desktop with AppIndicator / SNI host required)',
+      null => _isWindows ? l10n.trayCheckingWin : l10n.trayCheckingLinux,
+      true => _isWindows ? l10n.trayAvailableWin : l10n.trayAvailableLinux,
+      false => _isWindows ? l10n.trayUnavailableWin : l10n.trayUnavailableLinux,
     };
 
-    return AdwPreferencesPage(
-      children: [
-        AdwStatusPage(
-          icon: const AdwIcon(AdwIcons.applications_system_symbolic, size: 128),
-          title: Text(AppLocalizations.of(context)!.pageSystemTray),
-          description: Text(AppLocalizations.of(context)!.systemTrayDesc),
-        ),
-        const SizedBox(height: 16),
-        AdwPreferencesGroup(
-          title: Text(AppLocalizations.of(context)!.trayDetection),
-          children: [
-            AdwActionRow(
-              title: Text(
-                isWindows
-                    ? AppLocalizations.of(context)!.trayNotificationArea
-                    : AppLocalizations.of(context)!.trayStatusNotifierHost,
+    return Builder(
+      builder: (toastContext) => AdwPreferencesPage(
+        icon: const AdwIcon(AdwIcons.applications_system_symbolic, size: 128),
+        title: Text(l10n.pageSystemTray),
+        description: Text(l10n.systemTrayDesc),
+        children: [
+          AdwPreferencesGroup(
+            title: Text(l10n.trayDetection),
+            children: [
+              AdwActionRow(
+                title: Text(
+                  _isWindows
+                      ? l10n.trayNotificationArea
+                      : l10n.trayStatusNotifierHost,
+                ),
+                subtitle: Text(statusText),
+                trailing: AdwButton(
+                  onPressed: _checkAvailability,
+                  child: Text(l10n.commonRefresh),
+                ),
               ),
-              subtitle: Text(statusText),
-              trailing: AdwButton(
-                onPressed: _checkAvailability,
-                child: Text(AppLocalizations.of(context)!.commonRefresh),
+            ],
+          ),
+          AdwPreferencesGroup(
+            title: Text(l10n.trayControls),
+            children: [
+              AdwActionRow(
+                title: Text(l10n.trayShowIcon),
+                subtitle: Text(
+                  _isWindows
+                      ? l10n.trayShowIconDescWin
+                      : l10n.trayShowIconDescLinux,
+                ),
+                trailing: AdwSwitch(
+                  value: _trayActive,
+                  onChanged: canToggleTray
+                      ? (v) => _toggleTray(v, toastContext)
+                      : null,
+                ),
+                onPressed: canToggleTray
+                    ? () => _toggleTray(!_trayActive, toastContext)
+                    : null,
               ),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        AdwPreferencesGroup(
-          title: Text(AppLocalizations.of(context)!.trayControls),
-          children: [
-            AdwActionRow(
-              title: Text(AppLocalizations.of(context)!.trayShowIcon),
-              subtitle: Text(
-                isWindows
-                    ? 'Registers a Shell_NotifyIconW tray icon and Win32 popup menu'
-                    : 'Publishes org.kde.StatusNotifierItem + com.canonical.dbusmenu',
+              AdwActionRow(
+                title: Text(l10n.trayHideOnClose),
+                subtitle: Text(l10n.trayHideOnCloseDesc),
+                trailing: AdwSwitch(
+                  value: _hideOnClose,
+                  onChanged: (_trayActive && !_isTogglingHideOnClose)
+                      ? _toggleHideOnClose
+                      : null,
+                ),
+                onPressed: (_trayActive && !_isTogglingHideOnClose)
+                    ? () => _toggleHideOnClose(!_hideOnClose)
+                    : null,
               ),
-              trailing: AdwSwitch(
-                value: _trayActive,
-                onChanged: _toggleTray,
+            ],
+          ),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              AdwButton.suggested(
+                isPill: true,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+                onPressed:
+                    _trayActive ? () => AdwSystemTray.hideWindow() : null,
+                child: Text(l10n.trayHideWindow),
               ),
-              onPressed: () => _toggleTray(!_trayActive),
-            ),
-            AdwActionRow(
-              title: Text(AppLocalizations.of(context)!.trayHideOnClose),
-              subtitle: Text(AppLocalizations.of(context)!.trayHideOnCloseDesc),
-              trailing: AdwSwitch(
-                value: _hideOnClose,
-                onChanged: _trayActive ? _toggleHideOnClose : null,
-              ),
-              onPressed:
-                  _trayActive ? () => _toggleHideOnClose(!_hideOnClose) : null,
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            AdwButton.suggested(
-              isPill: true,
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
-              onPressed: _trayActive ? () => AdwSystemTray.hideWindow() : null,
-              child: Text(AppLocalizations.of(context)!.trayHideWindow),
-            ),
-          ],
-        ),
-        const SizedBox(height: 24),
-        AdwPreferencesGroup(
-          title: Text(AppLocalizations.of(context)!.trayEvents),
-          headerSuffix: _eventLog.isNotEmpty
-              ? AdwButton.flat(
-                  onPressed: () => setState(_eventLog.clear),
-                  child: Text(AppLocalizations.of(context)!.commonClear),
-                )
-              : null,
-          children: _eventLog.isEmpty
-              ? [
-                  AdwActionRow(
-                    title: Text(
-                      AppLocalizations.of(context)!.trayNoEvents,
-                      style: theme.typography.body.copyWith(
-                        color: theme.colors.windowForeground
-                            .withValues(alpha: 0.6),
+            ],
+          ),
+          AdwPreferencesGroup(
+            title: Text(l10n.trayEvents),
+            headerSuffix: _eventLog.isNotEmpty
+                ? AdwButton.flat(
+                    onPressed: () => setState(_eventLog.clear),
+                    child: Text(l10n.commonClear),
+                  )
+                : null,
+            children: _eventLog.isEmpty
+                ? [
+                    AdwActionRow(
+                      title: Text(
+                        l10n.trayNoEvents,
+                        style: theme.typography.body.copyWith(
+                          color: theme.colors.secondaryForeground,
+                        ),
                       ),
                     ),
-                  ),
-                ]
-              : _eventLog
-                  .map((entry) => AdwActionRow(title: Text(entry)))
-                  .toList(growable: false),
-        ),
-      ],
+                  ]
+                : _eventLog
+                    .map((entry) => AdwActionRow(title: Text(entry)))
+                    .toList(growable: false),
+          ),
+        ],
+      ),
     );
   }
 }

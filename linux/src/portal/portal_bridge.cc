@@ -12,11 +12,18 @@ namespace {
 const char* kPortalChannelName = "libadwaitter/portal";
 
 static FlMethodChannel *g_portal_channel = nullptr;
-static GtkWindow *g_portal_main_window = nullptr;
+static GWeakRef g_portal_main_window_ref;
+static gboolean g_portal_main_window_ref_inited = FALSE;
+static GDBusConnection *g_fdo_bus = nullptr;
 static GHashTable *g_fdo_notif_by_nid = nullptr;
 static GHashTable *g_fdo_nid_by_id = nullptr;
 static guint g_fdo_action_sub_id = 0;
 static guint g_fdo_closed_sub_id = 0;
+
+static GtkWindow *portal_ref_main_window() {
+  if (!g_portal_main_window_ref_inited) return nullptr;
+  return GTK_WINDOW(g_weak_ref_get(&g_portal_main_window_ref));
+}
 
 struct FdoNotifMeta {
   gchar *id;
@@ -34,8 +41,9 @@ static void fdo_notif_meta_free(gpointer data) {
 
 static void dispatch_notification_event(const gchar *id, const gchar *action_id,
                                         const gchar *payload) {
-  if (g_portal_main_window != nullptr) {
-    gtk_window_present(g_portal_main_window);
+  g_autoptr(GtkWindow) main_win = portal_ref_main_window();
+  if (main_win != nullptr) {
+    gtk_window_present(main_win);
   }
   if (g_portal_channel == nullptr)
     return;
@@ -106,6 +114,9 @@ static void on_fdo_notification_closed(
 static void ensure_fdo_notifications_subscribed(GDBusConnection *bus) {
   if (bus == nullptr)
     return;
+  if (g_fdo_bus == nullptr) {
+    g_fdo_bus = G_DBUS_CONNECTION(g_object_ref(bus));
+  }
   if (g_fdo_notif_by_nid == nullptr) {
     g_fdo_notif_by_nid = g_hash_table_new_full(g_direct_hash, g_direct_equal,
                                                nullptr, fdo_notif_meta_free);
@@ -130,26 +141,40 @@ static void ensure_fdo_notifications_subscribed(GDBusConnection *bus) {
 }
 
 typedef struct {
+  gint ref_count;
   FlMethodCall *method_call;
   GDBusConnection *connection;
   guint signal_id;
+  gchar *expected_request_path;
   bool return_screenshot_uri;
+  bool responded;
 } PortalAsyncRequest;
 
-static void portal_async_request_free(PortalAsyncRequest *req) {
+static PortalAsyncRequest *portal_async_request_ref(PortalAsyncRequest *req) {
+  if (req != nullptr) {
+    g_atomic_int_inc(&req->ref_count);
+  }
+  return req;
+}
+
+static void portal_async_request_unref(gpointer data) {
+  PortalAsyncRequest *req = static_cast<PortalAsyncRequest *>(data);
   if (req == nullptr)
     return;
-  if (req->signal_id != 0 && req->connection != nullptr) {
-    g_dbus_connection_signal_unsubscribe(req->connection, req->signal_id);
-    req->signal_id = 0;
-  }
-  if (req->connection != nullptr) {
-    g_object_unref(req->connection);
-  }
-  if (req->method_call != nullptr) {
-    g_object_unref(req->method_call);
-  }
+  if (!g_atomic_int_dec_and_test(&req->ref_count))
+    return;
+  g_clear_pointer(&req->expected_request_path, g_free);
+  g_clear_object(&req->connection);
+  g_clear_object(&req->method_call);
   g_free(req);
+}
+
+static void portal_async_request_unsubscribe(PortalAsyncRequest *req) {
+  if (req == nullptr || req->signal_id == 0 || req->connection == nullptr)
+    return;
+  guint sub_id = req->signal_id;
+  req->signal_id = 0;
+  g_dbus_connection_signal_unsubscribe(req->connection, sub_id);
 }
 
 static void on_portal_request_response(
@@ -157,8 +182,9 @@ static void on_portal_request_response(
     const gchar *object_path, const gchar *interface_name,
     const gchar *signal_name, GVariant *parameters, gpointer user_data) {
   PortalAsyncRequest *req = static_cast<PortalAsyncRequest *>(user_data);
-  if (req == nullptr || req->method_call == nullptr)
+  if (req == nullptr || req->responded || req->method_call == nullptr)
     return;
+  req->responded = true;
 
   guint32 response_code = 2;
   g_autoptr(GVariant) results = nullptr;
@@ -169,23 +195,28 @@ static void on_portal_request_response(
     if (req->return_screenshot_uri && results != nullptr) {
       const gchar *uri = nullptr;
       if (g_variant_lookup(results, "uri", "&s", &uri) && uri != nullptr) {
-        reply =
-            libadwaitter::BuildPortalResult("granted", fl_value_new_string(uri), nullptr);
+        reply = libadwaitter::BuildPortalResult(
+            "granted", fl_value_new_string(uri), nullptr);
       } else {
         reply = libadwaitter::BuildPortalResult("granted", nullptr, nullptr);
       }
     } else {
-      reply = libadwaitter::BuildPortalResult("granted", fl_value_new_bool(TRUE), nullptr);
+      reply = libadwaitter::BuildPortalResult("granted", fl_value_new_bool(TRUE),
+                                              nullptr);
     }
   } else if (response_code == 1) {
     reply = libadwaitter::BuildPortalResult("cancelled", nullptr, nullptr);
   } else {
-    reply = libadwaitter::BuildPortalResult("denied", nullptr,
-                                "Permission denied by user or portal.");
+    reply = libadwaitter::BuildPortalResult(
+        "denied", nullptr, "Permission denied by user or portal.");
   }
 
-  fl_method_call_respond_success(req->method_call, reply, nullptr);
-  portal_async_request_free(req);
+  FlMethodCall *call = req->method_call;
+  req->method_call = nullptr;
+  fl_method_call_respond_success(call, reply, nullptr);
+  g_object_unref(call);
+
+  portal_async_request_unsubscribe(req);
 }
 
 static void on_portal_dbus_call_finished(GObject *source_object,
@@ -196,14 +227,37 @@ static void on_portal_dbus_call_finished(GObject *source_object,
   g_autoptr(GVariant) result = g_dbus_connection_call_finish(
       G_DBUS_CONNECTION(source_object), res, &error);
   if (error != nullptr) {
-    g_autoptr(FlValue) reply =
-        libadwaitter::BuildPortalResult("unsupported", nullptr, error->message);
-    fl_method_call_respond_success(req->method_call, reply, nullptr);
-    portal_async_request_free(req);
+    if (!req->responded && req->method_call != nullptr) {
+      req->responded = true;
+      g_autoptr(FlValue) reply = libadwaitter::BuildPortalResult(
+          "unsupported", nullptr, error->message);
+      FlMethodCall *call = req->method_call;
+      req->method_call = nullptr;
+      fl_method_call_respond_success(call, reply, nullptr);
+      g_object_unref(call);
+    }
+    portal_async_request_unsubscribe(req);
+    portal_async_request_unref(req);
     return;
   }
-  // Response will arrive via org.freedesktop.portal.Request::Response signal.
-  (void)result;
+
+  if (result != nullptr && !req->responded) {
+    const gchar *actual_path = nullptr;
+    g_variant_get(result, "(&o)", &actual_path);
+    if (actual_path != nullptr && actual_path[0] != '\0' &&
+        (req->expected_request_path == nullptr ||
+         strcmp(actual_path, req->expected_request_path) != 0)) {
+      portal_async_request_unsubscribe(req);
+      g_free(req->expected_request_path);
+      req->expected_request_path = g_strdup(actual_path);
+      req->signal_id = g_dbus_connection_signal_subscribe(
+          req->connection, "org.freedesktop.portal.Desktop",
+          "org.freedesktop.portal.Request", "Response", actual_path, nullptr,
+          G_DBUS_SIGNAL_FLAGS_NONE, on_portal_request_response,
+          portal_async_request_ref(req), portal_async_request_unref);
+    }
+  }
+  portal_async_request_unref(req);
 }
 
 static void
@@ -212,20 +266,26 @@ dispatch_portal_request(FlMethodCall *method_call, const char *interface_name,
                         const char *expected_request_path, GDBusConnection *bus,
                         bool return_screenshot_uri) {
   PortalAsyncRequest *req = g_new0(PortalAsyncRequest, 1);
+  req->ref_count = 1;
   req->method_call = FL_METHOD_CALL(g_object_ref(method_call));
   req->connection = G_DBUS_CONNECTION(g_object_ref(bus));
+  req->expected_request_path = g_strdup(expected_request_path);
   req->return_screenshot_uri = return_screenshot_uri;
+  req->responded = false;
 
   req->signal_id = g_dbus_connection_signal_subscribe(
       bus, "org.freedesktop.portal.Desktop", "org.freedesktop.portal.Request",
-      "Response", expected_request_path, nullptr,
-      G_DBUS_SIGNAL_FLAGS_NO_MATCH_RULE, on_portal_request_response, req,
-      nullptr);
+      "Response", expected_request_path, nullptr, G_DBUS_SIGNAL_FLAGS_NONE,
+      on_portal_request_response, portal_async_request_ref(req),
+      portal_async_request_unref);
 
   g_dbus_connection_call(
       bus, "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop",
       interface_name, method_name, parameters, G_VARIANT_TYPE("(o)"),
-      G_DBUS_CALL_FLAGS_NONE, -1, nullptr, on_portal_dbus_call_finished, req);
+      G_DBUS_CALL_FLAGS_NONE, -1, nullptr, on_portal_dbus_call_finished,
+      portal_async_request_ref(req));
+
+  portal_async_request_unref(req);
 }
 
 static gchar *build_portal_request_path(GDBusConnection *bus,
@@ -498,7 +558,7 @@ static void on_file_chooser_response(GtkNativeDialog *dialog,
 static void portal_method_call_handler(FlMethodChannel *channel,
                                        FlMethodCall *method_call,
                                        gpointer user_data) {
-  GtkWindow *window = GTK_WINDOW(user_data);
+  g_autoptr(GtkWindow) window = portal_ref_main_window();
   const gchar *method = fl_method_call_get_name(method_call);
   FlValue *args = fl_method_call_get_args(method_call);
 
@@ -542,14 +602,28 @@ static void portal_method_call_handler(FlMethodChannel *channel,
         files_val = v;
       }
     }
+    gboolean shared_any = FALSE;
+    g_autofree gchar *last_err = nullptr;
     if (files_val != nullptr) {
-      FlValue *first = fl_value_get_list_value(files_val, 0);
-      if (first != nullptr && fl_value_get_type(first) == FL_VALUE_TYPE_STRING) {
-        g_autofree gchar *uri =
-            g_filename_to_uri(fl_value_get_string(first), nullptr, nullptr);
+      const size_t file_count = fl_value_get_length(files_val);
+      for (size_t i = 0; i < file_count; ++i) {
+        FlValue *item = fl_value_get_list_value(files_val, i);
+        if (item == nullptr || fl_value_get_type(item) != FL_VALUE_TYPE_STRING) {
+          continue;
+        }
+        const gchar *raw = fl_value_get_string(item);
+        if (raw == nullptr || raw[0] == '\0') continue;
+        g_autofree gchar *uri = g_str_has_prefix(raw, "file://")
+                                    ? g_strdup(raw)
+                                    : g_filename_to_uri(raw, nullptr, nullptr);
         if (uri != nullptr) {
           g_autoptr(GError) err = nullptr;
-          gtk_show_uri_on_window(window, uri, GDK_CURRENT_TIME, &err);
+          if (gtk_show_uri_on_window(window, uri, GDK_CURRENT_TIME, &err)) {
+            shared_any = TRUE;
+          } else if (err != nullptr) {
+            g_free(last_err);
+            last_err = g_strdup(err->message);
+          }
         }
       }
     }
@@ -557,9 +631,15 @@ static void portal_method_call_handler(FlMethodChannel *channel,
       GtkClipboard *clipboard = gtk_clipboard_get(GDK_SELECTION_CLIPBOARD);
       if (clipboard != nullptr) {
         gtk_clipboard_set_text(clipboard, text, -1);
+        shared_any = TRUE;
       }
     }
-    g_autoptr(FlValue) reply = libadwaitter::BuildPortalResult("granted", nullptr, nullptr);
+    g_autoptr(FlValue) reply =
+        shared_any
+            ? libadwaitter::BuildPortalResult("granted", nullptr, nullptr)
+            : libadwaitter::BuildPortalResult(
+                  "error", nullptr,
+                  last_err != nullptr ? last_err : "Nothing to share.");
     fl_method_call_respond_success(method_call, reply, nullptr);
   } else if (strcmp(method, "openUri") == 0) {
     const gchar *uri = nullptr;
@@ -795,10 +875,17 @@ static void portal_method_call_handler(FlMethodChannel *channel,
         }
       }
     }
-    g_application_send_notification(g_application_get_default(), id,
-                                    notification);
-    g_autoptr(FlValue) reply = libadwaitter::BuildPortalResult("granted", nullptr, nullptr);
-    fl_method_call_respond_success(method_call, reply, nullptr);
+    GApplication *default_app = g_application_get_default();
+    if (default_app != nullptr) {
+      g_application_send_notification(default_app, id, notification);
+      g_autoptr(FlValue) reply =
+          libadwaitter::BuildPortalResult("granted", nullptr, nullptr);
+      fl_method_call_respond_success(method_call, reply, nullptr);
+    } else {
+      g_autoptr(FlValue) reply = libadwaitter::BuildPortalResult(
+          "unsupported", nullptr, "No default GApplication available.");
+      fl_method_call_respond_success(method_call, reply, nullptr);
+    }
   } else if (strcmp(method, "withdrawNotification") == 0) {
     const gchar *id = "default";
     if (args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_MAP) {
@@ -825,7 +912,10 @@ static void portal_method_call_handler(FlMethodChannel *channel,
         }
       }
     }
-    g_application_withdraw_notification(g_application_get_default(), id);
+    GApplication *default_app = g_application_get_default();
+    if (default_app != nullptr) {
+      g_application_withdraw_notification(default_app, id);
+    }
     g_autoptr(FlValue) reply = libadwaitter::BuildPortalResult("granted", nullptr, nullptr);
     fl_method_call_respond_success(method_call, reply, nullptr);
   } else if (strcmp(method, "requestAdminAuthorization") == 0) {
@@ -920,9 +1010,13 @@ static void portal_method_call_handler(FlMethodChannel *channel,
       flags |= GTK_APPLICATION_INHIBIT_SUSPEND;
     if (idle)
       flags |= GTK_APPLICATION_INHIBIT_IDLE;
-    guint cookie = gtk_application_inhibit(
-        GTK_APPLICATION(g_application_get_default()), window,
-        static_cast<GtkApplicationInhibitFlags>(flags), reason);
+    GApplication *default_app = g_application_get_default();
+    guint cookie =
+        (default_app != nullptr && GTK_IS_APPLICATION(default_app))
+            ? gtk_application_inhibit(
+                  GTK_APPLICATION(default_app), window,
+                  static_cast<GtkApplicationInhibitFlags>(flags), reason)
+            : 0;
     g_autoptr(FlValue) reply = nullptr;
     if (cookie != 0) {
       g_autofree gchar *handle = g_strdup_printf("%u", cookie);
@@ -934,14 +1028,15 @@ static void portal_method_call_handler(FlMethodChannel *channel,
     }
     fl_method_call_respond_success(method_call, reply, nullptr);
   } else if (strcmp(method, "uninhibit") == 0) {
-    if (args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_MAP) {
+    GApplication *default_app = g_application_get_default();
+    if (default_app != nullptr && GTK_IS_APPLICATION(default_app) &&
+        args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_MAP) {
       FlValue *v = fl_value_lookup_string(args, "handle");
       if (v != nullptr && fl_value_get_type(v) == FL_VALUE_TYPE_STRING) {
         guint cookie = static_cast<guint>(
             g_ascii_strtoull(fl_value_get_string(v), nullptr, 10));
         if (cookie != 0) {
-          gtk_application_uninhibit(
-              GTK_APPLICATION(g_application_get_default()), cookie);
+          gtk_application_uninhibit(GTK_APPLICATION(default_app), cookie);
         }
       }
     }
@@ -1016,14 +1111,24 @@ static void portal_method_call_handler(FlMethodChannel *channel,
 namespace libadwaitter {
 
 void RegisterPortalBridge(FlPluginRegistrar* registrar, GtkWindow* window) {
+  if (g_portal_channel != nullptr) {
+    fl_method_channel_set_method_call_handler(g_portal_channel, nullptr,
+                                              nullptr, nullptr);
+    g_clear_object(&g_portal_channel);
+  }
   FlBinaryMessenger* messenger = fl_plugin_registrar_get_messenger(registrar);
   g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
   FlMethodChannel* portal_channel = fl_method_channel_new(
       messenger, kPortalChannelName, FL_METHOD_CODEC(codec));
   g_portal_channel = portal_channel;
-  g_portal_main_window = window;
+  if (!g_portal_main_window_ref_inited) {
+    g_weak_ref_init(&g_portal_main_window_ref, window);
+    g_portal_main_window_ref_inited = TRUE;
+  } else {
+    g_weak_ref_set(&g_portal_main_window_ref, window);
+  }
   fl_method_channel_set_method_call_handler(
-      portal_channel, portal_method_call_handler, window, nullptr);
+      portal_channel, portal_method_call_handler, nullptr, nullptr);
 
   GtkApplication* application = gtk_window_get_application(window);
   if (application != nullptr &&
@@ -1034,6 +1139,31 @@ void RegisterPortalBridge(FlPluginRegistrar* registrar, GtkWindow* window) {
     g_signal_connect(notify_action, "activate",
                      G_CALLBACK(on_notification_action_activated), nullptr);
     g_action_map_add_action(G_ACTION_MAP(application), G_ACTION(notify_action));
+  }
+}
+
+void UnregisterPortalBridge() {
+  if (g_fdo_bus != nullptr) {
+    if (g_fdo_action_sub_id != 0) {
+      g_dbus_connection_signal_unsubscribe(g_fdo_bus, g_fdo_action_sub_id);
+      g_fdo_action_sub_id = 0;
+    }
+    if (g_fdo_closed_sub_id != 0) {
+      g_dbus_connection_signal_unsubscribe(g_fdo_bus, g_fdo_closed_sub_id);
+      g_fdo_closed_sub_id = 0;
+    }
+    g_clear_object(&g_fdo_bus);
+  }
+  g_clear_pointer(&g_fdo_notif_by_nid, g_hash_table_unref);
+  g_clear_pointer(&g_fdo_nid_by_id, g_hash_table_unref);
+  if (g_portal_main_window_ref_inited) {
+    g_weak_ref_clear(&g_portal_main_window_ref);
+    g_portal_main_window_ref_inited = FALSE;
+  }
+  if (g_portal_channel != nullptr) {
+    fl_method_channel_set_method_call_handler(g_portal_channel, nullptr,
+                                              nullptr, nullptr);
+    g_clear_object(&g_portal_channel);
   }
 }
 

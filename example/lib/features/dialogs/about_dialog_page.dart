@@ -34,6 +34,7 @@ class AboutDialogPage extends StatelessWidget {
               license: 'GNU Lesser General Public License v2.1',
               developers: const ['Claudio Carrasco <claudio@example.com>'],
               artists: const ['GNOME Design Team'],
+              translatorCredits: 'GNOME Translation Project',
               links: [
                 AdwAboutLink(
                   title: l10n.aboutDialogDocs,
