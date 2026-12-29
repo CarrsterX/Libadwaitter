@@ -168,6 +168,8 @@ jobs:
 
       - name: Build Linux release
         working-directory: example
+        env:
+          CXXFLAGS: -std=c++17
         run: |
           flutter config --enable-windowing
           flutter pub get

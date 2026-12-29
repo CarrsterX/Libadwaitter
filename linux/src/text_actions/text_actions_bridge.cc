@@ -352,7 +352,7 @@ static void text_actions_method_call_handler(FlMethodChannel *channel,
           fl_value_get_type(size_val) == FL_VALUE_TYPE_FLOAT) {
         const double raw_size = fl_value_get_float(size_val);
         if (std::isfinite(raw_size)) {
-          g_magnifier.font_size = std::clamp(raw_size, 6.0, 96.0);
+          g_magnifier.font_size = std::max(6.0, std::min(raw_size, 96.0));
         }
       }
       if (caret_val != nullptr && fl_value_get_type(caret_val) == FL_VALUE_TYPE_INT)
