@@ -2,8 +2,7 @@
 #define FLUTTER_PLUGIN_LIBADWAITTER_PLUGIN_C_API_H_
 
 #include <flutter_plugin_registrar.h>
-#include <stdbool.h>
-#include <stdint.h>
+#include <flutter_windows.h>
 
 #ifdef FLUTTER_PLUGIN_IMPL
 #define FLUTTER_PLUGIN_EXPORT __declspec(dllexport)
@@ -18,16 +17,12 @@ extern "C" {
 FLUTTER_PLUGIN_EXPORT void LibadwaitterPluginCApiRegisterWithRegistrar(
     FlutterDesktopPluginRegistrarRef registrar);
 
-FLUTTER_PLUGIN_EXPORT void LibadwaitterBeginSubWindowCreate(
-    int64_t parent_view_id,
-    int32_t initial_position,
-    bool has_custom_pos,
-    double custom_x,
-    double custom_y,
-    double requested_width,
-    double requested_height);
-
-FLUTTER_PLUGIN_EXPORT void LibadwaitterEndSubWindowCreate(void);
+// Optional: supplies the host FlutterDesktopEngineRef so Libadwaitter can
+// create native secondary Win32 windows using public flutter_windows.h APIs
+// (FlutterDesktopEngineCreateViewController) without depending on private
+// Flutter Dart windowing internals.
+FLUTTER_PLUGIN_EXPORT void LibadwaitterPluginCApiSetWindowsEngine(
+    FlutterDesktopEngineRef engine);
 
 #if defined(__cplusplus)
 }  // extern "C"

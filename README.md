@@ -138,7 +138,7 @@ dart run libadwaitter:setup [options]
 
 #### Native Integrations
 
-* **Windowing & CSD (`libadwaitter/window`)**: Native GTK3 Client-Side Decorations with `15px` rounded corners, cached GTK3 `corner_shadow_atlas` for clean corners on both Mutter and KWin, multi-window (`attachSubWindow`), popups (`attachPopupWindow`), interactive move/resize drags, and active/maximized/tiled/fullscreen state sync.
+* **Windowing & CSD (`libadwaitter/window`)**: Native GTK3 Client-Side Decorations with `15px` rounded corners, cached GTK3 `corner_shadow_atlas` for clean corners on both Mutter and KWin, multi-window (`createSubWindow`), popups (`createPopupWindow`), interactive move/resize drags, and active/maximized/tiled/fullscreen state sync.
 * **Appearance & Settings (`libadwaitter/style`, `libadwaitter/settings`)**: Syncs system dark mode, GNOME 47 accent colors, high-contrast mode, animation settings, window button layout (left/right), and system emoji font path.
 * **XDG Desktop Portals & System (`AdwPortal`)**: File open/save dialogs, URI launching (`openUri`), Share, Flatpak/Snap sandbox detection (`getSandboxInfo`), FDO/Portal notifications with action callbacks and KDE symbolic/header icons, session inhibit/uninhibit, background/camera/screenshot requests, native GTK3 Emoji Picker (`pickEmoji`), Polkit privilege elevation (`requestAdminAuthorization`, `runElevated`), and `runCommand`.
 * **Media Session (`AdwMediaSession`)**: Full MPRIS2 D-Bus integration (metadata, playback state, position, seek, shuffle/loop).
@@ -156,7 +156,7 @@ No `dart run libadwaitter:setup` command and no manual edits to `windows/runner/
 
 #### Native Integrations
 
-* **Windowing, CSD & Windows 11 Snap Layouts (`libadwaitter/window`)**: Custom frameless window chrome, DWM rounded corners, dark titlebar/Mica sync, multi-window (`attachSubWindow`), popups, and move/resize drags. Native **Windows 11 Snap Layouts** (inspired by [`win11_snap_layouts`](https://github.com/W2XiaoYu/win11_snap_layouts)) work by syncing `AdwWindowControls`'s maximize button physical bounds via `setMaximizeButtonRect` while `WindowBridge` intercepts `WM_NCHITTEST` (`HTMAXBUTTON`) and `WM_NCMOUSEMOVE` to trigger the native OS flyout (toggled via `AdwWindow.windowsSnapLayouts`).
+* **Windowing, CSD & Windows 11 Snap Layouts (`libadwaitter/window`)**: Custom frameless window chrome, DWM rounded corners, dark titlebar/Mica sync, multi-window (`createSubWindow`), popups, and move/resize drags. Native **Windows 11 Snap Layouts** (inspired by [`win11_snap_layouts`](https://github.com/W2XiaoYu/win11_snap_layouts)) work by syncing `AdwWindowControls`'s maximize button physical bounds via `setMaximizeButtonRect` while `WindowBridge` intercepts `WM_NCHITTEST` (`HTMAXBUTTON`) and `WM_NCMOUSEMOVE` to trigger the native OS flyout (toggled via `AdwWindow.windowsSnapLayouts`).
 * **Appearance & Accent (`libadwaitter/style`)**: Syncs Windows light/dark mode, dynamic Windows system accent color (`getSystemDynamicAccent`), and high-contrast theme detection.
 * **Portals & Services (`AdwPortal`)**: Windows Toast notifications with actions, native Open/Save file dialogs, `openUri`, Windows Share UI, Windows Emoji Panel (`pickEmoji`), UAC elevation (`requestAdminAuthorization`, `runElevated`) and `runCommand`, session inhibit, and background/camera/screenshot requests.
 * **Media Session (`AdwMediaSession`)**: WinRT System Media Transport Controls (SMTC) integration.

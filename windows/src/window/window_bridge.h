@@ -4,6 +4,7 @@
 #include <flutter/encodable_value.h>
 #include <flutter/method_channel.h>
 #include <flutter/plugin_registrar_windows.h>
+#include <flutter_windows.h>
 #include <windows.h>
 
 #include <cstdint>
@@ -17,10 +18,11 @@ namespace libadwaitter {
 /// Native Windows implementation of the `libadwaitter/window` method channel.
 ///
 /// Configures both the primary host Win32 window and secondary multi-window
-/// HWND instances for frameless DWM client-side decorations (preserving native
-/// Windows 10/11 borders, rounded corners, drop shadows, and Aero Snap) and
-/// handles close, minimize, maximize, fullscreen, window move dragging, and
-/// edge resize dragging per `viewId`.
+/// HWND instances created via public `flutter_windows.h` APIs
+/// (`FlutterDesktopEngineCreateViewController`) for frameless DWM client-side
+/// decorations (preserving native Windows 10/11 borders, rounded corners, drop
+/// shadows, and Aero Snap) and handles close, minimize, maximize, fullscreen,
+/// window move dragging, and edge resize dragging per `viewId`.
 class WindowBridge {
  public:
   explicit WindowBridge(flutter::PluginRegistrarWindows* registrar);
@@ -29,20 +31,9 @@ class WindowBridge {
   WindowBridge(const WindowBridge&) = delete;
   WindowBridge& operator=(const WindowBridge&) = delete;
 
-  /// Installs a scoped thread-local `WH_CBT` hook so a newly created Win32
-  /// secondary window receives its target coordinates inside `CreateWindowEx`
-  /// before it is ever shown.
-  ///
-  /// `initial_position`: 0 = centerOnParent, 1 = centerOnScreen,
-  /// 2 = systemDefault, 3 = custom.
-  static void BeginSubWindowCreate(int64_t parent_view_id,
-                                   int32_t initial_position,
-                                   bool has_custom_pos,
-                                   double custom_x,
-                                   double custom_y,
-                                   double requested_width,
-                                   double requested_height);
-  static void EndSubWindowCreate();
+  /// Supplies the host [FlutterDesktopEngineRef] used to spawn native
+  /// secondary Win32 windows without private Flutter APIs or `WH_CBT` hooks.
+  static void SetWindowsEngine(FlutterDesktopEngineRef engine);
 
  private:
   struct WindowEntry {
@@ -50,6 +41,7 @@ class WindowBridge {
     int64_t view_id = 0;
     HWND hwnd = nullptr;
     HWND view_hwnd = nullptr;
+    FlutterDesktopViewControllerRef view_controller = nullptr;
     bool is_sub_window = false;
     bool frameless_applied = false;
     bool wake_frame_timer_active = false;
@@ -57,8 +49,15 @@ class WindowBridge {
     bool initial_placement_applied = false;
     bool initial_show_focus_applied = false;
     bool restore_maximized_on_show = false;
+    bool pending_maximized_restore = false;
     bool has_normal_rect = false;
     RECT last_normal_rect{};
+    bool has_min_size = false;
+    LONG min_width = 0;
+    LONG min_height = 0;
+    bool has_max_size = false;
+    LONG max_width = 0;
+    LONG max_height = 0;
     bool is_fullscreen = false;
     WINDOWPLACEMENT saved_placement{};
     LONG_PTR saved_style = 0;
@@ -95,19 +94,20 @@ class WindowBridge {
       const flutter::MethodCall<flutter::EncodableValue>& call,
       std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
 
+  void HandleCreateSubWindow(
+      const flutter::MethodCall<flutter::EncodableValue>& call,
+      std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
+
   std::optional<LRESULT> HandleEntryWindowProc(WindowEntry& entry,
                                                HWND hwnd,
                                                UINT message,
                                                WPARAM wparam,
                                                LPARAM lparam);
 
-  static LRESULT CALLBACK SubWindowCreateCbtProc(int code,
-                                                 WPARAM wparam,
-                                                 LPARAM lparam);
   WindowEntry* ResolveWindowEntry(int64_t view_id);
   void DetachSubWindow(int64_t view_id);
-  void EnsureFramelessStyle(WindowEntry& entry,
-                            bool apply_frame_pos = true);
+  void DestroySubWindowEntry(int64_t view_id);
+  void EnsureFramelessStyle(WindowEntry& entry, bool apply_frame_pos = true);
   bool ComputePrimaryWindowRect(HWND hwnd,
                                 LONG* out_x,
                                 LONG* out_y,
@@ -123,28 +123,13 @@ class WindowBridge {
                                     bool* out_has_rect = nullptr);
   void UpdateNormalRect(WindowEntry& entry);
   void SavePrimaryWindowPlacement(const WindowEntry& entry) const;
-  bool ComputeSubWindowPosition(HWND sub_hwnd,
-                                HWND parent_hwnd,
-                                const std::string& initial_position,
-                                bool has_custom_pos,
-                                double custom_x,
-                                double custom_y,
-                                LONG sub_w,
-                                LONG sub_h,
-                                LONG* out_x,
-                                LONG* out_y) const;
-  void PositionSubWindow(HWND sub_hwnd,
-                         int64_t parent_view_id,
-                         const std::string& initial_position,
-                         bool has_custom_pos,
-                         double custom_x,
-                         double custom_y,
-                         bool include_frame_changed = false);
   void ApplyDwmAttributes(HWND hwnd) const;
   void SetFullscreen(WindowEntry& entry, bool fullscreen);
   void ReleasePointerForNativeDrag(const WindowEntry& entry) const;
   void NotifyWindowStateChanged(WindowEntry& entry, bool is_hidden);
   void NotifyWindowActiveChanged(WindowEntry& entry, bool is_active);
+  void NotifySubWindowCloseRequested(int64_t view_id);
+  void NotifySubWindowDestroyed(int64_t view_id);
   HWND ResolveViewHwnd(WindowEntry& entry);
   void EnsureViewSubclass(WindowEntry& entry);
   bool IsPointInMaximizeButton(const WindowEntry& entry,

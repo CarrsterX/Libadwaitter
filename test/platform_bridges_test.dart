@@ -213,18 +213,23 @@ void main() {
   });
 
   testWidgets(
-      'AdwNativeWindowController invokes window channel actions and attachSubWindow',
+      'AdwNativeWindowController invokes window channel actions using viewId only',
       (WidgetTester tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     try {
       const channel = MethodChannel('libadwaitter/window');
       final recordedMethods = <String>[];
-      final attachPayloads = <Map<Object?, Object?>>[];
+      final createPayloads = <Map<Object?, Object?>>[];
+      var nextViewId = 1;
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (MethodCall call) async {
         recordedMethods.add(call.method);
-        if (call.method == 'attachSubWindow' && call.arguments is Map) {
-          attachPayloads.add(call.arguments as Map<Object?, Object?>);
+        if (call.method == 'createSubWindow' && call.arguments is Map) {
+          createPayloads.add(call.arguments as Map<Object?, Object?>);
+          return <String, Object>{'viewId': nextViewId++};
+        }
+        if (call.method == 'createPopupWindow') {
+          return <String, Object>{'viewId': nextViewId++};
         }
         switch (call.method) {
           case 'isMaximized':
@@ -266,28 +271,42 @@ void main() {
         containsAllInOrder(<String>['minimize', 'maximize', 'close']),
       );
 
-      await AdwNativeWindowController.attachSubWindow(
-        windowHandle: 1234,
-        viewHandle: 0,
-        viewId: 1,
+      final vid1 = await AdwNativeWindowController.createSubWindow(
+        size: const Size(800, 600),
+        title: 'Child 1',
         parentViewId: 0,
       );
-      await AdwNativeWindowController.attachSubWindow(
-        windowHandle: 5678,
-        viewHandle: 0,
-        viewId: 2,
+      final vid2 = await AdwNativeWindowController.createSubWindow(
+        size: const Size(640, 480),
+        title: 'Child 2',
         parentViewId: 0,
         initialPosition: AdwWindowPosition.custom.name,
         position: const Offset(120, 80),
       );
+      expect(vid1, 1);
+      expect(vid2, 2);
 
-      expect(attachPayloads, hasLength(2));
-      expect(attachPayloads[0]['parentViewId'], 0);
-      expect(attachPayloads[0]['initialPosition'], 'centerOnParent');
-      expect(attachPayloads[0].containsKey('positionX'), isFalse);
-      expect(attachPayloads[1]['initialPosition'], 'custom');
-      expect(attachPayloads[1]['positionX'], 120.0);
-      expect(attachPayloads[1]['positionY'], 80.0);
+      expect(createPayloads, hasLength(2));
+      expect(createPayloads[0].containsKey('windowHandle'), isFalse);
+      expect(createPayloads[0].containsKey('viewHandle'), isFalse);
+      expect(createPayloads[0]['parentViewId'], 0);
+      expect(createPayloads[0]['initialPosition'], 'centerOnParent');
+      expect(createPayloads[0].containsKey('positionX'), isFalse);
+      expect(createPayloads[1]['initialPosition'], 'custom');
+      expect(createPayloads[1]['positionX'], 120.0);
+      expect(createPayloads[1]['positionY'], 80.0);
+
+      await AdwNativeWindowController.setSubWindowTitle(vid1!, 'Updated');
+      await AdwNativeWindowController.activateSubWindow(vid1);
+      await AdwNativeWindowController.destroySubWindow(vid1);
+      expect(
+        recordedMethods,
+        containsAllInOrder(<String>[
+          'setSubWindowTitle',
+          'activateSubWindow',
+          'destroySubWindow',
+        ]),
+      );
     } finally {
       debugDefaultTargetPlatformOverride = null;
     }

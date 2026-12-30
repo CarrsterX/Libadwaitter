@@ -2,6 +2,8 @@
 #include "tray/tray_bridge.h"
 #include "window/wayland_icon.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstring>
 
 namespace {
@@ -9,6 +11,70 @@ namespace {
 const char* kWindowChannelName = "libadwaitter/window";
 
 static GHashTable *g_windows_by_view_id = nullptr;
+static GHashTable *g_popups_by_view_id = nullptr;
+
+static gint safe_double_to_int(double value, gint fallback, gint min_val,
+                               gint max_val) {
+  if (!std::isfinite(value)) {
+    return fallback;
+  }
+  const double clamped = std::max(static_cast<double>(min_val),
+                                  std::min(static_cast<double>(max_val), value));
+  return static_cast<gint>(std::lround(clamped));
+}
+
+static double extract_finite_double(FlValue *map, const char *key,
+                                    double fallback) {
+  if (map == nullptr || fl_value_get_type(map) != FL_VALUE_TYPE_MAP) {
+    return fallback;
+  }
+  FlValue *v = fl_value_lookup_string(map, key);
+  if (v == nullptr) {
+    return fallback;
+  }
+  double out = fallback;
+  if (fl_value_get_type(v) == FL_VALUE_TYPE_FLOAT) {
+    out = fl_value_get_float(v);
+  } else if (fl_value_get_type(v) == FL_VALUE_TYPE_INT) {
+    out = static_cast<double>(fl_value_get_int(v));
+  }
+  return std::isfinite(out) ? out : fallback;
+}
+
+static int64_t extract_int64(FlValue *map, const char *key, int64_t fallback) {
+  if (map == nullptr || fl_value_get_type(map) != FL_VALUE_TYPE_MAP) {
+    return fallback;
+  }
+  FlValue *v = fl_value_lookup_string(map, key);
+  if (v != nullptr && fl_value_get_type(v) == FL_VALUE_TYPE_INT) {
+    return fl_value_get_int(v);
+  }
+  return fallback;
+}
+
+static const gchar *extract_string(FlValue *map, const char *key,
+                                   const gchar *fallback) {
+  if (map == nullptr || fl_value_get_type(map) != FL_VALUE_TYPE_MAP) {
+    return fallback;
+  }
+  FlValue *v = fl_value_lookup_string(map, key);
+  if (v != nullptr && fl_value_get_type(v) == FL_VALUE_TYPE_STRING) {
+    const gchar *s = fl_value_get_string(v);
+    return s != nullptr ? s : fallback;
+  }
+  return fallback;
+}
+
+static gboolean extract_bool(FlValue *map, const char *key, gboolean fallback) {
+  if (map == nullptr || fl_value_get_type(map) != FL_VALUE_TYPE_MAP) {
+    return fallback;
+  }
+  FlValue *v = fl_value_lookup_string(map, key);
+  if (v != nullptr && fl_value_get_type(v) == FL_VALUE_TYPE_BOOL) {
+    return fl_value_get_bool(v);
+  }
+  return fallback;
+}
 
 struct SubWindowDrawState {
   GtkWidget *view;
@@ -31,46 +97,35 @@ static void destroy_sub_window_draw_state(gpointer data) {
   }
 }
 
-static void draw_sub_window_corner_shadows(GtkWidget *widget, cairo_t *cr,
-                                           SubWindowDrawState *state);
-
-static void (*g_orig_gtk_window_realize)(GtkWidget *widget) = nullptr;
-
-static void libadwaitter_gtk_window_realize(GtkWidget *widget) {
-  if (GTK_IS_WINDOW(widget) && !GTK_IS_DIALOG(widget)) {
-    GtkWindow *win = GTK_WINDOW(widget);
-    if (gtk_window_get_window_type(win) == GTK_WINDOW_TOPLEVEL &&
-        gtk_window_get_type_hint(win) == GDK_WINDOW_TYPE_HINT_NORMAL) {
-      libadwaitter::AttachWaylandWindowIcon(win);
-    }
-    if (gtk_window_get_window_type(win) == GTK_WINDOW_TOPLEVEL &&
-        gtk_window_get_type_hint(win) == GDK_WINDOW_TYPE_HINT_NORMAL &&
-        !gtk_window_get_decorated(win) &&
-        gtk_window_get_titlebar(win) == nullptr) {
-      GdkScreen *screen = gtk_window_get_screen(win);
-      if (screen != nullptr) {
-        GdkVisual *visual = gdk_screen_get_rgba_visual(screen);
-        if (visual != nullptr && gdk_screen_is_composited(screen)) {
-          gtk_widget_set_app_paintable(widget, TRUE);
-          gtk_widget_set_visual(widget, visual);
-        }
-      }
-      GtkStyleContext *ctx = gtk_widget_get_style_context(widget);
-      if (ctx != nullptr) {
-        gtk_style_context_add_class(ctx, "libadwaitter-csd");
-      }
-      GtkWidget *empty_titlebar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
-      gtk_widget_set_size_request(empty_titlebar, 0, 0);
-      gtk_style_context_add_class(
-          gtk_widget_get_style_context(empty_titlebar),
-          "libadwaitter-empty-titlebar");
-      gtk_window_set_titlebar(win, empty_titlebar);
-      gtk_window_set_decorated(win, TRUE);
+static void apply_managed_window_rgba_visual(GtkWindow *win) {
+  if (win == nullptr) return;
+  GdkScreen *screen = gtk_window_get_screen(win);
+  if (screen != nullptr) {
+    GdkVisual *visual = gdk_screen_get_rgba_visual(screen);
+    if (visual != nullptr && gdk_screen_is_composited(screen)) {
+      gtk_widget_set_app_paintable(GTK_WIDGET(win), TRUE);
+      gtk_widget_set_visual(GTK_WIDGET(win), visual);
     }
   }
-  if (g_orig_gtk_window_realize != nullptr) {
-    g_orig_gtk_window_realize(widget);
+}
+
+// Applies Libadwaitter's frameless CSD setup strictly to windows owned by
+// Libadwaitter without monkey-patching GTK_TYPE_WINDOW globally.
+static void apply_managed_window_csd(GtkWindow *win) {
+  if (win == nullptr) return;
+  apply_managed_window_rgba_visual(win);
+  GtkStyleContext *ctx = gtk_widget_get_style_context(GTK_WIDGET(win));
+  if (ctx != nullptr) {
+    gtk_style_context_add_class(ctx, "libadwaitter-csd");
   }
+  if (gtk_window_get_titlebar(win) == nullptr) {
+    GtkWidget *empty_titlebar = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+    gtk_widget_set_size_request(empty_titlebar, 0, 0);
+    gtk_style_context_add_class(gtk_widget_get_style_context(empty_titlebar),
+                                "libadwaitter-empty-titlebar");
+    gtk_window_set_titlebar(win, empty_titlebar);
+  }
+  gtk_window_set_decorated(win, TRUE);
 }
 
 static gboolean window_draw_cb(GtkWidget *widget, cairo_t *cr,
@@ -89,10 +144,134 @@ static void on_sub_window_size_allocate(GtkWidget *widget,
                                         gpointer user_data);
 static void apply_window_shadow_margin(GtkWindow *window, gint margin);
 
+static GdkGravity anchor_string_to_gravity(const gchar *name,
+                                           GdkGravity fallback) {
+  if (name == nullptr) return fallback;
+  if (strcmp(name, "topLeft") == 0) return GDK_GRAVITY_NORTH_WEST;
+  if (strcmp(name, "top") == 0) return GDK_GRAVITY_NORTH;
+  if (strcmp(name, "topRight") == 0) return GDK_GRAVITY_NORTH_EAST;
+  if (strcmp(name, "left") == 0) return GDK_GRAVITY_WEST;
+  if (strcmp(name, "center") == 0) return GDK_GRAVITY_CENTER;
+  if (strcmp(name, "right") == 0) return GDK_GRAVITY_EAST;
+  if (strcmp(name, "bottomLeft") == 0) return GDK_GRAVITY_SOUTH_WEST;
+  if (strcmp(name, "bottom") == 0) return GDK_GRAVITY_SOUTH;
+  if (strcmp(name, "bottomRight") == 0) return GDK_GRAVITY_SOUTH_EAST;
+  return fallback;
+}
+
 static void on_sub_window_destroyed(GtkWidget *widget, gpointer user_data) {
-  if (g_windows_by_view_id != nullptr) {
-    g_hash_table_remove(g_windows_by_view_id, user_data);
+  FlMethodChannel *channel = FL_METHOD_CHANNEL(user_data);
+  const int64_t view_id = static_cast<int64_t>(GPOINTER_TO_INT(
+      g_object_get_data(G_OBJECT(widget), "libadwaitter-view-id")));
+  if (g_windows_by_view_id != nullptr && view_id > 0) {
+    g_hash_table_remove(g_windows_by_view_id,
+                        GINT_TO_POINTER(static_cast<gint>(view_id)));
   }
+  if (channel != nullptr && view_id > 0) {
+    g_autoptr(FlValue) args = fl_value_new_map();
+    fl_value_set_string_take(args, "viewId", fl_value_new_int(view_id));
+    fl_method_channel_invoke_method(channel, "onSubWindowDestroyed", args,
+                                    nullptr, nullptr, nullptr);
+  }
+}
+
+static void on_sub_window_destroyed_cleanup(GtkWidget *widget,
+                                            gpointer user_data) {
+  const gint view_id = GPOINTER_TO_INT(
+      g_object_get_data(G_OBJECT(widget), "libadwaitter-view-id"));
+  if (g_windows_by_view_id != nullptr && view_id > 0) {
+    gpointer current =
+        g_hash_table_lookup(g_windows_by_view_id, GINT_TO_POINTER(view_id));
+    if (current == widget) {
+      g_hash_table_remove(g_windows_by_view_id, GINT_TO_POINTER(view_id));
+    }
+  }
+}
+
+static gboolean on_sub_window_delete_event(GtkWidget *widget, GdkEvent *event,
+                                           gpointer user_data) {
+  FlMethodChannel *channel = FL_METHOD_CHANNEL(user_data);
+  const int64_t view_id = static_cast<int64_t>(GPOINTER_TO_INT(
+      g_object_get_data(G_OBJECT(widget), "libadwaitter-view-id")));
+  if (channel != nullptr && view_id > 0) {
+    g_autoptr(FlValue) args = fl_value_new_map();
+    fl_value_set_string_take(args, "viewId", fl_value_new_int(view_id));
+    fl_method_channel_invoke_method(channel, "onSubWindowCloseRequested", args,
+                                    nullptr, nullptr, nullptr);
+    return TRUE;
+  }
+  return FALSE;
+}
+
+static void on_popup_window_destroyed_cleanup(GtkWidget *widget,
+                                              gpointer user_data) {
+  const gint view_id = GPOINTER_TO_INT(
+      g_object_get_data(G_OBJECT(widget), "libadwaitter-view-id"));
+  if (g_popups_by_view_id != nullptr && view_id > 0) {
+    gpointer current =
+        g_hash_table_lookup(g_popups_by_view_id, GINT_TO_POINTER(view_id));
+    if (current == widget) {
+      g_hash_table_remove(g_popups_by_view_id, GINT_TO_POINTER(view_id));
+    }
+  }
+}
+
+static void on_popup_window_destroyed(GtkWidget *widget, gpointer user_data) {
+  FlMethodChannel *channel = FL_METHOD_CHANNEL(user_data);
+  const int64_t view_id = static_cast<int64_t>(GPOINTER_TO_INT(
+      g_object_get_data(G_OBJECT(widget), "libadwaitter-view-id")));
+  if (channel != nullptr && view_id > 0) {
+    g_autoptr(FlValue) args = fl_value_new_map();
+    fl_value_set_string_take(args, "viewId", fl_value_new_int(view_id));
+    fl_method_channel_invoke_method(channel, "onPopupDestroyed", args, nullptr,
+                                    nullptr, nullptr);
+  }
+}
+
+static void on_popup_first_frame(FlView *view, gpointer user_data) {
+  GtkWindow *popup_win = GTK_WINDOW(user_data);
+  if (popup_win != nullptr &&
+      GPOINTER_TO_INT(g_object_get_data(G_OBJECT(popup_win),
+                                        "libadwaitter-popup-shown")) == 0) {
+    g_object_set_data(G_OBJECT(popup_win), "libadwaitter-popup-shown",
+                      GINT_TO_POINTER(1));
+    gtk_widget_show(GTK_WIDGET(popup_win));
+  }
+}
+
+static void on_popup_moved_to_rect(GdkWindow *window,
+                                   const GdkRectangle *flipped_rect,
+                                   const GdkRectangle *final_rect,
+                                   gboolean flipped_x, gboolean flipped_y,
+                                   gpointer user_data) {
+  FlMethodChannel *channel = FL_METHOD_CHANNEL(user_data);
+  if (channel == nullptr || window == nullptr || final_rect == nullptr) {
+    return;
+  }
+  gpointer widget_ptr = nullptr;
+  gdk_window_get_user_data(window, &widget_ptr);
+  if (widget_ptr == nullptr || !GTK_IS_WINDOW(widget_ptr)) {
+    return;
+  }
+  GtkWindow *popup_win = GTK_WINDOW(widget_ptr);
+  const int64_t view_id = static_cast<int64_t>(GPOINTER_TO_INT(
+      g_object_get_data(G_OBJECT(popup_win), "libadwaitter-view-id")));
+  const gint parent_ox = GPOINTER_TO_INT(
+      g_object_get_data(G_OBJECT(popup_win), "libadwaitter-parent-origin-x"));
+  const gint parent_oy = GPOINTER_TO_INT(
+      g_object_get_data(G_OBJECT(popup_win), "libadwaitter-parent-origin-y"));
+  g_autoptr(FlValue) args = fl_value_new_map();
+  fl_value_set_string_take(args, "viewId", fl_value_new_int(view_id));
+  fl_value_set_string_take(args, "offsetX",
+                           fl_value_new_float(static_cast<double>(final_rect->x)));
+  fl_value_set_string_take(args, "offsetY",
+                           fl_value_new_float(static_cast<double>(final_rect->y)));
+  fl_value_set_string_take(args, "parentOriginX",
+                           fl_value_new_float(static_cast<double>(parent_ox)));
+  fl_value_set_string_take(args, "parentOriginY",
+                           fl_value_new_float(static_cast<double>(parent_oy)));
+  fl_method_channel_invoke_method(channel, "onPopupPlacementChanged", args,
+                                  nullptr, nullptr, nullptr);
 }
 
 static GtkWindow *resolve_target_window(GtkWindow *default_window,
@@ -112,10 +291,21 @@ static GtkWindow *resolve_target_window(GtkWindow *default_window,
   return default_window;
 }
 
+static GtkWindow *lookup_sub_window(int64_t view_id) {
+  if (view_id <= 0 || g_windows_by_view_id == nullptr) {
+    return nullptr;
+  }
+  gpointer found = g_hash_table_lookup(
+      g_windows_by_view_id, GINT_TO_POINTER(static_cast<gint>(view_id)));
+  if (found != nullptr && GTK_IS_WINDOW(found)) {
+    return GTK_WINDOW(found);
+  }
+  return nullptr;
+}
+
 static gboolean is_gdk_window_tiled(GtkWindow *window) {
   GdkWindow *gdk_win = gtk_widget_get_window(GTK_WIDGET(window));
-  if (gdk_win == nullptr)
-    return FALSE;
+  if (gdk_win == nullptr) return FALSE;
   GdkWindowState state = gdk_window_get_state(gdk_win);
   return (state &
           (GDK_WINDOW_STATE_TILED | GDK_WINDOW_STATE_TOP_TILED |
@@ -127,8 +317,7 @@ static gboolean on_window_state_changed(GtkWidget *widget,
                                         GdkEventWindowState *event,
                                         gpointer user_data) {
   FlMethodChannel *channel = FL_METHOD_CHANNEL(user_data);
-  if (channel == nullptr || event == nullptr)
-    return FALSE;
+  if (channel == nullptr || event == nullptr) return FALSE;
   gint view_id = GPOINTER_TO_INT(
       g_object_get_data(G_OBJECT(widget), "libadwaitter-view-id"));
   GdkWindowState state = event->new_window_state;
@@ -157,6 +346,7 @@ static void on_window_active_changed(GObject *object, GParamSpec *pspec,
                                      gpointer user_data) {
   GtkWindow *window = GTK_WINDOW(object);
   FlMethodChannel *channel = FL_METHOD_CHANNEL(user_data);
+  if (channel == nullptr) return;
   gint view_id = GPOINTER_TO_INT(
       g_object_get_data(G_OBJECT(window), "libadwaitter-view-id"));
   gboolean active = gtk_window_is_active(window);
@@ -171,9 +361,6 @@ static void on_window_active_changed(GObject *object, GParamSpec *pspec,
     g_object_set_data(G_OBJECT(window), "libadwaitter-interactive-drag",
                       GINT_TO_POINTER(0));
   } else if (is_dragging || is_dnd_drag) {
-    // Compositor grabs (Wayland/X11 move, resize, or DnD) transiently unset
-    // is-active; keep the window visually focused just like native
-    // GTK4/Libadwaita windows.
     return;
   }
 
@@ -235,8 +422,8 @@ static void attach_touchpad_pinch(GtkWindow *window, GtkWidget *view,
   }
   gtk_widget_add_events(GTK_WIDGET(window), GDK_TOUCHPAD_GESTURE_MASK);
   gtk_widget_add_events(view, GDK_TOUCHPAD_GESTURE_MASK);
-  g_signal_connect(view, "event", G_CALLBACK(on_touchpad_pinch_event),
-                   channel);
+  g_signal_connect_object(view, "event", G_CALLBACK(on_touchpad_pinch_event),
+                          channel, static_cast<GConnectFlags>(0));
 }
 
 static gboolean on_window_post_drag_event(GtkWidget *widget, GdkEvent *event,
@@ -249,6 +436,7 @@ static gboolean on_window_post_drag_event(GtkWidget *widget, GdkEvent *event,
                       GINT_TO_POINTER(0));
     GtkWindow *window = GTK_WINDOW(widget);
     FlMethodChannel *channel = FL_METHOD_CHANNEL(user_data);
+    if (channel == nullptr) return FALSE;
     gint view_id = GPOINTER_TO_INT(
         g_object_get_data(G_OBJECT(window), "libadwaitter-view-id"));
     gboolean active = gtk_window_is_active(window);
@@ -283,8 +471,7 @@ static void last_pointer_state_free(gpointer data) {
 static gboolean on_capture_pointer_event(GtkWidget *widget, GdkEvent *event,
                                          gpointer user_data) {
   GtkWindow *window = GTK_WINDOW(user_data);
-  if (window == nullptr || event == nullptr)
-    return FALSE;
+  if (window == nullptr || event == nullptr) return FALSE;
   LastPointerState *state = static_cast<LastPointerState *>(
       g_object_get_data(G_OBJECT(window), "libadwaitter-last-pointer"));
   if (state == nullptr) {
@@ -324,11 +511,9 @@ static void release_fl_view_pointer_state(GtkWindow *window,
                                           LastPointerState *state) {
   GtkWidget *view_widget =
       GTK_WIDGET(g_object_get_data(G_OBJECT(window), "libadwaitter-fl-view"));
-  if (view_widget == nullptr)
-    return;
+  if (view_widget == nullptr) return;
   GdkWindow *view_gdk_win = gtk_widget_get_window(view_widget);
-  if (view_gdk_win == nullptr)
-    return;
+  if (view_gdk_win == nullptr) return;
 
   GdkEvent *rel = gdk_event_new(GDK_BUTTON_RELEASE);
   rel->button.window = GDK_WINDOW(g_object_ref(view_gdk_win));
@@ -351,45 +536,9 @@ static void release_fl_view_pointer_state(GtkWindow *window,
   gdk_event_free(rel);
 }
 
-static GtkWindow *resolve_verified_toplevel_window(int64_t handle) {
-  if (handle == 0) {
-    return nullptr;
-  }
-  gpointer target = reinterpret_cast<gpointer>(static_cast<intptr_t>(handle));
-  GtkWindow *found = nullptr;
-  GList *toplevels = gtk_window_list_toplevels();
-  for (GList *l = toplevels; l != nullptr; l = l->next) {
-    if (l->data == target && GTK_IS_WINDOW(l->data)) {
-      found = GTK_WINDOW(l->data);
-      break;
-    }
-  }
-  g_list_free(toplevels);
-  return found;
-}
-
-static FlView *find_verified_fl_view(GtkWidget *root, int64_t handle) {
-  if (root == nullptr || handle == 0) {
-    return nullptr;
-  }
-  gpointer target = reinterpret_cast<gpointer>(static_cast<intptr_t>(handle));
-  if (static_cast<gpointer>(root) == target && FL_IS_VIEW(root)) {
-    return FL_VIEW(root);
-  }
-  if (!GTK_IS_CONTAINER(root)) {
-    return nullptr;
-  }
-  FlView *found = nullptr;
-  GList *children = gtk_container_get_children(GTK_CONTAINER(root));
-  for (GList *l = children; l != nullptr && found == nullptr; l = l->next) {
-    found = find_verified_fl_view(GTK_WIDGET(l->data), handle);
-  }
-  g_list_free(children);
-  return found;
-}
-
 struct WindowBridgeState {
   FlMethodChannel *channel = nullptr;
+  FlEngine *engine = nullptr;
   GWeakRef window_ref;
   gint main_view_id = 0;
 };
@@ -407,8 +556,351 @@ static void window_bridge_state_free(gpointer data) {
                         GINT_TO_POINTER(state->main_view_id));
   }
   g_weak_ref_clear(&state->window_ref);
+  g_clear_object(&state->engine);
   g_clear_object(&state->channel);
   g_free(state);
+}
+
+static void on_sub_window_first_frame(FlView *view, gpointer user_data) {
+  GtkWindow *sub_win = GTK_WINDOW(user_data);
+  if (sub_win != nullptr &&
+      GPOINTER_TO_INT(g_object_get_data(G_OBJECT(sub_win),
+                                        "libadwaitter-sub-shown")) == 0) {
+    g_object_set_data(G_OBJECT(sub_win), "libadwaitter-sub-shown",
+                      GINT_TO_POINTER(1));
+    if (view != nullptr) {
+      gtk_widget_grab_focus(GTK_WIDGET(view));
+    }
+    gtk_window_present_with_time(sub_win, gtk_get_current_event_time());
+  }
+}
+
+static void apply_geometry_constraints(GtkWindow *win, FlValue *args) {
+  if (win == nullptr || args == nullptr ||
+      fl_value_get_type(args) != FL_VALUE_TYPE_MAP) {
+    return;
+  }
+  GdkGeometry geom{};
+  GdkWindowHints hints = static_cast<GdkWindowHints>(0);
+
+  const double min_w = extract_finite_double(args, "minWidth", -1.0);
+  const double min_h = extract_finite_double(args, "minHeight", -1.0);
+  const double max_w = extract_finite_double(args, "maxWidth", -1.0);
+  const double max_h = extract_finite_double(args, "maxHeight", -1.0);
+
+  if (min_w >= 0.0 || min_h >= 0.0) {
+    geom.min_width = min_w >= 0.0 ? safe_double_to_int(min_w, 1, 1, 32767) : 0;
+    geom.min_height =
+        min_h >= 0.0 ? safe_double_to_int(min_h, 1, 1, 32767) : 0;
+    hints = static_cast<GdkWindowHints>(hints | GDK_HINT_MIN_SIZE);
+  }
+  if (max_w >= 0.0 || max_h >= 0.0) {
+    geom.max_width =
+        max_w >= 0.0 ? safe_double_to_int(max_w, 32767, 1, 32767) : G_MAXINT;
+    geom.max_height =
+        max_h >= 0.0 ? safe_double_to_int(max_h, 32767, 1, 32767) : G_MAXINT;
+    hints = static_cast<GdkWindowHints>(hints | GDK_HINT_MAX_SIZE);
+  }
+  if (hints != 0) {
+    gtk_window_set_geometry_hints(win, nullptr, &geom, hints);
+  }
+}
+
+static void handle_create_sub_window(WindowBridgeState *bridge_state,
+                                     FlMethodChannel *channel,
+                                     FlMethodCall *method_call,
+                                     FlValue *call_args) {
+  if (bridge_state == nullptr || bridge_state->engine == nullptr) {
+    fl_method_call_respond_error(method_call, "NO_ENGINE",
+                                 "Flutter engine is unavailable.", nullptr,
+                                 nullptr);
+    return;
+  }
+
+  const gint width = safe_double_to_int(
+      extract_finite_double(call_args, "width", 800.0), 800, 1, 16384);
+  const gint height = safe_double_to_int(
+      extract_finite_double(call_args, "height", 600.0), 600, 1, 16384);
+  const gchar *title = extract_string(call_args, "title", "");
+  const int64_t parent_view_id = extract_int64(call_args, "parentViewId", 0);
+  const gchar *initial_pos =
+      extract_string(call_args, "initialPosition", "centerOnParent");
+
+  GtkWindow *sub_win = GTK_WINDOW(gtk_window_new(GTK_WINDOW_TOPLEVEL));
+  gtk_window_set_title(sub_win, title);
+  gtk_window_set_default_size(sub_win, width, height);
+  apply_geometry_constraints(sub_win, call_args);
+  apply_managed_window_csd(sub_win);
+  libadwaitter::AttachWaylandWindowIcon(sub_win);
+
+  if (g_windows_by_view_id == nullptr) {
+    g_windows_by_view_id = g_hash_table_new(g_direct_hash, g_direct_equal);
+  }
+  GtkWindow *parent_win = GTK_WINDOW(g_hash_table_lookup(
+      g_windows_by_view_id,
+      GINT_TO_POINTER(static_cast<gint>(parent_view_id))));
+  if (parent_win != nullptr && parent_win != sub_win) {
+    gtk_window_set_transient_for(sub_win, parent_win);
+  }
+
+  if (strcmp(initial_pos, "centerOnScreen") == 0) {
+    gtk_window_set_position(sub_win, GTK_WIN_POS_CENTER);
+  } else if (strcmp(initial_pos, "systemDefault") == 0) {
+    gtk_window_set_position(sub_win, GTK_WIN_POS_NONE);
+  } else if (strcmp(initial_pos, "custom") == 0) {
+    const double px = extract_finite_double(call_args, "positionX", NAN);
+    const double py = extract_finite_double(call_args, "positionY", NAN);
+    if (std::isfinite(px) && std::isfinite(py)) {
+      gtk_window_move(sub_win, safe_double_to_int(px, 0, -32768, 32767),
+                      safe_double_to_int(py, 0, -32768, 32767));
+    }
+  } else {
+    gtk_window_set_position(sub_win, GTK_WIN_POS_CENTER_ON_PARENT);
+  }
+
+  gtk_widget_realize(GTK_WIDGET(sub_win));
+  FlView *sub_view = fl_view_new_for_engine(bridge_state->engine);
+  if (sub_view == nullptr) {
+    gtk_widget_destroy(GTK_WIDGET(sub_win));
+    fl_method_call_respond_error(method_call, "CREATE_VIEW_FAILED",
+                                 "fl_view_new_for_engine returned null.",
+                                 nullptr, nullptr);
+    return;
+  }
+
+  const GdkRGBA transparent = {0.0, 0.0, 0.0, 0.0};
+  fl_view_set_background_color(sub_view, &transparent);
+  gtk_container_add(GTK_CONTAINER(sub_win), GTK_WIDGET(sub_view));
+  gtk_widget_show(GTK_WIDGET(sub_view));
+
+  const int64_t view_id = fl_view_get_id(sub_view);
+  if (view_id <= 0) {
+    gtk_widget_destroy(GTK_WIDGET(sub_win));
+    fl_method_call_respond_error(method_call, "INVALID_VIEW_ID",
+                                 "Secondary FlView returned invalid view ID.",
+                                 nullptr, nullptr);
+    return;
+  }
+
+  g_object_set_data(G_OBJECT(sub_win), "libadwaitter-view-id",
+                    GINT_TO_POINTER(static_cast<gint>(view_id)));
+  g_object_set_data(G_OBJECT(sub_win), "libadwaitter-fl-view", sub_view);
+  g_hash_table_insert(g_windows_by_view_id,
+                      GINT_TO_POINTER(static_cast<gint>(view_id)), sub_win);
+
+  auto *draw_state = g_new0(SubWindowDrawState, 1);
+  draw_state->view = GTK_WIDGET(sub_view);
+  draw_state->full_draws_remaining = 3;
+  g_object_set_data_full(G_OBJECT(sub_win), "libadwaitter-draw-state",
+                         draw_state, destroy_sub_window_draw_state);
+
+  g_signal_connect(sub_win, "destroy",
+                   G_CALLBACK(on_sub_window_destroyed_cleanup), nullptr);
+  g_signal_connect_object(sub_win, "destroy",
+                          G_CALLBACK(on_sub_window_destroyed), channel,
+                          static_cast<GConnectFlags>(0));
+  g_signal_connect_object(sub_win, "delete-event",
+                          G_CALLBACK(on_sub_window_delete_event), channel,
+                          static_cast<GConnectFlags>(0));
+  g_signal_connect(sub_win, "draw", G_CALLBACK(window_draw_cb), draw_state);
+  g_signal_connect_after(sub_win, "draw", G_CALLBACK(on_sub_window_draw_after),
+                         draw_state);
+  g_signal_connect(sub_win, "size-allocate",
+                   G_CALLBACK(on_sub_window_size_allocate), draw_state);
+  g_signal_connect(sub_win, "window-state-event",
+                   G_CALLBACK(on_sub_window_state_invalidate), draw_state);
+  g_signal_connect(sub_win, "notify::is-active",
+                   G_CALLBACK(on_sub_window_active_invalidate), draw_state);
+  g_signal_connect(sub_win, "style-updated",
+                   G_CALLBACK(on_sub_window_style_invalidate), draw_state);
+  g_signal_connect_object(sub_win, "notify::is-active",
+                          G_CALLBACK(on_window_active_changed), channel,
+                          static_cast<GConnectFlags>(0));
+  g_signal_connect_object(sub_win, "window-state-event",
+                          G_CALLBACK(on_window_state_changed), channel,
+                          static_cast<GConnectFlags>(0));
+  gtk_widget_add_events(GTK_WIDGET(sub_win),
+                        GDK_ENTER_NOTIFY_MASK | GDK_BUTTON_RELEASE_MASK);
+  g_signal_connect(sub_view, "button-press-event",
+                   G_CALLBACK(on_capture_pointer_event), sub_win);
+  g_signal_connect(sub_view, "motion-notify-event",
+                   G_CALLBACK(on_capture_pointer_event), sub_win);
+  attach_touchpad_pinch(sub_win, GTK_WIDGET(sub_view), channel);
+  g_signal_connect_object(sub_win, "enter-notify-event",
+                          G_CALLBACK(on_window_post_drag_event), channel,
+                          static_cast<GConnectFlags>(0));
+  g_signal_connect_object(sub_win, "button-release-event",
+                          G_CALLBACK(on_window_post_drag_event), channel,
+                          static_cast<GConnectFlags>(0));
+  // Wait for FlView's first rendered frame before presenting the window on
+  // Wayland/X11 so the compositor never waits on an empty 0x0 subsurface.
+  if (g_signal_lookup("first-frame", fl_view_get_type()) != 0) {
+    g_signal_connect_object(sub_view, "first-frame",
+                            G_CALLBACK(on_sub_window_first_frame), sub_win,
+                            static_cast<GConnectFlags>(0));
+  } else {
+    g_object_set_data(G_OBJECT(sub_win), "libadwaitter-sub-shown",
+                      GINT_TO_POINTER(1));
+    gtk_widget_grab_focus(GTK_WIDGET(sub_view));
+    gtk_window_present_with_time(sub_win, gtk_get_current_event_time());
+    on_window_active_changed(G_OBJECT(sub_win), nullptr, channel);
+  }
+
+  g_autoptr(FlValue) result = fl_value_new_map();
+  fl_value_set_string_take(result, "viewId", fl_value_new_int(view_id));
+  fl_method_call_respond_success(method_call, result, nullptr);
+}
+
+static void handle_create_popup_window(WindowBridgeState *bridge_state,
+                                       FlMethodChannel *channel,
+                                       FlMethodCall *method_call,
+                                       FlValue *call_args) {
+  if (bridge_state == nullptr || bridge_state->engine == nullptr) {
+    fl_method_call_respond_error(method_call, "NO_ENGINE",
+                                 "Flutter engine is unavailable.", nullptr,
+                                 nullptr);
+    return;
+  }
+  const int64_t parent_view_id = extract_int64(call_args, "parentViewId", 0);
+  GtkWindow *parent_win =
+      g_windows_by_view_id != nullptr
+          ? GTK_WINDOW(g_hash_table_lookup(
+                g_windows_by_view_id,
+                GINT_TO_POINTER(static_cast<gint>(parent_view_id))))
+          : nullptr;
+  if (parent_win == nullptr || !GTK_IS_WINDOW(parent_win)) {
+    fl_method_call_respond_error(method_call, "NO_PARENT",
+                                 "Parent window not found for popup.", nullptr,
+                                 nullptr);
+    return;
+  }
+
+  GdkWindow *parent_gdk = gtk_widget_get_window(GTK_WIDGET(parent_win));
+  if (parent_gdk == nullptr) {
+    fl_method_call_respond_error(method_call, "PARENT_UNREALIZED",
+                                 "Parent GdkWindow is not realized.", nullptr,
+                                 nullptr);
+    return;
+  }
+
+  GtkWindow *popup_win = GTK_WINDOW(gtk_window_new(GTK_WINDOW_POPUP));
+  gtk_window_set_type_hint(popup_win, GDK_WINDOW_TYPE_HINT_POPUP_MENU);
+  gtk_window_set_decorated(popup_win, FALSE);
+  gtk_window_set_transient_for(popup_win, parent_win);
+  apply_managed_window_rgba_visual(popup_win);
+  apply_geometry_constraints(popup_win, call_args);
+
+  const gboolean accept_focus = extract_bool(call_args, "acceptFocus", TRUE);
+  if (!accept_focus) {
+    gtk_window_set_accept_focus(popup_win, FALSE);
+    gtk_window_set_focus_on_map(popup_win, FALSE);
+    gtk_widget_set_can_focus(GTK_WIDGET(popup_win), FALSE);
+  }
+
+  gtk_widget_realize(GTK_WIDGET(popup_win));
+  if (!accept_focus) {
+    GdkWindow *popup_gdk = gtk_widget_get_window(GTK_WIDGET(popup_win));
+    if (popup_gdk != nullptr) {
+      gdk_window_set_pass_through(popup_gdk, TRUE);
+    }
+  }
+
+  FlView *popup_view = fl_view_new_sized_to_content(bridge_state->engine);
+  if (popup_view == nullptr) {
+    gtk_widget_destroy(GTK_WIDGET(popup_win));
+    fl_method_call_respond_error(method_call, "CREATE_VIEW_FAILED",
+                                 "fl_view_new_sized_to_content returned null.",
+                                 nullptr, nullptr);
+    return;
+  }
+
+  const GdkRGBA transparent = {0.0, 0.0, 0.0, 0.0};
+  fl_view_set_background_color(popup_view, &transparent);
+  gtk_container_add(GTK_CONTAINER(popup_win), GTK_WIDGET(popup_view));
+  gtk_widget_show(GTK_WIDGET(popup_view));
+
+  const int64_t view_id = fl_view_get_id(popup_view);
+  if (view_id <= 0) {
+    gtk_widget_destroy(GTK_WIDGET(popup_win));
+    fl_method_call_respond_error(method_call, "INVALID_VIEW_ID",
+                                 "Popup FlView returned invalid view ID.",
+                                 nullptr, nullptr);
+    return;
+  }
+
+  if (g_popups_by_view_id == nullptr) {
+    g_popups_by_view_id = g_hash_table_new(g_direct_hash, g_direct_equal);
+  }
+  g_object_set_data(G_OBJECT(popup_win), "libadwaitter-view-id",
+                    GINT_TO_POINTER(static_cast<gint>(view_id)));
+  g_object_set_data(G_OBJECT(popup_win), "libadwaitter-fl-view", popup_view);
+  g_hash_table_insert(g_popups_by_view_id,
+                      GINT_TO_POINTER(static_cast<gint>(view_id)), popup_win);
+
+  FlView *parent_view =
+      FL_VIEW(g_object_get_data(G_OBJECT(parent_win), "libadwaitter-fl-view"));
+  gint parent_ox = 0;
+  gint parent_oy = 0;
+  if (parent_view != nullptr) {
+    gtk_widget_translate_coordinates(GTK_WIDGET(parent_view),
+                                     GTK_WIDGET(parent_win), 0, 0, &parent_ox,
+                                     &parent_oy);
+  }
+  g_object_set_data(G_OBJECT(popup_win), "libadwaitter-parent-origin-x",
+                    GINT_TO_POINTER(parent_ox));
+  g_object_set_data(G_OBJECT(popup_win), "libadwaitter-parent-origin-y",
+                    GINT_TO_POINTER(parent_oy));
+
+  GdkRectangle anchor_rect{};
+  anchor_rect.x = parent_ox + safe_double_to_int(
+      extract_finite_double(call_args, "anchorLeft", 0.0), 0, -16384, 16384);
+  anchor_rect.y = parent_oy + safe_double_to_int(
+      extract_finite_double(call_args, "anchorTop", 0.0), 0, -16384, 16384);
+  anchor_rect.width = safe_double_to_int(
+      extract_finite_double(call_args, "anchorWidth", 1.0), 1, 1, 16384);
+  anchor_rect.height = safe_double_to_int(
+      extract_finite_double(call_args, "anchorHeight", 1.0), 1, 1, 16384);
+
+  const GdkGravity rect_anchor = anchor_string_to_gravity(
+      extract_string(call_args, "parentAnchor", "bottom"), GDK_GRAVITY_SOUTH);
+  const GdkGravity window_anchor = anchor_string_to_gravity(
+      extract_string(call_args, "childAnchor", "top"), GDK_GRAVITY_NORTH);
+  const gint offset_x = safe_double_to_int(
+      extract_finite_double(call_args, "offsetX", 0.0), 0, -16384, 16384);
+  const gint offset_y = safe_double_to_int(
+      extract_finite_double(call_args, "offsetY", 0.0), 0, -16384, 16384);
+  const GdkAnchorHints hints = static_cast<GdkAnchorHints>(
+      GDK_ANCHOR_FLIP_X | GDK_ANCHOR_FLIP_Y | GDK_ANCHOR_SLIDE_X |
+      GDK_ANCHOR_SLIDE_Y);
+
+  g_signal_connect(popup_win, "draw", G_CALLBACK(window_draw_cb), nullptr);
+  g_signal_connect(popup_win, "destroy",
+                   G_CALLBACK(on_popup_window_destroyed_cleanup), nullptr);
+  g_signal_connect_object(popup_win, "destroy",
+                          G_CALLBACK(on_popup_window_destroyed), channel,
+                          static_cast<GConnectFlags>(0));
+  if (g_signal_lookup("first-frame", fl_view_get_type()) != 0) {
+    g_signal_connect_object(popup_view, "first-frame",
+                            G_CALLBACK(on_popup_first_frame), popup_win,
+                            static_cast<GConnectFlags>(0));
+  } else {
+    g_object_set_data(G_OBJECT(popup_win), "libadwaitter-popup-shown",
+                      GINT_TO_POINTER(1));
+    gtk_widget_show(GTK_WIDGET(popup_win));
+  }
+
+  GdkWindow *popup_gdk = gtk_widget_get_window(GTK_WIDGET(popup_win));
+  if (popup_gdk != nullptr) {
+    g_signal_connect_object(popup_gdk, "moved-to-rect",
+                            G_CALLBACK(on_popup_moved_to_rect), channel,
+                            static_cast<GConnectFlags>(0));
+    gdk_window_move_to_rect(popup_gdk, &anchor_rect, rect_anchor, window_anchor,
+                            hints, offset_x, offset_y);
+  }
+
+  g_autoptr(FlValue) result = fl_value_new_map();
+  fl_value_set_string_take(result, "viewId", fl_value_new_int(view_id));
+  fl_method_call_respond_success(method_call, result, nullptr);
 }
 
 static void window_method_call_handler(FlMethodChannel *channel,
@@ -420,148 +912,65 @@ static void window_method_call_handler(FlMethodChannel *channel,
           ? GTK_WINDOW(g_weak_ref_get(&bridge_state->window_ref))
           : nullptr;
   FlValue *call_args = fl_method_call_get_args(method_call);
-  GtkWindow *window = resolve_target_window(default_window, call_args);
   const gchar *method = fl_method_call_get_name(method_call);
 
-  if (window == nullptr && strcmp(method, "attachSubWindow") != 0 &&
-      strcmp(method, "attachPopupWindow") != 0) {
+  if (strcmp(method, "createSubWindow") == 0) {
+    handle_create_sub_window(bridge_state, channel, method_call, call_args);
+    return;
+  }
+  if (strcmp(method, "destroySubWindow") == 0) {
+    const int64_t view_id = extract_int64(call_args, "viewId", 0);
+    GtkWindow *sub_win = lookup_sub_window(view_id);
+    if (sub_win != nullptr && sub_win != default_window) {
+      gtk_widget_destroy(GTK_WIDGET(sub_win));
+    }
+    fl_method_call_respond_success(method_call, nullptr, nullptr);
+    return;
+  }
+  if (strcmp(method, "setSubWindowTitle") == 0) {
+    const int64_t view_id = extract_int64(call_args, "viewId", 0);
+    GtkWindow *sub_win = lookup_sub_window(view_id);
+    if (sub_win != nullptr) {
+      gtk_window_set_title(sub_win, extract_string(call_args, "title", ""));
+    }
+    fl_method_call_respond_success(method_call, nullptr, nullptr);
+    return;
+  }
+  if (strcmp(method, "activateSubWindow") == 0) {
+    const int64_t view_id = extract_int64(call_args, "viewId", 0);
+    GtkWindow *sub_win = lookup_sub_window(view_id);
+    if (sub_win != nullptr) {
+      gtk_window_present_with_time(sub_win, gtk_get_current_event_time());
+    }
+    fl_method_call_respond_success(method_call, nullptr, nullptr);
+    return;
+  }
+  if (strcmp(method, "createPopupWindow") == 0) {
+    handle_create_popup_window(bridge_state, channel, method_call, call_args);
+    return;
+  }
+  if (strcmp(method, "destroyPopupWindow") == 0) {
+    const int64_t view_id = extract_int64(call_args, "viewId", 0);
+    if (view_id > 0 && g_popups_by_view_id != nullptr) {
+      gpointer found = g_hash_table_lookup(
+          g_popups_by_view_id, GINT_TO_POINTER(static_cast<gint>(view_id)));
+      if (found != nullptr && GTK_IS_WINDOW(found)) {
+        gtk_widget_destroy(GTK_WIDGET(found));
+      }
+    }
+    fl_method_call_respond_success(method_call, nullptr, nullptr);
+    return;
+  }
+
+  GtkWindow *window = resolve_target_window(default_window, call_args);
+  if (window == nullptr) {
     fl_method_call_respond_error(method_call, "NO_WINDOW",
                                  "Target window is no longer available.",
                                  nullptr, nullptr);
     return;
   }
 
-  if (strcmp(method, "attachSubWindow") == 0) {
-    if (call_args != nullptr &&
-        fl_value_get_type(call_args) == FL_VALUE_TYPE_MAP) {
-      FlValue *win_val = fl_value_lookup_string(call_args, "windowHandle");
-      FlValue *view_val = fl_value_lookup_string(call_args, "viewHandle");
-      FlValue *id_val = fl_value_lookup_string(call_args, "viewId");
-      if (win_val != nullptr &&
-          fl_value_get_type(win_val) == FL_VALUE_TYPE_INT &&
-          view_val != nullptr &&
-          fl_value_get_type(view_val) == FL_VALUE_TYPE_INT &&
-          id_val != nullptr &&
-          fl_value_get_type(id_val) == FL_VALUE_TYPE_INT) {
-        GtkWindow *sub_win =
-            resolve_verified_toplevel_window(fl_value_get_int(win_val));
-        FlView *sub_view =
-            find_verified_fl_view(GTK_WIDGET(sub_win), fl_value_get_int(view_val));
-        gint view_id = static_cast<gint>(fl_value_get_int(id_val));
-        if (sub_win == nullptr || sub_view == nullptr) {
-          fl_method_call_respond_error(method_call, "INVALID_HANDLE",
-                                       "Unverified sub-window or view handle.",
-                                       nullptr, nullptr);
-          return;
-        }
-        if (g_windows_by_view_id == nullptr) {
-          g_windows_by_view_id =
-              g_hash_table_new(g_direct_hash, g_direct_equal);
-        }
-        g_hash_table_insert(g_windows_by_view_id, GINT_TO_POINTER(view_id),
-                            sub_win);
-        FlValue *parent_val = fl_value_lookup_string(call_args, "parentViewId");
-        if (parent_val != nullptr &&
-            fl_value_get_type(parent_val) == FL_VALUE_TYPE_INT) {
-          gint parent_view_id = static_cast<gint>(fl_value_get_int(parent_val));
-          GtkWindow *parent_win = GTK_WINDOW(g_hash_table_lookup(
-              g_windows_by_view_id, GINT_TO_POINTER(parent_view_id)));
-          if (parent_win != nullptr && parent_win != sub_win) {
-            gtk_window_set_transient_for(sub_win, parent_win);
-          }
-        }
-        const gchar *initial_pos = "centerOnParent";
-        FlValue *pos_mode_val =
-            fl_value_lookup_string(call_args, "initialPosition");
-        if (pos_mode_val != nullptr &&
-            fl_value_get_type(pos_mode_val) == FL_VALUE_TYPE_STRING) {
-          initial_pos = fl_value_get_string(pos_mode_val);
-        }
-        if (strcmp(initial_pos, "centerOnScreen") == 0) {
-          gtk_window_set_position(sub_win, GTK_WIN_POS_CENTER);
-        } else if (strcmp(initial_pos, "systemDefault") == 0) {
-          gtk_window_set_position(sub_win, GTK_WIN_POS_NONE);
-        } else if (strcmp(initial_pos, "custom") == 0) {
-          FlValue *x_val = fl_value_lookup_string(call_args, "positionX");
-          FlValue *y_val = fl_value_lookup_string(call_args, "positionY");
-          if (x_val != nullptr && y_val != nullptr) {
-            auto to_int = [](FlValue *v) -> gint {
-              if (fl_value_get_type(v) == FL_VALUE_TYPE_FLOAT) {
-                return static_cast<gint>(fl_value_get_float(v));
-              }
-              if (fl_value_get_type(v) == FL_VALUE_TYPE_INT) {
-                return static_cast<gint>(fl_value_get_int(v));
-              }
-              return 0;
-            };
-            gtk_window_move(sub_win, to_int(x_val), to_int(y_val));
-          }
-        } else {
-          gtk_window_set_position(sub_win, GTK_WIN_POS_CENTER_ON_PARENT);
-        }
-        g_object_set_data(G_OBJECT(sub_win), "libadwaitter-view-id",
-                          GINT_TO_POINTER(view_id));
-        g_object_set_data(G_OBJECT(sub_win), "libadwaitter-fl-view", sub_view);
-        GtkStyleContext *sub_ctx =
-            gtk_widget_get_style_context(GTK_WIDGET(sub_win));
-        if (sub_ctx != nullptr) {
-          gtk_style_context_add_class(sub_ctx, "libadwaitter-csd");
-        }
-        const gboolean already_attached =
-            GPOINTER_TO_INT(g_object_get_data(
-                G_OBJECT(sub_win), "libadwaitter-subwindow-attached")) != 0;
-        if (!already_attached) {
-          g_object_set_data(G_OBJECT(sub_win),
-                            "libadwaitter-subwindow-attached",
-                            GINT_TO_POINTER(1));
-          g_signal_connect(sub_win, "destroy",
-                           G_CALLBACK(on_sub_window_destroyed),
-                           GINT_TO_POINTER(view_id));
-          auto *draw_state = g_new0(SubWindowDrawState, 1);
-          draw_state->view = GTK_WIDGET(sub_view);
-          draw_state->full_draws_remaining = 3;
-          g_object_set_data_full(G_OBJECT(sub_win), "libadwaitter-draw-state",
-                                 draw_state, destroy_sub_window_draw_state);
-          g_signal_connect(sub_win, "draw", G_CALLBACK(window_draw_cb),
-                           draw_state);
-          g_signal_connect_after(sub_win, "draw",
-                                 G_CALLBACK(on_sub_window_draw_after),
-                                 draw_state);
-          g_signal_connect(sub_win, "size-allocate",
-                           G_CALLBACK(on_sub_window_size_allocate), draw_state);
-          g_signal_connect(sub_win, "window-state-event",
-                           G_CALLBACK(on_sub_window_state_invalidate),
-                           draw_state);
-          g_signal_connect(sub_win, "notify::is-active",
-                           G_CALLBACK(on_sub_window_active_invalidate),
-                           draw_state);
-          g_signal_connect(sub_win, "style-updated",
-                           G_CALLBACK(on_sub_window_style_invalidate),
-                           draw_state);
-          g_signal_connect(sub_win, "notify::is-active",
-                           G_CALLBACK(on_window_active_changed), channel);
-          g_signal_connect(sub_win, "window-state-event",
-                           G_CALLBACK(on_window_state_changed), channel);
-          gtk_widget_add_events(
-              GTK_WIDGET(sub_win),
-              GDK_ENTER_NOTIFY_MASK | GDK_BUTTON_RELEASE_MASK);
-          g_signal_connect(sub_view, "button-press-event",
-                           G_CALLBACK(on_capture_pointer_event), sub_win);
-          g_signal_connect(sub_view, "motion-notify-event",
-                           G_CALLBACK(on_capture_pointer_event), sub_win);
-          attach_touchpad_pinch(sub_win, GTK_WIDGET(sub_view), channel);
-          g_signal_connect(sub_win, "enter-notify-event",
-                           G_CALLBACK(on_window_post_drag_event), channel);
-          g_signal_connect(sub_win, "button-release-event",
-                           G_CALLBACK(on_window_post_drag_event), channel);
-        }
-        gtk_widget_grab_focus(GTK_WIDGET(sub_view));
-        gtk_window_present_with_time(sub_win, gtk_get_current_event_time());
-        on_window_active_changed(G_OBJECT(sub_win), nullptr, channel);
-      }
-    }
-    fl_method_call_respond_success(method_call, nullptr, nullptr);
-  } else if (strcmp(method, "startDragging") == 0) {
+  if (strcmp(method, "startDragging") == 0) {
     g_object_set_data(G_OBJECT(window), "libadwaitter-interactive-drag",
                       GINT_TO_POINTER(1));
     LastPointerState *state = static_cast<LastPointerState *>(
@@ -589,16 +998,16 @@ static void window_method_call_handler(FlMethodChannel *channel,
   } else if (strcmp(method, "beginResizeDrag") == 0) {
     g_object_set_data(G_OBJECT(window), "libadwaitter-interactive-drag",
                       GINT_TO_POINTER(1));
-    FlValue *args = fl_method_call_get_args(method_call);
     const gchar *edge_str = "bottomRight";
-    if (args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_MAP) {
-      FlValue *val = fl_value_lookup_string(args, "edge");
+    if (call_args != nullptr &&
+        fl_value_get_type(call_args) == FL_VALUE_TYPE_MAP) {
+      FlValue *val = fl_value_lookup_string(call_args, "edge");
       if (val != nullptr && fl_value_get_type(val) == FL_VALUE_TYPE_STRING) {
         edge_str = fl_value_get_string(val);
       }
-    } else if (args != nullptr &&
-               fl_value_get_type(args) == FL_VALUE_TYPE_STRING) {
-      edge_str = fl_value_get_string(args);
+    } else if (call_args != nullptr &&
+               fl_value_get_type(call_args) == FL_VALUE_TYPE_STRING) {
+      edge_str = fl_value_get_string(call_args);
     }
 
     GdkWindowEdge edge = GDK_WINDOW_EDGE_SOUTH_EAST;
@@ -662,14 +1071,7 @@ static void window_method_call_handler(FlMethodChannel *channel,
     g_autoptr(FlValue) result = fl_value_new_bool(is_max);
     fl_method_call_respond_success(method_call, result, nullptr);
   } else if (strcmp(method, "setFullscreen") == 0) {
-    gboolean fullscreen = FALSE;
-    FlValue *args = fl_method_call_get_args(method_call);
-    if (args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_MAP) {
-      FlValue *val = fl_value_lookup_string(args, "fullscreen");
-      if (val != nullptr && fl_value_get_type(val) == FL_VALUE_TYPE_BOOL) {
-        fullscreen = fl_value_get_bool(val);
-      }
-    }
+    gboolean fullscreen = extract_bool(call_args, "fullscreen", FALSE);
     if (fullscreen) {
       gtk_window_fullscreen(window);
     } else {
@@ -683,14 +1085,7 @@ static void window_method_call_handler(FlMethodChannel *channel,
     g_autoptr(FlValue) result = fl_value_new_bool(is_full);
     fl_method_call_respond_success(method_call, result, nullptr);
   } else if (strcmp(method, "setShadowMargin") == 0) {
-    gint margin = 0;
-    FlValue *args = fl_method_call_get_args(method_call);
-    if (args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_MAP) {
-      FlValue *val = fl_value_lookup_string(args, "margin");
-      if (val != nullptr && fl_value_get_type(val) == FL_VALUE_TYPE_INT) {
-        margin = static_cast<gint>(fl_value_get_int(val));
-      }
-    }
+    gint margin = static_cast<gint>(extract_int64(call_args, "margin", 0));
     apply_window_shadow_margin(window, margin);
     fl_method_call_respond_success(method_call, nullptr, nullptr);
   } else if (strcmp(method, "isTiled") == 0) {
@@ -701,20 +1096,6 @@ static void window_method_call_handler(FlMethodChannel *channel,
     gboolean is_act = gtk_window_is_active(window);
     g_autoptr(FlValue) result = fl_value_new_bool(is_act);
     fl_method_call_respond_success(method_call, result, nullptr);
-  } else if (strcmp(method, "getWindowHandles") == 0) {
-    FlView *view_widget =
-        FL_VIEW(g_object_get_data(G_OBJECT(window), "libadwaitter-fl-view"));
-    gint view_id = GPOINTER_TO_INT(
-        g_object_get_data(G_OBJECT(window), "libadwaitter-view-id"));
-    g_autoptr(FlValue) map = fl_value_new_map();
-    fl_value_set_string_take(
-        map, "windowHandle",
-        fl_value_new_int(reinterpret_cast<int64_t>(window)));
-    fl_value_set_string_take(
-        map, "viewHandle",
-        fl_value_new_int(reinterpret_cast<int64_t>(view_widget)));
-    fl_value_set_string_take(map, "viewId", fl_value_new_int(view_id));
-    fl_method_call_respond_success(method_call, map, nullptr);
   } else if (strcmp(method, "getViewOrigin") == 0) {
     FlView *view_widget =
         FL_VIEW(g_object_get_data(G_OBJECT(window), "libadwaitter-fl-view"));
@@ -728,50 +1109,13 @@ static void window_method_call_handler(FlMethodChannel *channel,
     fl_value_set_string_take(map, "x", fl_value_new_int(vx));
     fl_value_set_string_take(map, "y", fl_value_new_int(vy));
     fl_method_call_respond_success(method_call, map, nullptr);
-  } else if (strcmp(method, "attachPopupWindow") == 0) {
-    if (call_args != nullptr &&
-        fl_value_get_type(call_args) == FL_VALUE_TYPE_MAP) {
-      FlValue *win_val = fl_value_lookup_string(call_args, "windowHandle");
-      if (win_val != nullptr &&
-          fl_value_get_type(win_val) == FL_VALUE_TYPE_INT) {
-        GtkWindow *popup_win =
-            resolve_verified_toplevel_window(fl_value_get_int(win_val));
-        if (popup_win != nullptr) {
-          FlValue *accept_focus_val =
-              fl_value_lookup_string(call_args, "acceptFocus");
-          if (accept_focus_val != nullptr &&
-              fl_value_get_type(accept_focus_val) == FL_VALUE_TYPE_BOOL &&
-              !fl_value_get_bool(accept_focus_val)) {
-            gtk_window_set_accept_focus(popup_win, FALSE);
-            gtk_window_set_focus_on_map(popup_win, FALSE);
-            gtk_widget_set_can_focus(GTK_WIDGET(popup_win), FALSE);
-            GdkWindow *gdk_win = gtk_widget_get_window(GTK_WIDGET(popup_win));
-            if (gdk_win != nullptr) {
-              gdk_window_set_pass_through(gdk_win, TRUE);
-            }
-          }
-          if (GPOINTER_TO_INT(g_object_get_data(
-                  G_OBJECT(popup_win), "libadwaitter-popup-attached")) == 0) {
-            g_object_set_data(G_OBJECT(popup_win), "libadwaitter-popup-attached",
-                              GINT_TO_POINTER(1));
-            g_signal_connect(popup_win, "draw", G_CALLBACK(window_draw_cb),
-                             nullptr);
-          }
-        }
-      }
-    }
-    fl_method_call_respond_success(method_call, nullptr, nullptr);
   } else {
     fl_method_call_respond_not_implemented(method_call, nullptr);
   }
 }
 
-
 static void apply_window_shadow_margin(GtkWindow *window, gint margin) {
-  if (window == nullptr)
-    return;
-  // Windows styled with `libadwaitter-csd` let GTK3 manage native decoration
-  // shadow extents automatically (avoiding 60 Hz Wayland geometry loops).
+  if (window == nullptr) return;
   GtkStyleContext *ctx = gtk_widget_get_style_context(GTK_WIDGET(window));
   if (ctx != nullptr && gtk_style_context_has_class(ctx, "libadwaitter-csd")) {
     return;
@@ -822,9 +1166,6 @@ static void on_sub_window_size_allocate(GtkWidget *widget,
   }
 }
 
-// Cairo draw callback ensuring true alpha transparency (preventing opaque
-// corner artifacts) while skipping per-frame CPU CSD box-shadow re-blurring on
-// 60 FPS Flutter frame commits.
 static gboolean is_window_square_corners(GtkWidget *toplevel) {
   if (toplevel == nullptr) {
     return FALSE;
@@ -1002,7 +1343,6 @@ static gboolean window_draw_cb(GtkWidget *widget, cairo_t *cr,
   return FALSE;
 }
 
-
 }  // namespace
 
 namespace libadwaitter {
@@ -1013,15 +1353,6 @@ void ApplyWindowShadowMargin(GtkWindow* window, gint margin) {
 
 void RegisterWindowBridge(FlPluginRegistrar* registrar, FlView* view,
                           GtkWindow* window) {
-  if (g_orig_gtk_window_realize == nullptr) {
-    GtkWidgetClass *win_widget_class =
-        GTK_WIDGET_CLASS(g_type_class_ref(GTK_TYPE_WINDOW));
-    if (win_widget_class != nullptr &&
-        win_widget_class->realize != libadwaitter_gtk_window_realize) {
-      g_orig_gtk_window_realize = win_widget_class->realize;
-      win_widget_class->realize = libadwaitter_gtk_window_realize;
-    }
-  }
   FlBinaryMessenger* messenger = fl_plugin_registrar_get_messenger(registrar);
   libadwaitter::AttachWaylandWindowIcon(window);
   g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
@@ -1030,16 +1361,21 @@ void RegisterWindowBridge(FlPluginRegistrar* registrar, FlView* view,
   gint main_view_id = static_cast<gint>(fl_view_get_id(view));
   auto* bridge_state = g_new0(WindowBridgeState, 1);
   bridge_state->channel = window_channel;
+  FlEngine* engine = view != nullptr ? fl_view_get_engine(view) : nullptr;
+  bridge_state->engine = engine != nullptr ? FL_ENGINE(g_object_ref(engine))
+                                           : nullptr;
   bridge_state->main_view_id = main_view_id;
   g_weak_ref_init(&bridge_state->window_ref, window);
   g_object_set_data_full(G_OBJECT(window), "libadwaitter-window-bridge",
                          bridge_state, window_bridge_state_free);
   fl_method_channel_set_method_call_handler(
       window_channel, window_method_call_handler, bridge_state, nullptr);
-  g_signal_connect(window, "notify::is-active",
-                   G_CALLBACK(on_window_active_changed), window_channel);
-  g_signal_connect(window, "window-state-event",
-                   G_CALLBACK(on_window_state_changed), window_channel);
+  g_signal_connect_object(window, "notify::is-active",
+                          G_CALLBACK(on_window_active_changed), window_channel,
+                          static_cast<GConnectFlags>(0));
+  g_signal_connect_object(window, "window-state-event",
+                          G_CALLBACK(on_window_state_changed), window_channel,
+                          static_cast<GConnectFlags>(0));
   if (g_windows_by_view_id == nullptr) {
     g_windows_by_view_id = g_hash_table_new(g_direct_hash, g_direct_equal);
   }
@@ -1056,10 +1392,12 @@ void RegisterWindowBridge(FlPluginRegistrar* registrar, FlView* view,
   g_signal_connect(view, "motion-notify-event",
                    G_CALLBACK(on_capture_pointer_event), window);
   attach_touchpad_pinch(window, GTK_WIDGET(view), window_channel);
-  g_signal_connect(window, "enter-notify-event",
-                   G_CALLBACK(on_window_post_drag_event), window_channel);
-  g_signal_connect(window, "button-release-event",
-                   G_CALLBACK(on_window_post_drag_event), window_channel);
+  g_signal_connect_object(window, "enter-notify-event",
+                          G_CALLBACK(on_window_post_drag_event), window_channel,
+                          static_cast<GConnectFlags>(0));
+  g_signal_connect_object(window, "button-release-event",
+                          G_CALLBACK(on_window_post_drag_event), window_channel,
+                          static_cast<GConnectFlags>(0));
 }
 
 }  // namespace libadwaitter

@@ -25,9 +25,37 @@ class AdwNativeWindowController implements AdwWindowController {
   static const MethodChannel _channel = MethodChannel('libadwaitter/window');
   static final Map<int, List<AdwNativeWindowController>> _controllersByViewId =
       <int, List<AdwNativeWindowController>>{};
+  static final Map<
+          int,
+          ({
+            VoidCallback onCloseRequested,
+            VoidCallback onDestroyed,
+          })> _subWindowCallbacks =
+      <int, ({VoidCallback onCloseRequested, VoidCallback onDestroyed})>{};
+  static final Map<
+      int,
+      ({
+        VoidCallback onDestroyed,
+        void Function(
+          double offsetX,
+          double offsetY,
+          double parentOriginX,
+          double parentOriginY,
+        ) onPlacementChanged,
+      })> _popupCallbacks = <int,
+      ({
+    VoidCallback onDestroyed,
+    void Function(
+      double offsetX,
+      double offsetY,
+      double parentOriginX,
+      double parentOriginY,
+    ) onPlacementChanged,
+  })>{};
   static bool _handlerRegistered = false;
 
   final int viewId;
+  int _activeViewId;
   final VoidCallback? onCloseOverride;
   final ValueNotifier<bool> _maximizedNotifier = ValueNotifier<bool>(false);
   final ValueNotifier<bool> _fullscreenNotifier = ValueNotifier<bool>(false);
@@ -73,13 +101,16 @@ class AdwNativeWindowController implements AdwWindowController {
       _channel.setMethodCallHandler(null);
     }
     _controllersByViewId.clear();
+    _subWindowCallbacks.clear();
+    _popupCallbacks.clear();
   }
 
   AdwNativeWindowController({
     this.viewId = 0,
     this.onCloseOverride,
-  }) {
-    (_controllersByViewId[viewId] ??= <AdwNativeWindowController>[]).add(this);
+  }) : _activeViewId = viewId {
+    (_controllersByViewId[_activeViewId] ??= <AdwNativeWindowController>[])
+        .add(this);
     _ensureChannelHandler();
     _init();
   }
@@ -88,11 +119,11 @@ class AdwNativeWindowController implements AdwWindowController {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
-    final list = _controllersByViewId[viewId];
+    final list = _controllersByViewId[_activeViewId];
     if (list != null) {
       list.remove(this);
       if (list.isEmpty) {
-        _controllersByViewId.remove(viewId);
+        _controllersByViewId.remove(_activeViewId);
       }
     }
     _maximizedNotifier.dispose();
@@ -104,67 +135,203 @@ class AdwNativeWindowController implements AdwWindowController {
     _maximizeButtonPressedNotifier.dispose();
   }
 
-  static Future<void> attachSubWindow({
-    required int windowHandle,
-    required int viewHandle,
-    required int viewId,
+  /// Checks whether the Windows host runner supplied a
+  /// `FlutterDesktopEngineRef` for native secondary window creation.
+  static Future<bool> hasWindowsEngine() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.windows) {
+      return false;
+    }
+    try {
+      return await _channel.invokeMethod<bool>('hasWindowsEngine') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Creates a native secondary desktop window strictly identified by its
+  /// returned Flutter `viewId` (never exposing raw native pointers to Dart).
+  static Future<int?> createSubWindow({
+    required Size size,
+    BoxConstraints? constraints,
+    required String title,
     int? parentViewId,
     String initialPosition = 'centerOnParent',
     Offset? position,
   }) async {
-    if (kIsWeb) return;
-    try {
-      await _channel.invokeMethod('attachSubWindow', <String, Object>{
-        'windowHandle': windowHandle,
-        'viewHandle': viewHandle,
-        'viewId': viewId,
-        if (parentViewId != null) 'parentViewId': parentViewId,
-        'initialPosition': initialPosition,
-        if (position != null) 'positionX': position.dx,
-        if (position != null) 'positionY': position.dy,
-      });
-    } catch (_) {}
-  }
-
-  static Future<({int windowHandle, int viewHandle, int viewId})?>
-      getWindowHandles({int viewId = 0}) async {
     if (kIsWeb) return null;
+    _ensureChannelHandler();
     try {
-      final result = await _channel.invokeMethod<Map<Object?, Object?>>(
-        'getWindowHandles',
-        <String, Object>{'viewId': viewId},
+      final result = await _channel.invokeMapMethod<String, dynamic>(
+        'createSubWindow',
+        <String, Object>{
+          'width': size.width,
+          'height': size.height,
+          'title': title,
+          if (parentViewId != null) 'parentViewId': parentViewId,
+          'initialPosition': initialPosition,
+          if (position != null) 'positionX': position.dx,
+          if (position != null) 'positionY': position.dy,
+          if (constraints != null && constraints.minWidth > 0)
+            'minWidth': constraints.minWidth,
+          if (constraints != null && constraints.minHeight > 0)
+            'minHeight': constraints.minHeight,
+          if (constraints != null && constraints.maxWidth.isFinite)
+            'maxWidth': constraints.maxWidth,
+          if (constraints != null && constraints.maxHeight.isFinite)
+            'maxHeight': constraints.maxHeight,
+        },
       );
-      if (result == null) return null;
-      final windowHandle = result['windowHandle'] as int?;
-      final viewHandle = result['viewHandle'] as int?;
-      final resolvedViewId = (result['viewId'] as int?) ?? viewId;
-      if (windowHandle == null ||
-          viewHandle == null ||
-          windowHandle == 0 ||
-          viewHandle == 0) {
-        return null;
+      final viewId = result?['viewId'];
+      if (viewId is int && viewId > 0) {
+        return viewId;
       }
-      return (
-        windowHandle: windowHandle,
-        viewHandle: viewHandle,
-        viewId: resolvedViewId,
-      );
+      return null;
     } catch (_) {
       return null;
     }
   }
 
-  static Future<void> attachPopupWindow({
-    required int windowHandle,
+  static void registerSubWindowCallbacks({
+    required int viewId,
+    required VoidCallback onCloseRequested,
+    required VoidCallback onDestroyed,
+  }) {
+    _ensureChannelHandler();
+    _subWindowCallbacks[viewId] = (
+      onCloseRequested: onCloseRequested,
+      onDestroyed: onDestroyed,
+    );
+  }
+
+  static void unregisterSubWindowCallbacks(int viewId) {
+    _subWindowCallbacks.remove(viewId);
+  }
+
+  static Future<void> destroySubWindow(int viewId) async {
+    if (kIsWeb || viewId <= 0) return;
+    _subWindowCallbacks.remove(viewId);
+    try {
+      await _channel.invokeMethod(
+        'destroySubWindow',
+        <String, Object>{'viewId': viewId},
+      );
+    } catch (_) {}
+  }
+
+  static Future<void> setSubWindowTitle(int viewId, String title) async {
+    if (kIsWeb || viewId <= 0) return;
+    try {
+      await _channel.invokeMethod(
+        'setSubWindowTitle',
+        <String, Object>{'viewId': viewId, 'title': title},
+      );
+    } catch (_) {}
+  }
+
+  static Future<void> activateSubWindow(int viewId) async {
+    if (kIsWeb || viewId <= 0) return;
+    try {
+      await _channel.invokeMethod(
+        'activateSubWindow',
+        <String, Object>{'viewId': viewId},
+      );
+    } catch (_) {}
+  }
+
+  /// Creates a native floating popup window on Linux backed by
+  /// `fl_view_new_sized_to_content` and `gdk_window_move_to_rect`.
+  static Future<int?> createPopupWindow({
+    required int parentViewId,
+    required Rect anchorRect,
+    required String parentAnchor,
+    required String childAnchor,
+    required Offset offset,
+    required BoxConstraints constraints,
     bool acceptFocus = true,
   }) async {
-    if (kIsWeb) return;
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.linux) {
+      return null;
+    }
+    _ensureChannelHandler();
     try {
-      await _channel.invokeMethod('attachPopupWindow', <String, Object>{
-        'windowHandle': windowHandle,
-        'acceptFocus': acceptFocus,
-      });
+      final result = await _channel.invokeMapMethod<String, dynamic>(
+        'createPopupWindow',
+        <String, Object>{
+          'parentViewId': parentViewId,
+          'anchorLeft': anchorRect.left,
+          'anchorTop': anchorRect.top,
+          'anchorWidth': anchorRect.width,
+          'anchorHeight': anchorRect.height,
+          'parentAnchor': parentAnchor,
+          'childAnchor': childAnchor,
+          'offsetX': offset.dx,
+          'offsetY': offset.dy,
+          if (constraints.minWidth > 0) 'minWidth': constraints.minWidth,
+          if (constraints.minHeight > 0) 'minHeight': constraints.minHeight,
+          if (constraints.maxWidth.isFinite) 'maxWidth': constraints.maxWidth,
+          if (constraints.maxHeight.isFinite)
+            'maxHeight': constraints.maxHeight,
+          'acceptFocus': acceptFocus,
+        },
+      );
+      final viewId = result?['viewId'];
+      if (viewId is int && viewId > 0) {
+        return viewId;
+      }
+      return null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  static void registerPopupCallbacks({
+    required int viewId,
+    required VoidCallback onDestroyed,
+    required void Function(
+      double offsetX,
+      double offsetY,
+      double parentOriginX,
+      double parentOriginY,
+    ) onPlacementChanged,
+  }) {
+    _ensureChannelHandler();
+    _popupCallbacks[viewId] = (
+      onDestroyed: onDestroyed,
+      onPlacementChanged: onPlacementChanged,
+    );
+  }
+
+  static void unregisterPopupCallbacks(int viewId) {
+    _popupCallbacks.remove(viewId);
+  }
+
+  static Future<void> destroyPopupWindow(int viewId) async {
+    if (kIsWeb || viewId <= 0) return;
+    _popupCallbacks.remove(viewId);
+    try {
+      await _channel.invokeMethod(
+        'destroyPopupWindow',
+        <String, Object>{'viewId': viewId},
+      );
     } catch (_) {}
+  }
+
+  static void rebindControllerViewId(
+    AdwNativeWindowController controller,
+    int newViewId,
+  ) {
+    if (controller._disposed || controller._activeViewId == newViewId) return;
+    final oldList = _controllersByViewId[controller._activeViewId];
+    if (oldList != null) {
+      oldList.remove(controller);
+      if (oldList.isEmpty) {
+        _controllersByViewId.remove(controller._activeViewId);
+      }
+    }
+    controller._activeViewId = newViewId;
+    (_controllersByViewId[newViewId] ??= <AdwNativeWindowController>[])
+        .add(controller);
+    controller._init();
   }
 
   /// Returns the `(x, y)` origin of the `FlView` inside its host `GtkWindow`
@@ -252,6 +419,40 @@ class AdwNativeWindowController implements AdwWindowController {
             }
           });
         }
+      } else if (call.method == 'onSubWindowCloseRequested') {
+        final Map? map = call.arguments as Map?;
+        final targetId = map?['viewId'] as int?;
+        if (targetId != null) {
+          _subWindowCallbacks[targetId]?.onCloseRequested();
+        }
+      } else if (call.method == 'onSubWindowDestroyed') {
+        final Map? map = call.arguments as Map?;
+        final targetId = map?['viewId'] as int?;
+        if (targetId != null) {
+          final cb = _subWindowCallbacks.remove(targetId);
+          cb?.onDestroyed();
+        }
+      } else if (call.method == 'onPopupDestroyed') {
+        final Map? map = call.arguments as Map?;
+        final targetId = map?['viewId'] as int?;
+        if (targetId != null) {
+          final cb = _popupCallbacks.remove(targetId);
+          cb?.onDestroyed();
+        }
+      } else if (call.method == 'onPopupPlacementChanged') {
+        final Map? map = call.arguments as Map?;
+        final targetId = map?['viewId'] as int?;
+        if (targetId != null) {
+          final cb = _popupCallbacks[targetId];
+          if (cb != null) {
+            cb.onPlacementChanged(
+              (map?['offsetX'] as num?)?.toDouble() ?? 0.0,
+              (map?['offsetY'] as num?)?.toDouble() ?? 0.0,
+              (map?['parentOriginX'] as num?)?.toDouble() ?? 0.0,
+              (map?['parentOriginY'] as num?)?.toDouble() ?? 0.0,
+            );
+          }
+        }
       } else if (call.method == 'onTouchpadPinch') {
         final Map? map = call.arguments as Map?;
         if (map != null) {
@@ -294,8 +495,8 @@ class AdwNativeWindowController implements AdwWindowController {
   }
 
   void _init() async {
-    if (kIsWeb || _disposed) return;
-    final args = <String, Object>{'viewId': viewId};
+    if (kIsWeb || _disposed || _activeViewId < 0) return;
+    final args = <String, Object>{'viewId': _activeViewId};
     try {
       final bool? isMax =
           await _channel.invokeMethod<bool>('isMaximized', args);
@@ -377,7 +578,7 @@ class AdwNativeWindowController implements AdwWindowController {
       _lastMaximizeButtonRect = null;
       _channel.invokeMethod(
         'setMaximizeButtonRect',
-        <String, Object>{'viewId': viewId, 'clear': true},
+        <String, Object>{'viewId': _activeViewId, 'clear': true},
       ).catchError((_) {});
       return;
     }
@@ -387,7 +588,7 @@ class AdwNativeWindowController implements AdwWindowController {
     _channel.invokeMethod(
       'setMaximizeButtonRect',
       <String, Object>{
-        'viewId': viewId,
+        'viewId': _activeViewId,
         'left': normalized.left,
         'top': normalized.top,
         'right': normalized.right,
@@ -402,24 +603,24 @@ class AdwNativeWindowController implements AdwWindowController {
       onCloseOverride!();
       return;
     }
-    if (kIsWeb || _disposed) return;
+    if (kIsWeb || _disposed || _activeViewId < 0) return;
     _channel.invokeMethod(
-        'close', <String, Object>{'viewId': viewId}).catchError((_) {});
+        'close', <String, Object>{'viewId': _activeViewId}).catchError((_) {});
   }
 
   @override
   void minimize() {
-    if (kIsWeb || _disposed) return;
-    _channel.invokeMethod(
-        'minimize', <String, Object>{'viewId': viewId}).catchError((_) {});
+    if (kIsWeb || _disposed || _activeViewId < 0) return;
+    _channel.invokeMethod('minimize',
+        <String, Object>{'viewId': _activeViewId}).catchError((_) {});
   }
 
   @override
   void maximize() {
-    if (kIsWeb || _disposed) return;
+    if (kIsWeb || _disposed || _activeViewId < 0) return;
     _maximizedNotifier.value = !_maximizedNotifier.value;
-    _channel.invokeMethod(
-        'maximize', <String, Object>{'viewId': viewId}).catchError((_) {});
+    _channel.invokeMethod('maximize',
+        <String, Object>{'viewId': _activeViewId}).catchError((_) {});
   }
 
   @override
@@ -429,11 +630,11 @@ class AdwNativeWindowController implements AdwWindowController {
 
   @override
   void setFullscreen(bool fullscreen) {
-    if (kIsWeb || _disposed) return;
+    if (kIsWeb || _disposed || _activeViewId < 0) return;
     _fullscreenNotifier.value = fullscreen;
     _channel.invokeMethod(
       'setFullscreen',
-      <String, Object>{'viewId': viewId, 'fullscreen': fullscreen},
+      <String, Object>{'viewId': _activeViewId, 'fullscreen': fullscreen},
     ).catchError((_) {});
   }
 
@@ -441,30 +642,33 @@ class AdwNativeWindowController implements AdwWindowController {
 
   @override
   void setShadowMargin(int margin) {
-    if (kIsWeb || _disposed || defaultTargetPlatform != TargetPlatform.linux) {
+    if (kIsWeb ||
+        _disposed ||
+        _activeViewId < 0 ||
+        defaultTargetPlatform != TargetPlatform.linux) {
       return;
     }
     if (_lastShadowMargin == margin) return;
     _lastShadowMargin = margin;
     _channel.invokeMethod(
       'setShadowMargin',
-      <String, Object>{'viewId': viewId, 'margin': margin},
+      <String, Object>{'viewId': _activeViewId, 'margin': margin},
     ).catchError((_) {});
   }
 
   @override
   void startDragging() {
-    if (kIsWeb || _disposed) return;
-    _channel.invokeMethod(
-        'startDragging', <String, Object>{'viewId': viewId}).catchError((_) {});
+    if (kIsWeb || _disposed || _activeViewId < 0) return;
+    _channel.invokeMethod('startDragging',
+        <String, Object>{'viewId': _activeViewId}).catchError((_) {});
   }
 
   @override
   void beginResizeDrag(AdwWindowEdge edge) {
-    if (kIsWeb || _disposed) return;
+    if (kIsWeb || _disposed || _activeViewId < 0) return;
     _channel.invokeMethod('beginResizeDrag', <String, Object>{
       'edge': edge.name,
-      'viewId': viewId,
+      'viewId': _activeViewId,
     }).catchError((_) {});
   }
 }

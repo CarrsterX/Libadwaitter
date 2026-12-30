@@ -5,9 +5,11 @@
 #include <windowsx.h>
 #include <flutter/standard_method_codec.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <limits>
 #include <string>
 #include <variant>
 
@@ -30,6 +32,8 @@ namespace libadwaitter {
 namespace {
 
 constexpr char kWindowChannelName[] = "libadwaitter/window";
+constexpr wchar_t kSubWindowClassName[] = L"LibadwaitterSubWindowClass";
+constexpr UINT kShowMaximizedMessage = WM_APP + 0x4160;
 constexpr UINT_PTR kSubWindowSubclassId = 0x4C414457u;
 constexpr UINT_PTR kViewSubclassId = 0x4C415657u;
 constexpr UINT_PTR kHoverMonitorTimerId = 0x4C41484Du;
@@ -40,44 +44,57 @@ constexpr UINT_PTR kEnsureVisibleTimerId = 0x4C415654u;
 constexpr UINT kEnsureVisibleDelayMs = 1500;
 constexpr LONG kMinSavedWidth = 360;
 constexpr LONG kMinSavedHeight = 294;
+constexpr LONG kMaxWindowCoord = 32767;
 
-WindowBridge* g_active_bridge = nullptr;
+FlutterDesktopEngineRef g_windows_engine = nullptr;
+bool g_sub_window_class_registered = false;
 
-struct PendingSubWindowCreate {
-  HHOOK hook = nullptr;
-  DWORD thread_id = 0;
-  HWND parent_hwnd = nullptr;
-  int32_t initial_position = 0;
-  bool has_custom_pos = false;
-  double custom_x = 0.0;
-  double custom_y = 0.0;
-  double requested_width = 0.0;
-  double requested_height = 0.0;
-  bool applied = false;
-};
-
-PendingSubWindowCreate g_pending_sub_window;
-
-UINT GetShowMaximizedMessage() {
-  static const UINT msg =
-      ::RegisterWindowMessageW(L"Libadwaitter.ShowMaximized");
-  return msg;
-}
-
-std::string InitialPositionNameFromCode(int32_t code) {
-  switch (code) {
-    case 1:
-      return "centerOnScreen";
-    case 2:
-      return "systemDefault";
-    case 3:
-      return "custom";
-    default:
-      return "centerOnParent";
+LONG SafeDoubleToLong(double value, LONG fallback, LONG min_val, LONG max_val) {
+  if (!std::isfinite(value)) {
+    return fallback;
   }
+  const double clamped =
+      (std::max)(static_cast<double>(min_val),
+                 (std::min)(static_cast<double>(max_val), value));
+  return static_cast<LONG>(std::lround(clamped));
 }
 
-bool ComputeSubWindowTargetCoords(HWND sub_hwnd,
+std::wstring Utf8ToWideLocal(const std::string& utf8) {
+  if (utf8.empty()) {
+    return std::wstring();
+  }
+  const int needed = ::MultiByteToWideChar(
+      CP_UTF8, 0, utf8.data(), static_cast<int>(utf8.size()), nullptr, 0);
+  if (needed <= 0) {
+    return std::wstring();
+  }
+  std::wstring out(static_cast<size_t>(needed), L'\0');
+  ::MultiByteToWideChar(CP_UTF8, 0, utf8.data(), static_cast<int>(utf8.size()),
+                        out.data(), needed);
+  return out;
+}
+
+bool EnsureSubWindowClassRegistered() {
+  if (g_sub_window_class_registered) {
+    return true;
+  }
+  WNDCLASSEXW wc{};
+  wc.cbSize = sizeof(wc);
+  wc.style = CS_HREDRAW | CS_VREDRAW;
+  wc.lpfnWndProc = ::DefWindowProcW;
+  wc.hInstance = ::GetModuleHandleW(nullptr);
+  wc.hCursor = ::LoadCursorW(nullptr, IDC_ARROW);
+  wc.hbrBackground = nullptr;
+  wc.lpszClassName = kSubWindowClassName;
+  if (::RegisterClassExW(&wc) == 0 &&
+      ::GetLastError() != ERROR_CLASS_ALREADY_EXISTS) {
+    return false;
+  }
+  g_sub_window_class_registered = true;
+  return true;
+}
+
+bool ComputeSubWindowTargetCoords(HWND reference_hwnd,
                                   HWND parent_hwnd,
                                   const std::string& initial_position,
                                   bool has_custom_pos,
@@ -93,24 +110,31 @@ bool ComputeSubWindowTargetCoords(HWND sub_hwnd,
   }
 
   const bool has_valid_parent = parent_hwnd != nullptr &&
-                                parent_hwnd != sub_hwnd &&
+                                parent_hwnd != reference_hwnd &&
                                 ::IsWindow(parent_hwnd) &&
                                 !::IsIconic(parent_hwnd);
 
+  const double scale =
+      static_cast<double>(
+          GetDpiForWindowSafe(has_valid_parent ? parent_hwnd : reference_hwnd)) /
+      96.0;
+
   HMONITOR monitor = nullptr;
-  if (initial_position == "custom" && has_custom_pos) {
-    const double scale =
-        static_cast<double>(
-            GetDpiForWindowSafe(has_valid_parent ? parent_hwnd : sub_hwnd)) /
-        96.0;
-    const LONG raw_x = static_cast<LONG>(std::lround(custom_x * scale));
-    const LONG raw_y = static_cast<LONG>(std::lround(custom_y * scale));
+  if (initial_position == "custom" && has_custom_pos &&
+      std::isfinite(custom_x) && std::isfinite(custom_y)) {
+    const LONG raw_x =
+        SafeDoubleToLong(custom_x * scale, 0, -kMaxWindowCoord, kMaxWindowCoord);
+    const LONG raw_y =
+        SafeDoubleToLong(custom_y * scale, 0, -kMaxWindowCoord, kMaxWindowCoord);
     POINT pt{raw_x, raw_y};
     monitor = ::MonitorFromPoint(pt, MONITOR_DEFAULTTONEAREST);
   } else if (has_valid_parent) {
     monitor = ::MonitorFromWindow(parent_hwnd, MONITOR_DEFAULTTONEAREST);
+  } else if (reference_hwnd != nullptr && ::IsWindow(reference_hwnd)) {
+    monitor = ::MonitorFromWindow(reference_hwnd, MONITOR_DEFAULTTOPRIMARY);
   } else {
-    monitor = ::MonitorFromWindow(sub_hwnd, MONITOR_DEFAULTTOPRIMARY);
+    POINT origin{0, 0};
+    monitor = ::MonitorFromPoint(origin, MONITOR_DEFAULTTOPRIMARY);
   }
 
   MONITORINFO mi{};
@@ -122,13 +146,12 @@ bool ComputeSubWindowTargetCoords(HWND sub_hwnd,
   LONG target_y = 0;
   bool computed = false;
 
-  if (initial_position == "custom" && has_custom_pos) {
-    const double scale =
-        static_cast<double>(
-            GetDpiForWindowSafe(has_valid_parent ? parent_hwnd : sub_hwnd)) /
-        96.0;
-    target_x = static_cast<LONG>(std::lround(custom_x * scale));
-    target_y = static_cast<LONG>(std::lround(custom_y * scale));
+  if (initial_position == "custom" && has_custom_pos &&
+      std::isfinite(custom_x) && std::isfinite(custom_y)) {
+    target_x =
+        SafeDoubleToLong(custom_x * scale, 0, -kMaxWindowCoord, kMaxWindowCoord);
+    target_y =
+        SafeDoubleToLong(custom_y * scale, 0, -kMaxWindowCoord, kMaxWindowCoord);
     computed = true;
   } else if (initial_position == "centerOnScreen") {
     if (has_monitor) {
@@ -139,8 +162,6 @@ bool ComputeSubWindowTargetCoords(HWND sub_hwnd,
       computed = true;
     }
   } else {
-    // Default (`centerOnParent`): center over the parent window, falling back
-    // to the active monitor work area when the parent is unavailable.
     RECT parent_rect{};
     if (has_valid_parent &&
         ::GetWindowRect(parent_hwnd, &parent_rect) != FALSE) {
@@ -287,6 +308,11 @@ void CopyWindowIconFromParent(HWND parent_hwnd, HWND sub_hwnd) {
 
 }  // namespace
 
+// static
+void WindowBridge::SetWindowsEngine(FlutterDesktopEngineRef engine) {
+  g_windows_engine = engine;
+}
+
 WindowBridge::WindowBridge(flutter::PluginRegistrarWindows* registrar)
     : registrar_(registrar) {
   if (registrar_ == nullptr) {
@@ -321,14 +347,9 @@ WindowBridge::WindowBridge(flutter::PluginRegistrarWindows* registrar)
       });
 
   ResolveWindowEntry(0);
-  g_active_bridge = this;
 }
 
 WindowBridge::~WindowBridge() {
-  if (g_active_bridge == this) {
-    EndSubWindowCreate();
-    g_active_bridge = nullptr;
-  }
   if (registrar_ != nullptr && window_proc_id_ != -1) {
     registrar_->UnregisterTopLevelWindowProcDelegate(window_proc_id_);
     window_proc_id_ = -1;
@@ -343,19 +364,23 @@ WindowBridge::~WindowBridge() {
                                kViewSubclassId);
         entry->view_subclass_attached = false;
       }
-    }
-    if (entry != nullptr && entry->hwnd != nullptr && ::IsWindow(entry->hwnd)) {
-      if (entry->wake_frame_timer_active) {
-        ::KillTimer(entry->hwnd, kWakeFrameTimerId);
-        entry->wake_frame_timer_active = false;
+      if (entry->hwnd != nullptr && ::IsWindow(entry->hwnd)) {
+        if (entry->wake_frame_timer_active) {
+          ::KillTimer(entry->hwnd, kWakeFrameTimerId);
+          entry->wake_frame_timer_active = false;
+        }
+        if (entry->ensure_visible_timer_active) {
+          ::KillTimer(entry->hwnd, kEnsureVisibleTimerId);
+          entry->ensure_visible_timer_active = false;
+        }
+        if (entry->is_sub_window) {
+          ::RemoveWindowSubclass(entry->hwnd, SubWindowSubclassProc,
+                                 kSubWindowSubclassId);
+        }
       }
-      if (entry->ensure_visible_timer_active) {
-        ::KillTimer(entry->hwnd, kEnsureVisibleTimerId);
-        entry->ensure_visible_timer_active = false;
-      }
-      if (entry->is_sub_window) {
-        ::RemoveWindowSubclass(entry->hwnd, SubWindowSubclassProc,
-                               kSubWindowSubclassId);
+      if (entry->view_controller != nullptr) {
+        ::FlutterDesktopViewControllerDestroy(entry->view_controller);
+        entry->view_controller = nullptr;
       }
     }
   }
@@ -377,9 +402,20 @@ LRESULT CALLBACK WindowBridge::SubWindowSubclassProc(HWND hwnd,
   if (message == WM_NCDESTROY) {
     ::RemoveWindowSubclass(hwnd, SubWindowSubclassProc, uIdSubclass);
     if (entry != nullptr && entry->bridge != nullptr) {
-      entry->bridge->DetachSubWindow(entry->view_id);
+      const int64_t vid = entry->view_id;
+      WindowBridge* bridge = entry->bridge;
+      bridge->NotifySubWindowDestroyed(vid);
+      bridge->DetachSubWindow(vid);
     }
     return ::DefSubclassProc(hwnd, message, wparam, lparam);
+  }
+  if (entry != nullptr && entry->view_controller != nullptr) {
+    LRESULT vc_result = 0;
+    if (::FlutterDesktopViewControllerHandleTopLevelWindowProc(
+            entry->view_controller, hwnd, message, wparam, lparam,
+            &vc_result)) {
+      return vc_result;
+    }
   }
   if (entry != nullptr && entry->bridge != nullptr) {
     const auto handled =
@@ -393,19 +429,40 @@ LRESULT CALLBACK WindowBridge::SubWindowSubclassProc(HWND hwnd,
 }
 
 void WindowBridge::DetachSubWindow(int64_t view_id) {
-  if (view_id != 0) {
-    const auto it = windows_.find(view_id);
-    if (it != windows_.end() && it->second != nullptr) {
-      StopHoverMonitorTimer(*it->second);
-      if (it->second->view_subclass_attached &&
-          it->second->view_hwnd != nullptr &&
-          ::IsWindow(it->second->view_hwnd)) {
-        ::RemoveWindowSubclass(it->second->view_hwnd, ViewSubclassProc,
-                               kViewSubclassId);
-        it->second->view_subclass_attached = false;
-      }
+  if (view_id == 0) {
+    return;
+  }
+  const auto it = windows_.find(view_id);
+  if (it != windows_.end() && it->second != nullptr) {
+    WindowEntry& entry = *it->second;
+    StopHoverMonitorTimer(entry);
+    if (entry.view_subclass_attached && entry.view_hwnd != nullptr &&
+        ::IsWindow(entry.view_hwnd)) {
+      ::RemoveWindowSubclass(entry.view_hwnd, ViewSubclassProc,
+                             kViewSubclassId);
+      entry.view_subclass_attached = false;
     }
-    windows_.erase(view_id);
+    if (entry.view_controller != nullptr) {
+      ::FlutterDesktopViewControllerDestroy(entry.view_controller);
+      entry.view_controller = nullptr;
+    }
+  }
+  windows_.erase(view_id);
+}
+
+void WindowBridge::DestroySubWindowEntry(int64_t view_id) {
+  if (view_id <= 0) {
+    return;
+  }
+  const auto it = windows_.find(view_id);
+  if (it == windows_.end() || it->second == nullptr) {
+    return;
+  }
+  HWND hwnd = it->second->hwnd;
+  if (hwnd != nullptr && ::IsWindow(hwnd)) {
+    ::DestroyWindow(hwnd);
+  } else {
+    DetachSubWindow(view_id);
   }
 }
 
@@ -630,99 +687,6 @@ void WindowBridge::ApplyDwmAttributes(HWND hwnd) const {
   ::DwmExtendFrameIntoClientArea(hwnd, &margins);
 }
 
-// static
-LRESULT CALLBACK WindowBridge::SubWindowCreateCbtProc(int code,
-                                                      WPARAM wparam,
-                                                      LPARAM lparam) {
-  if (code == HCBT_CREATEWND && !g_pending_sub_window.applied &&
-      lparam != 0 && ::GetCurrentThreadId() == g_pending_sub_window.thread_id) {
-    auto* cbt = reinterpret_cast<CBT_CREATEWNDW*>(lparam);
-    CREATESTRUCTW* lpcs = cbt != nullptr ? cbt->lpcs : nullptr;
-    if (lpcs != nullptr && (lpcs->style & WS_CHILD) == 0 &&
-        (lpcs->style & WS_POPUP) == 0 &&
-        (lpcs->dwExStyle & WS_EX_TOOLWINDOW) == 0 &&
-        lpcs->hwndParent == nullptr) {
-      HWND candidate = reinterpret_cast<HWND>(wparam);
-      const std::string initial_pos =
-          InitialPositionNameFromCode(g_pending_sub_window.initial_position);
-      if (initial_pos != "systemDefault") {
-        LONG sub_w = lpcs->cx;
-        LONG sub_h = lpcs->cy;
-        const double scale =
-            static_cast<double>(
-                GetDpiForWindowSafe(g_pending_sub_window.parent_hwnd)) /
-            96.0;
-        if ((sub_w <= 0 || sub_w == CW_USEDEFAULT) &&
-            g_pending_sub_window.requested_width > 0.0) {
-          sub_w = static_cast<LONG>(
-              std::lround(g_pending_sub_window.requested_width * scale));
-        }
-        if ((sub_h <= 0 || sub_h == CW_USEDEFAULT) &&
-            g_pending_sub_window.requested_height > 0.0) {
-          sub_h = static_cast<LONG>(
-              std::lround(g_pending_sub_window.requested_height * scale));
-        }
-        LONG target_x = 0;
-        LONG target_y = 0;
-        if (ComputeSubWindowTargetCoords(
-                candidate, g_pending_sub_window.parent_hwnd, initial_pos,
-                g_pending_sub_window.has_custom_pos,
-                g_pending_sub_window.custom_x, g_pending_sub_window.custom_y,
-                sub_w, sub_h, &target_x, &target_y)) {
-          lpcs->x = target_x;
-          lpcs->y = target_y;
-        }
-      }
-      g_pending_sub_window.applied = true;
-    }
-  }
-  return ::CallNextHookEx(g_pending_sub_window.hook, code, wparam, lparam);
-}
-
-// static
-void WindowBridge::BeginSubWindowCreate(int64_t parent_view_id,
-                                        int32_t initial_position,
-                                        bool has_custom_pos,
-                                        double custom_x,
-                                        double custom_y,
-                                        double requested_width,
-                                        double requested_height) {
-  EndSubWindowCreate();
-  if (initial_position == 2 /* systemDefault */) {
-    return;
-  }
-
-  HWND parent_hwnd = nullptr;
-  if (g_active_bridge != nullptr) {
-    WindowEntry* parent_entry =
-        g_active_bridge->ResolveWindowEntry(parent_view_id);
-    if (parent_entry != nullptr && parent_entry->hwnd != nullptr &&
-        ::IsWindow(parent_entry->hwnd)) {
-      parent_hwnd = parent_entry->hwnd;
-    }
-  }
-
-  g_pending_sub_window = PendingSubWindowCreate{};
-  g_pending_sub_window.thread_id = ::GetCurrentThreadId();
-  g_pending_sub_window.parent_hwnd = parent_hwnd;
-  g_pending_sub_window.initial_position = initial_position;
-  g_pending_sub_window.has_custom_pos = has_custom_pos;
-  g_pending_sub_window.custom_x = custom_x;
-  g_pending_sub_window.custom_y = custom_y;
-  g_pending_sub_window.requested_width = requested_width;
-  g_pending_sub_window.requested_height = requested_height;
-  g_pending_sub_window.hook = ::SetWindowsHookExW(
-      WH_CBT, SubWindowCreateCbtProc, nullptr, g_pending_sub_window.thread_id);
-}
-
-// static
-void WindowBridge::EndSubWindowCreate() {
-  if (g_pending_sub_window.hook != nullptr) {
-    ::UnhookWindowsHookEx(g_pending_sub_window.hook);
-  }
-  g_pending_sub_window = PendingSubWindowCreate{};
-}
-
 void WindowBridge::EnsureFramelessStyle(WindowEntry& entry,
                                         bool apply_frame_pos) {
   if (entry.hwnd == nullptr || entry.frameless_applied ||
@@ -795,20 +759,34 @@ bool WindowBridge::ComputePrimaryWindowRect(HWND hwnd,
                 ReadRegistryInt32(key, L"width", &saved_width) &&
                 ReadRegistryInt32(key, L"height", &saved_height) &&
                 saved_width >= kMinSavedWidth &&
-                saved_height >= kMinSavedHeight;
+                saved_height >= kMinSavedHeight &&
+                saved_width <= kMaxWindowCoord &&
+                saved_height <= kMaxWindowCoord;
     ReadRegistryInt32(key, L"maximized", &saved_max);
     ::RegCloseKey(key);
   }
 
   if (has_saved) {
-    RECT saved_rc{saved_left, saved_top, saved_left + saved_width,
-                  saved_top + saved_height};
+    // Use 64-bit arithmetic before constructing RECT to prevent signed integer
+    // overflow when registry values are externally tampered with.
+    const int64_t left64 =
+        std::clamp<int64_t>(saved_left, -kMaxWindowCoord, kMaxWindowCoord);
+    const int64_t top64 =
+        std::clamp<int64_t>(saved_top, -kMaxWindowCoord, kMaxWindowCoord);
+    const int64_t right64 =
+        std::clamp<int64_t>(left64 + saved_width, -kMaxWindowCoord,
+                            kMaxWindowCoord * 2);
+    const int64_t bottom64 =
+        std::clamp<int64_t>(top64 + saved_height, -kMaxWindowCoord,
+                            kMaxWindowCoord * 2);
+    RECT saved_rc{static_cast<LONG>(left64), static_cast<LONG>(top64),
+                  static_cast<LONG>(right64), static_cast<LONG>(bottom64)};
     HMONITOR monitor = ::MonitorFromRect(&saved_rc, MONITOR_DEFAULTTONULL);
     MONITORINFO mi{};
     mi.cbSize = sizeof(mi);
 
-    LONG target_x = saved_left;
-    LONG target_y = saved_top;
+    LONG target_x = static_cast<LONG>(left64);
+    LONG target_y = static_cast<LONG>(top64);
     LONG target_w = saved_width;
     LONG target_h = saved_height;
 
@@ -843,7 +821,6 @@ bool WindowBridge::ComputePrimaryWindowRect(HWND hwnd,
     return true;
   }
 
-  // First launch: center the initial window within the primary monitor work area.
   RECT cur_rc{};
   if (::GetWindowRect(hwnd, &cur_rc) == FALSE) {
     return false;
@@ -983,80 +960,6 @@ void WindowBridge::SavePrimaryWindowPlacement(const WindowEntry& entry) const {
   }
 }
 
-bool WindowBridge::ComputeSubWindowPosition(HWND sub_hwnd,
-                                            HWND parent_hwnd,
-                                            const std::string& initial_position,
-                                            bool has_custom_pos,
-                                            double custom_x,
-                                            double custom_y,
-                                            LONG sub_w,
-                                            LONG sub_h,
-                                            LONG* out_x,
-                                            LONG* out_y) const {
-  return ComputeSubWindowTargetCoords(sub_hwnd, parent_hwnd, initial_position,
-                                      has_custom_pos, custom_x, custom_y, sub_w,
-                                      sub_h, out_x, out_y);
-}
-
-void WindowBridge::PositionSubWindow(HWND sub_hwnd,
-                                     int64_t parent_view_id,
-                                     const std::string& initial_position,
-                                     bool has_custom_pos,
-                                     double custom_x,
-                                     double custom_y,
-                                     bool include_frame_changed) {
-  if (sub_hwnd == nullptr || !::IsWindow(sub_hwnd)) {
-    return;
-  }
-
-  const UINT frame_flag = include_frame_changed ? SWP_FRAMECHANGED : 0u;
-  if (initial_position == "systemDefault") {
-    if (include_frame_changed) {
-      ::SetWindowPos(sub_hwnd, nullptr, 0, 0, 0, 0,
-                     frame_flag | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
-                         SWP_NOACTIVATE);
-    }
-    return;
-  }
-
-  RECT sub_rect{};
-  if (::GetWindowRect(sub_hwnd, &sub_rect) == FALSE) {
-    if (include_frame_changed) {
-      ::SetWindowPos(sub_hwnd, nullptr, 0, 0, 0, 0,
-                     frame_flag | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
-                         SWP_NOACTIVATE);
-    }
-    return;
-  }
-  const LONG sub_w = sub_rect.right - sub_rect.left;
-  const LONG sub_h = sub_rect.bottom - sub_rect.top;
-  WindowEntry* parent_entry = ResolveWindowEntry(parent_view_id);
-  HWND parent_hwnd = parent_entry != nullptr ? parent_entry->hwnd : nullptr;
-
-  LONG target_x = sub_rect.left;
-  LONG target_y = sub_rect.top;
-  if (!ComputeSubWindowPosition(sub_hwnd, parent_hwnd, initial_position,
-                                has_custom_pos, custom_x, custom_y, sub_w,
-                                sub_h, &target_x, &target_y)) {
-    if (include_frame_changed) {
-      ::SetWindowPos(sub_hwnd, nullptr, 0, 0, 0, 0,
-                     frame_flag | SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER |
-                         SWP_NOACTIVATE);
-    }
-    return;
-  }
-
-  const bool already_at_target =
-      sub_rect.left == target_x && sub_rect.top == target_y;
-  if (already_at_target && !include_frame_changed) {
-    return;
-  }
-  const UINT move_flag = already_at_target ? SWP_NOMOVE : 0u;
-  ::SetWindowPos(sub_hwnd, nullptr, target_x, target_y, 0, 0,
-                 frame_flag | move_flag | SWP_NOSIZE | SWP_NOZORDER |
-                     SWP_NOACTIVATE);
-}
-
 void WindowBridge::SetFullscreen(WindowEntry& entry, bool fullscreen) {
   HWND hwnd = entry.hwnd;
   if (hwnd == nullptr || !::IsWindow(hwnd) ||
@@ -1171,6 +1074,26 @@ void WindowBridge::NotifyWindowActiveChanged(WindowEntry& entry,
                          std::make_unique<flutter::EncodableValue>(args));
 }
 
+void WindowBridge::NotifySubWindowCloseRequested(int64_t view_id) {
+  if (!channel_ || view_id <= 0) {
+    return;
+  }
+  flutter::EncodableMap args;
+  args[flutter::EncodableValue("viewId")] = flutter::EncodableValue(view_id);
+  channel_->InvokeMethod("onSubWindowCloseRequested",
+                         std::make_unique<flutter::EncodableValue>(args));
+}
+
+void WindowBridge::NotifySubWindowDestroyed(int64_t view_id) {
+  if (!channel_ || view_id <= 0) {
+    return;
+  }
+  flutter::EncodableMap args;
+  args[flutter::EncodableValue("viewId")] = flutter::EncodableValue(view_id);
+  channel_->InvokeMethod("onSubWindowDestroyed",
+                         std::make_unique<flutter::EncodableValue>(args));
+}
+
 std::optional<LRESULT> WindowBridge::HandleEntryWindowProc(WindowEntry& entry,
                                                            HWND hwnd,
                                                            UINT message,
@@ -1186,7 +1109,14 @@ std::optional<LRESULT> WindowBridge::HandleEntryWindowProc(WindowEntry& entry,
     EnsureFramelessStyle(entry);
   }
 
-  if (message == GetShowMaximizedMessage() && !entry.is_sub_window) {
+  // Only honor kShowMaximizedMessage when our own WM_WINDOWPOSCHANGING set
+  // pending_maximized_restore, preventing external same-user processes from
+  // forcing a hidden window open and maximized.
+  if (message == kShowMaximizedMessage && !entry.is_sub_window) {
+    if (!entry.pending_maximized_restore) {
+      return 0;
+    }
+    entry.pending_maximized_restore = false;
     if (entry.wake_frame_timer_active) {
       ::KillTimer(hwnd, kWakeFrameTimerId);
       entry.wake_frame_timer_active = false;
@@ -1213,6 +1143,30 @@ std::optional<LRESULT> WindowBridge::HandleEntryWindowProc(WindowEntry& entry,
   }
 
   switch (message) {
+    case WM_GETMINMAXINFO: {
+      if (entry.is_sub_window && (entry.has_min_size || entry.has_max_size)) {
+        auto* mmi = reinterpret_cast<MINMAXINFO*>(lparam);
+        if (mmi != nullptr) {
+          const double scale =
+              static_cast<double>(GetDpiForWindowSafe(hwnd)) / 96.0;
+          if (entry.has_min_size) {
+            mmi->ptMinTrackSize.x = SafeDoubleToLong(
+                entry.min_width * scale, 1, 1, kMaxWindowCoord);
+            mmi->ptMinTrackSize.y = SafeDoubleToLong(
+                entry.min_height * scale, 1, 1, kMaxWindowCoord);
+          }
+          if (entry.has_max_size) {
+            mmi->ptMaxTrackSize.x = SafeDoubleToLong(
+                entry.max_width * scale, kMaxWindowCoord, 1, kMaxWindowCoord);
+            mmi->ptMaxTrackSize.y = SafeDoubleToLong(
+                entry.max_height * scale, kMaxWindowCoord, 1, kMaxWindowCoord);
+          }
+          return 0;
+        }
+      }
+      break;
+    }
+
     case WM_WINDOWPOSCHANGING: {
       if (!entry.is_sub_window) {
         auto* wp = reinterpret_cast<WINDOWPOS*>(lparam);
@@ -1242,11 +1196,10 @@ std::optional<LRESULT> WindowBridge::HandleEntryWindowProc(WindowEntry& entry,
             }
           }
           if (entry.restore_maximized_on_show && !::IsZoomed(hwnd)) {
-            // Suppress the initial unmaximized show so the window opens
-            // directly maximized without a normal-rect flicker.
             entry.restore_maximized_on_show = false;
+            entry.pending_maximized_restore = true;
             wp->flags &= ~SWP_SHOWWINDOW;
-            ::PostMessageW(hwnd, GetShowMaximizedMessage(), 0, 0);
+            ::PostMessageW(hwnd, kShowMaximizedMessage, 0, 0);
           }
         }
       }
@@ -1268,9 +1221,6 @@ std::optional<LRESULT> WindowBridge::HandleEntryWindowProc(WindowEntry& entry,
         if (entry.is_fullscreen) {
           params->rgrc[0].top = original_top;
         } else if (::IsZoomed(hwnd)) {
-          // Clamp the maximized client top against the monitor work area so the
-          // header bar is never clipped off-screen and never pushed down into an
-          // artificial top gap on widescreen / Surround / Eyefinity displays.
           MONITORINFO mi{};
           mi.cbSize = sizeof(mi);
           HMONITOR monitor =
@@ -1308,8 +1258,6 @@ std::optional<LRESULT> WindowBridge::HandleEntryWindowProc(WindowEntry& entry,
       LRESULT hit = entry.is_sub_window
                         ? ::DefSubclassProc(hwnd, message, wparam, lparam)
                         : ::DefWindowProc(hwnd, message, wparam, lparam);
-      // Suppress hidden native Windows caption buttons and titlebar hit-test
-      // regions so they never interact behind our custom Adwaita header.
       switch (hit) {
         case HTMINBUTTON:
         case HTMAXBUTTON:
@@ -1460,6 +1408,16 @@ std::optional<LRESULT> WindowBridge::HandleEntryWindowProc(WindowEntry& entry,
       break;
 
     case WM_SIZE:
+      if (entry.is_sub_window && entry.view_hwnd != nullptr &&
+          ::IsWindow(entry.view_hwnd)) {
+        RECT client{};
+        if (::GetClientRect(hwnd, &client) != FALSE) {
+          ::SetWindowPos(entry.view_hwnd, nullptr, 0, 0,
+                         client.right - client.left,
+                         client.bottom - client.top,
+                         SWP_NOZORDER | SWP_NOACTIVATE);
+        }
+      }
       if (wparam == SIZE_RESTORED) {
         UpdateNormalRect(entry);
       }
@@ -1485,9 +1443,11 @@ std::optional<LRESULT> WindowBridge::HandleEntryWindowProc(WindowEntry& entry,
       break;
 
     case WM_CLOSE:
-      if (!entry.is_sub_window) {
-        SavePrimaryWindowPlacement(entry);
+      if (entry.is_sub_window) {
+        NotifySubWindowCloseRequested(entry.view_id);
+        return 0;
       }
+      SavePrimaryWindowPlacement(entry);
       break;
 
     case WM_DESTROY:
@@ -1513,101 +1473,192 @@ std::optional<LRESULT> WindowBridge::HandleEntryWindowProc(WindowEntry& entry,
   return std::nullopt;
 }
 
+void WindowBridge::HandleCreateSubWindow(
+    const flutter::MethodCall<flutter::EncodableValue>& call,
+    std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
+  if (g_windows_engine == nullptr) {
+    result->Error("NO_ENGINE",
+                  "Windows FlutterDesktopEngineRef was not registered via "
+                  "LibadwaitterPluginCApiSetWindowsEngine.");
+    return;
+  }
+  if (!EnsureSubWindowClassRegistered()) {
+    result->Error("REGISTER_CLASS_FAILED",
+                  "Failed to register Libadwaitter sub-window Win32 class.");
+    return;
+  }
+
+  double width_d = 800.0;
+  double height_d = 600.0;
+  TryGetDoubleArg(call.arguments(), "width", &width_d);
+  TryGetDoubleArg(call.arguments(), "height", &height_d);
+  std::string title;
+  TryGetStringArg(call.arguments(), "title", &title);
+  int64_t parent_view_id = 0;
+  TryGetInt64Arg(call.arguments(), "parentViewId", &parent_view_id);
+  std::string initial_position = "centerOnParent";
+  TryGetStringArg(call.arguments(), "initialPosition", &initial_position);
+  double pos_x = 0.0;
+  double pos_y = 0.0;
+  const bool has_custom_pos =
+      TryGetDoubleArg(call.arguments(), "positionX", &pos_x) &&
+      TryGetDoubleArg(call.arguments(), "positionY", &pos_y) &&
+      std::isfinite(pos_x) && std::isfinite(pos_y);
+
+  double min_w_d = -1.0;
+  double min_h_d = -1.0;
+  double max_w_d = -1.0;
+  double max_h_d = -1.0;
+  const bool has_min_w = TryGetDoubleArg(call.arguments(), "minWidth", &min_w_d);
+  const bool has_min_h =
+      TryGetDoubleArg(call.arguments(), "minHeight", &min_h_d);
+  const bool has_max_w = TryGetDoubleArg(call.arguments(), "maxWidth", &max_w_d);
+  const bool has_max_h =
+      TryGetDoubleArg(call.arguments(), "maxHeight", &max_h_d);
+
+  WindowEntry* parent_entry = ResolveWindowEntry(parent_view_id);
+  HWND parent_hwnd = parent_entry != nullptr ? parent_entry->hwnd : nullptr;
+  const double scale =
+      static_cast<double>(GetDpiForWindowSafe(parent_hwnd)) / 96.0;
+  const LONG win_w =
+      SafeDoubleToLong(width_d * scale, 800, 1, kMaxWindowCoord);
+  const LONG win_h =
+      SafeDoubleToLong(height_d * scale, 600, 1, kMaxWindowCoord);
+
+  LONG target_x = CW_USEDEFAULT;
+  LONG target_y = CW_USEDEFAULT;
+  ComputeSubWindowTargetCoords(parent_hwnd, parent_hwnd, initial_position,
+                               has_custom_pos, pos_x, pos_y, win_w, win_h,
+                               &target_x, &target_y);
+
+  const std::wstring wide_title = Utf8ToWideLocal(title);
+  HWND sub_hwnd = ::CreateWindowExW(
+      0, kSubWindowClassName, wide_title.c_str(), WS_OVERLAPPEDWINDOW,
+      target_x, target_y, win_w, win_h, nullptr, nullptr,
+      ::GetModuleHandleW(nullptr), nullptr);
+  if (sub_hwnd == nullptr) {
+    result->Error("CREATE_WINDOW_FAILED", "CreateWindowExW failed.");
+    return;
+  }
+
+  RECT client{};
+  ::GetClientRect(sub_hwnd, &client);
+  FlutterDesktopViewControllerProperties vc_props{};
+  vc_props.width = (std::max)(1, static_cast<int>(client.right - client.left));
+  vc_props.height = (std::max)(1, static_cast<int>(client.bottom - client.top));
+
+  FlutterDesktopViewControllerRef vc =
+      ::FlutterDesktopEngineCreateViewController(g_windows_engine, &vc_props);
+  if (vc == nullptr) {
+    ::DestroyWindow(sub_hwnd);
+    result->Error("CREATE_VIEW_FAILED",
+                  "FlutterDesktopEngineCreateViewController returned null.");
+    return;
+  }
+
+  FlutterDesktopViewRef view = ::FlutterDesktopViewControllerGetView(vc);
+  HWND view_hwnd = view != nullptr ? ::FlutterDesktopViewGetHWND(view) : nullptr;
+  const int64_t view_id =
+      static_cast<int64_t>(::FlutterDesktopViewControllerGetViewId(vc));
+  if (view_hwnd == nullptr || view_id <= 0) {
+    ::FlutterDesktopViewControllerDestroy(vc);
+    ::DestroyWindow(sub_hwnd);
+    result->Error("INVALID_VIEW_ID",
+                  "Secondary Flutter view returned invalid handle or viewId.");
+    return;
+  }
+
+  ::SetParent(view_hwnd, sub_hwnd);
+  ::SetWindowLongPtrW(view_hwnd, GWL_STYLE, WS_CHILD | WS_VISIBLE);
+  ::SetWindowPos(view_hwnd, nullptr, 0, 0, vc_props.width, vc_props.height,
+                 SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOACTIVATE);
+
+  auto entry = std::make_unique<WindowEntry>();
+  entry->bridge = this;
+  entry->view_id = view_id;
+  entry->hwnd = sub_hwnd;
+  entry->view_hwnd = view_hwnd;
+  entry->view_controller = vc;
+  entry->is_sub_window = true;
+  if (has_min_w || has_min_h) {
+    entry->has_min_size = true;
+    entry->min_width =
+        has_min_w ? SafeDoubleToLong(min_w_d, 1, 1, kMaxWindowCoord) : 1;
+    entry->min_height =
+        has_min_h ? SafeDoubleToLong(min_h_d, 1, 1, kMaxWindowCoord) : 1;
+  }
+  if (has_max_w || has_max_h) {
+    entry->has_max_size = true;
+    entry->max_width =
+        has_max_w ? SafeDoubleToLong(max_w_d, kMaxWindowCoord, 1, kMaxWindowCoord)
+                  : kMaxWindowCoord;
+    entry->max_height =
+        has_max_h ? SafeDoubleToLong(max_h_d, kMaxWindowCoord, 1, kMaxWindowCoord)
+                  : kMaxWindowCoord;
+  }
+
+  WindowEntry* entry_ptr = entry.get();
+  windows_[view_id] = std::move(entry);
+
+  ::SetWindowSubclass(sub_hwnd, SubWindowSubclassProc, kSubWindowSubclassId,
+                      reinterpret_cast<DWORD_PTR>(entry_ptr));
+  EnsureFramelessStyle(*entry_ptr, /*apply_frame_pos=*/true);
+  if (parent_hwnd != nullptr && parent_hwnd != sub_hwnd) {
+    CopyWindowIconFromParent(parent_hwnd, sub_hwnd);
+  }
+  ::ShowWindow(sub_hwnd, SW_SHOWNORMAL);
+  ::SetForegroundWindow(sub_hwnd);
+
+  flutter::EncodableMap map;
+  map[flutter::EncodableValue("viewId")] = flutter::EncodableValue(view_id);
+  result->Success(flutter::EncodableValue(map));
+}
+
 void WindowBridge::HandleMethodCall(
     const flutter::MethodCall<flutter::EncodableValue>& call,
     std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
   const std::string& method = call.method_name();
 
-  if (method == "attachSubWindow") {
-    int64_t raw_hwnd = 0;
+  if (method == "hasWindowsEngine") {
+    result->Success(flutter::EncodableValue(g_windows_engine != nullptr));
+    return;
+  }
+  if (method == "createSubWindow") {
+    HandleCreateSubWindow(call, std::move(result));
+    return;
+  }
+  if (method == "destroySubWindow") {
     int64_t view_id = 0;
-    if (TryGetInt64Arg(call.arguments(), "windowHandle", &raw_hwnd) &&
-        TryGetInt64Arg(call.arguments(), "viewId", &view_id) &&
-        raw_hwnd != 0 && view_id > 0) {
-      HWND sub_hwnd =
-          reinterpret_cast<HWND>(static_cast<uintptr_t>(raw_hwnd));
-      const DWORD current_tid = ::GetCurrentThreadId();
-      const auto primary_it = windows_.find(0);
-      const bool is_primary_hwnd = primary_it != windows_.end() &&
-                                   primary_it->second != nullptr &&
-                                   primary_it->second->hwnd == sub_hwnd;
-      if (::IsWindow(sub_hwnd) && !is_primary_hwnd &&
-          ::GetWindowThreadProcessId(sub_hwnd, nullptr) == current_tid) {
-        int64_t raw_view = 0;
-        HWND sub_view = nullptr;
-        if (TryGetInt64Arg(call.arguments(), "viewHandle", &raw_view) &&
-            raw_view != 0) {
-          HWND candidate_view =
-              reinterpret_cast<HWND>(static_cast<uintptr_t>(raw_view));
-          if (::IsWindow(candidate_view) &&
-              ::GetWindowThreadProcessId(candidate_view, nullptr) ==
-                  current_tid) {
-            sub_view = candidate_view;
-          }
+    TryGetInt64Arg(call.arguments(), "viewId", &view_id);
+    DestroySubWindowEntry(view_id);
+    result->Success();
+    return;
+  }
+  if (method == "setSubWindowTitle") {
+    int64_t view_id = 0;
+    std::string title;
+    if (TryGetInt64Arg(call.arguments(), "viewId", &view_id) && view_id > 0) {
+      TryGetStringArg(call.arguments(), "title", &title);
+      const auto it = windows_.find(view_id);
+      if (it != windows_.end() && it->second != nullptr &&
+          it->second->hwnd != nullptr && ::IsWindow(it->second->hwnd)) {
+        const std::wstring wide_title = Utf8ToWideLocal(title);
+        ::SetWindowTextW(it->second->hwnd, wide_title.c_str());
+      }
+    }
+    result->Success();
+    return;
+  }
+  if (method == "activateSubWindow") {
+    int64_t view_id = 0;
+    if (TryGetInt64Arg(call.arguments(), "viewId", &view_id) && view_id > 0) {
+      const auto it = windows_.find(view_id);
+      if (it != windows_.end() && it->second != nullptr &&
+          it->second->hwnd != nullptr && ::IsWindow(it->second->hwnd)) {
+        if (::IsIconic(it->second->hwnd)) {
+          ::ShowWindow(it->second->hwnd, SW_RESTORE);
         }
-        if (sub_view == nullptr) {
-          HWND child = ::GetWindow(sub_hwnd, GW_CHILD);
-          if (child != nullptr && ::IsWindow(child)) {
-            sub_view = child;
-          }
-        }
-
-        // Remove any prior subwindow entry bound to the same viewId or HWND so
-        // two entries never own or subclass the same native window.
-        for (auto it = windows_.begin(); it != windows_.end();) {
-          if (it->first != 0 && it->second != nullptr &&
-              (it->first == view_id || it->second->hwnd == sub_hwnd)) {
-            StopHoverMonitorTimer(*it->second);
-            if (it->second->view_subclass_attached &&
-                it->second->view_hwnd != nullptr &&
-                ::IsWindow(it->second->view_hwnd)) {
-              ::RemoveWindowSubclass(it->second->view_hwnd, ViewSubclassProc,
-                                     kViewSubclassId);
-              it->second->view_subclass_attached = false;
-            }
-            if (it->second->hwnd != nullptr && ::IsWindow(it->second->hwnd)) {
-              ::RemoveWindowSubclass(it->second->hwnd, SubWindowSubclassProc,
-                                     kSubWindowSubclassId);
-            }
-            it = windows_.erase(it);
-          } else {
-            ++it;
-          }
-        }
-
-        auto entry = std::make_unique<WindowEntry>();
-        entry->bridge = this;
-        entry->view_id = view_id;
-        entry->hwnd = sub_hwnd;
-        entry->view_hwnd = sub_view;
-        entry->is_sub_window = true;
-        WindowEntry* entry_ptr = entry.get();
-        windows_[view_id] = std::move(entry);
-
-        const bool subclassed = ::SetWindowSubclass(
-            sub_hwnd, SubWindowSubclassProc, kSubWindowSubclassId,
-            reinterpret_cast<DWORD_PTR>(entry_ptr));
-        if (subclassed) {
-          EnsureFramelessStyle(*entry_ptr, /*apply_frame_pos=*/false);
-        }
-
-        int64_t parent_view_id = 0;
-        TryGetInt64Arg(call.arguments(), "parentViewId", &parent_view_id);
-        std::string initial_position = "centerOnParent";
-        TryGetStringArg(call.arguments(), "initialPosition", &initial_position);
-        double pos_x = 0.0;
-        double pos_y = 0.0;
-        const bool has_custom_pos =
-            TryGetDoubleArg(call.arguments(), "positionX", &pos_x) &&
-            TryGetDoubleArg(call.arguments(), "positionY", &pos_y);
-        PositionSubWindow(sub_hwnd, parent_view_id, initial_position,
-                          has_custom_pos, pos_x, pos_y,
-                          /*include_frame_changed=*/subclassed);
-
-        WindowEntry* parent_entry = ResolveWindowEntry(parent_view_id);
-        if (parent_entry != nullptr && parent_entry->hwnd != sub_hwnd) {
-          CopyWindowIconFromParent(parent_entry->hwnd, sub_hwnd);
-        }
+        ::SetForegroundWindow(it->second->hwnd);
       }
     }
     result->Success();
@@ -1692,16 +1743,6 @@ void WindowBridge::HandleMethodCall(
     }
   } else if (method == "setShadowMargin") {
     result->Success();
-  } else if (method == "getWindowHandles") {
-    flutter::EncodableMap map;
-    map[flutter::EncodableValue("windowHandle")] =
-        flutter::EncodableValue(reinterpret_cast<int64_t>(hwnd));
-    map[flutter::EncodableValue("viewHandle")] = flutter::EncodableValue(
-        reinterpret_cast<int64_t>(entry != nullptr ? entry->view_hwnd : nullptr));
-    map[flutter::EncodableValue("viewId")] = flutter::EncodableValue(view_id);
-    result->Success(flutter::EncodableValue(map));
-  } else if (method == "attachPopupWindow") {
-    result->Success();
   } else if (method == "setMaximizeButtonRect") {
     if (entry != nullptr) {
       bool clear = false;
@@ -1720,12 +1761,14 @@ void WindowBridge::HandleMethodCall(
             TryGetDoubleArg(call.arguments(), "top", &top) &&
             TryGetDoubleArg(call.arguments(), "right", &right) &&
             TryGetDoubleArg(call.arguments(), "bottom", &bottom) &&
+            std::isfinite(left) && std::isfinite(top) &&
+            std::isfinite(right) && std::isfinite(bottom) &&
             right > left && bottom > top) {
           entry->maximize_button_rect = RECT{
-              static_cast<LONG>(std::lround(left)),
-              static_cast<LONG>(std::lround(top)),
-              static_cast<LONG>(std::lround(right)),
-              static_cast<LONG>(std::lround(bottom)),
+              SafeDoubleToLong(left, 0, -kMaxWindowCoord, kMaxWindowCoord),
+              SafeDoubleToLong(top, 0, -kMaxWindowCoord, kMaxWindowCoord),
+              SafeDoubleToLong(right, 0, -kMaxWindowCoord, kMaxWindowCoord),
+              SafeDoubleToLong(bottom, 0, -kMaxWindowCoord, kMaxWindowCoord),
           };
           entry->has_maximize_button_rect = true;
           EnsureViewSubclass(*entry);
