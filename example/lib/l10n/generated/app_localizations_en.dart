@@ -930,11 +930,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get polkitAuthDescWin =>
-      'Checks token elevation or prompts with the Windows User Account Control dialog.';
+      'Checks token elevation or prompts with UAC (does not elevate this app or cache elevation for later runElevated calls).';
 
   @override
   String get polkitAuthDescLinux =>
-      'Calls org.freedesktop.PolicyKit1.Authority.CheckAuthorization on the system D-Bus.';
+      'Calls CheckAuthorization on the system D-Bus (does not elevate this app; use a dedicated helper with a .policy file).';
 
   @override
   String get polkitAdminAuth => 'Administrator Authorization';
@@ -2598,7 +2598,8 @@ class AppLocalizationsEn extends AppLocalizations {
       'whoami /priv (elevated administrator token)';
 
   @override
-  String get polkitSubtitlePkexec => 'pkexec id -un (should output \"root\")';
+  String get polkitSubtitlePkexec =>
+      '/usr/bin/pkexec /usr/bin/id -un (should output \"root\")';
 
   @override
   String get polkitExampleExecWin => 'e.g. whoami, cmd, notepad';

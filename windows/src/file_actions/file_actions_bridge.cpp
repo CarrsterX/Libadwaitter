@@ -21,6 +21,7 @@
 #include <variant>
 #include <vector>
 
+#include "common/win32_system_path.h"
 #include "common/win32_utils.h"
 
 namespace libadwaitter {
@@ -34,19 +35,7 @@ std::mutex g_actions_cache_mutex;
 std::unordered_map<std::string, std::string> g_discovered_actions_cache;
 
 std::wstring BuildSystem32FilePath(const wchar_t* relative_path) {
-  wchar_t sys_dir[MAX_PATH] = {};
-  const UINT len = ::GetSystemDirectoryW(sys_dir, MAX_PATH);
-  if (len == 0 || len >= MAX_PATH) {
-    return std::wstring(relative_path != nullptr ? relative_path : L"");
-  }
-  std::wstring out(sys_dir, len);
-  if (out.back() != L'\\') {
-    out.push_back(L'\\');
-  }
-  if (relative_path != nullptr) {
-    out.append(relative_path);
-  }
-  return out;
+  return BuildSystem32Path(relative_path);
 }
 
 std::wstring BuildWindowsFilePath(const wchar_t* relative_path) {
@@ -969,6 +958,9 @@ bool RunExecutableFileImpl(const std::string& raw_path,
     if (ext == L".ps1") {
       const std::wstring ps_exe =
           BuildSystem32FilePath(L"WindowsPowerShell\\v1.0\\powershell.exe");
+      if (ps_exe.empty()) {
+        return false;
+      }
       const std::wstring params =
           L"-ExecutionPolicy Bypass -File " + QuoteArg(path);
       if (as_admin) {
@@ -1000,6 +992,9 @@ bool RunExecutableFileImpl(const std::string& raw_path,
   if (ext == L".ps1") {
     const std::wstring ps_exe =
         BuildSystem32FilePath(L"WindowsPowerShell\\v1.0\\powershell.exe");
+    if (ps_exe.empty()) {
+      return false;
+    }
     const std::wstring ps_args =
         L"-NoExit -ExecutionPolicy Bypass -File " + QuoteArg(path);
     if (as_admin) {
@@ -1010,7 +1005,7 @@ bool RunExecutableFileImpl(const std::string& raw_path,
     }
     if (has_wt) {
       const std::wstring params =
-          L"-d " + QuoteArg(dir) + L" " + QuoteArg(ps_exe) + L" " + ps_args;
+          L"-d " + QuoteArg(dir) + L" -- " + QuoteArg(ps_exe) + L" " + ps_args;
       const INT_PTR rc = reinterpret_cast<INT_PTR>(::ShellExecuteW(
           nullptr, L"open", wt_path.c_str(), params.c_str(),
           dir.empty() ? nullptr : dir.c_str(), SW_SHOWNORMAL));
@@ -1023,6 +1018,14 @@ bool RunExecutableFileImpl(const std::string& raw_path,
   }
 
   const std::wstring cmd_exe = BuildSystem32FilePath(L"cmd.exe");
+  if (cmd_exe.empty()) {
+    return false;
+  }
+  // Reject cmd.exe metacharacters when invoking `/K` directly to prevent
+  // `%VAR%`, `&`, `^`, or newline expansion inside file paths.
+  if (path.find_first_of(L"&|<>^%!\r\n") != std::wstring::npos) {
+    return false;
+  }
   if (as_admin) {
     const std::wstring cmd_args = L"/K " + QuoteArg(path);
     const INT_PTR rc = reinterpret_cast<INT_PTR>(::ShellExecuteW(
@@ -1031,7 +1034,7 @@ bool RunExecutableFileImpl(const std::string& raw_path,
     return rc > 32;
   }
   if (has_wt) {
-    const std::wstring params = L"-d " + QuoteArg(dir) + L" " +
+    const std::wstring params = L"-d " + QuoteArg(dir) + L" -- " +
                                 QuoteArg(cmd_exe) + L" /K " + QuoteArg(path);
     const INT_PTR rc = reinterpret_cast<INT_PTR>(::ShellExecuteW(
         nullptr, L"open", wt_path.c_str(), params.c_str(),

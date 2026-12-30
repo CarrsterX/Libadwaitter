@@ -3,6 +3,7 @@
 #include <cstring>
 
 #include "common/portal_result.h"
+#include "common/sandbox_env.h"
 #include "emoji/emoji_bridge.h"
 #include "polkit/polkit_bridge.h"
 #include "process/process_bridge.h"
@@ -563,28 +564,27 @@ static void portal_method_call_handler(FlMethodChannel *channel,
   FlValue *args = fl_method_call_get_args(method_call);
 
   if (strcmp(method, "getSandboxInfo") == 0) {
-    gboolean is_flatpak = g_file_test("/.flatpak-info", G_FILE_TEST_EXISTS);
-    const gchar *flatpak_id = g_getenv("FLATPAK_ID");
-    const gchar *snap_dir = g_getenv("SNAP");
-    const gchar *snap_name = g_getenv("SNAP_NAME");
-    const gchar *wayland_display = g_getenv("WAYLAND_DISPLAY");
+    const libadwaitter::SandboxEnvInfo env = libadwaitter::DetectSandboxEnv();
 
     g_autoptr(FlValue) map = fl_value_new_map();
-    fl_value_set_string_take(
-        map, "isFlatpak",
-        fl_value_new_bool(is_flatpak || flatpak_id != nullptr));
-    fl_value_set_string_take(
-        map, "isSnap",
-        fl_value_new_bool(snap_dir != nullptr || snap_name != nullptr));
+    fl_value_set_string_take(map, "isFlatpak",
+                             fl_value_new_bool(env.is_flatpak ? TRUE : FALSE));
+    fl_value_set_string_take(map, "isSnap",
+                             fl_value_new_bool(env.is_snap ? TRUE : FALSE));
     fl_value_set_string_take(map, "isWayland",
-                             fl_value_new_bool(wayland_display != nullptr &&
-                                               wayland_display[0] != '\0'));
-    if (flatpak_id != nullptr) {
+                             fl_value_new_bool(env.is_wayland ? TRUE : FALSE));
+    if (!env.flatpak_id.empty()) {
       fl_value_set_string_take(map, "flatpakId",
-                               fl_value_new_string(flatpak_id));
+                               fl_value_new_string(env.flatpak_id.c_str()));
     }
-    if (snap_name != nullptr) {
-      fl_value_set_string_take(map, "snapName", fl_value_new_string(snap_name));
+    if (!env.snap_name.empty()) {
+      fl_value_set_string_take(map, "snapName",
+                               fl_value_new_string(env.snap_name.c_str()));
+    }
+    if (!env.snap_confinement.empty()) {
+      fl_value_set_string_take(
+          map, "snapConfinement",
+          fl_value_new_string(env.snap_confinement.c_str()));
     }
     fl_method_call_respond_success(method_call, map, nullptr);
   } else if (strcmp(method, "share") == 0) {
@@ -918,12 +918,16 @@ static void portal_method_call_handler(FlMethodChannel *channel,
     }
     g_autoptr(FlValue) reply = libadwaitter::BuildPortalResult("granted", nullptr, nullptr);
     fl_method_call_respond_success(method_call, reply, nullptr);
+  } else if (strcmp(method, "checkElevationSupport") == 0) {
+    libadwaitter::HandleCheckElevationSupport(method_call);
   } else if (strcmp(method, "requestAdminAuthorization") == 0) {
     libadwaitter::HandleRequestAdminAuthorization(method_call, args);
-  } else if (strcmp(method, "runElevated") == 0) {
-    libadwaitter::HandleRunElevated(method_call, args);
-  } else if (strcmp(method, "runCommand") == 0) {
-    libadwaitter::HandleRunCommand(method_call, args);
+  } else if (strcmp(method, "startElevated") == 0) {
+    libadwaitter::HandleStartElevated(method_call, args);
+  } else if (strcmp(method, "startCommand") == 0) {
+    libadwaitter::HandleStartCommand(method_call, args);
+  } else if (strcmp(method, "cancelProcess") == 0) {
+    libadwaitter::HandleCancelProcess(method_call, args);
   } else if (strcmp(method, "pickEmoji") == 0) {
     libadwaitter::HandlePickEmoji(method_call, args,
                                   resolve_active_window(window));
@@ -1142,7 +1146,16 @@ void RegisterPortalBridge(FlPluginRegistrar* registrar, GtkWindow* window) {
   }
 }
 
+void EmitProcessEvent(FlValue* event_map) {
+  if (g_portal_channel == nullptr || event_map == nullptr) {
+    return;
+  }
+  fl_method_channel_invoke_method(g_portal_channel, "onProcessEvent",
+                                  event_map, nullptr, nullptr, nullptr);
+}
+
 void UnregisterPortalBridge() {
+  ShutdownProcessRunner();
   if (g_fdo_bus != nullptr) {
     if (g_fdo_action_sub_id != 0) {
       g_dbus_connection_signal_unsubscribe(g_fdo_bus, g_fdo_action_sub_id);

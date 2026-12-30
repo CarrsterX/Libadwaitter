@@ -177,6 +177,11 @@ std::optional<LRESULT> PortalBridge::HandleWindowProc(HWND hwnd,
     return 0;
   }
 
+  if (message == ElevationService::kProcessEventMessage && elevation_) {
+    elevation_->DispatchProcessEvents(channel_.get());
+    return 0;
+  }
+
   if (message == WM_PARENTNOTIFY && emoji_) {
     const UINT child_event = LOWORD(wparam);
     if (child_event == WM_LBUTTONDOWN || child_event == WM_RBUTTONDOWN ||
@@ -308,6 +313,14 @@ void PortalBridge::HandleMethodCall(
       result->Success(flutter::EncodableValue(
           BuildPortalResult("unsupported", nullptr, &err)));
     }
+  } else if (method == "checkElevationSupport") {
+    if (elevation_) {
+      elevation_->CheckElevationSupport(std::move(result));
+    } else {
+      const std::string err = "Elevation service unavailable.";
+      result->Success(flutter::EncodableValue(
+          BuildPortalResult("unsupported", nullptr, &err)));
+    }
   } else if (method == "requestAdminAuthorization") {
     bool allow_interaction = true;
     TryGetBoolArg(call.arguments(), "allowUserInteraction",
@@ -320,20 +333,20 @@ void PortalBridge::HandleMethodCall(
       result->Success(flutter::EncodableValue(
           BuildPortalResult("unsupported", nullptr, &err)));
     }
-  } else if (method == "runElevated") {
+  } else if (method == "startElevated") {
     std::string executable;
     TryGetStringArg(call.arguments(), "executable", &executable);
     std::vector<std::string> arguments;
     ExtractStringListArg(call.arguments(), "arguments", &arguments);
     if (elevation_) {
-      elevation_->RunElevated(top_level_hwnd_, executable, arguments,
-                              std::move(result));
+      elevation_->StartElevated(top_level_hwnd_, executable, arguments,
+                                std::move(result));
     } else {
       const std::string err = "Elevation service unavailable.";
       result->Success(flutter::EncodableValue(
           BuildPortalResult("unsupported", nullptr, &err)));
     }
-  } else if (method == "runCommand") {
+  } else if (method == "startCommand") {
     std::string executable;
     std::string working_dir;
     bool detached = false;
@@ -343,13 +356,18 @@ void PortalBridge::HandleMethodCall(
     std::vector<std::string> arguments;
     ExtractStringListArg(call.arguments(), "arguments", &arguments);
     if (elevation_) {
-      elevation_->RunCommand(executable, arguments, working_dir, detached,
-                             std::move(result));
+      elevation_->StartCommand(executable, arguments, working_dir, detached,
+                               std::move(result));
     } else {
       const std::string err = "Elevation service unavailable.";
       result->Success(flutter::EncodableValue(
           BuildPortalResult("unsupported", nullptr, &err)));
     }
+  } else if (method == "cancelProcess") {
+    std::string id;
+    TryGetStringArg(call.arguments(), "id", &id);
+    const bool cancelled = elevation_ ? elevation_->CancelProcess(id) : false;
+    result->Success(flutter::EncodableValue(cancelled));
   } else if (method == "openUri") {
     std::string uri;
     TryGetStringArg(call.arguments(), "uri", &uri);

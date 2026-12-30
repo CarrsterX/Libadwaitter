@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:adwaitter_icons/adwaitter_icons.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform, kIsWeb;
@@ -23,15 +25,21 @@ class _PolkitPageState extends State<PolkitPage> {
           defaultTargetPlatform == TargetPlatform.windows);
 
   late final TextEditingController _executableController =
-      TextEditingController(text: _isWindows ? 'whoami' : 'id');
+      TextEditingController(
+    text: _isWindows ? r'C:\Windows\System32\whoami.exe' : '/usr/bin/id',
+  );
   late final TextEditingController _argumentsController =
       TextEditingController(text: _isWindows ? '' : '-un');
 
   bool _isAuthorizing = false;
   bool _isRunning = false;
+  AdwProcessSession? _activeSession;
+  StreamSubscription<String>? _stdoutSub;
+  StreamSubscription<String>? _stderrSub;
   String? _authStatus;
   String? _commandStatus;
   int? _lastExitCode;
+  int? _lastSignal;
   String _lastStdout = '';
   String _lastStderr = '';
   String? _lastCommand;
@@ -88,6 +96,8 @@ class _PolkitPageState extends State<PolkitPage> {
 
   @override
   void dispose() {
+    unawaited(_stdoutSub?.cancel());
+    unawaited(_stderrSub?.cancel());
     _executableController.dispose();
     _argumentsController.dispose();
     super.dispose();
@@ -155,47 +165,102 @@ class _PolkitPageState extends State<PolkitPage> {
           detached ? '$fullCmd (${initialL10n.polkitDetached})' : fullCmd;
       _commandStatus = initialL10n.polkitRunningCmd(fullCmd);
       _lastExitCode = null;
+      _lastSignal = null;
       _lastStdout = '';
       _lastStderr = '';
     });
 
-    final res = elevated
-        ? await AdwPortal.runElevated(
+    final startRes = elevated
+        ? await AdwPortal.startElevated(
             trimmedExecutable,
             arguments: arguments,
           )
-        : await AdwPortal.runCommand(
+        : await AdwPortal.startCommand(
             trimmedExecutable,
             arguments: arguments,
             detached: detached,
           );
     if (!mounted) return;
-    final l10n = AppLocalizations.of(context)!;
+
+    if (!startRes.isGranted || startRes.value == null) {
+      final statusText =
+          '${startRes.status.name}${startRes.errorMessage != null ? ' — ${startRes.errorMessage}' : ''}';
+      setState(() {
+        _isRunning = false;
+        _activeSession = null;
+        _commandStatus = statusText;
+        _lastStderr = startRes.errorMessage ?? '';
+      });
+      if (toastContext.mounted) {
+        AdwToastOverlay.maybeOf(toastContext)?.addToast(
+          AdwToast(title: Text(statusText)),
+        );
+      }
+      return;
+    }
+
+    final session = startRes.value!;
+    _activeSession = session;
+    final stdoutBuf = StringBuffer();
+    final stderrBuf = StringBuffer();
+
+    await _stdoutSub?.cancel();
+    await _stderrSub?.cancel();
+    _stdoutSub = session.stdout.listen((chunk) {
+      stdoutBuf.write(chunk);
+      if (!mounted) return;
+      setState(() {
+        _lastStdout = stdoutBuf.toString();
+      });
+    });
+    _stderrSub = session.stderr.listen((chunk) {
+      stderrBuf.write(chunk);
+      if (!mounted) return;
+      setState(() {
+        _lastStderr = stderrBuf.toString();
+      });
+    });
+
+    final res = await session.done;
+    await _stdoutSub?.cancel();
+    await _stderrSub?.cancel();
+    _stdoutSub = null;
+    _stderrSub = null;
+    if (!mounted) return;
+    final doneL10n = AppLocalizations.of(context)!;
+
+    final cmdValue = res.value;
+    final exitCode = cmdValue?.exitCode;
+    final signal = cmdValue?.signal;
+    final stdoutText = (cmdValue?.stdout.isNotEmpty ?? false)
+        ? cmdValue!.stdout.trimRight()
+        : stdoutBuf.toString().trimRight();
+    final stderrText = (cmdValue?.stderr.isNotEmpty ?? false)
+        ? cmdValue!.stderr.trimRight()
+        : (stderrBuf.isNotEmpty
+            ? stderrBuf.toString().trimRight()
+            : (res.errorMessage ?? ''));
 
     String statusText;
-    int? exitCode;
-    String stdoutText = '';
-    String stderrText = '';
-
-    if (res.isGranted && res.value != null) {
-      exitCode = res.value!.exitCode;
-      stdoutText = res.value!.stdout.trimRight();
-      stderrText = res.value!.stderr.trimRight();
+    if (res.isGranted && cmdValue != null) {
       statusText = detached
-          ? l10n.polkitDetachedToast
-          : (res.value!.isSuccess
-              ? l10n.polkitExitSuccessToast
-              : l10n.polkitExitCodeToast(exitCode));
+          ? doneL10n.polkitDetachedToast
+          : (signal != null
+              ? 'signal $signal'
+              : (cmdValue.isSuccess
+                  ? doneL10n.polkitExitSuccessToast
+                  : doneL10n.polkitExitCodeToast(exitCode ?? -1)));
     } else {
       statusText =
           '${res.status.name}${res.errorMessage != null ? ' — ${res.errorMessage}' : ''}';
-      stderrText = res.errorMessage ?? '';
     }
 
     setState(() {
       _isRunning = false;
+      _activeSession = null;
       _commandStatus = statusText;
       _lastExitCode = exitCode;
+      _lastSignal = signal;
       _lastStdout = stdoutText;
       _lastStderr = stderrText;
     });
@@ -342,7 +407,7 @@ class _PolkitPageState extends State<PolkitPage> {
                             ? null
                             : () => _runCommand(
                                   toastContext,
-                                  executable: 'whoami',
+                                  executable: r'C:\Windows\System32\whoami.exe',
                                   arguments: const ['/priv'],
                                   elevated: true,
                                 ),
@@ -399,7 +464,7 @@ class _PolkitPageState extends State<PolkitPage> {
                             ? null
                             : () => _runCommand(
                                   toastContext,
-                                  executable: 'id',
+                                  executable: '/usr/bin/id',
                                   arguments: const ['-un'],
                                   elevated: true,
                                 ),
@@ -433,26 +498,33 @@ class _PolkitPageState extends State<PolkitPage> {
                 trailing: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    AdwButton(
-                      onPressed: _isRunning
-                          ? null
-                          : () => _runCustomCommand(
-                                toastContext,
-                                elevated: false,
-                              ),
-                      child: Text(l10n.polkitNormal),
-                    ),
-                    const SizedBox(width: 8),
-                    AdwButton(
-                      onPressed: _isRunning
-                          ? null
-                          : () => _runCustomCommand(
-                                toastContext,
-                                elevated: false,
-                                detached: true,
-                              ),
-                      child: Text(l10n.polkitDetached),
-                    ),
+                    if (_isRunning && _activeSession != null)
+                      AdwButton.destructive(
+                        onPressed: () => unawaited(_activeSession?.cancel()),
+                        child: const Text('Cancel'),
+                      )
+                    else ...[
+                      AdwButton(
+                        onPressed: _isRunning
+                            ? null
+                            : () => _runCustomCommand(
+                                  toastContext,
+                                  elevated: false,
+                                ),
+                        child: Text(l10n.polkitNormal),
+                      ),
+                      const SizedBox(width: 8),
+                      AdwButton(
+                        onPressed: _isRunning
+                            ? null
+                            : () => _runCustomCommand(
+                                  toastContext,
+                                  elevated: false,
+                                  detached: true,
+                                ),
+                        child: Text(l10n.polkitDetached),
+                      ),
+                    ],
                     const SizedBox(width: 8),
                     AdwButton.suggested(
                       onPressed: _isRunning
@@ -477,9 +549,11 @@ class _PolkitPageState extends State<PolkitPage> {
                 AdwActionRow(
                   title: Text(_lastCommand!),
                   subtitle: Text(
-                    _lastExitCode != null
-                        ? l10n.polkitExitCodeLabel(_lastExitCode!)
-                        : effectiveCommandStatus,
+                    _lastSignal != null
+                        ? '$effectiveCommandStatus (signal $_lastSignal)'
+                        : (_lastExitCode != null
+                            ? l10n.polkitExitCodeLabel(_lastExitCode!)
+                            : effectiveCommandStatus),
                   ),
                 ),
                 if (_lastStdout.isNotEmpty)

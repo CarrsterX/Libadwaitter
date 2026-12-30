@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -42,16 +43,29 @@ class AdwPortalResult<T> {
   const AdwPortalResult.granted([T? value])
       : this(status: AdwPortalStatus.granted, value: value);
 
-  const AdwPortalResult.denied([String? message])
-      : this(status: AdwPortalStatus.denied, errorMessage: message);
+  const AdwPortalResult.denied([String? message, T? value])
+      : this(
+            status: AdwPortalStatus.denied,
+            value: value,
+            errorMessage: message);
 
-  const AdwPortalResult.cancelled() : this(status: AdwPortalStatus.cancelled);
+  const AdwPortalResult.cancelled([String? message, T? value])
+      : this(
+          status: AdwPortalStatus.cancelled,
+          value: value,
+          errorMessage: message,
+        );
 
-  const AdwPortalResult.unsupported([String? message])
-      : this(status: AdwPortalStatus.unsupported, errorMessage: message);
+  const AdwPortalResult.unsupported([String? message, T? value])
+      : this(
+          status: AdwPortalStatus.unsupported,
+          value: value,
+          errorMessage: message,
+        );
 
-  const AdwPortalResult.error(String message)
-      : this(status: AdwPortalStatus.error, errorMessage: message);
+  const AdwPortalResult.error(String message, [T? value])
+      : this(
+            status: AdwPortalStatus.error, value: value, errorMessage: message);
 
   final AdwPortalStatus status;
   final T? value;
@@ -75,6 +89,7 @@ class AdwSandboxInfo {
     required this.isWayland,
     this.flatpakId,
     this.snapName,
+    this.snapConfinement,
   });
 
   const AdwSandboxInfo.nonLinux()
@@ -83,7 +98,8 @@ class AdwSandboxInfo {
         isSnap = false,
         isWayland = false,
         flatpakId = null,
-        snapName = null;
+        snapName = null,
+        snapConfinement = null;
 
   final bool isLinux;
   final bool isFlatpak;
@@ -92,23 +108,47 @@ class AdwSandboxInfo {
   final String? flatpakId;
   final String? snapName;
 
-  bool get isSandboxed => isFlatpak || isSnap;
+  /// Snap confinement mode reported by `$SNAP/meta/snap.yaml` (for example
+  /// `'strict'`, `'classic'`, or `'devmode'`), when available.
+  final String? snapConfinement;
+
+  /// Whether the app is running inside a confined Snap package.
+  ///
+  /// When [snapConfinement] is unavailable, a Snap environment is conservatively
+  /// treated as confined.
+  bool get isStrictSnap => isSnap && snapConfinement != 'classic';
+
+  bool get isSandboxed => isFlatpak || isStrictSnap;
   bool get isNativeSystem => isLinux && !isSandboxed;
 }
 
-/// Result returned by [AdwPortal.runCommand] and [AdwPortal.runElevated] on Linux.
+/// Result returned by [AdwPortal.runCommand], [AdwPortal.runElevated], and
+/// [AdwProcessSession.done] on Linux and Windows.
+///
+/// On Linux `pkexec`, exit codes `126` and `127` are inherently ambiguous: they
+/// may originate from `pkexec` (dialog dismissed / authorization failed /
+/// executable not found) or from the target executable itself. Native bridges
+/// therefore return [exitCode], [stdout], and [stderr] alongside
+/// [AdwPortalResult.status] and [AdwPortalResult.errorMessage] whenever the
+/// process ran.
 ///
 /// {@category Desktop Portals}
 class AdwCommandResult {
   /// Creates a command execution result.
   const AdwCommandResult({
-    required this.exitCode,
+    this.exitCode,
+    this.signal,
     required this.stdout,
     required this.stderr,
   });
 
-  /// Process exit code (`0` indicates success).
-  final int exitCode;
+  /// Process exit code (`0` indicates success), or `null` if terminated by a
+  /// signal or before exit status could be determined.
+  final int? exitCode;
+
+  /// POSIX signal number that terminated the process, or `null` if it exited
+  /// normally.
+  final int? signal;
 
   /// Captured standard output text.
   final String stdout;
@@ -116,12 +156,153 @@ class AdwCommandResult {
   /// Captured standard error text.
   final String stderr;
 
-  /// Whether the command terminated with exit code `0`.
-  bool get isSuccess => exitCode == 0;
+  /// Whether the command exited normally with exit code `0`.
+  bool get isSuccess => exitCode == 0 && signal == null;
+
+  /// Whether the command was terminated by a POSIX signal.
+  bool get wasSignaled => signal != null;
 }
 
-/// Alias kept for backwards compatibility with [AdwPortal.runElevated].
-typedef AdwElevatedCommandResult = AdwCommandResult;
+/// Stateful UTF-8 byte-stream decoder preventing multibyte corruption across
+/// arbitrary native pipe read boundaries.
+class _Utf8ChunkDecoder {
+  _Utf8ChunkDecoder(this._onText) {
+    _byteSink = const Utf8Decoder(allowMalformed: true)
+        .startChunkedConversion(_CallbackStringSink(_onText));
+  }
+
+  final void Function(String chunk) _onText;
+  late final ByteConversionSink _byteSink;
+  bool _closed = false;
+
+  void addBytes(List<int> bytes) {
+    if (_closed || bytes.isEmpty) return;
+    _byteSink.add(bytes);
+  }
+
+  void addText(String text) {
+    if (_closed || text.isEmpty) return;
+    _onText(text);
+  }
+
+  void close() {
+    if (_closed) return;
+    _closed = true;
+    _byteSink.close();
+  }
+}
+
+class _CallbackStringSink implements Sink<String> {
+  _CallbackStringSink(this._onData);
+
+  final void Function(String data) _onData;
+
+  @override
+  void add(String data) {
+    if (data.isNotEmpty) {
+      _onData(data);
+    }
+  }
+
+  @override
+  void close() {}
+}
+
+/// Live streaming session returned by [AdwPortal.startCommand] and
+/// [AdwPortal.startElevated].
+///
+/// Listen to [stdout] and [stderr] to receive output chunks as they arrive,
+/// await [done] for the final [AdwPortalResult] with exit metadata, and call
+/// [cancel] to request termination of the running process.
+///
+/// {@category Desktop Portals}
+class AdwProcessSession {
+  AdwProcessSession._({
+    required this.id,
+    required Future<bool> Function(String id) onCancel,
+  }) : _onCancel = onCancel {
+    _stdoutDecoder = _Utf8ChunkDecoder((text) {
+      if (!_stdoutController.isClosed) {
+        _stdoutController.add(text);
+      }
+    });
+    _stderrDecoder = _Utf8ChunkDecoder((text) {
+      if (!_stderrController.isClosed) {
+        _stderrController.add(text);
+      }
+    });
+  }
+
+  /// Opaque process session identifier assigned by the native bridge.
+  final String id;
+
+  final Future<bool> Function(String id) _onCancel;
+  final StreamController<String> _stdoutController = StreamController<String>();
+  final StreamController<String> _stderrController = StreamController<String>();
+  final Completer<AdwPortalResult<AdwCommandResult>> _doneCompleter =
+      Completer<AdwPortalResult<AdwCommandResult>>();
+  late final _Utf8ChunkDecoder _stdoutDecoder;
+  late final _Utf8ChunkDecoder _stderrDecoder;
+  bool _finished = false;
+
+  /// Live decoded UTF-8 standard output stream.
+  Stream<String> get stdout => _stdoutController.stream;
+
+  /// Live decoded UTF-8 standard error stream.
+  Stream<String> get stderr => _stderrController.stream;
+
+  /// Completes when the process exits, is cancelled, fails, or is dismissed.
+  Future<AdwPortalResult<AdwCommandResult>> get done => _doneCompleter.future;
+
+  /// Whether this session has already completed.
+  bool get isCompleted => _finished;
+
+  /// Requests termination of the underlying process.
+  ///
+  /// Returns `true` if a termination signal was sent to an active process.
+  Future<bool> cancel() {
+    if (_finished) return Future<bool>.value(false);
+    return _onCancel(id);
+  }
+
+  void _emitStdout(Object? data) {
+    if (_finished || data == null) return;
+    if (data is Uint8List) {
+      _stdoutDecoder.addBytes(data);
+    } else if (data is List<int>) {
+      _stdoutDecoder.addBytes(data);
+    } else if (data is String) {
+      _stdoutDecoder.addText(data);
+    }
+  }
+
+  void _emitStderr(Object? data) {
+    if (_finished || data == null) return;
+    if (data is Uint8List) {
+      _stderrDecoder.addBytes(data);
+    } else if (data is List<int>) {
+      _stderrDecoder.addBytes(data);
+    } else if (data is String) {
+      _stderrDecoder.addText(data);
+    }
+  }
+
+  void _finish(AdwPortalResult<AdwCommandResult> result) {
+    if (_finished) return;
+    _finished = true;
+    _stdoutDecoder.close();
+    _stderrDecoder.close();
+    if (!_stdoutController.isClosed) {
+      unawaited(_stdoutController.close());
+    }
+    if (!_stderrController.isClosed) {
+      unawaited(_stderrController.close());
+    }
+    if (!_doneCompleter.isCompleted) {
+      _doneCompleter.complete(result);
+    }
+  }
+}
 
 /// Priority levels for [AdwPortal.sendNotification].
 ///
@@ -268,18 +449,119 @@ class AdwPortal {
     }
   }
 
+  static final Map<String, AdwProcessSession> _activeProcesses =
+      <String, AdwProcessSession>{};
+  static final Map<String, List<Map<dynamic, dynamic>>> _pendingProcessEvents =
+      <String, List<Map<dynamic, dynamic>>>{};
+  static const int _maxPendingProcessEvents = 256;
+
   static Future<void> _handleNativeCall(MethodCall call) async {
     if (call.method == 'onNotificationAction') {
       final args = call.arguments;
       if (args is Map) {
         _emitNotificationEventFromMap(args);
       }
+    } else if (call.method == 'onProcessEvent') {
+      final args = call.arguments;
+      if (args is Map) {
+        _handleProcessEvent(args);
+      }
+    }
+  }
+
+  static void _handleProcessEvent(Map<dynamic, dynamic> args) {
+    final id = args['id'] as String?;
+    if (id == null || id.isEmpty) return;
+    final session = _activeProcesses[id];
+    if (session == null) {
+      final queue = _pendingProcessEvents[id] ??= <Map<dynamic, dynamic>>[];
+      if (queue.length < _maxPendingProcessEvents) {
+        queue.add(args);
+      }
+      return;
+    }
+    _dispatchProcessEvent(session, args);
+  }
+
+  static void _dispatchProcessEvent(
+    AdwProcessSession session,
+    Map<dynamic, dynamic> args,
+  ) {
+    final type = args['type'] as String?;
+    switch (type) {
+      case 'stdout':
+        session._emitStdout(args['data']);
+      case 'stderr':
+        session._emitStderr(args['data']);
+      case 'done':
+        _activeProcesses.remove(session.id);
+        _pendingProcessEvents.remove(session.id);
+        final statusName = args['status'] as String?;
+        final message = args['errorMessage'] as String?;
+        final rawValue = args['value'];
+        AdwCommandResult? parsedValue;
+        if (rawValue is Map) {
+          parsedValue = _parseCommandResultMap(rawValue);
+        }
+        final result = _buildPortalResult<AdwCommandResult>(
+          statusName: statusName,
+          value: parsedValue,
+          message: message,
+        );
+        session._finish(result);
+    }
+  }
+
+  static AdwCommandResult _parseCommandResultMap(Map<dynamic, dynamic> map) {
+    final rawExit = map['exitCode'];
+    final rawSignal = map['signal'];
+    return AdwCommandResult(
+      exitCode: rawExit is num ? rawExit.toInt() : null,
+      signal: rawSignal is num ? rawSignal.toInt() : null,
+      stdout: map['stdout'] as String? ?? '',
+      stderr: map['stderr'] as String? ?? '',
+    );
+  }
+
+  static AdwPortalResult<T> _buildPortalResult<T>({
+    required String? statusName,
+    T? value,
+    String? message,
+  }) {
+    switch (statusName) {
+      case 'granted':
+        return AdwPortalResult<T>.granted(value);
+      case 'denied':
+        return AdwPortalResult<T>.denied(message, value);
+      case 'cancelled':
+        return AdwPortalResult<T>.cancelled(message, value);
+      case 'unsupported':
+        return AdwPortalResult<T>.unsupported(message, value);
+      default:
+        return AdwPortalResult<T>.error(
+          message ?? 'Unknown portal response status.',
+          value,
+        );
+    }
+  }
+
+  static void _resetActiveProcesses() {
+    final sessions = _activeProcesses.values.toList(growable: false);
+    _activeProcesses.clear();
+    _pendingProcessEvents.clear();
+    for (final session in sessions) {
+      session._finish(
+        const AdwPortalResult<AdwCommandResult>.cancelled(
+          'Portal channel reset.',
+        ),
+      );
     }
   }
 
   /// Allows overriding the underlying [MethodChannel] in tests.
   @visibleForTesting
   static void setChannelForTesting(MethodChannel channel) {
+    _resetActiveProcesses();
     if (_handlerRegistered) {
       _channel.setMethodCallHandler(null);
     }
@@ -290,6 +572,7 @@ class AdwPortal {
   /// Restores the default [MethodChannel] after tests.
   @visibleForTesting
   static void resetChannelForTesting() {
+    _resetActiveProcesses();
     if (_handlerRegistered) {
       _channel.setMethodCallHandler(null);
     }
@@ -331,6 +614,7 @@ class AdwPortal {
         isWayland: result['isWayland'] == true,
         flatpakId: result['flatpakId'] as String?,
         snapName: result['snapName'] as String?,
+        snapConfinement: result['snapConfinement'] as String?,
       );
     } on MissingPluginException {
       return const AdwSandboxInfo(
@@ -365,20 +649,17 @@ class AdwPortal {
     } else {
       value = null;
     }
-    switch (statusName) {
-      case 'granted':
-        return AdwPortalResult<T>.granted(value);
-      case 'denied':
-        return AdwPortalResult<T>.denied(message);
-      case 'cancelled':
-        return AdwPortalResult<T>.cancelled();
-      case 'unsupported':
-        return AdwPortalResult<T>.unsupported(message);
-      default:
-        return AdwPortalResult<T>.error(
-          message ?? 'Unexpected web portal response.',
-        );
-    }
+    return _buildPortalResult<T>(
+      statusName: statusName,
+      value: value,
+      message: message ??
+          (statusName == 'granted' ||
+                  statusName == 'denied' ||
+                  statusName == 'cancelled' ||
+                  statusName == 'unsupported'
+              ? null
+              : 'Unexpected web portal response.'),
+    );
   }
 
   /// Opens a URI (web URL, `mailto:`, etc.) via `org.freedesktop.portal.OpenURI`
@@ -814,13 +1095,116 @@ class AdwPortal {
     );
   }
 
-  /// Requests administrator authorization via Polkit on Linux
-  /// (`org.freedesktop.PolicyKit1.Authority.CheckAuthorization`) or User
-  /// Account Control (UAC) on Windows, displaying the native desktop
-  /// authentication dialog when [allowUserInteraction] is `true`.
+  static bool _hasInvalidControlChars(String value) {
+    for (var i = 0; i < value.length; i++) {
+      final code = value.codeUnitAt(i);
+      if (code < 0x20 || code == 0x7f) return true;
+    }
+    return false;
+  }
+
+  static bool _isWindowsAbsolutePath(String path) {
+    if (path.length >= 3) {
+      final c0 = path.codeUnitAt(0);
+      final isDrive = (c0 >= 0x41 && c0 <= 0x5A) || (c0 >= 0x61 && c0 <= 0x7A);
+      if (isDrive &&
+          path.codeUnitAt(1) == 0x3A &&
+          (path.codeUnitAt(2) == 0x5C || path.codeUnitAt(2) == 0x2F)) {
+        return true;
+      }
+    }
+    return path.startsWith(r'\\') || path.startsWith('//');
+  }
+
+  static bool _isWindowsBatchPath(String path) {
+    var trimmed = path;
+    while (trimmed.endsWith(' ') || trimmed.endsWith('.')) {
+      trimmed = trimmed.substring(0, trimmed.length - 1);
+    }
+    final lower = trimmed.toLowerCase();
+    return lower.endsWith('.bat') || lower.endsWith('.cmd');
+  }
+
+  static String? _validateCommandArguments({
+    required String executable,
+    required List<String> arguments,
+    String? workingDirectory,
+    required bool elevated,
+  }) {
+    if (executable.isEmpty) {
+      return 'Missing executable argument.';
+    }
+    if (executable.contains('\u0000') || _hasInvalidControlChars(executable)) {
+      return 'Executable contains invalid control characters.';
+    }
+    if (elevated && executable.startsWith('-')) {
+      return 'Executable path must not start with "-".';
+    }
+    for (final arg in arguments) {
+      if (arg.contains('\u0000')) {
+        return 'Command argument contains invalid NUL byte.';
+      }
+    }
+    if (workingDirectory != null && workingDirectory.contains('\u0000')) {
+      return 'Working directory contains invalid NUL byte.';
+    }
+    if (elevated) {
+      if (_isLinux && !executable.startsWith('/')) {
+        return 'Elevated executable path must be an absolute path on Linux.';
+      }
+      if (_isWindows) {
+        if (!_isWindowsAbsolutePath(executable)) {
+          return 'Elevated executable path must be an absolute path on Windows.';
+        }
+        if (_isWindowsBatchPath(executable)) {
+          return 'Refusing to run batch scripts (.bat/.cmd) with elevation.';
+        }
+      }
+    }
+    return null;
+  }
+
+  /// Checks whether elevated execution ([startElevated] / [runElevated]) is
+  /// supported in the current runtime environment without prompting the user.
   ///
-  /// Returns [AdwPortalStatus.unsupported] on platforms other than Linux and
-  /// Windows.
+  /// Returns [AdwPortalStatus.unsupported] with a descriptive
+  /// [AdwPortalResult.errorMessage] when running inside Flatpak, a confined
+  /// Snap, when `/usr/bin/pkexec` (or `/bin/pkexec`) is missing on Linux, or
+  /// on unsupported platforms.
+  static Future<AdwPortalResult<bool>> checkElevationSupport() async {
+    final result = await _invokePortal<bool>(
+      'checkElevationSupport',
+      null,
+      false,
+      true,
+    );
+    return AdwPortalResult<bool>(
+      status: result.status,
+      value: result.value ?? result.isGranted,
+      errorMessage: result.errorMessage,
+    );
+  }
+
+  /// Checks administrator authorization via Polkit on Linux
+  /// (`org.freedesktop.PolicyKit1.Authority.CheckAuthorization`) or User
+  /// Account Control (UAC) on Windows.
+  ///
+  /// **Important:** This method does **not** elevate the Flutter/Dart process
+  /// and does **not** return a reusable credential for [runElevated] or
+  /// [startElevated]. On Linux it only evaluates (and optionally prompts for)
+  /// the given [actionId] for the calling D-Bus connection (`auth_admin_keep`
+  /// may temporarily cache authorization for that specific action). On Windows,
+  /// [actionId] is ignored and an interactive check spawns a short-lived
+  /// elevated `cmd.exe /c exit 0` prompt; calling [runElevated] afterward will
+  /// trigger another UAC prompt.
+  ///
+  /// For privileged operations on Linux, ship a small non-GUI helper binary
+  /// paired with a `.policy` file using `org.freedesktop.policykit.exec.path`
+  /// and execute that fixed absolute path with [startElevated] or
+  /// [runElevated]. See `doc/portals.md` for a complete example.
+  ///
+  /// Returns [AdwPortalStatus.unsupported] on unsupported platforms or when
+  /// running inside a sandbox without Polkit access.
   static Future<AdwPortalResult<bool>> requestAdminAuthorization({
     String actionId = 'org.freedesktop.policykit.exec',
     bool allowUserInteraction = true,
@@ -841,47 +1225,111 @@ class AdwPortal {
     );
   }
 
-  /// Executes [executable] with [arguments] using Linux Polkit elevation
-  /// (`pkexec`) or Windows UAC elevation (`ShellExecuteExW` with `runas`),
-  /// showing the native system administrator prompt and returning the command's
-  /// exit code and output.
+  /// Starts [executable] with [arguments] elevated via Polkit (`pkexec`) on
+  /// Linux or UAC (`runas`) on Windows, returning an [AdwProcessSession] with
+  /// live [AdwProcessSession.stdout] and [AdwProcessSession.stderr] streams.
   ///
-  /// Returns [AdwPortalStatus.cancelled] if the user dismisses the prompt, or
-  /// [AdwPortalStatus.unsupported] on platforms other than Linux and Windows.
-  static Future<AdwPortalResult<AdwElevatedCommandResult>> runElevated(
+  /// [executable] must be an absolute path on Linux and Windows. On Windows,
+  /// `.bat` and `.cmd` scripts are rejected for elevated execution.
+  ///
+  /// Returns [AdwPortalStatus.unsupported] when running inside Flatpak, a
+  /// confined Snap, when `pkexec` is absent at `/usr/bin/pkexec` or
+  /// `/bin/pkexec`, or on platforms other than Linux and Windows.
+  static Future<AdwPortalResult<AdwProcessSession>> startElevated(
     String executable, {
     List<String> arguments = const [],
   }) async {
-    final result = await _invokePortal<Map<dynamic, dynamic>>(
-      'runElevated',
+    final validationError = _validateCommandArguments(
+      executable: executable,
+      arguments: arguments,
+      elevated: true,
+    );
+    if (validationError != null && (_isLinux || _isWindows)) {
+      return AdwPortalResult<AdwProcessSession>.error(validationError);
+    }
+    return _startProcessSession(
+      'startElevated',
       {
         'executable': executable,
         'arguments': arguments,
       },
-      false,
-      true,
     );
-    if (!result.isGranted || result.value == null) {
-      return AdwPortalResult<AdwElevatedCommandResult>(
-        status: result.status,
-        errorMessage: result.errorMessage,
+  }
+
+  /// Executes [executable] with [arguments] using Linux Polkit elevation
+  /// (`pkexec` from `/usr/bin/pkexec` or `/bin/pkexec`) or Windows UAC
+  /// elevation (`ShellExecuteExW` with `runas`), waiting for completion and
+  /// returning the captured output and exit status.
+  ///
+  /// [executable] must be an absolute path on Linux and Windows.
+  ///
+  /// On Linux `pkexec`, exit codes `126` and `127` are ambiguous because they
+  /// may come from `pkexec` or from the target executable itself. This method
+  /// therefore preserves [AdwCommandResult] in [AdwPortalResult.value] and
+  /// diagnostic text in [AdwPortalResult.errorMessage] even when
+  /// [AdwPortalResult.status] is [AdwPortalStatus.cancelled] or
+  /// [AdwPortalStatus.denied].
+  ///
+  /// Returns [AdwPortalStatus.unsupported] inside Flatpak, confined Snaps,
+  /// when `pkexec` is missing at fixed system paths, or on platforms other
+  /// than Linux and Windows.
+  static Future<AdwPortalResult<AdwCommandResult>> runElevated(
+    String executable, {
+    List<String> arguments = const [],
+  }) async {
+    final started = await startElevated(executable, arguments: arguments);
+    if (!started.isGranted || started.value == null) {
+      return AdwPortalResult<AdwCommandResult>(
+        status: started.status,
+        errorMessage: started.errorMessage,
       );
     }
-    final map = result.value!;
-    return AdwPortalResult<AdwElevatedCommandResult>.granted(
-      AdwElevatedCommandResult(
-        exitCode: (map['exitCode'] as num?)?.toInt() ?? -1,
-        stdout: map['stdout'] as String? ?? '',
-        stderr: map['stderr'] as String? ?? '',
-      ),
+    return _collectProcessSession(started.value!);
+  }
+
+  /// Starts [executable] with [arguments] as the current unprivileged user
+  /// on Linux (`GSubprocess`) or Windows (`CreateProcessW`), returning an
+  /// [AdwProcessSession] with live [AdwProcessSession.stdout] and
+  /// [AdwProcessSession.stderr] streams.
+  ///
+  /// When [detached] is `true`, the process is launched without capturing
+  /// output and [AdwProcessSession.done] resolves immediately after spawn.
+  ///
+  /// Returns [AdwPortalStatus.unsupported] on platforms other than Linux and
+  /// Windows.
+  static Future<AdwPortalResult<AdwProcessSession>> startCommand(
+    String executable, {
+    List<String> arguments = const [],
+    String? workingDirectory,
+    bool detached = false,
+  }) async {
+    final validationError = _validateCommandArguments(
+      executable: executable,
+      arguments: arguments,
+      workingDirectory: workingDirectory,
+      elevated: false,
+    );
+    if (validationError != null && (_isLinux || _isWindows)) {
+      return AdwPortalResult<AdwProcessSession>.error(validationError);
+    }
+    return _startProcessSession(
+      'startCommand',
+      {
+        'executable': executable,
+        'arguments': arguments,
+        if (workingDirectory != null && workingDirectory.isNotEmpty)
+          'workingDirectory': workingDirectory,
+        'detached': detached,
+      },
     );
   }
 
   /// Executes [executable] with [arguments] as the current unprivileged user
-  /// on Linux (`GSubprocess`) or Windows (`CreateProcessW`).
+  /// on Linux (`GSubprocess`) or Windows (`CreateProcessW`), waiting for exit
+  /// unless [detached] is `true`.
   ///
-  /// When [detached] is `true`, the process is launched without waiting for it
-  /// to exit (useful for launching desktop/GUI applications).
+  /// Never passes arguments through a shell unless the caller explicitly
+  /// invokes a shell executable.
   ///
   /// Returns [AdwPortalStatus.unsupported] on platforms other than Linux and
   /// Windows.
@@ -891,31 +1339,111 @@ class AdwPortal {
     String? workingDirectory,
     bool detached = false,
   }) async {
-    final result = await _invokePortal<Map<dynamic, dynamic>>(
-      'runCommand',
-      {
-        'executable': executable,
-        'arguments': arguments,
-        if (workingDirectory != null && workingDirectory.isNotEmpty)
-          'workingDirectory': workingDirectory,
-        'detached': detached,
-      },
+    final started = await startCommand(
+      executable,
+      arguments: arguments,
+      workingDirectory: workingDirectory,
+      detached: detached,
+    );
+    if (!started.isGranted || started.value == null) {
+      return AdwPortalResult<AdwCommandResult>(
+        status: started.status,
+        errorMessage: started.errorMessage,
+      );
+    }
+    return _collectProcessSession(started.value!);
+  }
+
+  static Future<AdwPortalResult<AdwProcessSession>> _startProcessSession(
+    String method,
+    Map<String, dynamic> arguments,
+  ) async {
+    if (!_isLinux && !_isWindows) {
+      return const AdwPortalResult<AdwProcessSession>.unsupported(
+        'AdwPortal is not supported on this platform.',
+      );
+    }
+    _ensureHandlerRegistered();
+    final result = await _invokePortal<String>(
+      method,
+      arguments,
       false,
       true,
     );
-    if (!result.isGranted || result.value == null) {
-      return AdwPortalResult<AdwCommandResult>(
+    if (!result.isGranted || result.value == null || result.value!.isEmpty) {
+      return AdwPortalResult<AdwProcessSession>(
         status: result.status,
         errorMessage: result.errorMessage,
       );
     }
-    final map = result.value!;
-    return AdwPortalResult<AdwCommandResult>.granted(
-      AdwCommandResult(
-        exitCode: (map['exitCode'] as num?)?.toInt() ?? -1,
-        stdout: map['stdout'] as String? ?? '',
-        stderr: map['stderr'] as String? ?? '',
-      ),
+    final id = result.value!;
+    final session = AdwProcessSession._(
+      id: id,
+      onCancel: _cancelProcess,
+    );
+    _activeProcesses[id] = session;
+    final pending = _pendingProcessEvents.remove(id);
+    if (pending != null) {
+      for (final event in pending) {
+        _dispatchProcessEvent(session, event);
+      }
+    }
+    return AdwPortalResult<AdwProcessSession>.granted(session);
+  }
+
+  static Future<bool> _cancelProcess(String id) async {
+    if (!_isLinux && !_isWindows) return false;
+    try {
+      final res = await _channel.invokeMethod<dynamic>(
+        'cancelProcess',
+        {'id': id},
+      );
+      return res == true;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
+  static Future<AdwPortalResult<AdwCommandResult>> _collectProcessSession(
+    AdwProcessSession session,
+  ) async {
+    final stdoutBuf = StringBuffer();
+    final stderrBuf = StringBuffer();
+    final outSub = session.stdout.listen(stdoutBuf.write);
+    final errSub = session.stderr.listen(stderrBuf.write);
+    final result = await session.done;
+    await outSub.cancel();
+    await errSub.cancel();
+    final finalValue = result.value;
+    if (finalValue != null) {
+      return AdwPortalResult<AdwCommandResult>(
+        status: result.status,
+        value: AdwCommandResult(
+          exitCode: finalValue.exitCode,
+          signal: finalValue.signal,
+          stdout: finalValue.stdout.isNotEmpty
+              ? finalValue.stdout
+              : stdoutBuf.toString(),
+          stderr: finalValue.stderr.isNotEmpty
+              ? finalValue.stderr
+              : stderrBuf.toString(),
+        ),
+        errorMessage: result.errorMessage,
+      );
+    }
+    if (result.isGranted) {
+      return AdwPortalResult<AdwCommandResult>.granted(
+        AdwCommandResult(
+          stdout: stdoutBuf.toString(),
+          stderr: stderrBuf.toString(),
+        ),
+      );
+    }
+    return AdwPortalResult<AdwCommandResult>(
+      status: result.status,
+      errorMessage: result.errorMessage,
     );
   }
 
@@ -954,20 +1482,11 @@ class AdwPortal {
         } else {
           value = null;
         }
-        switch (statusName) {
-          case 'granted':
-            return AdwPortalResult<T>.granted(value);
-          case 'denied':
-            return AdwPortalResult<T>.denied(message);
-          case 'cancelled':
-            return AdwPortalResult<T>.cancelled();
-          case 'unsupported':
-            return AdwPortalResult<T>.unsupported(message);
-          default:
-            return AdwPortalResult<T>.error(
-              message ?? 'Unknown portal response status.',
-            );
-        }
+        return _buildPortalResult<T>(
+          statusName: statusName,
+          value: value,
+          message: message,
+        );
       }
       if (raw == null) {
         return AdwPortalResult<T>.granted(null);

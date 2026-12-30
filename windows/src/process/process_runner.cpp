@@ -88,7 +88,22 @@ std::string SanitizeToValidUtf8(const char* data, size_t len) {
   return out;
 }
 
-std::string ReadPipeToString(HANDLE pipe) {
+constexpr size_t kMaxCapturedProcessBytes = 1024 * 1024;
+
+void AppendBoundedRaw(std::string* target, const char* data, size_t len) {
+  if (target == nullptr || data == nullptr || len == 0) {
+    return;
+  }
+  if (target->size() >= kMaxCapturedProcessBytes) {
+    return;
+  }
+  const size_t remaining = kMaxCapturedProcessBytes - target->size();
+  target->append(data, std::min(len, remaining));
+}
+
+std::string ReadPipeStreaming(HANDLE pipe,
+                              bool is_stderr,
+                              const ProcessChunkCallback& on_chunk) {
   std::string out;
   if (pipe == nullptr || pipe == INVALID_HANDLE_VALUE) {
     return out;
@@ -97,7 +112,13 @@ std::string ReadPipeToString(HANDLE pipe) {
   DWORD bytes_read = 0;
   while (::ReadFile(pipe, buf, sizeof(buf), &bytes_read, nullptr) != FALSE &&
          bytes_read > 0) {
-    out.append(buf, bytes_read);
+    AppendBoundedRaw(&out, buf, static_cast<size_t>(bytes_read));
+    if (on_chunk) {
+      std::vector<uint8_t> chunk(
+          reinterpret_cast<const uint8_t*>(buf),
+          reinterpret_cast<const uint8_t*>(buf) + bytes_read);
+      on_chunk(is_stderr, chunk);
+    }
   }
   return out;
 }
@@ -226,14 +247,49 @@ std::string DecodeConsoleOutputToUtf8(const std::string& raw) {
   return SanitizeToValidUtf8(ptr, len);
 }
 
-ProcessRunResult RunProcessSync(const std::string& executable,
-                                const std::vector<std::string>& arguments,
-                                const std::string& working_directory,
-                                bool detached) {
+bool IsWindowsBatchExecutable(const std::wstring& exe) {
+  return IsBatchExecutable(exe);
+}
+
+bool IsWindowsAbsolutePath(const std::wstring& path) {
+  if (path.size() >= 3) {
+    const wchar_t c0 = path[0];
+    const bool is_drive =
+        (c0 >= L'A' && c0 <= L'Z') || (c0 >= L'a' && c0 <= L'z');
+    if (is_drive && path[1] == L':' &&
+        (path[2] == L'\\' || path[2] == L'/')) {
+      return true;
+    }
+  }
+  return (path.size() >= 2 &&
+          ((path[0] == L'\\' && path[1] == L'\\') ||
+           (path[0] == L'/' && path[1] == L'/')));
+}
+
+bool HasWindowsControlChars(const std::string& text) {
+  for (char c : text) {
+    const unsigned char ch = static_cast<unsigned char>(c);
+    if (ch < 0x20 || ch == 0x7f) {
+      return true;
+    }
+  }
+  return false;
+}
+
+ProcessRunResult RunProcessStreaming(const std::string& executable,
+                                     const std::vector<std::string>& arguments,
+                                     const std::string& working_directory,
+                                     bool detached,
+                                     const ProcessStartedCallback& on_started,
+                                     const ProcessChunkCallback& on_chunk) {
   ProcessRunResult result;
   if (executable.find('\0') != std::string::npos ||
       working_directory.find('\0') != std::string::npos) {
     result.error_message = "Arguments contain invalid NUL byte.";
+    return result;
+  }
+  if (HasWindowsControlChars(executable)) {
+    result.error_message = "Executable contains invalid control characters.";
     return result;
   }
   const std::wstring wide_exe = Utf8ToWide(executable);
@@ -371,16 +427,25 @@ ProcessRunResult RunProcessSync(const std::string& executable,
     return result;
   }
 
+  if (on_started) {
+    on_started(pi.hProcess);
+  }
+
   std::string raw_stderr;
-  std::thread stderr_thread([stderr_read, &raw_stderr]() {
-    raw_stderr = ReadPipeToString(stderr_read);
+  std::thread stderr_thread([stderr_read, &raw_stderr, &on_chunk]() {
+    raw_stderr = ReadPipeStreaming(stderr_read, true, on_chunk);
   });
-  const std::string raw_stdout = ReadPipeToString(stdout_read);
+  const std::string raw_stdout =
+      ReadPipeStreaming(stdout_read, false, on_chunk);
   stderr_thread.join();
 
   ::WaitForSingleObject(pi.hProcess, INFINITE);
   DWORD exit_code = static_cast<DWORD>(-1);
   ::GetExitCodeProcess(pi.hProcess, &exit_code);
+
+  if (on_started) {
+    on_started(nullptr);
+  }
 
   ::CloseHandle(stdout_read);
   ::CloseHandle(stderr_read);
@@ -388,10 +453,19 @@ ProcessRunResult RunProcessSync(const std::string& executable,
   ::CloseHandle(pi.hProcess);
 
   result.ok = true;
+  result.process_started = true;
   result.exit_code = static_cast<int>(static_cast<int32_t>(exit_code));
   result.stdout_utf8 = DecodeConsoleOutputToUtf8(raw_stdout);
   result.stderr_utf8 = DecodeConsoleOutputToUtf8(raw_stderr);
   return result;
+}
+
+ProcessRunResult RunProcessSync(const std::string& executable,
+                                const std::vector<std::string>& arguments,
+                                const std::string& working_directory,
+                                bool detached) {
+  return RunProcessStreaming(executable, arguments, working_directory, detached,
+                             nullptr, nullptr);
 }
 
 }  // namespace libadwaitter

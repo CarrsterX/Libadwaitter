@@ -8,6 +8,7 @@ set(PLUGIN_NAME "libadwaitter_plugin")
 add_library(${PLUGIN_NAME} SHARED
   "src/libadwaitter_plugin.cc"
   "src/common/portal_result.cc"
+  "src/common/sandbox_env.cc"
   "src/window/window_bridge.cc"
   "src/window/wayland_icon.cc"
   "src/settings/settings_bridge.cc"

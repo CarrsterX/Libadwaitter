@@ -325,43 +325,40 @@ void main() {
     expect(portalCalls.map((c) => c.method).toList(), ['share', 'pickEmoji']);
   });
 
-  testWidgets(
-      'AdwPortal routes admin authorization, runElevated, and runCommand on Windows',
-      (WidgetTester tester) async {
+  test(
+      'AdwPortal routes admin authorization, startElevated, and startCommand on Windows',
+      () async {
     debugDefaultTargetPlatformOverride = TargetPlatform.windows;
     const portalChannel = MethodChannel('libadwaitter/portal_admin_windows');
     AdwPortal.setChannelForTesting(portalChannel);
+
+    Future<void> emitEvent(Map<String, Object?> payload) async {
+      final data = const StandardMethodCodec().encodeMethodCall(
+        MethodCall('onProcessEvent', payload),
+      );
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(portalChannel.name, data, (_) {});
+    }
 
     final calls = <MethodCall>[];
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(portalChannel, (MethodCall call) async {
       calls.add(call);
       switch (call.method) {
+        case 'checkElevationSupport':
+          return <String, Object?>{'status': 'granted', 'value': true};
         case 'requestAdminAuthorization':
           final args = call.arguments as Map<Object?, Object?>;
           final interactive = args['allowUserInteraction'] == true;
           return <String, Object?>{
             'status': interactive ? 'granted' : 'denied',
             'value': interactive,
+            if (!interactive) 'errorMessage': 'Not elevated.',
           };
-        case 'runElevated':
-          return <String, Object?>{
-            'status': 'granted',
-            'value': <String, Object?>{
-              'exitCode': 0,
-              'stdout': 'Elevated OK\n',
-              'stderr': '',
-            },
-          };
-        case 'runCommand':
-          return <String, Object?>{
-            'status': 'granted',
-            'value': <String, Object?>{
-              'exitCode': 0,
-              'stdout': 'Normal OK\n',
-              'stderr': '',
-            },
-          };
+        case 'startElevated':
+          return <String, Object?>{'status': 'granted', 'value': 'win_1'};
+        case 'startCommand':
+          return <String, Object?>{'status': 'granted', 'value': 'win_2'};
         default:
           return null;
       }
@@ -374,30 +371,80 @@ void main() {
       debugDefaultTargetPlatformOverride = null;
     });
 
+    final support = await AdwPortal.checkElevationSupport();
+    expect(support.isGranted, isTrue);
+    expect(support.value, isTrue);
+
     final silentCheck = await AdwPortal.requestAdminAuthorization(
       allowUserInteraction: false,
     );
     expect(silentCheck.isDenied, isTrue);
     expect(silentCheck.value, isFalse);
+    expect(silentCheck.errorMessage, 'Not elevated.');
 
     final interactiveCheck = await AdwPortal.requestAdminAuthorization();
     expect(interactiveCheck.isGranted, isTrue);
     expect(interactiveCheck.value, isTrue);
 
-    final elevatedRes = await AdwPortal.runElevated(
-      'whoami',
+    // Relative paths and batch scripts are rejected before reaching native.
+    final relErr = await AdwPortal.runElevated('whoami');
+    expect(relErr.isError, isTrue);
+    final batErr = await AdwPortal.runElevated(r'C:\Temp\script.bat');
+    expect(batErr.isError, isTrue);
+    final nulErr = await AdwPortal.runElevated(
+      r'C:\Windows\System32\whoami.exe',
+      arguments: const ['/priv\u0000evil'],
+    );
+    expect(nulErr.isError, isTrue);
+
+    final elevatedFuture = AdwPortal.runElevated(
+      r'C:\Windows\System32\whoami.exe',
       arguments: const ['/priv'],
     );
+    await Future<void>.delayed(Duration.zero);
+    await emitEvent(<String, Object?>{
+      'id': 'win_1',
+      'type': 'stdout',
+      'data': Uint8List.fromList('Elevated OK\n'.codeUnits),
+    });
+    await emitEvent(<String, Object?>{
+      'id': 'win_1',
+      'type': 'done',
+      'status': 'granted',
+      'value': <String, Object?>{
+        'exitCode': 0,
+        'stdout': 'Elevated OK\n',
+        'stderr': '',
+      },
+    });
+    final elevatedRes = await elevatedFuture;
     expect(elevatedRes.isGranted, isTrue);
     expect(elevatedRes.value?.isSuccess, isTrue);
     expect(elevatedRes.value?.stdout, 'Elevated OK\n');
 
-    final cmdRes = await AdwPortal.runCommand(
+    final cmdFuture = AdwPortal.runCommand(
       'cmd',
       arguments: const ['/c', 'ver'],
       workingDirectory: r'C:\Temp',
       detached: false,
     );
+    await Future<void>.delayed(Duration.zero);
+    await emitEvent(<String, Object?>{
+      'id': 'win_2',
+      'type': 'stdout',
+      'data': Uint8List.fromList('Normal OK\n'.codeUnits),
+    });
+    await emitEvent(<String, Object?>{
+      'id': 'win_2',
+      'type': 'done',
+      'status': 'granted',
+      'value': <String, Object?>{
+        'exitCode': 0,
+        'stdout': 'Normal OK\n',
+        'stderr': '',
+      },
+    });
+    final cmdRes = await cmdFuture;
     expect(cmdRes.isGranted, isTrue);
     expect(cmdRes.value?.exitCode, 0);
     expect(cmdRes.value?.stdout, 'Normal OK\n');
@@ -405,10 +452,11 @@ void main() {
     expect(
       calls.map((c) => c.method).toList(),
       [
+        'checkElevationSupport',
         'requestAdminAuthorization',
         'requestAdminAuthorization',
-        'runElevated',
-        'runCommand',
+        'startElevated',
+        'startCommand',
       ],
     );
     final cmdArgs = calls.last.arguments as Map<Object?, Object?>;
@@ -416,6 +464,169 @@ void main() {
     expect(cmdArgs['arguments'], const ['/c', 'ver']);
     expect(cmdArgs['workingDirectory'], r'C:\Temp');
     expect(cmdArgs['detached'], isFalse);
+  });
+
+  test(
+      'AdwPortal streams split UTF-8 chunks, preserves 126/127 metadata, and cancels',
+      () async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    const portalChannel = MethodChannel('libadwaitter/portal_linux_stream');
+    AdwPortal.setChannelForTesting(portalChannel);
+
+    Future<void> emitEvent(Map<String, Object?> payload) async {
+      final data = const StandardMethodCodec().encodeMethodCall(
+        MethodCall('onProcessEvent', payload),
+      );
+      await TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .handlePlatformMessage(portalChannel.name, data, (_) {});
+    }
+
+    String? cancelledId;
+    var nextId = 0;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(portalChannel, (MethodCall call) async {
+      switch (call.method) {
+        case 'getSandboxInfo':
+          return <String, Object?>{
+            'isFlatpak': false,
+            'isSnap': true,
+            'isWayland': true,
+            'snapName': 'demo',
+            'snapConfinement': 'strict',
+          };
+        case 'startElevated':
+          final args = call.arguments as Map<Object?, Object?>;
+          if (args['executable'] == '/usr/bin/denied') {
+            return <String, Object?>{'status': 'granted', 'value': 'lin_2'};
+          }
+          if (args['executable'] == '/usr/bin/sandboxed') {
+            return <String, Object?>{
+              'status': 'unsupported',
+              'errorMessage': 'Blocked inside Flatpak sandbox.',
+            };
+          }
+          nextId += 1;
+          return <String, Object?>{
+            'status': 'granted',
+            'value': 'lin_stream_$nextId',
+          };
+        case 'cancelProcess':
+          final args = call.arguments as Map<Object?, Object?>;
+          cancelledId = args['id'] as String?;
+          return true;
+        default:
+          return null;
+      }
+    });
+
+    addTearDown(() {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(portalChannel, null);
+      AdwPortal.resetChannelForTesting();
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    final sandbox = await AdwPortal.getSandboxInfo();
+    expect(sandbox.isSnap, isTrue);
+    expect(sandbox.snapConfinement, 'strict');
+    expect(sandbox.isStrictSnap, isTrue);
+    expect(sandbox.isSandboxed, isTrue);
+
+    final relErr =
+        await AdwPortal.startElevated('id', arguments: const ['-un']);
+    expect(relErr.isError, isTrue);
+
+    final unsup = await AdwPortal.startElevated('/usr/bin/sandboxed');
+    expect(unsup.isUnsupported, isTrue);
+    expect(unsup.errorMessage, contains('Flatpak'));
+
+    final deniedFuture = AdwPortal.runElevated('/usr/bin/denied');
+    await Future<void>.delayed(Duration.zero);
+    await emitEvent(<String, Object?>{
+      'id': 'lin_2',
+      'type': 'stderr',
+      'data': Uint8List.fromList('Not authorized\n'.codeUnits),
+    });
+    await emitEvent(<String, Object?>{
+      'id': 'lin_2',
+      'type': 'done',
+      'status': 'denied',
+      'errorMessage': 'Not authorized\n',
+      'value': <String, Object?>{
+        'exitCode': 127,
+        'stdout': '',
+        'stderr': 'Not authorized\n',
+      },
+    });
+    final denied = await deniedFuture;
+    expect(denied.isDenied, isTrue);
+    expect(denied.value?.exitCode, 127);
+    expect(denied.value?.stderr, 'Not authorized\n');
+    expect(denied.errorMessage, 'Not authorized\n');
+
+    final started = await AdwPortal.startElevated('/usr/bin/id');
+    expect(started.isGranted, isTrue);
+    final session = started.value!;
+    final outChunks = <String>[];
+    final errChunks = <String>[];
+    final outSub = session.stdout.listen(outChunks.add);
+    final errSub = session.stderr.listen(errChunks.add);
+
+    // Split UTF-8 "café" (0x63 0x61 0x66 0xC3 0xA9) across two chunks.
+    await emitEvent(<String, Object?>{
+      'id': session.id,
+      'type': 'stdout',
+      'data': Uint8List.fromList([0x63, 0x61, 0x66, 0xC3]),
+    });
+    await emitEvent(<String, Object?>{
+      'id': session.id,
+      'type': 'stdout',
+      'data': Uint8List.fromList([0xA9, 0x0A]),
+    });
+    await emitEvent(<String, Object?>{
+      'id': session.id,
+      'type': 'stderr',
+      'data': Uint8List.fromList('warn'.codeUnits),
+    });
+    expect(await session.cancel(), isTrue);
+    expect(cancelledId, session.id);
+
+    await emitEvent(<String, Object?>{
+      'id': session.id,
+      'type': 'done',
+      'status': 'cancelled',
+      'errorMessage': 'Prompt dismissed (or exit 126).',
+      'value': <String, Object?>{
+        'exitCode': 126,
+        'stdout': 'café\n',
+        'stderr': 'warn',
+      },
+    });
+    final done = await session.done;
+    await outSub.cancel();
+    await errSub.cancel();
+    expect(done.isCancelled, isTrue);
+    expect(done.value?.exitCode, 126);
+    expect(done.value?.stderr, 'warn');
+    expect(done.errorMessage, contains('126'));
+    expect(outChunks.join(), 'café\n');
+    expect(errChunks.join(), 'warn');
+
+    // AdwPty rejects embedded NUL bytes and '=' in environment keys.
+    expect(
+      await AdwPty.start(
+        executable: '/bin/sh',
+        environment: const {'BAD=KEY': 'value'},
+      ),
+      isNull,
+    );
+    expect(
+      await AdwPty.start(
+        executable: '/bin/sh',
+        environment: const {'GOOD_KEY': 'val\u0000ue'},
+      ),
+      isNull,
+    );
   });
 
   testWidgets('AdwSystemTray channel works on Windows and forwards events',

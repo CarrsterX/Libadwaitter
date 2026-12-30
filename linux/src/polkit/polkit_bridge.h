@@ -5,8 +5,9 @@
 
 namespace libadwaitter {
 
+void HandleCheckElevationSupport(FlMethodCall* method_call);
 void HandleRequestAdminAuthorization(FlMethodCall* method_call, FlValue* args);
-void HandleRunElevated(FlMethodCall* method_call, FlValue* args);
+void HandleStartElevated(FlMethodCall* method_call, FlValue* args);
 
 }  // namespace libadwaitter
 

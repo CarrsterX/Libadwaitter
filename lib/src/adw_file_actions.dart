@@ -270,7 +270,7 @@ class AdwFileActions {
     bool inTerminal = false,
     bool asAdmin = false,
   }) async {
-    if (!isSupported || path.isEmpty) return false;
+    if (!isSupported || path.isEmpty || path.contains('\u0000')) return false;
     try {
       final ok = await _channel.invokeMethod<bool>(
         'runExecutable',

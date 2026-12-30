@@ -8,6 +8,7 @@ namespace libadwaitter {
 
 void RegisterPortalBridge(FlPluginRegistrar* registrar, GtkWindow* window);
 void UnregisterPortalBridge();
+void EmitProcessEvent(FlValue* event_map);
 
 }  // namespace libadwaitter
 

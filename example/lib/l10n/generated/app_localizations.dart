@@ -1856,13 +1856,13 @@ abstract class AppLocalizations {
   /// No description provided for @polkitAuthDescWin.
   ///
   /// In en, this message translates to:
-  /// **'Checks token elevation or prompts with the Windows User Account Control dialog.'**
+  /// **'Checks token elevation or prompts with UAC (does not elevate this app or cache elevation for later runElevated calls).'**
   String get polkitAuthDescWin;
 
   /// No description provided for @polkitAuthDescLinux.
   ///
   /// In en, this message translates to:
-  /// **'Calls org.freedesktop.PolicyKit1.Authority.CheckAuthorization on the system D-Bus.'**
+  /// **'Calls CheckAuthorization on the system D-Bus (does not elevate this app; use a dedicated helper with a .policy file).'**
   String get polkitAuthDescLinux;
 
   /// No description provided for @polkitAdminAuth.
@@ -4772,7 +4772,7 @@ abstract class AppLocalizations {
   /// No description provided for @polkitSubtitlePkexec.
   ///
   /// In en, this message translates to:
-  /// **'pkexec id -un (should output \"root\")'**
+  /// **'/usr/bin/pkexec /usr/bin/id -un (should output \"root\")'**
   String get polkitSubtitlePkexec;
 
   /// No description provided for @polkitExampleExecWin.

@@ -545,8 +545,14 @@ void PtyBridge::HandleStart(
       }
     }
     for (const auto& kv : env_overrides) {
+      if (kv.first.empty() || kv.first.find('=') != std::string::npos ||
+          kv.first.find('\0') != std::string::npos ||
+          kv.second.find('\0') != std::string::npos) {
+        continue;
+      }
       std::wstring wk = Utf8ToWide(kv.first);
-      if (!wk.empty()) {
+      if (!wk.empty() && wk.find(L'=') == std::wstring::npos &&
+          wk.find(L'\0') == std::wstring::npos) {
         merged_env[wk] = Utf8ToWide(kv.second);
       }
     }

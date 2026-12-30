@@ -321,6 +321,21 @@ class AdwPty {
     int rows = 24,
   }) async {
     final String effectiveCwd = workingDirectory ?? defaultWorkingDirectory;
+    if ((executable != null && executable.contains('\u0000')) ||
+        effectiveCwd.contains('\u0000') ||
+        arguments.any((arg) => arg.contains('\u0000'))) {
+      return null;
+    }
+    if (environment != null) {
+      for (final entry in environment.entries) {
+        if (entry.key.isEmpty ||
+            entry.key.contains('=') ||
+            entry.key.contains('\u0000') ||
+            entry.value.contains('\u0000')) {
+          return null;
+        }
+      }
+    }
     if (Platform.isLinux || Platform.isWindows) {
       _ensureHandler();
       try {

@@ -1,5 +1,7 @@
 #include "file_actions/file_actions_bridge.h"
 
+#include "common/sandbox_env.h"
+
 #include <gio/gdesktopappinfo.h>
 #include <gio/gio.h>
 #include <gdk/gdk.h>
@@ -59,14 +61,21 @@ static bool IsPathWithinDirectory(const std::string& path,
 }
 
 static std::string ToNativePath(const std::string& path_or_uri) {
+  std::string raw = path_or_uri;
   if (path_or_uri.rfind("file://", 0) == 0) {
     g_autofree gchar* filename =
         g_filename_from_uri(path_or_uri.c_str(), nullptr, nullptr);
     if (filename != nullptr) {
-      return std::string(filename);
+      raw.assign(filename);
     }
   }
-  return path_or_uri;
+  if (!raw.empty() && raw[0] != '/') {
+    g_autofree gchar* canonical = g_canonicalize_filename(raw.c_str(), nullptr);
+    if (canonical != nullptr) {
+      return std::string(canonical);
+    }
+  }
+  return raw;
 }
 
 static std::string ToFileUri(const std::string& path_or_uri) {
@@ -1499,6 +1508,29 @@ static bool IsPosixShellExecutable(const std::string& exe) {
          std::strcmp(base, "ash") == 0 || std::strcmp(base, "ksh") == 0;
 }
 
+static std::string EscapeInsideSingleQuotes(const std::string& input) {
+  std::string out;
+  out.reserve(input.size() + 8);
+  for (char ch : input) {
+    if (ch == '\'') {
+      out += "'\\''";
+    } else {
+      out += ch;
+    }
+  }
+  return out;
+}
+
+static std::string JoinSingleQuotedContent(
+    const std::vector<std::string>& values) {
+  std::string out;
+  for (size_t i = 0; i < values.size(); ++i) {
+    if (i > 0) out += ' ';
+    out += EscapeInsideSingleQuotes(values[i]);
+  }
+  return out;
+}
+
 static std::string ExpandShellScriptPlaceholders(
     const std::string& script,
     const std::vector<std::string>& native_paths,
@@ -1506,90 +1538,116 @@ static std::string ExpandShellScriptPlaceholders(
     const std::vector<std::string>& dirs,
     const std::vector<std::string>& names,
     bool* replaced_placeholder) {
+  enum class QuoteState { kUnquoted, kSingle, kDouble };
+
+  auto emit_value = [](QuoteState state, const std::string& val,
+                       bool is_list, const std::vector<std::string>& list_vals,
+                       std::string* out) {
+    if (state == QuoteState::kSingle) {
+      *out += is_list ? JoinSingleQuotedContent(list_vals)
+                      : EscapeInsideSingleQuotes(val);
+    } else if (state == QuoteState::kDouble) {
+      // Close the active double-quoted segment, emit POSIX single-quoted
+      // literal data, and reopen double quotes so $(...), `...`, and $VAR
+      // can never be expanded by the shell.
+      *out += '"';
+      *out += is_list ? JoinQuoted(list_vals) : ShellQuote(val);
+      *out += '"';
+    } else {
+      *out += is_list ? JoinQuoted(list_vals) : ShellQuote(val);
+    }
+  };
+
+  auto emit_code = [&](QuoteState state, char code, std::string* out) -> bool {
+    switch (code) {
+      case 'f':
+        if (!native_paths.empty()) {
+          emit_value(state, native_paths.front(), false, native_paths, out);
+        }
+        *replaced_placeholder = true;
+        return true;
+      case 'F':
+        emit_value(state, std::string(), true, native_paths, out);
+        *replaced_placeholder = true;
+        return true;
+      case 'u':
+        if (!uris.empty()) emit_value(state, uris.front(), false, uris, out);
+        *replaced_placeholder = true;
+        return true;
+      case 'U':
+        emit_value(state, std::string(), true, uris, out);
+        *replaced_placeholder = true;
+        return true;
+      case 'd':
+        if (!dirs.empty()) emit_value(state, dirs.front(), false, dirs, out);
+        *replaced_placeholder = true;
+        return true;
+      case 'D':
+        emit_value(state, std::string(), true, dirs, out);
+        *replaced_placeholder = true;
+        return true;
+      case 'n':
+        if (!names.empty()) emit_value(state, names.front(), false, names, out);
+        *replaced_placeholder = true;
+        return true;
+      case 'N':
+        emit_value(state, std::string(), true, names, out);
+        *replaced_placeholder = true;
+        return true;
+      case '%':
+        *out += '%';
+        return true;
+      default:
+        return false;
+    }
+  };
+
+  QuoteState state = QuoteState::kUnquoted;
+  bool escaped = false;
   std::string out;
   out.reserve(script.size() + 64);
+
   for (size_t i = 0; i < script.size(); ++i) {
-    // Handle quoted single placeholders inside -c scripts, e.g. "%f" or '%F',
-    // by unwrapping the surrounding quote and emitting POSIX-safe ShellQuote.
-    if ((script[i] == '"' || script[i] == '\'') && i + 3 < script.size() &&
-        script[i + 1] == '%' && script[i + 3] == script[i]) {
+    const char ch = script[i];
+    if (escaped) {
+      escaped = false;
+      out += ch;
+      continue;
+    }
+    if (state != QuoteState::kSingle && ch == '\\') {
+      escaped = true;
+      out += ch;
+      continue;
+    }
+    // When unquoted, unwrap standalone quoted placeholders like "%f" or '%F'
+    // and emit POSIX-safe ShellQuote directly.
+    if (state == QuoteState::kUnquoted && (ch == '"' || ch == '\'') &&
+        i + 3 < script.size() && script[i + 1] == '%' && script[i + 3] == ch) {
       const char code = script[i + 2];
       if (code == 'f' || code == 'F' || code == 'u' || code == 'U' ||
           code == 'd' || code == 'D' || code == 'n' || code == 'N') {
         i += 3;
-        *replaced_placeholder = true;
-        switch (code) {
-          case 'f':
-            if (!native_paths.empty()) out += ShellQuote(native_paths.front());
-            break;
-          case 'F':
-            out += JoinQuoted(native_paths);
-            break;
-          case 'u':
-            if (!uris.empty()) out += ShellQuote(uris.front());
-            break;
-          case 'U':
-            out += JoinQuoted(uris);
-            break;
-          case 'd':
-            if (!dirs.empty()) out += ShellQuote(dirs.front());
-            break;
-          case 'D':
-            out += JoinQuoted(dirs);
-            break;
-          case 'n':
-            if (!names.empty()) out += ShellQuote(names.front());
-            break;
-          case 'N':
-            out += JoinQuoted(names);
-            break;
-        }
+        emit_code(QuoteState::kUnquoted, code, &out);
         continue;
       }
     }
-    if (script[i] == '%' && i + 1 < script.size()) {
+    if (ch == '\'' && state != QuoteState::kDouble) {
+      state = (state == QuoteState::kSingle) ? QuoteState::kUnquoted
+                                             : QuoteState::kSingle;
+      out += ch;
+      continue;
+    }
+    if (ch == '"' && state != QuoteState::kSingle) {
+      state = (state == QuoteState::kDouble) ? QuoteState::kUnquoted
+                                             : QuoteState::kDouble;
+      out += ch;
+      continue;
+    }
+    if (ch == '%' && i + 1 < script.size()) {
       const char code = script[++i];
-      switch (code) {
-        case 'f':
-          if (!native_paths.empty()) out += ShellQuote(native_paths.front());
-          *replaced_placeholder = true;
-          break;
-        case 'F':
-          out += JoinQuoted(native_paths);
-          *replaced_placeholder = true;
-          break;
-        case 'u':
-          if (!uris.empty()) out += ShellQuote(uris.front());
-          *replaced_placeholder = true;
-          break;
-        case 'U':
-          out += JoinQuoted(uris);
-          *replaced_placeholder = true;
-          break;
-        case 'd':
-          if (!dirs.empty()) out += ShellQuote(dirs.front());
-          *replaced_placeholder = true;
-          break;
-        case 'D':
-          out += JoinQuoted(dirs);
-          *replaced_placeholder = true;
-          break;
-        case 'n':
-          if (!names.empty()) out += ShellQuote(names.front());
-          *replaced_placeholder = true;
-          break;
-        case 'N':
-          out += JoinQuoted(names);
-          *replaced_placeholder = true;
-          break;
-        case '%':
-          out += '%';
-          break;
-        default:
-          break;
-      }
+      emit_code(state, code, &out);
     } else {
-      out += script[i];
+      out += ch;
     }
   }
   return out;
@@ -1777,6 +1835,10 @@ static bool RunSystemAction(const std::string& id,
     std::string selected_uris;
     for (const std::string& p : paths) {
       const std::string n = ToNativePath(p);
+      if (n.find('\n') != std::string::npos ||
+          n.find('\r') != std::string::npos) {
+        return false;
+      }
       selected_paths += n;
       selected_paths += '\n';
       selected_uris += ToFileUri(n);
@@ -1911,31 +1973,34 @@ static bool RunExecutableFile(GtkWindow* parent_window,
                               bool in_terminal,
                               bool as_admin) {
   const std::string native = ToNativePath(path_or_uri);
-  if (!IsExecutableFile(native)) {
+  if (native.empty() || native[0] != '/' || !IsExecutableFile(native)) {
     return false;
   }
   g_autofree gchar* parent_dir = g_path_get_dirname(native.c_str());
   const std::string dir = parent_dir != nullptr ? std::string(parent_dir) : "";
 
-  g_autofree gchar* pkexec_path = nullptr;
+  std::string pkexec_path;
   if (as_admin) {
-    pkexec_path = g_find_program_in_path("pkexec");
-    if (pkexec_path == nullptr) {
+    if (!libadwaitter::CheckPolkitElevationSupport(&pkexec_path, nullptr)) {
       return false;
     }
   }
 
   if (!in_terminal) {
     if (as_admin) {
+      const std::string env_path = libadwaitter::ResolveFixedEnvPath();
+      if (env_path.empty()) {
+        return false;
+      }
       std::vector<std::string> args;
       args.push_back(pkexec_path);
-      args.push_back("env");
+      args.push_back(env_path);
+      // Only forward minimal display authentication variables; never forward
+      // XDG_RUNTIME_DIR or DBUS_SESSION_BUS_ADDRESS to root processes.
       const char* preserved_vars[] = {
           "DISPLAY",
           "WAYLAND_DISPLAY",
           "XAUTHORITY",
-          "XDG_RUNTIME_DIR",
-          "DBUS_SESSION_BUS_ADDRESS",
       };
       for (const char* var : preserved_vars) {
         const char* val = g_getenv(var);
@@ -1943,6 +2008,7 @@ static bool RunExecutableFile(GtkWindow* parent_window,
           args.push_back(std::string(var) + "=" + val);
         }
       }
+      args.push_back("--");
       args.push_back(native);
       std::vector<gchar*> argv;
       argv.reserve(args.size() + 1);

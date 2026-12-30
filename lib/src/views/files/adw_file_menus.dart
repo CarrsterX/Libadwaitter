@@ -1244,6 +1244,7 @@ class _AdwOpenOrRunMenuItem extends StatefulWidget {
 
 class _AdwOpenOrRunMenuItemState extends State<_AdwOpenOrRunMenuItem> {
   late bool _isExecutable;
+  bool _elevationSupported = false;
 
   @override
   void initState() {
@@ -1254,9 +1255,17 @@ class _AdwOpenOrRunMenuItemState extends State<_AdwOpenOrRunMenuItem> {
 
   Future<void> _check() async {
     final exec = await AdwFileActions.isExecutable(widget.path);
+    var elevationOk = false;
+    if (exec) {
+      final support = await AdwPortal.checkElevationSupport();
+      elevationOk = support.isGranted && support.value == true;
+    }
     if (!mounted) return;
-    if (exec != _isExecutable) {
-      setState(() => _isExecutable = exec);
+    if (exec != _isExecutable || elevationOk != _elevationSupported) {
+      setState(() {
+        _isExecutable = exec;
+        _elevationSupported = elevationOk;
+      });
     }
   }
 
@@ -1300,13 +1309,14 @@ class _AdwOpenOrRunMenuItemState extends State<_AdwOpenOrRunMenuItem> {
                   AdwFileActions.runExecutable(widget.path);
                 },
               ),
-              AdwPopoverMenuItem(
-                label: widget.runAsAdminLabel,
-                onTap: () {
-                  widget.handle.dismiss();
-                  AdwFileActions.runExecutable(widget.path, asAdmin: true);
-                },
-              ),
+              if (_elevationSupported)
+                AdwPopoverMenuItem(
+                  label: widget.runAsAdminLabel,
+                  onTap: () {
+                    widget.handle.dismiss();
+                    AdwFileActions.runExecutable(widget.path, asAdmin: true);
+                  },
+                ),
               AdwPopoverMenuItem(
                 label: widget.runInTerminalLabel,
                 onTap: () {
@@ -1314,17 +1324,18 @@ class _AdwOpenOrRunMenuItemState extends State<_AdwOpenOrRunMenuItem> {
                   AdwFileActions.runExecutable(widget.path, inTerminal: true);
                 },
               ),
-              AdwPopoverMenuItem(
-                label: widget.runInTerminalAsAdminLabel,
-                onTap: () {
-                  widget.handle.dismiss();
-                  AdwFileActions.runExecutable(
-                    widget.path,
-                    inTerminal: true,
-                    asAdmin: true,
-                  );
-                },
-              ),
+              if (_elevationSupported)
+                AdwPopoverMenuItem(
+                  label: widget.runInTerminalAsAdminLabel,
+                  onTap: () {
+                    widget.handle.dismiss();
+                    AdwFileActions.runExecutable(
+                      widget.path,
+                      inTerminal: true,
+                      asAdmin: true,
+                    );
+                  },
+                ),
             ],
           ),
         );
