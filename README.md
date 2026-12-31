@@ -8,7 +8,7 @@
 
 Its goal is to enable Flutter developers to build native-feeling desktop applications with the visual elegance, animations, tactile feel, and layout patterns of the modern GNOME desktop (Fedora, Ubuntu, Arch, Debian), while enjoying the productivity, reactivity, and declarative paradigms of Flutter.
 
-> **Requirements:** Flutter `>= 3.50.0` with the multi-window feature flag enabled (`flutter config --enable-windowing`).
+> **Requirements:** Flutter `>= 3.50.0`. Native multi-window uses Flutter's public multi-view APIs and embedder C APIs directly — no `flutter config --enable-windowing` flag or private `package:flutter/src/...` imports are required.
 >
 > **Known Issue (KDE Plasma / KWin Wayland):** Some Flutter `3.50.x` builds fail to initialize the OpenGL context on secondary windows under KDE/KWin Wayland (`Failed to setup compositor shaders, unable to make OpenGL context current`), causing child windows to render transparent. **Flutter `3.50.1`** works reliably on both GNOME and KDE Plasma.
 >
@@ -101,7 +101,7 @@ Each target platform implements Libadwaitter's native integrations differently. 
 | **Media Session** | MPRIS2 (D-Bus) | WinRT SMTC (`SystemMediaTransportControls`) | Android `MediaSession` & media notification | W3C `navigator.mediaSession` |
 | **Drag & Drop** | Bidirectional GTK3 (`AdwDropTarget` / `AdwDragSource`) | Bidirectional OLE DnD | Split-screen / multi-window DnD | HTML5 `dragover` / `dragleave` / `drop` |
 | **System Tray** | `StatusNotifierItem` / AppIndicator + hide-on-close | `Shell_NotifyIconW` + Win32 menu + hide-on-close | — | — |
-| **Elevation & Processes** | Polkit (`pkexec`) & `Process` runner | UAC elevation & `Process` runner | — | — |
+| **Elevation & Processes** | Polkit (`pkexec` fixed path) & streaming process runner | UAC elevation & streaming process runner | — | — |
 | **Text Actions & Emoji** | GTK3/Cairo/Pango touch magnifier & GTK3 Emoji Picker | Windows Emoji Panel (`Win + .`) | `ACTION_PROCESS_TEXT` & localized selection labels | Browser native |
 
 ---
@@ -140,7 +140,7 @@ dart run libadwaitter:setup [options]
 
 * **Windowing & CSD (`libadwaitter/window`)**: Native GTK3 Client-Side Decorations with `15px` rounded corners, cached GTK3 `corner_shadow_atlas` for clean corners on both Mutter and KWin, multi-window (`createSubWindow`), popups (`createPopupWindow`), interactive move/resize drags, and active/maximized/tiled/fullscreen state sync.
 * **Appearance & Settings (`libadwaitter/style`, `libadwaitter/settings`)**: Syncs system dark mode, GNOME 47 accent colors, high-contrast mode, animation settings, window button layout (left/right), and system emoji font path.
-* **XDG Desktop Portals & System (`AdwPortal`)**: File open/save dialogs, URI launching (`openUri`), Share, Flatpak/Snap sandbox detection (`getSandboxInfo`), FDO/Portal notifications with action callbacks and KDE symbolic/header icons, session inhibit/uninhibit, background/camera/screenshot requests, native GTK3 Emoji Picker (`pickEmoji`), Polkit privilege elevation (`requestAdminAuthorization`, `runElevated`), and `runCommand`.
+* **XDG Desktop Portals & System (`AdwPortal`)**: File open/save dialogs, URI launching (`openUri`), Share, Flatpak/Snap sandbox detection (`getSandboxInfo` including `snapConfinement`), FDO/Portal notifications with action callbacks and KDE symbolic/header icons, session inhibit/uninhibit, background/camera/screenshot requests, native GTK3 Emoji Picker (`pickEmoji`), elevation support check (`checkElevationSupport`), Polkit authorization check (`requestAdminAuthorization` — does **not** elevate the Flutter process), and live-streaming process/privileged execution (`startCommand`, `runCommand`, `startElevated`, `runElevated` with `AdwProcessSession`, fixed `/usr/bin/pkexec` or `/bin/pkexec` path, absolute executable requirement, and `unsupported` in Flatpak/confined Snap). See [`doc/portals.md`](doc/portals.md) for the helper + `.policy` example.
 * **Media Session (`AdwMediaSession`)**: Full MPRIS2 D-Bus integration (metadata, playback state, position, seek, shuffle/loop).
 * **System Tray (`AdwSystemTray`)**: `StatusNotifierItem` / AppIndicator icon, dynamic menu updates, and `setHideOnClose` background window mode.
 * **Drag & Drop (`AdwDragAndDrop`)**: Bidirectional GTK3 file and text drag-and-drop (`AdwDropTarget` / `AdwDragSource`).
@@ -150,15 +150,15 @@ dart run libadwaitter:setup [options]
 
 ### 🪟 Windows (Win32 / WinRT / DWM)
 
-#### Setup (Zero-Config)
+#### Setup (Zero-Config; Optional Multi-Window Engine Hook)
 
-No `dart run libadwaitter:setup` command and no manual edits to `windows/runner/*` are needed. Adding `libadwaitter` automatically registers `LibadwaitterPluginCApi`.
+No `dart run libadwaitter:setup` command and no manual edits to `windows/runner/*` are needed for core features. Adding `libadwaitter` automatically registers `LibadwaitterPluginCApi`. For native Win32 secondary windows (`enableNativeWindowing: true`), optionally pass the host `FlutterDesktopEngineRef` to `LibadwaitterPluginCApiSetWindowsEngine(engine)`; without it, `AdwSubWindowManager` falls back cleanly to in-app routes.
 
 #### Native Integrations
 
-* **Windowing, CSD & Windows 11 Snap Layouts (`libadwaitter/window`)**: Custom frameless window chrome, DWM rounded corners, dark titlebar/Mica sync, multi-window (`createSubWindow`), popups, and move/resize drags. Native **Windows 11 Snap Layouts** (inspired by [`win11_snap_layouts`](https://github.com/W2XiaoYu/win11_snap_layouts)) work by syncing `AdwWindowControls`'s maximize button physical bounds via `setMaximizeButtonRect` while `WindowBridge` intercepts `WM_NCHITTEST` (`HTMAXBUTTON`) and `WM_NCMOUSEMOVE` to trigger the native OS flyout (toggled via `AdwWindow.windowsSnapLayouts`).
+* **Windowing, CSD & Windows 11 Snap Layouts (`libadwaitter/window`)**: Custom frameless window chrome, DWM rounded corners, dark titlebar/Mica sync, optional native Win32 multi-window (`createSubWindow`) and independent floating popup windows (`createPopupWindow` via `WS_POPUP` + `FlutterDesktopEngineCreateViewController`, matching Linux desktop behavior; falls back to in-app routes/overlays when `LibadwaitterPluginCApiSetWindowsEngine` is not wired), and move/resize drags. Native **Windows 11 Snap Layouts** (inspired by [`win11_snap_layouts`](https://github.com/W2XiaoYu/win11_snap_layouts)) work by syncing `AdwWindowControls`'s maximize button physical bounds via `setMaximizeButtonRect` while `WindowBridge` intercepts `WM_NCHITTEST` (`HTMAXBUTTON`) and `WM_NCMOUSEMOVE` to trigger the native OS flyout (toggled via `AdwWindow.windowsSnapLayouts`).
 * **Appearance & Accent (`libadwaitter/style`)**: Syncs Windows light/dark mode, dynamic Windows system accent color (`getSystemDynamicAccent`), and high-contrast theme detection.
-* **Portals & Services (`AdwPortal`)**: Windows Toast notifications with actions, native Open/Save file dialogs, `openUri`, Windows Share UI, Windows Emoji Panel (`pickEmoji`), UAC elevation (`requestAdminAuthorization`, `runElevated`) and `runCommand`, session inhibit, and background/camera/screenshot requests.
+* **Portals & Services (`AdwPortal`)**: Windows Toast notifications with actions, native Open/Save file dialogs, `openUri`, Windows Share UI, Windows Emoji Panel (`pickEmoji`), elevation support check (`checkElevationSupport`), UAC authorization check (`requestAdminAuthorization` — ignores `actionId` and does **not** elevate or cache elevation for subsequent calls), live-streaming process/UAC execution (`startCommand`, `runCommand`, `startElevated`, `runElevated` with `AdwProcessSession`, requiring absolute paths and rejecting `.bat`/`.cmd` for elevated execution), session inhibit, and background/camera/screenshot requests.
 * **Media Session (`AdwMediaSession`)**: WinRT System Media Transport Controls (SMTC) integration.
 * **System Tray (`AdwSystemTray`)**: `Shell_NotifyIconW` tray icon, native Win32 context menu, and `setHideOnClose` background window mode.
 * **Drag & Drop (`AdwDragAndDrop`)**: Bidirectional OLE file and text drag-and-drop.

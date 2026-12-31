@@ -238,8 +238,10 @@ class AdwNativeWindowController implements AdwWindowController {
     } catch (_) {}
   }
 
-  /// Creates a native floating popup window on Linux backed by
-  /// `fl_view_new_sized_to_content` and `gdk_window_move_to_rect`.
+  /// Creates a native floating popup window on desktop:
+  /// * Linux: `GTK_WINDOW_POPUP` + `fl_view_new_sized_to_content` +
+  ///   `gdk_window_move_to_rect`.
+  /// * Windows: `WS_POPUP` + `FlutterDesktopEngineCreateViewController`.
   static Future<int?> createPopupWindow({
     required int parentViewId,
     required Rect anchorRect,
@@ -249,7 +251,9 @@ class AdwNativeWindowController implements AdwWindowController {
     required BoxConstraints constraints,
     bool acceptFocus = true,
   }) async {
-    if (kIsWeb || defaultTargetPlatform != TargetPlatform.linux) {
+    if (kIsWeb ||
+        (defaultTargetPlatform != TargetPlatform.linux &&
+            defaultTargetPlatform != TargetPlatform.windows)) {
       return null;
     }
     _ensureChannelHandler();

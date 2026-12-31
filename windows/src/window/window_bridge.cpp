@@ -35,6 +35,7 @@ constexpr char kWindowChannelName[] = "libadwaitter/window";
 constexpr wchar_t kSubWindowClassName[] = L"LibadwaitterSubWindowClass";
 constexpr UINT kShowMaximizedMessage = WM_APP + 0x4160;
 constexpr UINT_PTR kSubWindowSubclassId = 0x4C414457u;
+constexpr UINT_PTR kPopupWindowSubclassId = 0x4C415057u;
 constexpr UINT_PTR kViewSubclassId = 0x4C415657u;
 constexpr UINT_PTR kHoverMonitorTimerId = 0x4C41484Du;
 constexpr UINT kHoverMonitorIntervalMs = 24;
@@ -91,6 +92,41 @@ bool EnsureSubWindowClassRegistered() {
     return false;
   }
   g_sub_window_class_registered = true;
+  return true;
+}
+
+bool AnchorFactors(const std::string& anchor, double* out_x, double* out_y) {
+  if (out_x == nullptr || out_y == nullptr) return false;
+  if (anchor == "topLeft") {
+    *out_x = 0.0;
+    *out_y = 0.0;
+  } else if (anchor == "top") {
+    *out_x = 0.5;
+    *out_y = 0.0;
+  } else if (anchor == "topRight") {
+    *out_x = 1.0;
+    *out_y = 0.0;
+  } else if (anchor == "left") {
+    *out_x = 0.0;
+    *out_y = 0.5;
+  } else if (anchor == "center") {
+    *out_x = 0.5;
+    *out_y = 0.5;
+  } else if (anchor == "right") {
+    *out_x = 1.0;
+    *out_y = 0.5;
+  } else if (anchor == "bottomLeft") {
+    *out_x = 0.0;
+    *out_y = 1.0;
+  } else if (anchor == "bottom") {
+    *out_x = 0.5;
+    *out_y = 1.0;
+  } else if (anchor == "bottomRight") {
+    *out_x = 1.0;
+    *out_y = 1.0;
+  } else {
+    return false;
+  }
   return true;
 }
 
@@ -385,6 +421,20 @@ WindowBridge::~WindowBridge() {
     }
   }
   windows_.clear();
+  for (auto& pair : popups_) {
+    PopupEntry* entry = pair.second.get();
+    if (entry != nullptr) {
+      if (entry->hwnd != nullptr && ::IsWindow(entry->hwnd)) {
+        ::RemoveWindowSubclass(entry->hwnd, PopupWindowSubclassProc,
+                               kPopupWindowSubclassId);
+      }
+      if (entry->view_controller != nullptr) {
+        ::FlutterDesktopViewControllerDestroy(entry->view_controller);
+        entry->view_controller = nullptr;
+      }
+    }
+  }
+  popups_.clear();
   if (channel_) {
     channel_->SetMethodCallHandler(nullptr);
     channel_.reset();
@@ -426,6 +476,74 @@ LRESULT CALLBACK WindowBridge::SubWindowSubclassProc(HWND hwnd,
     }
   }
   return ::DefSubclassProc(hwnd, message, wparam, lparam);
+}
+
+// static
+LRESULT CALLBACK WindowBridge::PopupWindowSubclassProc(HWND hwnd,
+                                                       UINT message,
+                                                       WPARAM wparam,
+                                                       LPARAM lparam,
+                                                       UINT_PTR uIdSubclass,
+                                                       DWORD_PTR dwRefData) {
+  auto* entry = reinterpret_cast<PopupEntry*>(dwRefData);
+  if (message == WM_NCDESTROY) {
+    ::RemoveWindowSubclass(hwnd, PopupWindowSubclassProc, uIdSubclass);
+    if (entry != nullptr && entry->bridge != nullptr) {
+      const int64_t vid = entry->view_id;
+      WindowBridge* bridge = entry->bridge;
+      bridge->NotifyPopupDestroyed(vid);
+      bridge->DetachPopupWindow(vid);
+    }
+    return ::DefSubclassProc(hwnd, message, wparam, lparam);
+  }
+  if (entry != nullptr && entry->view_controller != nullptr) {
+    LRESULT vc_result = 0;
+    if (::FlutterDesktopViewControllerHandleTopLevelWindowProc(
+            entry->view_controller, hwnd, message, wparam, lparam,
+            &vc_result)) {
+      return vc_result;
+    }
+  }
+  if (entry != nullptr && message == WM_SIZE && entry->view_hwnd != nullptr &&
+      ::IsWindow(entry->view_hwnd)) {
+    RECT client{};
+    if (::GetClientRect(hwnd, &client) != FALSE) {
+      ::SetWindowPos(entry->view_hwnd, nullptr, 0, 0,
+                     client.right - client.left, client.bottom - client.top,
+                     SWP_NOZORDER | SWP_NOACTIVATE);
+    }
+  }
+  return ::DefSubclassProc(hwnd, message, wparam, lparam);
+}
+
+void WindowBridge::DetachPopupWindow(int64_t view_id) {
+  if (view_id <= 0) {
+    return;
+  }
+  const auto it = popups_.find(view_id);
+  if (it != popups_.end() && it->second != nullptr) {
+    if (it->second->view_controller != nullptr) {
+      ::FlutterDesktopViewControllerDestroy(it->second->view_controller);
+      it->second->view_controller = nullptr;
+    }
+  }
+  popups_.erase(view_id);
+}
+
+void WindowBridge::DestroyPopupWindowEntry(int64_t view_id) {
+  if (view_id <= 0) {
+    return;
+  }
+  const auto it = popups_.find(view_id);
+  if (it == popups_.end() || it->second == nullptr) {
+    return;
+  }
+  HWND hwnd = it->second->hwnd;
+  if (hwnd != nullptr && ::IsWindow(hwnd)) {
+    ::DestroyWindow(hwnd);
+  } else {
+    DetachPopupWindow(view_id);
+  }
 }
 
 void WindowBridge::DetachSubWindow(int64_t view_id) {
@@ -1094,6 +1212,32 @@ void WindowBridge::NotifySubWindowDestroyed(int64_t view_id) {
                          std::make_unique<flutter::EncodableValue>(args));
 }
 
+void WindowBridge::NotifyPopupDestroyed(int64_t view_id) {
+  if (!channel_ || view_id <= 0) {
+    return;
+  }
+  flutter::EncodableMap args;
+  args[flutter::EncodableValue("viewId")] = flutter::EncodableValue(view_id);
+  channel_->InvokeMethod("onPopupDestroyed",
+                         std::make_unique<flutter::EncodableValue>(args));
+}
+
+void WindowBridge::NotifyPopupPlacementChanged(int64_t view_id,
+                                               double offset_x,
+                                               double offset_y) {
+  if (!channel_ || view_id <= 0) {
+    return;
+  }
+  flutter::EncodableMap args;
+  args[flutter::EncodableValue("viewId")] = flutter::EncodableValue(view_id);
+  args[flutter::EncodableValue("offsetX")] = flutter::EncodableValue(offset_x);
+  args[flutter::EncodableValue("offsetY")] = flutter::EncodableValue(offset_y);
+  args[flutter::EncodableValue("parentOriginX")] = flutter::EncodableValue(0.0);
+  args[flutter::EncodableValue("parentOriginY")] = flutter::EncodableValue(0.0);
+  channel_->InvokeMethod("onPopupPlacementChanged",
+                         std::make_unique<flutter::EncodableValue>(args));
+}
+
 std::optional<LRESULT> WindowBridge::HandleEntryWindowProc(WindowEntry& entry,
                                                            HWND hwnd,
                                                            UINT message,
@@ -1614,6 +1758,201 @@ void WindowBridge::HandleCreateSubWindow(
   result->Success(flutter::EncodableValue(map));
 }
 
+void WindowBridge::HandleCreatePopupWindow(
+    const flutter::MethodCall<flutter::EncodableValue>& call,
+    std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
+  if (g_windows_engine == nullptr) {
+    result->Error("NO_ENGINE",
+                  "Windows FlutterDesktopEngineRef was not registered via "
+                  "LibadwaitterPluginCApiSetWindowsEngine.");
+    return;
+  }
+  if (!EnsureSubWindowClassRegistered()) {
+    result->Error("REGISTER_CLASS_FAILED",
+                  "Failed to register Libadwaitter popup Win32 class.");
+    return;
+  }
+
+  int64_t parent_view_id = 0;
+  TryGetInt64Arg(call.arguments(), "parentViewId", &parent_view_id);
+  WindowEntry* parent_entry = ResolveWindowEntry(parent_view_id);
+  HWND parent_hwnd = parent_entry != nullptr ? parent_entry->hwnd : nullptr;
+  if (parent_hwnd == nullptr || !::IsWindow(parent_hwnd)) {
+    result->Error("NO_PARENT", "Parent window not found for popup.");
+    return;
+  }
+
+  double anchor_left = 0.0;
+  double anchor_top = 0.0;
+  double anchor_width = 1.0;
+  double anchor_height = 1.0;
+  double offset_x = 0.0;
+  double offset_y = 0.0;
+  double min_w_d = 0.0;
+  double min_h_d = 0.0;
+  double max_w_d = 320.0;
+  double max_h_d = 480.0;
+  bool accept_focus = true;
+  std::string parent_anchor = "bottom";
+  std::string child_anchor = "top";
+
+  TryGetDoubleArg(call.arguments(), "anchorLeft", &anchor_left);
+  TryGetDoubleArg(call.arguments(), "anchorTop", &anchor_top);
+  TryGetDoubleArg(call.arguments(), "anchorWidth", &anchor_width);
+  TryGetDoubleArg(call.arguments(), "anchorHeight", &anchor_height);
+  TryGetDoubleArg(call.arguments(), "offsetX", &offset_x);
+  TryGetDoubleArg(call.arguments(), "offsetY", &offset_y);
+  TryGetDoubleArg(call.arguments(), "minWidth", &min_w_d);
+  TryGetDoubleArg(call.arguments(), "minHeight", &min_h_d);
+  const bool has_max_w = TryGetDoubleArg(call.arguments(), "maxWidth", &max_w_d);
+  const bool has_max_h =
+      TryGetDoubleArg(call.arguments(), "maxHeight", &max_h_d);
+  TryGetBoolArg(call.arguments(), "acceptFocus", &accept_focus);
+  TryGetStringArg(call.arguments(), "parentAnchor", &parent_anchor);
+  TryGetStringArg(call.arguments(), "childAnchor", &child_anchor);
+
+  const double logical_w =
+      std::isfinite(min_w_d) && min_w_d > 0.0
+          ? min_w_d
+          : (has_max_w && std::isfinite(max_w_d) && max_w_d > 0.0 ? max_w_d
+                                                                  : 240.0);
+  const double logical_h =
+      std::isfinite(min_h_d) && min_h_d > 0.0
+          ? min_h_d
+          : (has_max_h && std::isfinite(max_h_d) && max_h_d > 0.0 ? max_h_d
+                                                                  : 160.0);
+
+  const double scale =
+      static_cast<double>(GetDpiForWindowSafe(parent_hwnd)) / 96.0;
+  const LONG popup_w =
+      SafeDoubleToLong(logical_w * scale, 240, 1, kMaxWindowCoord);
+  const LONG popup_h =
+      SafeDoubleToLong(logical_h * scale, 160, 1, kMaxWindowCoord);
+
+  double p_ax = 0.5;
+  double p_ay = 1.0;
+  double c_ax = 0.5;
+  double c_ay = 0.0;
+  AnchorFactors(parent_anchor, &p_ax, &p_ay);
+  AnchorFactors(child_anchor, &c_ax, &c_ay);
+
+  const double safe_anchor_w =
+      (std::isfinite(anchor_width) && anchor_width > 1.0) ? anchor_width : 1.0;
+  const double safe_anchor_h =
+      (std::isfinite(anchor_height) && anchor_height > 1.0) ? anchor_height
+                                                            : 1.0;
+  const double safe_left = std::isfinite(anchor_left) ? anchor_left : 0.0;
+  const double safe_top = std::isfinite(anchor_top) ? anchor_top : 0.0;
+  const double safe_ox = std::isfinite(offset_x) ? offset_x : 0.0;
+  const double safe_oy = std::isfinite(offset_y) ? offset_y : 0.0;
+
+  double rel_x = safe_left + safe_anchor_w * p_ax - logical_w * c_ax + safe_ox;
+  double rel_y = safe_top + safe_anchor_h * p_ay - logical_h * c_ay + safe_oy;
+
+  HWND parent_client_hwnd = ResolveViewHwnd(*parent_entry);
+  if (parent_client_hwnd == nullptr || !::IsWindow(parent_client_hwnd)) {
+    parent_client_hwnd = parent_hwnd;
+  }
+  POINT parent_origin{0, 0};
+  ::ClientToScreen(parent_client_hwnd, &parent_origin);
+
+  LONG screen_x = parent_origin.x +
+                  SafeDoubleToLong(rel_x * scale, 0, -kMaxWindowCoord,
+                                   kMaxWindowCoord);
+  LONG screen_y = parent_origin.y +
+                  SafeDoubleToLong(rel_y * scale, 0, -kMaxWindowCoord,
+                                   kMaxWindowCoord);
+
+  HMONITOR monitor = ::MonitorFromWindow(parent_hwnd, MONITOR_DEFAULTTONEAREST);
+  MONITORINFO mi{};
+  mi.cbSize = sizeof(mi);
+  if (monitor != nullptr && ::GetMonitorInfoW(monitor, &mi) != FALSE) {
+    if (screen_y + popup_h > mi.rcWork.bottom) {
+      const double flipped_y = safe_top - logical_h - safe_oy;
+      const LONG cand_y =
+          parent_origin.y +
+          SafeDoubleToLong(flipped_y * scale, 0, -kMaxWindowCoord,
+                           kMaxWindowCoord);
+      if (cand_y >= mi.rcWork.top) {
+        screen_y = cand_y;
+      }
+    }
+    if (screen_x + popup_w > mi.rcWork.right) {
+      const LONG cand_x = mi.rcWork.right - popup_w;
+      screen_x = cand_x >= mi.rcWork.left ? cand_x : mi.rcWork.left;
+    }
+    if (screen_x < mi.rcWork.left) screen_x = mi.rcWork.left;
+    if (screen_y < mi.rcWork.top) screen_y = mi.rcWork.top;
+  }
+
+  DWORD ex_style = WS_EX_TOOLWINDOW;
+  if (!accept_focus) {
+    ex_style |= WS_EX_NOACTIVATE;
+  }
+  HWND popup_hwnd = ::CreateWindowExW(
+      ex_style, kSubWindowClassName, L"", WS_POPUP, screen_x, screen_y,
+      popup_w, popup_h, parent_hwnd, nullptr, ::GetModuleHandleW(nullptr),
+      nullptr);
+  if (popup_hwnd == nullptr) {
+    result->Error("CREATE_POPUP_FAILED", "CreateWindowExW failed for popup.");
+    return;
+  }
+
+  FlutterDesktopViewControllerProperties vc_props{};
+  vc_props.width = popup_w;
+  vc_props.height = popup_h;
+  FlutterDesktopViewControllerRef vc =
+      ::FlutterDesktopEngineCreateViewController(g_windows_engine, &vc_props);
+  if (vc == nullptr) {
+    ::DestroyWindow(popup_hwnd);
+    result->Error("CREATE_VIEW_FAILED",
+                  "FlutterDesktopEngineCreateViewController returned null.");
+    return;
+  }
+
+  FlutterDesktopViewRef view = ::FlutterDesktopViewControllerGetView(vc);
+  HWND view_hwnd = view != nullptr ? ::FlutterDesktopViewGetHWND(view) : nullptr;
+  const int64_t view_id =
+      static_cast<int64_t>(::FlutterDesktopViewControllerGetViewId(vc));
+  if (view_hwnd == nullptr || view_id <= 0) {
+    ::FlutterDesktopViewControllerDestroy(vc);
+    ::DestroyWindow(popup_hwnd);
+    result->Error("INVALID_VIEW_ID",
+                  "Popup Flutter view returned invalid handle or viewId.");
+    return;
+  }
+
+  ::SetParent(view_hwnd, popup_hwnd);
+  ::SetWindowLongPtrW(view_hwnd, GWL_STYLE, WS_CHILD | WS_VISIBLE);
+  ::SetWindowPos(view_hwnd, nullptr, 0, 0, popup_w, popup_h,
+                 SWP_NOZORDER | SWP_FRAMECHANGED | SWP_NOACTIVATE);
+  ApplyDwmAttributes(popup_hwnd);
+
+  auto entry = std::make_unique<PopupEntry>();
+  entry->bridge = this;
+  entry->view_id = view_id;
+  entry->hwnd = popup_hwnd;
+  entry->view_hwnd = view_hwnd;
+  entry->view_controller = vc;
+  PopupEntry* entry_ptr = entry.get();
+  popups_[view_id] = std::move(entry);
+
+  ::SetWindowSubclass(popup_hwnd, PopupWindowSubclassProc,
+                      kPopupWindowSubclassId,
+                      reinterpret_cast<DWORD_PTR>(entry_ptr));
+  ::ShowWindow(popup_hwnd, accept_focus ? SW_SHOW : SW_SHOWNA);
+
+  const double final_logical_x =
+      static_cast<double>(screen_x - parent_origin.x) / scale;
+  const double final_logical_y =
+      static_cast<double>(screen_y - parent_origin.y) / scale;
+  NotifyPopupPlacementChanged(view_id, final_logical_x, final_logical_y);
+
+  flutter::EncodableMap map;
+  map[flutter::EncodableValue("viewId")] = flutter::EncodableValue(view_id);
+  result->Success(flutter::EncodableValue(map));
+}
+
 void WindowBridge::HandleMethodCall(
     const flutter::MethodCall<flutter::EncodableValue>& call,
     std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result) {
@@ -1661,6 +2000,17 @@ void WindowBridge::HandleMethodCall(
         ::SetForegroundWindow(it->second->hwnd);
       }
     }
+    result->Success();
+    return;
+  }
+  if (method == "createPopupWindow") {
+    HandleCreatePopupWindow(call, std::move(result));
+    return;
+  }
+  if (method == "destroyPopupWindow") {
+    int64_t view_id = 0;
+    TryGetInt64Arg(call.arguments(), "viewId", &view_id);
+    DestroyPopupWindowEntry(view_id);
     result->Success();
     return;
   }

@@ -24,4 +24,4 @@ flutter run -d windows   # or -d linux, -d chrome, -d android
 ```
 
 * **Linux**: Requires `dart run libadwaitter:setup` on new projects (already configured in `example/linux/runner/my_application.cc`).
-* **Windows / Android / Web**: Zero-config — no runner setup needed.
+* **Windows / Android / Web**: Zero-config for core features (on Windows, native Win32 secondary windows require optionally calling `LibadwaitterPluginCApiSetWindowsEngine(engine)` from the runner; otherwise `AdwSubWindowManager` falls back to in-app routes).

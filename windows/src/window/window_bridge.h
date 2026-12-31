@@ -77,12 +77,26 @@ class WindowBridge {
     bool maximize_button_pressed = false;
   };
 
+  struct PopupEntry {
+    WindowBridge* bridge = nullptr;
+    int64_t view_id = 0;
+    HWND hwnd = nullptr;
+    HWND view_hwnd = nullptr;
+    FlutterDesktopViewControllerRef view_controller = nullptr;
+  };
+
   static LRESULT CALLBACK SubWindowSubclassProc(HWND hwnd,
                                                 UINT message,
                                                 WPARAM wparam,
                                                 LPARAM lparam,
                                                 UINT_PTR uIdSubclass,
                                                 DWORD_PTR dwRefData);
+  static LRESULT CALLBACK PopupWindowSubclassProc(HWND hwnd,
+                                                  UINT message,
+                                                  WPARAM wparam,
+                                                  LPARAM lparam,
+                                                  UINT_PTR uIdSubclass,
+                                                  DWORD_PTR dwRefData);
   static LRESULT CALLBACK ViewSubclassProc(HWND hwnd,
                                            UINT message,
                                            WPARAM wparam,
@@ -98,6 +112,10 @@ class WindowBridge {
       const flutter::MethodCall<flutter::EncodableValue>& call,
       std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
 
+  void HandleCreatePopupWindow(
+      const flutter::MethodCall<flutter::EncodableValue>& call,
+      std::unique_ptr<flutter::MethodResult<flutter::EncodableValue>> result);
+
   std::optional<LRESULT> HandleEntryWindowProc(WindowEntry& entry,
                                                HWND hwnd,
                                                UINT message,
@@ -107,6 +125,8 @@ class WindowBridge {
   WindowEntry* ResolveWindowEntry(int64_t view_id);
   void DetachSubWindow(int64_t view_id);
   void DestroySubWindowEntry(int64_t view_id);
+  void DetachPopupWindow(int64_t view_id);
+  void DestroyPopupWindowEntry(int64_t view_id);
   void EnsureFramelessStyle(WindowEntry& entry, bool apply_frame_pos = true);
   bool ComputePrimaryWindowRect(HWND hwnd,
                                 LONG* out_x,
@@ -130,6 +150,10 @@ class WindowBridge {
   void NotifyWindowActiveChanged(WindowEntry& entry, bool is_active);
   void NotifySubWindowCloseRequested(int64_t view_id);
   void NotifySubWindowDestroyed(int64_t view_id);
+  void NotifyPopupDestroyed(int64_t view_id);
+  void NotifyPopupPlacementChanged(int64_t view_id,
+                                   double offset_x,
+                                   double offset_y);
   HWND ResolveViewHwnd(WindowEntry& entry);
   void EnsureViewSubclass(WindowEntry& entry);
   bool IsPointInMaximizeButton(const WindowEntry& entry,
@@ -142,6 +166,7 @@ class WindowBridge {
   int window_proc_id_ = -1;
   std::unique_ptr<flutter::MethodChannel<flutter::EncodableValue>> channel_;
   std::unordered_map<int64_t, std::unique_ptr<WindowEntry>> windows_;
+  std::unordered_map<int64_t, std::unique_ptr<PopupEntry>> popups_;
 };
 
 }  // namespace libadwaitter

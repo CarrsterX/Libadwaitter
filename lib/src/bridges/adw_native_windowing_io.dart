@@ -170,7 +170,7 @@ class _AdwNativePopupHandleImpl implements AdwNativePopupHandle {
 ///
 /// Registered automatically by `LibadwaitterDartPlugin.registerWith()`.
 class AdwNativeDesktopWindowingDelegate implements AdwNativeWindowingDelegate {
-  bool _windowsEngineAvailable = true;
+  bool _windowsEngineAvailable = false;
   bool _windowsEngineChecked = false;
 
   @override
@@ -181,7 +181,8 @@ class AdwNativeDesktopWindowingDelegate implements AdwNativeWindowingDelegate {
       Platform.isWindows && _windowsEngineAvailable;
 
   @override
-  bool get isRootWindowRegistered => Platform.isLinux;
+  bool get isRootWindowRegistered =>
+      Platform.isLinux || (Platform.isWindows && _windowsEngineAvailable);
 
   @override
   void ensureInitialized() {
@@ -190,13 +191,27 @@ class AdwNativeDesktopWindowingDelegate implements AdwNativeWindowingDelegate {
       unawaited(
         AdwNativeWindowController.hasWindowsEngine().then((available) {
           _windowsEngineAvailable = available;
+          if (available) {
+            AdwSubWindowManager.instance.notifyNativeViewReady();
+          }
         }),
       );
     }
   }
 
   @override
-  Future<bool> ensureRootWindowRegistered() async => Platform.isLinux;
+  Future<bool> ensureRootWindowRegistered() async {
+    if (Platform.isLinux) return true;
+    if (Platform.isWindows) {
+      if (!_windowsEngineChecked) {
+        _windowsEngineChecked = true;
+        _windowsEngineAvailable =
+            await AdwNativeWindowController.hasWindowsEngine();
+      }
+      return _windowsEngineAvailable;
+    }
+    return false;
+  }
 
   @override
   ({AdwNativeSubWindow window, AdwWindowController controller})?
@@ -276,7 +291,7 @@ class AdwNativeDesktopWindowingDelegate implements AdwNativeWindowingDelegate {
     required VoidCallback onDestroyed,
     required AdwNativePopupPlacementCallback onPlacementChanged,
   }) {
-    if (!isNativeLinuxSupported) return null;
+    if (!isNativeLinuxSupported && !isNativeWindowsSupported) return null;
     final parentViewId = View.maybeOf(context)?.viewId ?? 0;
     final tempId = _nextPendingViewId--;
     final popupHandle = _AdwNativePopupHandleImpl(tempId: tempId);
